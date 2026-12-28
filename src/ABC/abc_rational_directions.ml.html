@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_rational_directions.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_rational_directions.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_rational_directions.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (10)</summary><ul class="outline"><li class="k-definition"><a href="#L43" title="abc_rational_from_dir">abc_rational_from_dir</a></li>
+<li class="k-constant"><a href="#L44" title="abc_rational_from_dir">abc_rational_from_dir</a></li>
+<li class="k-theorem"><a href="#L52" title="ABC_RATIONAL_DIRECTIONS_MUL2">ABC_RATIONAL_DIRECTIONS_MUL2</a></li>
+<li class="k-theorem"><a href="#L63" title="ABC_RATIONAL_FROM_DIR_IN">ABC_RATIONAL_FROM_DIR_IN</a></li>
+<li class="k-theorem"><a href="#L67" title="ABC_RATIONAL_FROM_DIR_RIGHT_INVERSE">ABC_RATIONAL_FROM_DIR_RIGHT_INVERSE</a></li>
+<li class="k-definition"><a href="#L97" title="abc_rational_complement_coord">abc_rational_complement_coord</a></li>
+<li class="k-constant"><a href="#L98" title="abc_rational_complement_coord">abc_rational_complement_coord</a></li>
+<li class="k-definition"><a href="#L100" title="abc_rational_discrepancy">abc_rational_discrepancy</a></li>
+<li class="k-constant"><a href="#L101" title="abc_rational_discrepancy">abc_rational_discrepancy</a></li>
+<li class="k-theorem"><a href="#L104" title="ABC_RATIONAL_FROM_DIR_CORRECTED">ABC_RATIONAL_FROM_DIR_CORRECTED</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="../Tensor/lib_prelude.ml.html">Tensor/lib_prelude.ml</a></li><li><a href="../../hol-light/Library/ringtheory.ml.html">Library/ringtheory.ml</a></li><li><a href="../Library/rmatrix.ml.html">Library/rmatrix.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="abc_rational_residual_lemma.ml.html">ABC/abc_rational_residual_lemma.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="158"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The three coordinate systems of section 4.5: in direction l = 0, 1, 2     *)</c>
+<c>(* the first coordinate of a pair (x,y) is x, y or x + y and the second is   *)</c>
+<c>(* y, x or y; abc_rational_from_dir r l recovers (x,y) from these            *)</c>
+<c>(* coordinates. With the complementary coordinate and the discrepancy        *)</c>
+<c>(* correction, abc_rational_from_dir r l maps the corrected coordinates of   *)</c>
+<c>(* a triple back to its first two entries                                    *)</c>
+<c>(* (ABC_RATIONAL_FROM_DIR_CORRECTED).                                        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - The indices are numbers i &lt; 2 and the directions are numbers l &lt; 3. A   *)</c>
+<c>(*   2 x 2 matrix over a ring r:A ring is a function num-&gt;num-&gt;A (values     *)</c>
+<c>(*   for i, j &lt; 2 matter; it need not be extensional), and the matrix of     *)</c>
+<c>(*   the direction l is given by                                             *)</c>
+<c>(*     abc_rational_from_dir r : num-&gt;num-&gt;num-&gt;A                            *)</c>
+<c>(*   (direction first: abc_rational_from_dir r l i j); for l &gt;= 2 it is the  *)</c>
+<c>(*   third matrix. The matrix operations are those of Library/rmatrix.ml     *)</c>
+<c>(*   over the index set of the i &lt; 2, as in ABC/abc_count_statement.ml: the  *)</c>
+<c>(*   product is rmatrix_mul, 1 is rmatrix_1, the image of a matrix under f   *)</c>
+<c>(*   is rmatrix_map f, and a matrix is applied to a vector by rmatrix_apply  *)</c>
+<c>(*   (RESTRICTIONs to the index set).                                        *)</c>
+<c>(* - The complementary coordinate is abc_rational_complement_coord :         *)</c>
+<c>(*   num-&gt;num and the discrepancy is abc_rational_discrepancy r a l for      *)</c>
+<c>(*   a:num-&gt;A (the values a 0, a 1, a 2 matter).                             *)</c>
+<c>(* - ABC_RATIONAL_FROM_DIR_CORRECTED (for ring homomorphisms f, g into a     *)</c>
+<c>(*   ring t) is stated componentwise for i &lt; 2 (the vector of the two        *)</c>
+<c>(*   corrected coordinates is the function equal to the first at 0 and to    *)</c>
+<c>(*   the second elsewhere, as abc_count_vec2 of                              *)</c>
+<c>(*   ABC/abc_count_statement.ml), with the ring_homomorphism hypotheses and  *)</c>
+<c>(*   the entries a i in the carrier.                                         *)</c>
+<c>(* Priority: num (indices).                                                  *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../Tensor/lib_prelude.ml.html"><g>"Tensor/lib_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="../../hol-light/Library/ringtheory.ml.html"><g>"Library/ringtheory.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Library/rmatrix.ml.html"><g>"Library/rmatrix.ml"</g></a>;;
+<m c=1>prioritize_real</m>();;
+<a s=5>prioritize_complex</a>();;
+<m c=2>prioritize_num</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=8>abc_rational_from_dir</d> = <m c=3>new_definition</m>
+ <t>`<d s=13>abc_rational_from_dir</d> (r:A <a s=14>ring</a>) (l:<m c=4>num</m>) (i:<m c=4>num</m>) (j:<m c=4>num</m>) =
+    if l = 0 then (if i = j then <a s=17>ring_1</a> r else <a s=18>ring_0</a> r)
+    else if l = 1 then (if i = j then <a s=18>ring_0</a> r else <a s=17>ring_1</a> r)
+    else if i = 0 <m c=5>/\</m> j = 0 then <a s=17>ring_1</a> r
+    else if i = 0 then <a s=21>ring_neg</a> r (<a s=17>ring_1</a> r)
+    else if j = 0 then <a s=18>ring_0</a> r
+    else <a s=17>ring_1</a> r`</t>;;
+
+<k>let</k> <d s=22>ABC_RATIONAL_DIRECTIONS_MUL2</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:A <a s=14>ring</a>) <v>a</v> <v>b</v> <v>i</v> <v>j</v>.
+        <v>i</v> <m c=8>&lt;</m> 2 <m c=5>/\</m> <v>j</v> <m c=8>&lt;</m> 2 <m c=5>/\</m>
+        (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=8>&lt;</m> 2 <m c=5>/\</m> <v>j</v> <m c=8>&lt;</m> 2
+               <m c=9>==&gt;</m> <v>a</v> <v>i</v> <v>j</v> <m c=10>IN</m> <a s=37>ring_carrier</a> <v>r</v> <m c=5>/\</m> <v>b</v> <v>i</v> <v>j</v> <m c=10>IN</m> <a s=37>ring_carrier</a> <v>r</v>)
+        <m c=9>==&gt;</m> <a s=38>rmatrix_mul</a> <v>r</v> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> 2} {<v>j</v> | <v>j</v> <m c=8>&lt;</m> 2} {<v>j</v> | <v>j</v> <m c=8>&lt;</m> 2} <v>a</v> <v>b</v> <v>i</v> <v>j</v> =
+            <a s=39>ring_add</a> <v>r</v> (<a s=40>ring_mul</a> <v>r</v> (<v>a</v> <v>i</v> 0) (<v>b</v> 0 <v>j</v>))
+                       (<a s=40>ring_mul</a> <v>r</v> (<v>a</v> <v>i</v> 1) (<v>b</v> 1 <v>j</v>))`</t>,
+  <m c=11>ASM_SIMP_TAC</m>[<a s=43>rmatrix_mul</a>; <m c=12>RESTRICTION</m>; <m c=13>IN_ELIM_THM</m>; <a s=48>RING_SUM_LT_2</a>; <a s=49>RING_MUL</a>;
+    <m c=14>ARITH</m>]);;
+
+<k>let</k> <d s=52>ABC_RATIONAL_FROM_DIR_IN</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:A <a s=14>ring</a>) <v>l</v> <v>i</v> <v>j</v>. <a s=13>abc_rational_from_dir</a> <v>r</v> <v>l</v> <v>i</v> <v>j</v> <m c=10>IN</m> <a s=37>ring_carrier</a> <v>r</v>`</t>,
+  <m c=15>ASM_SMT_TAC</m>[<a s=8>abc_rational_from_dir</a>; <a s=55>RING_0</a>; <a s=56>RING_1</a>; <a s=57>RING_NEG</a>]);;
+
+<k>let</k> <d s=58>ABC_RATIONAL_FROM_DIR_RIGHT_INVERSE</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:A <a s=14>ring</a>) <v>l</v>.
+        <v>l</v> <m c=8>&lt;</m> 3
+        <m c=9>==&gt;</m> <m c=16>?</m><v>d</v>:<m c=4>num</m>-&gt;<m c=4>num</m>-&gt;A.
+              (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=8>&lt;</m> 2 <m c=5>/\</m> <v>j</v> <m c=8>&lt;</m> 2 <m c=9>==&gt;</m> <v>d</v> <v>i</v> <v>j</v> <m c=10>IN</m> <a s=37>ring_carrier</a> <v>r</v>) <m c=5>/\</m>
+              <a s=38>rmatrix_mul</a> <v>r</v> {j | j <m c=8>&lt;</m> 2} {j | j <m c=8>&lt;</m> 2} {j | j <m c=8>&lt;</m> 2}
+                (<a s=13>abc_rational_from_dir</a> <v>r</v> <v>l</v>) <v>d</v> =
+              <a s=61>rmatrix_1</a> <v>r</v> {j | j <m c=8>&lt;</m> 2}`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=20>ABBREV_TAC</m>
+   <t>`d = \<v>i</v> <v>j</v>. if l = 0 then (if <v>i</v> = <v>j</v> then <a s=17>ring_1</a> r else <a s=18>ring_0</a> r)
+              else if l = 1 then (if <v>i</v> = <v>j</v> then <a s=18>ring_0</a> r else <a s=17>ring_1</a> r)
+              else if <v>i</v> = 1 <m c=5>/\</m> <v>j</v> = 0 then <a s=18>ring_0</a> r else <a s=17>ring_1</a> (r:A <a s=14>ring</a>)`</t> <m c=19>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=7>!</m><v>i</v> <v>j</v>. (d:<m c=4>num</m>-&gt;<m c=4>num</m>-&gt;A) <v>i</v> <v>j</v> <m c=10>IN</m> <a s=37>ring_carrier</a> r`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=55>RING_0</a>; <a s=56>RING_1</a>];
+    <m c=24>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=25>EXISTS_TAC</m> <t>`d:<m c=4>num</m>-&gt;<m c=4>num</m>-&gt;A`</t> <m c=19>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[<m c=27>FUN_EQ_THM</m>] <m c=19>THEN</m>
+  <m c=28>MAP_EVERY</m> <m c=29>X_GEN_TAC</m> [<t>`i:<m c=4>num</m>`</t>; <t>`j:<m c=4>num</m>`</t>] <m c=19>THEN</m>
+  <m c=30>ASM_CASES_TAC</m> <t>`i <m c=8>&lt;</m> 2`</t> <m c=23>THENL</m>
+   [<m c=24>ALL_TAC</m>; <m c=26>ASM_REWRITE_TAC</m>[<a s=43>rmatrix_mul</a>; <a s=90>rmatrix_1</a>; <m c=12>RESTRICTION</m>; <m c=13>IN_ELIM_THM</m>]] <m c=19>THEN</m>
+  <m c=30>ASM_CASES_TAC</m> <t>`j <m c=8>&lt;</m> 2`</t> <m c=23>THENL</m>
+   [<m c=24>ALL_TAC</m>; <m c=26>ASM_REWRITE_TAC</m>[<a s=43>rmatrix_mul</a>; <a s=90>rmatrix_1</a>; <m c=12>RESTRICTION</m>; <m c=13>IN_ELIM_THM</m>]] <m c=19>THEN</m>
+  <m c=11>ASM_SIMP_TAC</m>[<a s=22>ABC_RATIONAL_DIRECTIONS_MUL2</a>; <a s=52>ABC_RATIONAL_FROM_DIR_IN</a>; <a s=90>rmatrix_1</a>;
+    <m c=12>RESTRICTION</m>; <m c=13>IN_ELIM_THM</m>] <m c=19>THEN</m>
+  <m c=31>EXPAND_TAC</m> <g>"d"</g> <m c=19>THEN</m> <m c=32>REWRITE_TAC</m>[<a s=8>abc_rational_from_dir</a>] <m c=19>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`(i = 0 <m c=33>\/</m> i = 1) <m c=5>/\</m> (j = 0 <m c=33>\/</m> j = 1) <m c=5>/\</m> (l = 0 <m c=33>\/</m> l = 1 <m c=33>\/</m> l = 2)`</t>
+  <m c=34>MP_TAC</m> <m c=23>THENL</m> [<m c=35>ASM_ARITH_TAC</m>; <m c=24>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=18>STRIP_TAC</m> <m c=19>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[<m c=36>ARITH_EQ</m>] <m c=19>THEN</m>
+  <m c=37>W</m>(<k>fun</k> (asl,w) -&gt; <m c=38>ACCEPT_TAC</m>(<a s=107>RING_RULE</a> <a href="#L95">w</a>)));;
+
+<k>let</k> <d s=108>abc_rational_complement_coord</d> = <m c=3>new_definition</m>
+ <t>`<d s=109>abc_rational_complement_coord</d> (l:<m c=4>num</m>) = if l = 1 then 0 else 1`</t>;;
+
+<k>let</k> <d s=110>abc_rational_discrepancy</d> = <m c=3>new_definition</m>
+ <t>`<d s=111>abc_rational_discrepancy</d> (r:A <a s=14>ring</a>) (a:<m c=4>num</m>-&gt;A) (l:<m c=4>num</m>) =
+    if l = 2 then <a s=112>ring_sub</a> r (<a s=39>ring_add</a> r (a 0) (a 1)) (a 2) else <a s=18>ring_0</a> r`</t>;;
+
+<k>let</k> <d s=113>ABC_RATIONAL_FROM_DIR_CORRECTED</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:A <a s=14>ring</a>) (<v>r'</v>:B <a s=14>ring</a>) (<v>t</v>:C <a s=14>ring</a>) (<v>f</v>:A-&gt;C) (<v>g</v>:B-&gt;C) (<v>a</v>:<m c=4>num</m>-&gt;B) <v>l</v> <v>i</v>.
+        <a s=114>ring_homomorphism</a>(<v>r</v>,<v>t</v>) <v>f</v> <m c=5>/\</m> <a s=114>ring_homomorphism</a>(<v>r'</v>,<v>t</v>) <v>g</v> <m c=5>/\</m>
+        (<m c=7>!</m><v>j</v>. <v>j</v> <m c=8>&lt;</m> 3 <m c=9>==&gt;</m> <v>a</v> <v>j</v> <m c=10>IN</m> <a s=37>ring_carrier</a> <v>r'</v>) <m c=5>/\</m> <v>l</v> <m c=8>&lt;</m> 3 <m c=5>/\</m> <v>i</v> <m c=8>&lt;</m> 2
+        <m c=9>==&gt;</m> <a s=115>rmatrix_apply</a> <v>t</v> {j | j <m c=8>&lt;</m> 2} {j | j <m c=8>&lt;</m> 2}
+              (<a s=116>rmatrix_map</a> <v>f</v> {j | j <m c=8>&lt;</m> 2} {j | j <m c=8>&lt;</m> 2}
+                 (<a s=13>abc_rational_from_dir</a> <v>r</v> <v>l</v>))
+              (\<v>j</v>. if <v>j</v> = 0
+                   then <a s=39>ring_add</a> <v>t</v> (<v>g</v> (<v>a</v> <v>l</v>))
+                                   (<v>g</v> (<a s=111>abc_rational_discrepancy</a> <v>r'</v> <v>a</v> <v>l</v>))
+                   else <v>g</v> (<v>a</v> (<a s=109>abc_rational_complement_coord</a> <v>l</v>))) <v>i</v> =
+            <v>g</v> (<v>a</v> <v>i</v>)`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<a s=111>abc_rational_discrepancy</a> r' (a:<m c=4>num</m>-&gt;B) l <m c=10>IN</m> <a s=37>ring_carrier</a> r'`</t>
+  <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=32>REWRITE_TAC</m>[<a s=110>abc_rational_discrepancy</a>] <m c=19>THEN</m> <m c=39>COND_CASES_TAC</m> <m c=19>THEN</m>
+    <m c=11>ASM_SIMP_TAC</m>[<a s=55>RING_0</a>; <a s=119>RING_SUB</a>; <a s=120>RING_ADD</a>; <m c=14>ARITH</m>];
+    <m c=24>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=20>ABBREV_TAC</m>
+   <t>`v = \<v>j</v>. if <v>j</v> = 0
+            then <a s=39>ring_add</a> t (g (a l)) (g (<a s=111>abc_rational_discrepancy</a> r' a l))
+            else (g:B-&gt;C) (a (<a s=109>abc_rational_complement_coord</a> l))`</t> <m c=19>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=7>!</m><v>j</v>. (v:<m c=4>num</m>-&gt;C) <v>j</v> <m c=10>IN</m> <a s=37>ring_carrier</a> t`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=120>RING_ADD</a>; <a s=121>RING_HOMOMORPHISM_IN_CARRIER</a>;
+      <a s=108>abc_rational_complement_coord</a>];
+    <m c=24>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[<a s=122>rmatrix_apply</a>; <m c=12>RESTRICTION</m>; <m c=13>IN_ELIM_THM</m>] <m c=19>THEN</m>
+  <m c=34>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`t:C <a s=14>ring</a>`</t>;
+    <t>`\<v>j</v>. <a s=40>ring_mul</a> t (<a s=116>rmatrix_map</a> (f:A-&gt;C) {<v>j</v> | <v>j</v> <m c=8>&lt;</m> 2} {<v>j</v> | <v>j</v> <m c=8>&lt;</m> 2}
+                       (<a s=13>abc_rational_from_dir</a> r l) i <v>j</v>) ((v:<m c=4>num</m>-&gt;C) <v>j</v>)`</t>]
+   <a s=48>RING_SUM_LT_2</a>) <m c=19>THEN</m>
+  <m c=41>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=32>REWRITE_TAC</m>[] <m c=19>THEN</m> <m c=42>CONJ_TAC</m> <m c=19>THEN</m> <m c=43>MATCH_MP_TAC</m> <a s=49>RING_MUL</a> <m c=19>THEN</m>
+    <m c=26>ASM_REWRITE_TAC</m>[<a s=131>rmatrix_map</a>; <m c=12>RESTRICTION</m>; <m c=13>IN_ELIM_THM</m>; <m c=14>ARITH</m>] <m c=19>THEN</m>
+    <m c=15>ASM_SMT_TAC</m>[<a s=121>RING_HOMOMORPHISM_IN_CARRIER</a>; <a s=52>ABC_RATIONAL_FROM_DIR_IN</a>];
+    <m c=44>DISCH_THEN</m> <m c=45>SUBST1_TAC</m>] <m c=19>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[<a s=131>rmatrix_map</a>; <m c=12>RESTRICTION</m>; <m c=13>IN_ELIM_THM</m>; <m c=14>ARITH</m>] <m c=19>THEN</m>
+  <m c=31>EXPAND_TAC</m> <g>"v"</g> <m c=19>THEN</m> <m c=32>REWRITE_TAC</m>[<m c=36>ARITH_EQ</m>] <m c=19>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`(i = 0 <m c=33>\/</m> i = 1) <m c=5>/\</m> (l = 0 <m c=33>\/</m> l = 1 <m c=33>\/</m> l = 2)`</t> <m c=34>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=35>ASM_ARITH_TAC</m>; <m c=24>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[<a s=8>abc_rational_from_dir</a>; <a s=110>abc_rational_discrepancy</a>;
+                  <a s=108>abc_rational_complement_coord</a>; <m c=36>ARITH_EQ</m>] <m c=19>THEN</m>
+  <m c=46>RULE_ASSUM_TAC</m>(<m c=47>REWRITE_RULE</m>[<m c=14>ARITH</m>; <m c=48>ARITH_RULE</m> <t>`j <m c=8>&lt;</m> 3 &lt;=&gt; j = 0 <m c=33>\/</m> j = 1 <m c=33>\/</m> j = 2`</t>;
+                 <m c=49>TAUT</m> <t>`(p <m c=33>\/</m> q <m c=33>\/</m> r <m c=9>==&gt;</m> s) &lt;=&gt; (p <m c=9>==&gt;</m> s) <m c=5>/\</m> (q <m c=9>==&gt;</m> s) <m c=5>/\</m> (r <m c=9>==&gt;</m> s)`</t>;
+                 <m c=50>FORALL_AND_THM</m>; <m c=51>FORALL_UNWIND_THM2</m>]) <m c=19>THEN</m>
+  <m c=11>ASM_SIMP_TAC</m>[<a s=150>RING_HOMOMORPHISM_0</a>; <a s=151>RING_HOMOMORPHISM_1</a>; <a s=152>RING_HOMOMORPHISM_NEG</a>;
+               <a s=153>RING_HOMOMORPHISM_ADD</a>; <a s=154>RING_HOMOMORPHISM_SUB</a>; <a s=56>RING_1</a>; <a s=120>RING_ADD</a>] <m c=19>THEN</m>
+  <m c=37>W</m>(<k>fun</k> (asl,w) -&gt;
+      <k>let</k> th = <a s=107>RING_RULE</a> <a href="#L153">w</a> <k>in</k>
+      <k>if</k> <m c=52>aconv</m> (<m c=53>concl</m> <a href="#L154">th</a>) <a href="#L153">w</a> <k>then</k> <m c=38>ACCEPT_TAC</m> <a href="#L154">th</a>
+      <k>else</k> (<m c=43>MATCH_MP_TAC</m> <a href="#L154">th</a> <m c=19>THEN</m> <m c=17>REPEAT</m> <m c=42>CONJ_TAC</m> <m c=19>THEN</m>
+            <m c=54>TRY</m>(<m c=43>MATCH_MP_TAC</m> <a s=121>RING_HOMOMORPHISM_IN_CARRIER</a>) <m c=19>THEN</m>
+            <m c=15>ASM_SMT_TAC</m>[])));;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[145,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2911,"../../hol-light/sets.ml.html"],[1502,"../Library/rmatrix.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2868,"../../hol-light/class.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2874,"../../hol-light/fusion.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,1757,225],[0,39841,3823],[4,14,0],[3,48,0],[0,38132,3598],[5,43,0],[0,5776,631],[0,27952,2870],[6,150,27],[7,575,19],[5,44,7],[8,37,2976],[0,29258,6269],[9,62,38],[8,53,2853],[8,49,2852],[0,4771,6041],[10,98,68],[8,57,2854],[5,52,1],[0,6709,747],[11,907,115],[0,4917,6043],[10,244,70],[12,78,565],[13,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,4832,6042],[10,159,69],[0,47507,6189],[14,39,680],[8,45,2851],[15,93,153],[8,61,2855],[8,65,2856],[0,7686,841],[16,738,76],[15,92,7],[0,50443,5281],[14,2975,410],[0,47531,4875],[14,63,4],[8,993,136],[8,114,15],[0,32195,3339],[17,196,17],[5,63,2],[0,27784,2842],[18,1875,62],[8,92,10],[8,96,11],[8,100,12],[5,67,3],[0,4999,6044],[10,326,71],[15,72,148],[0,5985,648],[11,183,16],[0,6490,721],[11,688,89],[0,5936,640],[11,134,8],[0,7696,844],[16,748,79],[0,6507,724],[11,705,92],[0,6051,664],[11,249,32],[0,5936,641],[11,134,9],[0,5979,646],[11,177,14],[0,6276,696],[11,474,64],[0,7623,824],[16,675,59],[0,8952,937],[19,35,3],[0,5994,651],[11,192,19],[0,6274,694],[11,472,62],[0,9082,952],[19,165,18],[15,71,2],[0,7714,845],[16,766,80],[0,7614,820],[16,666,55],[0,5046,6045],[10,373,72],[0,6248,690],[11,446,58],[12,2192,494],[0,46803,4802],[0,32160,3337],[17,161,15],[0,96,108],[20,26,6],[0,6139,677],[11,337,45],[8,9977,950],[5,97,4],[5,98,8],[5,100,5],[5,101,9],[8,69,2857],[5,104,6],[8,6357,2883],[15,1023,165],[15,103,155],[0,9322,990],[19,405,56],[8,109,14],[8,104,13],[8,6500,660],[15,1022,120],[0,4967,581],[10,294,36],[0,6564,732],[11,762,100],[0,6340,699],[11,538,67],[0,6384,705],[11,582,73],[15,102,9],[0,6441,711],[11,639,79],[0,6206,685],[11,404,53],[0,6078,671],[11,276,39],[0,7592,811],[16,644,46],[12,2159,492],[0,46770,4800],[0,9088,953],[0,9288,986],[19,171,19],[19,371,52],[21,245,36],[0,7973,882],[21,217,32],[0,7945,878],[8,6506,661],[8,6510,662],[8,6514,663],[8,6521,664],[8,6535,666],[0,1620,295],[22,669,73],[0,1443,274],[22,492,52],[0,5982,647],[11,180,15]];window.HOLDOC_SETS=[[0,1],[3,4],[6,7],[9,10,11,12],[15,16],[19,20],[23,24],[25,26],[27,28,29,30,31,32],[33,34],[35,36],[41,42],[44,45],[46,47],[50,51],[53,54],[59,60],[62,63],[64,65],[66,67],[68,69],[70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[91,92],[93,94],[95,96],[97,98],[99,100],[101,102],[103,104],[105,106],[117,118],[123,124],[125,126],[127,128],[129,130],[132,133],[134,135],[136,137],[138,139],[140,141],[142,143,144,145],[146,147],[148,149],[155,156],[157,158],[159,160]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

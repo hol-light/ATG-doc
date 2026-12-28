@@ -1,0 +1,1 @@
+HOLDOC.shard("fh",[["FHAT_DOMINATION_BOUND","FHAT_DOMINATION_BOUND","theorem","hol-light/Autoformalization/fourier_transform.ml.html#L3297","HOL Light: Autoformalization/fourier_transform.ml"],["FHAT_TIMES_L1_ABSINT","FHAT_TIMES_L1_ABSINT","theorem","hol-light/Autoformalization/fourier_transform.ml.html#L3772","HOL Light: Autoformalization/fourier_transform.ml"]]);

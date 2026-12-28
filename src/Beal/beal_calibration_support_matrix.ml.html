@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_calibration_support_matrix.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_calibration_support_matrix.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_calibration_support_matrix.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (14)</summary><ul class="outline"><li class="k-definition"><a href="#L71" title="beal_cal_mat_vec2">beal_cal_mat_vec2</a></li>
+<li class="k-constant"><a href="#L72" title="beal_cal_mat_vec2">beal_cal_mat_vec2</a></li>
+<li class="k-definition"><a href="#L75" title="beal_cal_mat_from_blocks">beal_cal_mat_from_blocks</a></li>
+<li class="k-constant"><a href="#L76" title="beal_cal_mat_from_blocks">beal_cal_mat_from_blocks</a></li>
+<li class="k-definition"><a href="#L81" title="beal_cal_mat_kron">beal_cal_mat_kron</a></li>
+<li class="k-constant"><a href="#L82" title="beal_cal_mat_kron">beal_cal_mat_kron</a></li>
+<li class="k-theorem"><a href="#L90" title="BEAL_CAL_MAT_VEC2">BEAL_CAL_MAT_VEC2</a></li>
+<li class="k-theorem"><a href="#L96" title="BEAL_CAL_MAT_FROM_BLOCKS">BEAL_CAL_MAT_FROM_BLOCKS</a></li>
+<li class="k-theorem"><a href="#L105" title="BEAL_CAL_MAT_KRON">BEAL_CAL_MAT_KRON</a></li>
+<li class="k-theorem"><a href="#L117" title="BEAL_CAL_MAT_FROM_BLOCKS_DET">BEAL_CAL_MAT_FROM_BLOCKS_DET</a></li>
+<li class="k-theorem"><a href="#L145" title="BEAL_CAL_MAT_KRON_DET">BEAL_CAL_MAT_KRON_DET</a></li>
+<li class="k-theorem"><a href="#L169" title="BEAL_CAL_RING_SUM_IXSUM">BEAL_CAL_RING_SUM_IXSUM</a></li>
+<li class="k-theorem"><a href="#L181" title="BEAL_CAL_RING_SUM_UNIT_ROW">BEAL_CAL_RING_SUM_UNIT_ROW</a></li>
+<li class="k-theorem"><a href="#L201" title="BEAL_CAL_MAT_NORMALIZE">BEAL_CAL_MAT_NORMALIZE</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li></ul></details>
+<details><summary>Loaded by (5)</summary><ul><li><a href="beal_calibration_move.ml.html">Beal/beal_calibration_move.ml</a></li><li><a href="beal_calibration_sweep_setup.ml.html">Beal/beal_calibration_sweep_setup.ml</a></li><li><a href="beal_calibration_taper_aux_place.ml.html">Beal/beal_calibration_taper_aux_place.ml</a></li><li><a href="beal_calibration_tree_frame.ml.html">Beal/beal_calibration_tree_frame.ml</a></li><li><a href="beal_lib_hermitian.ml.html">Beal/beal_lib_hermitian.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="223"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Support file of the calibration files: matrices indexed by sums and       *)</c>
+<c>(* products of index sets (sets of idx codes): the block matrix, the         *)</c>
+<c>(* Kronecker product, their entries and their determinants, and a pair read  *)</c>
+<c>(* as a vector on the two codes Ixn 0, Ixn 1.                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_cal_mat_vec2 (a,b) j         the value at the code j (Ixn 0 or     *)</c>
+<c>(*                                     Ixn 1) of a vector kept as a pair     *)</c>
+<c>(*   beal_cal_mat_from_blocks a b c d  the block matrix, on ixsum X Y        *)</c>
+<c>(*   beal_cal_mat_kron r a b           the Kronecker product, on ixprod X Y  *)</c>
+<c>(*   BEAL_CAL_MAT_FROM_BLOCKS          the entries of the block matrix       *)</c>
+<c>(*   BEAL_CAL_MAT_KRON                 the entries of the Kronecker product  *)</c>
+<c>(*   BEAL_CAL_MAT_FROM_BLOCKS_DET      the determinant of a block upper      *)</c>
+<c>(*                                     triangular matrix                     *)</c>
+<c>(*   BEAL_CAL_MAT_KRON_DET             the determinant of a Kronecker        *)</c>
+<c>(*                                     product                               *)</c>
+<c>(*   BEAL_CAL_RING_SUM_IXSUM           a ring sum over ixsum X Y is the sum  *)</c>
+<c>(*                                     of the sums over the two blocks       *)</c>
+<c>(*   BEAL_CAL_RING_SUM_UNIT_ROW        a row of the unit matrix against a    *)</c>
+<c>(*                                     vector                                *)</c>
+<c>(*   BEAL_CAL_MAT_NORMALIZE            a matrix that is a function on the    *)</c>
+<c>(*                                     index set agrees there with a         *)</c>
+<c>(*                                     normalized matrix of the same         *)</c>
+<c>(*                                     determinant and inverse               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - A matrix over a ring r indexed by finite index sets is a function       *)</c>
+<c>(*   a:idx-&gt;idx-&gt;R on the index sets (sets of idx codes), NOT normalized     *)</c>
+<c>(*   (the convention of Beal/beal_packet.ml for the argument B of            *)</c>
+<c>(*   beal_packet_taps and of Beal/beal_width_laws.ml): statements constrain  *)</c>
+<c>(*   it on the index sets, and two functions that agree there stand for the  *)</c>
+<c>(*   same matrix. The unit matrix is written out,                            *)</c>
+<c>(*   (\i j. if i = j then ring_1 r else ring_0 r) (the form of RING_DET_I),  *)</c>
+<c>(*   the zero matrix is (\i j. ring_0 r), the determinant is                 *)</c>
+<c>(*   ring_det r X a (Library/ring_det.ml), and that a is invertible is       *)</c>
+<c>(*   ring_unit r (ring_det r X a) (the convention of                         *)</c>
+<c>(*   Beal/beal_width_laws.ml).                                               *)</c>
+<c>(* - The sum of two index sets is ixsum X Y with ixinl, ixinr, the product   *)</c>
+<c>(*   is ixprod X Y with ixpair, ixfst, ixsnd (Tensor/tr_basic.ml). The index *)</c>
+<c>(*   set with two elements is ixnums 2 (codes Ixn 0, Ixn 1); a vector on it  *)</c>
+<c>(*   that is kept as a pair (the rows of beal_spectral_input_l, the rows of  *)</c>
+<c>(*   a flag) is read at a code by beal_cal_mat_vec2.                         *)</c>
+<c>(* - The block matrix is defined for all codes by ixcase (junk outside the   *)</c>
+<c>(*   index set ixsum X Y); the Kronecker product reads the two components of *)</c>
+<c>(*   a code by ixfst, ixsnd (junk outside ixprod X Y). The Kronecker product *)</c>
+<c>(*   of a matrix with the unit matrix written out is, after beta reduction,  *)</c>
+<c>(*   the term of Beal/beal_width_laws.ml (the slice conditions of            *)</c>
+<c>(*   beal_width_api).                                                        *)</c>
+<c>(* The two determinant statements are proved from RING_DET_BLOCK_TRIANGULAR, *)</c>
+<c>(* RING_DET_KRONECKER and RING_DET_REINDEX of Library/ring_det.ml.           *)</c>
+<c>(* Inputs: the preludes (Tensor/tr_basic.ml, Library/ring_det.ml).           *)</c>
+<c>(* Used in Beal/beal_calibration_move.ml and the calibration files above it, *)</c>
+<c>(* in Beal/beal_calibration_tree_frame.ml (Kronecker products of frames) and *)</c>
+<c>(* in Beal/beal_calibration_sweep_setup.ml (BEAL_CAL_MAT_NORMALIZE).         *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The definitions.                                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The value at the code j (Ixn 0 or Ixn 1) of a vector that is kept as the  *)</c>
+<c>(* pair of its two components                                                *)</c>
+<k>let</k> <d s=7>beal_cal_mat_vec2</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_cal_mat_vec2</d> (p:R#R) (j:<a s=13>idx</a>) = if j = Ixn 0 then <m c=4>FST</m> p else <m c=5>SND</m> p`</t>;;
+
+<c>(* The block matrix of a, b, c, d, on ixsum X Y *)</c>
+<k>let</k> <d s=18>beal_cal_mat_from_blocks</d> = <m c=3>new_definition</m>
+ <t>`<d s=19>beal_cal_mat_from_blocks</d> (a:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;R) (b:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;R)
+                           (c:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;R) (d:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;R) =
+    <a s=20>ixcase</a> (\<v>i</v>. <a s=20>ixcase</a> (a <v>i</v>) (b <v>i</v>)) (\<v>i</v>. <a s=20>ixcase</a> (c <v>i</v>) (d <v>i</v>))`</t>;;
+
+<c>(* The Kronecker product of a and b, on ixprod X Y *)</c>
+<k>let</k> <d s=21>beal_cal_mat_kron</d> = <m c=3>new_definition</m>
+ <t>`<d s=22>beal_cal_mat_kron</d> (r:R <a s=23>ring</a>) (a:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;R) (b:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;R) =
+    \<v>x</v> <v>y</v>. <a s=24>ring_mul</a> r (a (<a s=25>ixfst</a> <v>x</v>) (<a s=25>ixfst</a> <v>y</v>)) (b (<a s=26>ixsnd</a> <v>x</v>) (<a s=26>ixsnd</a> <v>y</v>))`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The entries.                                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The two components of a pair read as a vector on the codes Ixn 0, Ixn 1 *)</c>
+<k>let</k> <d s=27>BEAL_CAL_MAT_VEC2</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>a</v>:R) <v>b</v>. <a s=12>beal_cal_mat_vec2</a> (<v>a</v>,<v>b</v>) (Ixn 0) = <v>a</v> <m c=8>/\</m>
+             <a s=12>beal_cal_mat_vec2</a> (<v>a</v>,<v>b</v>) (Ixn 1) = <v>b</v>`</t>,
+  <m c=9>ASM_SMT_TAC</m>[<a s=7>beal_cal_mat_vec2</a>]);;
+
+<c>(* The entries of the block matrix *)</c>
+<k>let</k> <d s=36>BEAL_CAL_MAT_FROM_BLOCKS</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>a</v>:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;R) <v>b</v> <v>c</v> <v>d</v> <v>i</v> <v>j</v>.
+        <a s=19>beal_cal_mat_from_blocks</a> <v>a</v> <v>b</v> <v>c</v> <v>d</v> (<a s=37>ixinl</a> <v>i</v>) (<a s=37>ixinl</a> <v>j</v>) = <v>a</v> <v>i</v> <v>j</v> <m c=8>/\</m>
+        <a s=19>beal_cal_mat_from_blocks</a> <v>a</v> <v>b</v> <v>c</v> <v>d</v> (<a s=37>ixinl</a> <v>i</v>) (<a s=38>ixinr</a> <v>j</v>) = <v>b</v> <v>i</v> <v>j</v> <m c=8>/\</m>
+        <a s=19>beal_cal_mat_from_blocks</a> <v>a</v> <v>b</v> <v>c</v> <v>d</v> (<a s=38>ixinr</a> <v>i</v>) (<a s=37>ixinl</a> <v>j</v>) = <v>c</v> <v>i</v> <v>j</v> <m c=8>/\</m>
+        <a s=19>beal_cal_mat_from_blocks</a> <v>a</v> <v>b</v> <v>c</v> <v>d</v> (<a s=38>ixinr</a> <v>i</v>) (<a s=38>ixinr</a> <v>j</v>) = <v>d</v> <v>i</v> <v>j</v>`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=18>beal_cal_mat_from_blocks</a>; <a s=41>TR_BASIC_IXCASE</a>]);;
+
+<c>(* The entries of the Kronecker product *)</c>
+<k>let</k> <d s=42>BEAL_CAL_MAT_KRON</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:R <a s=23>ring</a>) <v>a</v> <v>b</v> <v>i</v> <v>i'</v> <v>j</v> <v>j'</v>.
+        <a s=22>beal_cal_mat_kron</a> <v>r</v> <v>a</v> <v>b</v> (<a s=43>ixpair</a> <v>i</v> <v>i'</v>) (<a s=43>ixpair</a> <v>j</v> <v>j'</v>) =
+        <a s=24>ring_mul</a> <v>r</v> (<v>a</v> <v>i</v> <v>j</v>) (<v>b</v> <v>i'</v> <v>j'</v>)`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=21>beal_cal_mat_kron</a>; <a s=44>TR_BASIC_IXPAIR</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The determinants.                                                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The determinant of a block upper triangular matrix (the block c vanishes  *)</c>
+<c>(* on Y x X)                                                                 *)</c>
+<k>let</k> <d s=45>BEAL_CAL_MAT_FROM_BLOCKS_DET</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:R <a s=23>ring</a>) <v>X</v> <v>Y</v> <v>a</v> <v>b</v> <v>c</v> <v>d</v>.
+        <m c=11>FINITE</m> <v>X</v> <m c=8>/\</m> <m c=11>FINITE</m> <v>Y</v> <m c=8>/\</m>
+        (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=12>IN</m> <v>X</v> <m c=8>/\</m> <v>j</v> <m c=12>IN</m> <v>X</v> <m c=13>==&gt;</m> <v>a</v> <v>i</v> <v>j</v> <m c=12>IN</m> <a s=52>ring_carrier</a> <v>r</v>) <m c=8>/\</m>
+        (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=12>IN</m> <v>X</v> <m c=8>/\</m> <v>j</v> <m c=12>IN</m> <v>Y</v> <m c=13>==&gt;</m> <v>b</v> <v>i</v> <v>j</v> <m c=12>IN</m> <a s=52>ring_carrier</a> <v>r</v>) <m c=8>/\</m>
+        (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=12>IN</m> <v>Y</v> <m c=8>/\</m> <v>j</v> <m c=12>IN</m> <v>X</v> <m c=13>==&gt;</m> <v>c</v> <v>i</v> <v>j</v> = <a s=53>ring_0</a> <v>r</v>) <m c=8>/\</m>
+        (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=12>IN</m> <v>Y</v> <m c=8>/\</m> <v>j</v> <m c=12>IN</m> <v>Y</v> <m c=13>==&gt;</m> <v>d</v> <v>i</v> <v>j</v> <m c=12>IN</m> <a s=52>ring_carrier</a> <v>r</v>)
+        <m c=13>==&gt;</m> <a s=54>ring_det</a> <v>r</v> (<a s=55>ixsum</a> <v>X</v> <v>Y</v>) (<a s=19>beal_cal_mat_from_blocks</a> <v>a</v> <v>b</v> <v>c</v> <v>d</v>) =
+            <a s=24>ring_mul</a> <v>r</v> (<a s=54>ring_det</a> <v>r</v> <v>X</v> <v>a</v>) (<a s=54>ring_det</a> <v>r</v> <v>Y</v> <v>d</v>)`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m>
+  <m c=17>MP_TAC</m>(<m c=18>ISPECL</m>
+   [<t>`r:R <a s=23>ring</a>`</t>; <t>`<m c=19>IMAGE</m> <a s=38>ixinr</a> (Y:<a s=13>idx</a>-&gt;<m c=20>bool</m>)`</t>; <t>`<m c=19>IMAGE</m> <a s=37>ixinl</a> (X:<a s=13>idx</a>-&gt;<m c=20>bool</m>)`</t>;
+    <t>`<a s=19>beal_cal_mat_from_blocks</a> (a:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;R) b c d`</t>]
+   <a s=70>RING_DET_BLOCK_TRIANGULAR</a>) <m c=16>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=22>FINITE_IMAGE</m>] <m c=16>THEN</m> <m c=23>ANTS_TAC</m> <m c=24>THENL</m>
+   [<m c=10>REWRITE_TAC</m>[<m c=25>DISJOINT</m>; <m c=26>EXTENSION</m>; <m c=27>IN_INTER</m>; <m c=28>NOT_IN_EMPTY</m>; <m c=29>IN_IMAGE</m>;
+                <m c=30>IN_UNION</m>] <m c=16>THEN</m>
+    <m c=9>ASM_SMT_TAC</m>[<a s=91>TR_BASIC_IXSUM_INJ</a>; <a s=36>BEAL_CAL_MAT_FROM_BLOCKS</a>; <a s=92>RING_0</a>];
+    <m c=31>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=55>ixsum</a> (X:<a s=13>idx</a>-&gt;<m c=20>bool</m>) Y = <m c=19>IMAGE</m> <a s=38>ixinr</a> Y <m c=33>UNION</m> <m c=19>IMAGE</m> <a s=37>ixinl</a> X`</t>
+  <m c=34>SUBST1_TAC</m> <m c=24>THENL</m>
+   [<m c=10>REWRITE_TAC</m>[<a s=101>ixsum</a>] <m c=16>THEN</m> <m c=35>MATCH_ACCEPT_TAC</m> <m c=36>UNION_COMM</m>; <m c=31>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=37>DISCH_THEN</m> <m c=34>SUBST1_TAC</m> <m c=16>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=108>RING_DET_REINDEX</a>; <a s=91>TR_BASIC_IXSUM_INJ</a>; <a s=36>BEAL_CAL_MAT_FROM_BLOCKS</a>;
+    <m c=38>ETA_AX</m>] <m c=16>THEN</m> <m c=39>MATCH_MP_TAC</m> <a s=113>RING_MUL_SYM</a> <m c=16>THEN</m>
+  <m c=10>REWRITE_TAC</m>[<a s=114>RING_DET</a>]);;
+
+<k>let</k> <d s=115>BEAL_CAL_MAT_KRON_DET</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:R <a s=23>ring</a>) <v>X</v> <v>Y</v> <v>a</v> <v>b</v>.
+        <m c=11>FINITE</m> <v>X</v> <m c=8>/\</m> <m c=11>FINITE</m> <v>Y</v> <m c=8>/\</m>
+        (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=12>IN</m> <v>X</v> <m c=8>/\</m> <v>j</v> <m c=12>IN</m> <v>X</v> <m c=13>==&gt;</m> <v>a</v> <v>i</v> <v>j</v> <m c=12>IN</m> <a s=52>ring_carrier</a> <v>r</v>) <m c=8>/\</m>
+        (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=12>IN</m> <v>Y</v> <m c=8>/\</m> <v>j</v> <m c=12>IN</m> <v>Y</v> <m c=13>==&gt;</m> <v>b</v> <v>i</v> <v>j</v> <m c=12>IN</m> <a s=52>ring_carrier</a> <v>r</v>)
+        <m c=13>==&gt;</m> <a s=54>ring_det</a> <v>r</v> (<a s=116>ixprod</a> <v>X</v> <v>Y</v>) (<a s=22>beal_cal_mat_kron</a> <v>r</v> <v>a</v> <v>b</v>) =
+            <a s=24>ring_mul</a> <v>r</v> (<a s=117>ring_pow</a> <v>r</v> (<a s=54>ring_det</a> <v>r</v> <v>X</v> <v>a</v>) (<m c=40>CARD</m> <v>Y</v>))
+                       (<a s=117>ring_pow</a> <v>r</v> (<a s=54>ring_det</a> <v>r</v> <v>Y</v> <v>b</v>) (<m c=40>CARD</m> <v>X</v>))`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=41>GSYM</m> <a s=122>RING_DET_KRONECKER</a>] <m c=16>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=116>ixprod</a> X Y = <m c=19>IMAGE</m> (\<v>p</v>. <a s=43>ixpair</a> (<m c=4>FST</m> <v>p</v>) (<m c=5>SND</m> <v>p</v>)) (X <m c=42>CROSS</m> Y)`</t>
+  <m c=34>SUBST1_TAC</m> <m c=24>THENL</m>
+   [<m c=10>REWRITE_TAC</m>[<a s=125>ixprod</a>; <m c=26>EXTENSION</m>; <m c=29>IN_IMAGE</m>; <m c=43>IN_ELIM_THM</m>; <m c=44>EXISTS_PAIR_THM</m>;
+                <m c=45>IN_CROSS</m>] <m c=16>THEN</m> <m c=46>MESON_TAC</m>[];
+    <m c=31>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=108>RING_DET_REINDEX</a>; <m c=47>FINITE_CROSS</m>; <m c=48>FORALL_PAIR_THM</m>;
+    <a s=44>TR_BASIC_IXPAIR</a>; <a s=21>beal_cal_mat_kron</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Ring sums over the index sets.                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* A ring sum over a sum of index sets splits into the two blocks *)</c>
+<k>let</k> <d s=138>BEAL_CAL_RING_SUM_IXSUM</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:R <a s=23>ring</a>) <v>X</v> <v>Y</v> (<v>f</v>:<a s=13>idx</a>-&gt;R).
+        <m c=11>FINITE</m> <v>X</v> <m c=8>/\</m> <m c=11>FINITE</m> <v>Y</v>
+        <m c=13>==&gt;</m> <a s=139>ring_sum</a> <v>r</v> (<a s=55>ixsum</a> <v>X</v> <v>Y</v>) <v>f</v> =
+            <a s=140>ring_add</a> <v>r</v> (<a s=139>ring_sum</a> <v>r</v> <v>X</v> (\<v>x</v>. <v>f</v> (<a s=37>ixinl</a> <v>x</v>)))
+                       (<a s=139>ring_sum</a> <v>r</v> <v>Y</v> (\<v>y</v>. <v>f</v> (<a s=38>ixinr</a> <v>y</v>)))`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m> <m c=10>REWRITE_TAC</m>[<a s=101>ixsum</a>] <m c=16>THEN</m>
+  <m c=49>W</m>(<m c=17>MP_TAC</m> <m c=50>o</m> <m c=51>PART_MATCH</m> (<m c=52>lhand</m> <m c=50>o</m> <m c=53>rand</m>) <a s=151>RING_SUM_UNION</a> <m c=50>o</m> <m c=52>lhand</m> <m c=50>o</m> snd) <m c=16>THEN</m>
+  <m c=9>ASM_SMT_TAC</m>[<m c=22>FINITE_IMAGE</m>; <m c=25>DISJOINT</m>; <m c=29>IN_IMAGE</m>; <a s=91>TR_BASIC_IXSUM_INJ</a>;
+    <a s=152>RING_SUM_IMAGE</a>; <m c=54>o_DEF</m>]);;
+
+<c>(* A row of the unit matrix against an integral vector *)</c>
+<k>let</k> <d s=155>BEAL_CAL_RING_SUM_UNIT_ROW</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:R <a s=23>ring</a>) <v>X</v> (<v>v</v>:<a s=13>idx</a>-&gt;R) <v>i</v>.
+        <v>i</v> <m c=12>IN</m> <v>X</v> <m c=8>/\</m> (<m c=7>!</m><v>j</v>. <v>j</v> <m c=12>IN</m> <v>X</v> <m c=13>==&gt;</m> <v>v</v> <v>j</v> <m c=12>IN</m> <a s=52>ring_carrier</a> <v>r</v>)
+        <m c=13>==&gt;</m> <a s=139>ring_sum</a> <v>r</v> <v>X</v>
+              (\<v>j</v>. <a s=24>ring_mul</a> <v>r</v> (if <v>i</v> = <v>j</v> then <a s=156>ring_1</a> <v>r</v> else <a s=53>ring_0</a> <v>r</v>) (<v>v</v> <v>j</v>)) =
+            <v>v</v> <v>i</v>`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m>
+  <m c=55>TRANS_TAC</m> <m c=56>EQ_TRANS</m>
+   <t>`<a s=139>ring_sum</a> (r:R <a s=23>ring</a>) X
+      (\<v>j</v>:<a s=13>idx</a>. if <v>j</v> = i then (v:<a s=13>idx</a>-&gt;R) i else <a s=53>ring_0</a> r)`</t> <m c=16>THEN</m>
+  <m c=57>CONJ_TAC</m> <m c=24>THENL</m>
+   [<m c=9>ASM_SMT_TAC</m>[<a s=163>RING_SUM_EQ</a>; <a s=164>RING_MUL_LID</a>; <a s=165>RING_MUL_LZERO</a>];
+    <m c=21>ASM_SIMP_TAC</m>[<a s=166>RING_SUM_DELTA</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A matrix that is a function on the index set.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* It agrees on the index set with a normalized matrix, which has the same   *)</c>
+<c>(* determinant and the same inverse (for index sets of any type)             *)</c>
+<k>let</k> <d s=167>BEAL_CAL_MAT_NORMALIZE</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>r</v>:R <a s=23>ring</a>) (<v>X</v>:K-&gt;<m c=20>bool</m>) (<v>M</v>:K-&gt;K-&gt;R).
+        (<m c=7>!</m><v>a</v> <v>b</v>. <v>a</v> <m c=12>IN</m> <v>X</v> <m c=8>/\</m> <v>b</v> <m c=12>IN</m> <v>X</v> <m c=13>==&gt;</m> <v>M</v> <v>a</v> <v>b</v> <m c=12>IN</m> <a s=52>ring_carrier</a> <v>r</v>)
+        <m c=13>==&gt;</m> <m c=58>?</m><v>M'</v>. <v>M'</v> <m c=12>IN</m> <a s=170>rmatrix</a> <v>r</v> <v>X</v> <v>X</v> <m c=8>/\</m>
+                 (<m c=7>!</m><v>a</v> <v>b</v>. <v>a</v> <m c=12>IN</m> <v>X</v> <m c=8>/\</m> <v>b</v> <m c=12>IN</m> <v>X</v> <m c=13>==&gt;</m> <v>M'</v> <v>a</v> <v>b</v> = <v>M</v> <v>a</v> <v>b</v>) <m c=8>/\</m>
+                 <a s=54>ring_det</a> <v>r</v> <v>X</v> <v>M'</v> = <a s=54>ring_det</a> <v>r</v> <v>X</v> <v>M</v> <m c=8>/\</m>
+                 <a s=171>rmatrix_inv</a> <v>r</v> <v>X</v> <v>M'</v> = <a s=171>rmatrix_inv</a> <v>r</v> <v>X</v> <v>M</v>`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m>
+  <m c=59>ABBREV_TAC</m>
+   <t>`M' = <m c=60>RESTRICTION</m> X (\<v>i</v>. <m c=60>RESTRICTION</m> X (\<v>j</v>. (M:K-&gt;K-&gt;R) <v>i</v> <v>j</v>))`</t> <m c=16>THEN</m>
+  <m c=61>EXISTS_TAC</m> <t>`M':K-&gt;K-&gt;R`</t> <m c=16>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=7>!</m><v>a</v> <v>b</v>. <v>a</v> <m c=12>IN</m> X <m c=8>/\</m> <v>b</v> <m c=12>IN</m> X <m c=13>==&gt;</m> (M':K-&gt;K-&gt;R) <v>a</v> <v>b</v> = M <v>a</v> <v>b</v>`</t>
+  <m c=62>ASSUME_TAC</m> <m c=24>THENL</m>
+   [<m c=63>EXPAND_TAC</m> <g>"M'"</g> <m c=16>THEN</m> <m c=64>SIMP_TAC</m>[<a s=184>RMATRIX_RESTRICTION_COMPONENT</a>]; <m c=31>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=54>ring_det</a> r X (M':K-&gt;K-&gt;R) = <a s=54>ring_det</a> r X M <m c=8>/\</m>
+    (<m c=7>!</m><v>i</v> <v>j</v>. <a s=185>ring_cofactor</a> r X (M':K-&gt;K-&gt;R) <v>i</v> <v>j</v> = <a s=185>ring_cofactor</a> r X M <v>i</v> <v>j</v>)`</t>
+  <m c=65>STRIP_ASSUME_TAC</m> <m c=24>THENL</m>
+   [<m c=9>ASM_SMT_TAC</m>[<a s=188>RING_DET_EQ</a>; <a s=189>RING_COFACTOR_EQ</a>]; <m c=31>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=66>ASM_REWRITE_TAC</m>[<a s=192>rmatrix_inv</a>] <m c=16>THEN</m> <m c=63>EXPAND_TAC</m> <g>"M'"</g> <m c=16>THEN</m>
+  <m c=66>ASM_REWRITE_TAC</m>[<a s=193>RMATRIX_RESTRICTION</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[333,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2779,"../../hol-light/Library/ring_det.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2868,"../../hol-light/class.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[1502,"../Library/rmatrix.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,71,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,72,11],[7,80,129],[0,27870,6065],[5,68,70],[0,27873,6066],[5,71,71],[4,75,1],[4,76,12],[7,327,121],[4,81,2],[4,82,13],[8,37,2976],[8,65,2856],[7,100,111],[7,103,112],[4,90,3],[0,6709,747],[9,907,115],[0,4917,6043],[10,244,70],[0,4771,6041],[10,98,68],[0,27784,2842],[11,1875,62],[4,96,4],[7,292,118],[7,295,119],[0,7614,820],[12,666,55],[7,330,53],[4,105,5],[7,97,110],[7,108,10],[4,117,6],[0,47602,6205],[13,134,696],[0,47507,6189],[13,39,680],[0,4832,6042],[10,159,69],[8,45,2851],[8,49,2852],[14,45,312],[7,298,120],[0,5985,648],[9,183,16],[0,6490,721],[9,688,89],[0,5936,640],[9,134,8],[0,6248,690],[9,446,58],[0,4967,581],[10,294,36],[0,47613,6207],[13,145,698],[0,1065,6264],[15,114,75],[14,2685,91],[0,7686,841],[12,738,76],[0,48975,5131],[13,1507,260],[0,6564,732],[9,762,100],[0,5936,641],[9,134,9],[0,47590,4888],[13,122,17],[0,47513,4872],[13,45,1],[0,47658,4904],[13,190,33],[0,47642,4900],[13,174,29],[0,47693,4910],[13,225,39],[0,47650,4902],[13,182,31],[7,300,47],[8,92,10],[0,5979,646],[9,177,14],[0,6507,724],[9,705,92],[0,47559,6195],[13,91,686],[0,6206,685],[9,404,53],[7,297,46],[0,6376,704],[9,574,72],[0,47954,4954],[13,486,83],[0,6441,711],[9,639,79],[14,2600,88],[0,8933,934],[16,16,0],[0,6384,705],[9,582,73],[8,125,17],[14,170,16],[4,145,7],[7,106,113],[8,718,2862],[0,49485,6215],[13,2017,706],[0,4637,541],[17,373,43],[14,2757,92],[0,50211,6217],[13,2743,708],[7,105,9],[0,47531,4875],[13,63,4],[0,28156,2877],[5,354,34],[0,50213,5242],[13,2745,371],[0,11269,1108],[18,981,71],[0,50226,5245],[13,2758,374],[0,28152,2876],[5,350,33],[4,169,8],[8,859,2863],[8,61,2855],[0,96,108],[19,26,6],[0,98,109],[19,28,7],[0,5648,627],[6,447,15],[0,4286,498],[17,22,0],[0,1361,263],[15,410,41],[8,1013,138],[8,1309,160],[0,9438,1000],[20,18,0],[4,181,9],[8,53,2853],[0,6405,706],[9,603,74],[21,33,4],[0,7761,850],[0,6340,699],[9,538,67],[8,1148,149],[8,169,24],[8,309,46],[8,1159,150],[4,201,10],[0,4999,6044],[10,326,71],[22,64,146],[22,789,161],[0,7696,844],[12,748,79],[0,50444,6220],[13,2976,711],[0,6276,696],[9,474,64],[0,6051,664],[9,249,32],[0,7714,845],[12,766,80],[0,7680,838],[12,732,73],[22,146,16],[14,1031,313],[0,6473,717],[9,671,85],[14,174,17],[14,1039,46],[0,7623,824],[12,675,59],[22,788,95],[22,139,15]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[16,17],[28,29],[30,31],[32,33],[34,35],[39,40],[46,47],[48,49],[50,51],[56,57],[58,59],[60,61],[62,63],[64,65],[66,67],[68,69],[71,72],[73,74],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[87,88],[89,90],[93,94],[95,96],[97,98],[99,100],[102,103],[104,105],[106,107],[109,110],[111,112],[118,119],[120,121],[123,124],[126,127],[128,129],[130,131],[132,133],[134,135],[136,137],[141,142],[143,144],[145,146],[147,148],[149,150],[153,154],[157,158],[159,160],[161,162],[168,169],[172,173],[174,175],[176,177],[178,179],[180,181],[182,183],[186,187],[190,191]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tensor/tr_tensor_diagonal_host.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Tensor/tr_tensor_diagonal_host.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Tensor/tr_tensor_diagonal_host.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (19)</summary><ul class="outline"><li class="k-definition"><a href="#L35" title="tr_tensor_diagonal_scale_header">tr_tensor_diagonal_scale_header</a></li>
+<li class="k-constant"><a href="#L36" title="tr_tensor_diagonal_scale_header">tr_tensor_diagonal_scale_header</a></li>
+<li class="k-definition"><a href="#L39" title="tr_tensor_diagonal_scale_invoc">tr_tensor_diagonal_scale_invoc</a></li>
+<li class="k-constant"><a href="#L40" title="tr_tensor_diagonal_scale_invoc">tr_tensor_diagonal_scale_invoc</a></li>
+<li class="k-definition"><a href="#L42" title="tr_tensor_diagonal_scale_pid_codec">tr_tensor_diagonal_scale_pid_codec</a></li>
+<li class="k-constant"><a href="#L43" title="tr_tensor_diagonal_scale_pid_codec">tr_tensor_diagonal_scale_pid_codec</a></li>
+<li class="k-definition"><a href="#L45" title="tr_tensor_diagonal_scale_pin_codec">tr_tensor_diagonal_scale_pin_codec</a></li>
+<li class="k-constant"><a href="#L46" title="tr_tensor_diagonal_scale_pin_codec">tr_tensor_diagonal_scale_pin_codec</a></li>
+<li class="k-definition"><a href="#L48" title="tr_tensor_diagonal_scale_header_codec">tr_tensor_diagonal_scale_header_codec</a></li>
+<li class="k-constant"><a href="#L49" title="tr_tensor_diagonal_scale_header_codec">tr_tensor_diagonal_scale_header_codec</a></li>
+<li class="k-definition"><a href="#L53" title="tr_tensor_diagonal_scale_cables_codec">tr_tensor_diagonal_scale_cables_codec</a></li>
+<li class="k-constant"><a href="#L54" title="tr_tensor_diagonal_scale_cables_codec">tr_tensor_diagonal_scale_cables_codec</a></li>
+<li class="k-definition"><a href="#L58" title="tr_tensor_diagonal_scale_invoc_codec">tr_tensor_diagonal_scale_invoc_codec</a></li>
+<li class="k-constant"><a href="#L59" title="tr_tensor_diagonal_scale_invoc_codec">tr_tensor_diagonal_scale_invoc_codec</a></li>
+<li class="k-theorem"><a href="#L62" title="TR_TENSOR_DIAGONAL_SCALE_HOST_CODECS">TR_TENSOR_DIAGONAL_SCALE_HOST_CODECS</a></li>
+<li class="k-definition"><a href="#L89" title="tr_tensor_diagonal_host_run">tr_tensor_diagonal_host_run</a></li>
+<li class="k-constant"><a href="#L90" title="tr_tensor_diagonal_host_run">tr_tensor_diagonal_host_run</a></li>
+<li class="k-definition"><a href="#L94" title="tr_tensor_diagonal_host_fast">tr_tensor_diagonal_host_fast</a></li>
+<li class="k-constant"><a href="#L95" title="tr_tensor_diagonal_host_fast">tr_tensor_diagonal_host_fast</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="tr_tensor_diagonal_soup_fast.ml.html">Tensor/tr_tensor_diagonal_soup_fast.ml</a></li></ul></details>
+<details><summary>Loaded by (4)</summary><ul><li><a href="tr_tensor_diagonal_final.ml.html">Tensor/tr_tensor_diagonal_final.ml</a></li><li><a href="tr_tensor_diagonal_host_codec.ml.html">Tensor/tr_tensor_diagonal_host_codec.ml</a></li><li><a href="tr_tensor_diagonal_host_network.ml.html">Tensor/tr_tensor_diagonal_host_network.ml</a></li><li><a href="tr_tensor_diagonal_phase_a_bus.ml.html">Tensor/tr_tensor_diagonal_phase_a_bus.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="102"></pre><pre class="src"><c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The diagonal host (specification): the information supplied to a local    *)</c>
+<c>(* tensor of a hypercube host (header: pid, input bit, pin; and the incident *)</c>
+<c>(* cables) with its codecs, and simple deterministic hosts                   *)</c>
+<c>(* (tr_tensor_diagonal_host_fast). The statement that some fast host has     *)</c>
+<c>(* value one plus the value of any small fast soup, at some input, is the    *)</c>
+<c>(* theorem TR_TENSOR_DIAGONAL_HOST_ASSEMBLY_STEP in                          *)</c>
+<c>(* Tensor/tr_tensor_diagonal_host_simulate.ml.                               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (as in Tensor/tr_tensor_diagonal_soup.ml and                     *)</c>
+<c>(* Tensor/tr_tensor_diagonal_soup_fast.ml):                                  *)</c>
+<c>(* - Headers and invocations are the sets tr_tensor_diagonal_scale_header s  *)</c>
+<c>(*   and tr_tensor_diagonal_scale_invoc s of tuples; a host is a function    *)</c>
+<c>(*   (num-&gt;bool)-&gt;bool-&gt;num-&gt;(num-&gt;num-&gt;bool)-&gt;int (only its values on the   *)</c>
+<c>(*   typed arguments matter).                                                *)</c>
+<c>(* - tr_tensor_diagonal_host_fast bounds the values on typed arguments       *)</c>
+<c>(*   (pids, pins, cables); its digits are taken with carrier the invocation  *)</c>
+<c>(*   codec domain.                                                           *)</c>
+<c>(* - TR_TENSOR_DIAGONAL_HOST_ASSEMBLY_STEP quantifies over valid scales and  *)</c>
+<c>(*   over soups with rows, coordinates and keys in num (as                   *)</c>
+<c>(*   tr_tensor_diagonal_phase_b in Tensor/tr_tensor_diagonal_soup_fast.ml);  *)</c>
+<c>(*   the input it provides is a member of tr_tensor_diagonal_scale_input s.  *)</c>
+<c>(* - TR_TENSOR_DIAGONAL_SCALE_HOST_CODECS gives the validity and the domains *)</c>
+<c>(*   of the codecs.                                                          *)</c>
+<c>(* Arithmetic priority: prioritize_num.                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="tr_tensor_diagonal_soup_fast.ml.html"><g>"Tensor/tr_tensor_diagonal_soup_fast.ml"</g></a>;;
+<m c=1>prioritize_real</m>();;
+<a s=5>prioritize_complex</a>();;
+<m c=2>prioritize_num</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=8>tr_tensor_diagonal_scale_header</d> = <m c=3>new_definition</m>
+ <t>`<d s=13>tr_tensor_diagonal_scale_header</d> s =
+    <a s=14>tr_tensor_diagonal_scale_pid</a> s <m c=4>CROSS</m> ((:<m c=5>bool</m>) <m c=4>CROSS</m> <a s=19>tr_tensor_diagonal_scale_pin</a> s)`</t>;;
+
+<k>let</k> <d s=20>tr_tensor_diagonal_scale_invoc</d> = <m c=3>new_definition</m>
+ <t>`<d s=21>tr_tensor_diagonal_scale_invoc</d> s = <a s=13>tr_tensor_diagonal_scale_header</a> s <m c=4>CROSS</m> <a s=22>tr_tensor_diagonal_scale_cables</a> s`</t>;;
+
+<k>let</k> <d s=23>tr_tensor_diagonal_scale_pid_codec</d> = <m c=3>new_definition</m>
+ <t>`<d s=24>tr_tensor_diagonal_scale_pid_codec</d> s = <a s=25>tr_tensor_diagonal_codec_word</a> {i:<m c=6>num</m> | i <m c=7>&lt;</m> <a s=34>tr_tensor_diagonal_scale_L</a> s}`</t>;;
+
+<k>let</k> <d s=35>tr_tensor_diagonal_scale_pin_codec</d> = <m c=3>new_definition</m>
+ <t>`<d s=36>tr_tensor_diagonal_scale_pin_codec</d> s = <a s=37>tr_tensor_diagonal_codec_fin</a> (<a s=38>tr_tensor_diagonal_scale_D</a> s <m c=8>+</m> 1)`</t>;;
+
+<k>let</k> <d s=45>tr_tensor_diagonal_scale_header_codec</d> = <m c=3>new_definition</m>
+ <t>`<d s=46>tr_tensor_diagonal_scale_header_codec</d> s =
+    <a s=47>tr_tensor_diagonal_codec_prod</a> (<a s=24>tr_tensor_diagonal_scale_pid_codec</a> s)
+      (<a s=47>tr_tensor_diagonal_codec_prod</a> <a s=48>tr_tensor_diagonal_codec_bool</a> (<a s=36>tr_tensor_diagonal_scale_pin_codec</a> s))`</t>;;
+
+<k>let</k> <d s=49>tr_tensor_diagonal_scale_cables_codec</d> = <m c=3>new_definition</m>
+ <t>`<d s=50>tr_tensor_diagonal_scale_cables_codec</d> s =
+    <a s=51>tr_tensor_diagonal_codec_pi</a> {i:<m c=6>num</m> | i <m c=7>&lt;</m> <a s=34>tr_tensor_diagonal_scale_L</a> s}
+      (\<v>i</v>. <a s=25>tr_tensor_diagonal_codec_word</a> {j:<m c=6>num</m> | j <m c=7>&lt;</m> <a s=52>tr_tensor_diagonal_scale_n</a> s})`</t>;;
+
+<k>let</k> <d s=53>tr_tensor_diagonal_scale_invoc_codec</d> = <m c=3>new_definition</m>
+ <t>`<d s=54>tr_tensor_diagonal_scale_invoc_codec</d> s =
+    <a s=47>tr_tensor_diagonal_codec_prod</a> (<a s=46>tr_tensor_diagonal_scale_header_codec</a> s) (<a s=50>tr_tensor_diagonal_scale_cables_codec</a> s)`</t>;;
+
+<k>let</k> <d s=55>TR_TENSOR_DIAGONAL_SCALE_HOST_CODECS</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m><v>s</v>. <a s=60>tr_tensor_diagonal_codec</a> (<a s=24>tr_tensor_diagonal_scale_pid_codec</a> <v>s</v>) <m c=11>/\</m>
+       <a s=63>tr_tensor_diagonal_codec_dom</a> (<a s=24>tr_tensor_diagonal_scale_pid_codec</a> <v>s</v>) = <a s=14>tr_tensor_diagonal_scale_pid</a> <v>s</v> <m c=11>/\</m>
+       <a s=60>tr_tensor_diagonal_codec</a> (<a s=36>tr_tensor_diagonal_scale_pin_codec</a> <v>s</v>) <m c=11>/\</m>
+       <a s=63>tr_tensor_diagonal_codec_dom</a> (<a s=36>tr_tensor_diagonal_scale_pin_codec</a> <v>s</v>) = <a s=19>tr_tensor_diagonal_scale_pin</a> <v>s</v> <m c=11>/\</m>
+       <a s=60>tr_tensor_diagonal_codec</a> (<a s=46>tr_tensor_diagonal_scale_header_codec</a> <v>s</v>) <m c=11>/\</m>
+       <a s=63>tr_tensor_diagonal_codec_dom</a> (<a s=46>tr_tensor_diagonal_scale_header_codec</a> <v>s</v>) = <a s=13>tr_tensor_diagonal_scale_header</a> <v>s</v> <m c=11>/\</m>
+       <a s=60>tr_tensor_diagonal_codec</a> (<a s=50>tr_tensor_diagonal_scale_cables_codec</a> <v>s</v>) <m c=11>/\</m>
+       <a s=63>tr_tensor_diagonal_codec_dom</a> (<a s=50>tr_tensor_diagonal_scale_cables_codec</a> <v>s</v>) = <a s=22>tr_tensor_diagonal_scale_cables</a> <v>s</v> <m c=11>/\</m>
+       <a s=60>tr_tensor_diagonal_codec</a> (<a s=54>tr_tensor_diagonal_scale_invoc_codec</a> <v>s</v>) <m c=11>/\</m>
+       <a s=63>tr_tensor_diagonal_codec_dom</a> (<a s=54>tr_tensor_diagonal_scale_invoc_codec</a> <v>s</v>) = <a s=21>tr_tensor_diagonal_scale_invoc</a> <v>s</v>`</t>,
+    <m c=12>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=60>tr_tensor_diagonal_codec</a> (<a s=24>tr_tensor_diagonal_scale_pid_codec</a> s) <m c=11>/\</m>
+                <a s=60>tr_tensor_diagonal_codec</a> (<a s=36>tr_tensor_diagonal_scale_pin_codec</a> s) <m c=11>/\</m>
+                <a s=60>tr_tensor_diagonal_codec</a> (<a s=50>tr_tensor_diagonal_scale_cables_codec</a> s)`</t> <m c=15>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=23>tr_tensor_diagonal_scale_pid_codec</a>; <a s=35>tr_tensor_diagonal_scale_pin_codec</a>;
+     <a s=49>tr_tensor_diagonal_scale_cables_codec</a>; <a s=76>TR_TENSOR_DIAGONAL_CODEC_FIN</a>;
+     <a s=77>TR_TENSOR_DIAGONAL_CODEC_WORD</a>; <m c=18>FINITE_NUMSEG_LT</m>; <a s=80>TR_TENSOR_DIAGONAL_CODEC_PI</a>];
+    <m c=19>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=20>ASM_SIMP_TAC</m>[<a s=45>tr_tensor_diagonal_scale_header_codec</a>; <a s=53>tr_tensor_diagonal_scale_invoc_codec</a>;
+               <a s=85>TR_TENSOR_DIAGONAL_CODEC_PROD</a>; <a s=86>TR_TENSOR_DIAGONAL_CODEC_BOOL</a>] <m c=13>THEN</m>
+  <m c=21>REWRITE_TAC</m>[<a s=23>tr_tensor_diagonal_scale_pid_codec</a>; <a s=35>tr_tensor_diagonal_scale_pin_codec</a>;
+              <a s=49>tr_tensor_diagonal_scale_cables_codec</a>; <a s=89>tr_tensor_diagonal_codec_prod</a>; <a s=90>tr_tensor_diagonal_codec_word</a>;
+              <a s=91>tr_tensor_diagonal_codec_fin</a>; <a s=92>tr_tensor_diagonal_codec_pi</a>; <a s=93>tr_tensor_diagonal_codec_bool</a>;
+              <a s=94>tr_tensor_diagonal_codec_dom</a>; <a s=95>tr_tensor_diagonal_scale_pid</a>; <a s=96>tr_tensor_diagonal_scale_pin</a>;
+              <a s=8>tr_tensor_diagonal_scale_header</a>; <a s=20>tr_tensor_diagonal_scale_invoc</a>; <a s=97>tr_tensor_diagonal_scale_cables</a>]);;
+
+<k>let</k> <d s=98>tr_tensor_diagonal_host_run</d> = <m c=3>new_definition</m>
+ <t>`<d s=99>tr_tensor_diagonal_host_run</d> (Fh:(<m c=6>num</m>-&gt;<m c=5>bool</m>)-&gt;<m c=5>bool</m>-&gt;<m c=6>num</m>-&gt;(<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=5>bool</m>)-&gt;<m c=22>int</m>)
+                (x:((<m c=6>num</m>-&gt;<m c=5>bool</m>)#<m c=5>bool</m>#<m c=6>num</m>)#(<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=5>bool</m>)) =
+    Fh (<m c=23>FST</m> (<m c=23>FST</m> x)) (<m c=23>FST</m> (<m c=24>SND</m> (<m c=23>FST</m> x))) (<m c=24>SND</m> (<m c=24>SND</m> (<m c=23>FST</m> x))) (<m c=24>SND</m> x)`</t>;;
+
+<k>let</k> <d s=106>tr_tensor_diagonal_host_fast</d> = <m c=3>new_definition</m>
+ <t>`<d s=107>tr_tensor_diagonal_host_fast</d> s (Fh:(<m c=6>num</m>-&gt;<m c=5>bool</m>)-&gt;<m c=5>bool</m>-&gt;<m c=6>num</m>-&gt;(<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=5>bool</m>)-&gt;<m c=22>int</m>) &lt;=&gt;
+    (<m c=10>!</m><v>p</v> <v>b</v> <v>i</v> <v>c</v>. <v>p</v> <m c=25>IN</m> <a s=14>tr_tensor_diagonal_scale_pid</a> s <m c=11>/\</m> <v>i</v> <m c=25>IN</m> <a s=19>tr_tensor_diagonal_scale_pin</a> s <m c=11>/\</m>
+               <v>c</v> <m c=25>IN</m> <a s=22>tr_tensor_diagonal_scale_cables</a> s
+               <m c=26>==&gt;</m> <m c=27>abs</m> (Fh <v>p</v> <v>b</v> <v>i</v> <v>c</v>) <m c=28>&lt;=</m> <m c=29>&amp;</m>1) <m c=11>/\</m>
+    <a s=125>tr_tensor_diagonal_digits</a> (<a s=126>tr_tensor_diagonal_scale_B</a> s 50)
+      (<a s=63>tr_tensor_diagonal_codec_dom</a> (<a s=54>tr_tensor_diagonal_scale_invoc_codec</a> s))
+      (<a s=127>tr_tensor_diagonal_codec_src</a> (<a s=54>tr_tensor_diagonal_scale_invoc_codec</a> s))
+      (<a s=126>tr_tensor_diagonal_scale_B</a> s (10 <m c=30>EXP</m> 1200)) (<a s=99>tr_tensor_diagonal_host_run</a> Fh)`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2485,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2517,"tr_tensor_diagonal_scale.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2530,"tr_tensor_diagonal_soup.ml.html"],[2469,"tr_tensor_diagonal_dsl.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"tr_shared_mv_polynomial_sum.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,1757,225],[0,39841,3823],[4,14,0],[3,48,0],[0,38132,3598],[5,35,0],[0,5776,631],[0,27952,2870],[6,150,27],[7,575,19],[5,36,10],[8,71,42],[0,50211,6217],[9,2743,708],[0,1065,6264],[10,114,75],[11,276,65],[5,39,1],[5,40,11],[11,315,66],[5,42,2],[5,43,12],[12,164,134],[0,29258,6269],[13,62,38],[14,78,565],[15,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[8,65,40],[5,45,3],[5,46,13],[12,207,142],[8,77,44],[14,105,570],[15,49,270],[0,29695,6076],[0,44716,6167],[16,2659,1253],[17,52,34],[5,48,4],[5,49,14],[12,179,138],[12,168,135],[5,53,5],[5,54,15],[12,186,139],[8,62,39],[5,58,6],[5,59,16],[5,62,7],[0,6709,747],[18,907,115],[0,4917,6043],[19,244,70],[12,123,126],[0,4771,6041],[19,98,68],[12,114,123],[0,6320,697],[18,518,65],[0,5936,640],[18,134,8],[0,6507,724],[18,705,92],[0,6473,717],[18,671,85],[0,5936,641],[18,134,9],[0,27784,2842],[20,1875,62],[12,413,55],[12,337,47],[0,51064,5352],[9,3596,481],[12,375,52],[0,5979,646],[18,177,14],[0,7686,841],[21,738,76],[12,363,51],[12,342,48],[0,7614,820],[21,666,55],[12,178,27],[12,163,23],[12,206,31],[12,185,28],[12,167,24],[12,113,12],[8,70,12],[11,275,31],[11,314,33],[5,89,8],[5,90,17],[14,31,592],[0,44642,6279],[0,27870,6065],[6,68,70],[0,27873,6066],[6,71,71],[5,94,9],[5,95,18],[0,47507,6189],[9,39,680],[0,4832,6042],[19,159,69],[14,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[14,75,564],[15,274,273],[0,29920,6079],[0,44686,6161],[22,44818,2800],[14,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[12,103,122],[8,54,37],[12,140,130],[15,219,272],[0,29865,6078]];window.HOLDOC_SETS=[[0,1],[3,4],[6,7],[9,10,11,12],[15,16],[17,18],[26,27],[28,29,30,31,32,33],[39,40,41,42,43,44],[56,57],[58,59],[61,62],[64,65],[66,67],[68,69],[70,71],[72,73],[74,75],[78,79],[81,82],[83,84],[87,88],[100,101],[102,103],[104,105],[108,109],[110,111],[112,113,114,115],[116,117,118,119,120],[121,122,123,124],[128,129]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

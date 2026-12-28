@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_reflection_probes_convex.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_reflection_probes_convex.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_reflection_probes_convex.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (4)</summary><ul class="outline"><li class="k-theorem"><a href="#L40" title="RH_PROBES_COST_LE_CONVEX">RH_PROBES_COST_LE_CONVEX</a></li>
+<li class="k-theorem"><a href="#L136" title="RH_PROBES_CONVEX_SMUL_ONE">RH_PROBES_CONVEX_SMUL_ONE</a></li>
+<li class="k-theorem"><a href="#L140" title="RH_PROBES_CONVEX_SMUL_SMUL">RH_PROBES_CONVEX_SMUL_SMUL</a></li>
+<li class="k-theorem"><a href="#L144" title="RH_PROBES_COST_CONVEX_BAND">RH_PROBES_COST_CONVEX_BAND</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="rh_reflection_probes_implementation.ml.html">RH/rh_reflection_probes_implementation.ml</a></li><li><a href="rh_pressure_mask_law.ml.html">RH/rh_pressure_mask_law.ml</a></li><li><a href="rh_activation_mask_price_convex.ml.html">RH/rh_activation_mask_price_convex.ml</a></li><li><a href="rh_pressure_mask_affine.ml.html">RH/rh_pressure_mask_affine.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="rh_reflection_probes_cost.ml.html">RH/rh_reflection_probes_cost.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="212"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Convexity of rate suprema. To bound a cost, bound each implementation:    *)</c>
+<c>(* every request at an intermediate scale has antecedents at the two         *)</c>
+<c>(* endpoints; scale each mask according to its request. The joint convexity  *)</c>
+<c>(* inequality relates the costs of three batches (RH_PROBES_COST_LE_CONVEX); *)</c>
+<c>(* in particular the cost of a batch with one band of probes at a varying    *)</c>
+<c>(* common scale is convex in the scale (RH_PROBES_COST_CONVEX_BAND).         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (RH/rh_reflection_probes_implementation.ml,                      *)</c>
+<c>(* RH/rh_reflection_probes_tariff.ml and                                     *)</c>
+<c>(* RH/rh_reflection_probes_batch.ml).                                        *)</c>
+<c>(* - The modulus is prime (prime q), the labels are the carrier of the view  *)</c>
+<c>(*   Tv, FINITE and nonempty, and the cold price is J with                   *)</c>
+<c>(*   rh_cold_price (integer_mod_ring q) J.                                   *)</c>
+<c>(* - Batches are in rh_probes_batch q (rh_view_carrier Tv); a good batch is  *)</c>
+<c>(*   rh_probes_good; the rates are rh_probes_rates q J Tv X; that c is the   *)</c>
+<c>(*   least upper bound of a set is written out (an upper bound below every   *)</c>
+<c>(*   upper bound). A request z is a pair: its PL function scaled by b is     *)</c>
+<c>(*   rh_pl_smul b (SND z), its signal is FST z.                              *)</c>
+<c>(* - RH_PROBES_COST_CONVEX_BAND: the index set of the band is a FINITE set   *)</c>
+<c>(*   Is of any type I; x is x:idx-&gt;I-&gt;int with residue values; the band at   *)</c>
+<c>(*   the scale t is rh_probes_single_band (rh_view_carrier Tv) Is x          *)</c>
+<c>(*   (rh_pl_smul t f); convexity is real_convex_on of the set of t with      *)</c>
+<c>(*   0 &lt; t.                                                                  *)</c>
+<c>(* - The proof uses the scale convexity of mask prices                       *)</c>
+<c>(*   (RH_PRICING_MASK_PRICE_LE_SCALE of                                      *)</c>
+<c>(*   RH/rh_activation_mask_price_convex.ml).                                 *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_reflection_probes_implementation.ml.html"><g>"RH/rh_reflection_probes_implementation.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_mask_law.ml.html"><g>"RH/rh_pressure_mask_law.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_activation_mask_price_convex.ml.html"><g>"RH/rh_activation_mask_price_convex.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_mask_affine.ml.html"><g>"RH/rh_pressure_mask_affine.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>RH_PROBES_COST_LE_CONVEX</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q (J:<a s=12>plane_price_int</a>) (Tv:(<m c=5>real</m>^2)<a s=15>view</a>)
+    (Z:((<a s=16>idx</a>-&gt;<m c=6>int</m>)#<a s=19>pl</a>)-&gt;<m c=7>bool</m>) X Y cZ cX cY u v.
+        <m c=8>prime</m> q <m c=9>/\</m>
+        <a s=26>rh_cold_price</a> (<a s=27>integer_mod_ring</a> q) J <m c=9>/\</m>
+        <m c=10>FINITE</m> (<a s=30>rh_view_carrier</a> Tv) <m c=9>/\</m> <m c=11>~</m>(<a s=30>rh_view_carrier</a> Tv = {}) <m c=9>/\</m>
+        Z <m c=12>IN</m> <a s=35>rh_probes_batch</a> q (<a s=30>rh_view_carrier</a> Tv) <m c=9>/\</m>
+        X <m c=12>IN</m> <a s=35>rh_probes_batch</a> q (<a s=30>rh_view_carrier</a> Tv) <m c=9>/\</m>
+        Y <m c=12>IN</m> <a s=35>rh_probes_batch</a> q (<a s=30>rh_view_carrier</a> Tv) <m c=9>/\</m>
+        <a s=36>rh_probes_good</a> Z <m c=9>/\</m>
+        (<m c=4>!</m><v>w</v>. <v>w</v> <m c=12>IN</m> <a s=37>rh_probes_rates</a> q J Tv Z <m c=13>==&gt;</m> <v>w</v> <m c=14>&lt;=</m> cZ) <m c=9>/\</m>
+        (<m c=4>!</m><v>b</v>. (<m c=4>!</m><v>w</v>. <v>w</v> <m c=12>IN</m> <a s=37>rh_probes_rates</a> q J Tv Z <m c=13>==&gt;</m> <v>w</v> <m c=14>&lt;=</m> <v>b</v>) <m c=13>==&gt;</m> cZ <m c=14>&lt;=</m> <v>b</v>) <m c=9>/\</m>
+        (<m c=4>!</m><v>w</v>. <v>w</v> <m c=12>IN</m> <a s=37>rh_probes_rates</a> q J Tv X <m c=13>==&gt;</m> <v>w</v> <m c=14>&lt;=</m> cX) <m c=9>/\</m>
+        (<m c=4>!</m><v>b</v>. (<m c=4>!</m><v>w</v>. <v>w</v> <m c=12>IN</m> <a s=37>rh_probes_rates</a> q J Tv X <m c=13>==&gt;</m> <v>w</v> <m c=14>&lt;=</m> <v>b</v>) <m c=13>==&gt;</m> cX <m c=14>&lt;=</m> <v>b</v>) <m c=9>/\</m>
+        (<m c=4>!</m><v>w</v>. <v>w</v> <m c=12>IN</m> <a s=37>rh_probes_rates</a> q J Tv Y <m c=13>==&gt;</m> <v>w</v> <m c=14>&lt;=</m> cY) <m c=9>/\</m>
+        (<m c=4>!</m><v>b</v>. (<m c=4>!</m><v>w</v>. <v>w</v> <m c=12>IN</m> <a s=37>rh_probes_rates</a> q J Tv Y <m c=13>==&gt;</m> <v>w</v> <m c=14>&lt;=</m> <v>b</v>) <m c=13>==&gt;</m> cY <m c=14>&lt;=</m> <v>b</v>) <m c=9>/\</m>
+        <m c=15>&amp;</m>0 <m c=14>&lt;=</m> u <m c=9>/\</m> <m c=15>&amp;</m>0 <m c=14>&lt;=</m> v <m c=9>/\</m> u <m c=16>+</m> v = <m c=15>&amp;</m>1 <m c=9>/\</m>
+        (<m c=4>!</m><v>z</v>. <v>z</v> <m c=12>IN</m> Z
+             <m c=13>==&gt;</m> <m c=17>?</m><v>b</v> <v>c</v>. <m c=15>&amp;</m>0 <m c=18>&lt;</m> <v>b</v> <m c=9>/\</m> <m c=15>&amp;</m>0 <m c=18>&lt;</m> <v>c</v> <m c=9>/\</m> u <m c=19>*</m> <v>b</v> <m c=16>+</m> v <m c=19>*</m> <v>c</v> = <m c=15>&amp;</m>1 <m c=9>/\</m>
+                       (<m c=20>FST</m> <v>z</v>,<a s=71>rh_pl_smul</a> <v>b</v> (<m c=21>SND</m> <v>z</v>)) <m c=12>IN</m> X <m c=9>/\</m>
+                       (<m c=20>FST</m> <v>z</v>,<a s=71>rh_pl_smul</a> <v>c</v> (<m c=21>SND</m> <v>z</v>)) <m c=12>IN</m> Y)
+        <m c=13>==&gt;</m> cZ <m c=14>&lt;=</m> u <m c=19>*</m> cX <m c=16>+</m> v <m c=19>*</m> cY`</t>,
+  <m c=22>REPEAT</m> <m c=23>GEN_TAC</m> <m c=24>THEN</m> <m c=25>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=26>FIRST_X_ASSUM</m> <m c=27>MATCH_MP_TAC</m> <m c=24>THEN</m>
+  <m c=28>X_GEN_TAC</m> <t>`w:<m c=5>real</m>`</t> <m c=24>THEN</m> <m c=29>REWRITE_TAC</m>[<a s=90>rh_probes_rates</a>; <m c=30>IN_ELIM_THM</m>] <m c=24>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`t:<m c=5>real</m>`</t> (<m c=32>X_CHOOSE_THEN</m> <t>`As:<a s=16>idx</a>-&gt;<m c=7>bool</m>`</t>
+    (<m c=32>X_CHOOSE_THEN</m> <t>`M:<a s=16>idx</a>-&gt;<a s=97>rh_mask</a>`</t> (<m c=32>X_CHOOSE_THEN</m> <t>`x:<a s=16>idx</a>-&gt;<a s=16>idx</a>-&gt;<m c=6>int</m>`</t>
+      <m c=33>STRIP_ASSUME_TAC</m>)))) <m c=24>THEN</m>
+  <m c=34>FIRST_ASSUM</m>(<m c=32>X_CHOOSE_THEN</m> <t>`d:<m c=5>real</m>`</t> (<m c=35>CONJUNCTS_THEN2</m> <m c=36>ASSUME_TAC</m> <m c=37>MP_TAC</m>) <m c=38>o</m>
+    <m c=39>MATCH_MP</m> <a s=112>RH_PROBES_IMPLEMENTS_MARGIN</a> <m c=38>o</m> <m c=40>CONJ</m> (<m c=41>ASSUME</m> <t>`<m c=10>FINITE</m> (As:<a s=16>idx</a>-&gt;<m c=7>bool</m>)`</t>)) <m c=24>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<m c=42>RIGHT_IMP_EXISTS_THM</m>; <m c=43>SKOLEM_THM</m>] <m c=24>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`fs:<a s=16>idx</a>-&gt;<a s=19>pl</a>`</t> (<m c=44>LABEL_TAC</m> <g>"hf"</g>)) <m c=24>THEN</m>
+  <m c=45>SUBGOAL_THEN</m>
+   <t>`<m c=17>?</m><v>bs</v> <v>cs</v>. <m c=4>!</m><v>i</v>. <v>i</v> <m c=12>IN</m> As
+                <m c=13>==&gt;</m> <m c=15>&amp;</m>0 <m c=18>&lt;</m> <v>bs</v> <v>i</v> <m c=9>/\</m> <m c=15>&amp;</m>0 <m c=18>&lt;</m> <v>cs</v> <v>i</v> <m c=9>/\</m> u <m c=19>*</m> <v>bs</v> <v>i</v> <m c=16>+</m> v <m c=19>*</m> <v>cs</v> <v>i</v> = <m c=15>&amp;</m>1 <m c=9>/\</m>
+                    ((x:<a s=16>idx</a>-&gt;<a s=16>idx</a>-&gt;<m c=6>int</m>) <v>i</v>,<a s=71>rh_pl_smul</a> (<v>bs</v> <v>i</v>) ((fs:<a s=16>idx</a>-&gt;<a s=19>pl</a>) <v>i</v>)) <m c=12>IN</m> X <m c=9>/\</m>
+                    (x <v>i</v>,<a s=71>rh_pl_smul</a> (<v>cs</v> <v>i</v>) (fs <v>i</v>)) <m c=12>IN</m> Y`</t>
+  (<m c=32>X_CHOOSE_THEN</m> <t>`bs:<a s=16>idx</a>-&gt;<m c=5>real</m>`</t> (<m c=32>X_CHOOSE_THEN</m> <t>`cs:<a s=16>idx</a>-&gt;<m c=5>real</m>`</t>
+     (<m c=44>LABEL_TAC</m> <g>"hbc"</g>))) <m c=46>THENL</m>
+   [<m c=29>REWRITE_TAC</m>[<m c=47>GSYM</m> <m c=43>SKOLEM_THM</m>] <m c=24>THEN</m> <m c=48>ASM_SMT_TAC</m>[];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=45>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>S</v> (<v>r</v>:<a s=16>idx</a>-&gt;<m c=5>real</m>).
+        (<m c=4>!</m><v>i</v>. <v>i</v> <m c=12>IN</m> As <m c=13>==&gt;</m> <m c=15>&amp;</m>0 <m c=18>&lt;</m> <v>r</v> <v>i</v> <m c=9>/\</m>
+                         ((x:<a s=16>idx</a>-&gt;<a s=16>idx</a>-&gt;<m c=6>int</m>) <v>i</v>,<a s=71>rh_pl_smul</a> (<v>r</v> <v>i</v>) ((fs:<a s=16>idx</a>-&gt;<a s=19>pl</a>) <v>i</v>)) <m c=12>IN</m> <v>S</v>)
+        <m c=13>==&gt;</m> <a s=133>rh_pricing_mask_price</a> (<a s=27>integer_mod_ring</a> q) (<a s=27>integer_mod_ring</a> q)
+              (<a s=134>rh_cold_price_pricing</a> (<a s=27>integer_mod_ring</a> q) J) t Tv As
+              (\<v>i</v>. <a s=135>rh_mask_scale</a> (M <v>i</v>) (<v>r</v> <v>i</v>)) x <m c=50>-</m>
+            <a s=143>rh_price_center</a> (<a s=27>integer_mod_ring</a> q) J Tv <m c=12>IN</m>
+            <a s=37>rh_probes_rates</a> q J Tv <v>S</v>`</t>
+  (<m c=44>LABEL_TAC</m> <g>"mem"</g>) <m c=46>THENL</m>
+   [<m c=22>REPEAT</m> <m c=25>STRIP_TAC</m> <m c=24>THEN</m> <m c=27>MATCH_MP_TAC</m> <a s=144>RH_PROBES_RATE_MEM</a> <m c=24>THEN</m>
+    <m c=51>ASM_SIMP_TAC</m>[<a s=147>RH_MASK_SCALE_VALID</a>; <a s=148>rh_probes_implements</a>] <m c=24>THEN</m>
+    <m c=28>X_GEN_TAC</m> <t>`i:<a s=16>idx</a>`</t> <m c=24>THEN</m> <m c=52>DISCH_TAC</m> <m c=24>THEN</m>
+    <m c=53>EXISTS_TAC</m> <t>`<a s=71>rh_pl_smul</a> ((r:<a s=16>idx</a>-&gt;<m c=5>real</m>) i) ((fs:<a s=16>idx</a>-&gt;<a s=19>pl</a>) i)`</t> <m c=24>THEN</m>
+    <m c=51>ASM_SIMP_TAC</m>[] <m c=24>THEN</m> <m c=53>EXISTS_TAC</m> <t>`(r:<a s=16>idx</a>-&gt;<m c=5>real</m>) i <m c=19>*</m> d`</t> <m c=24>THEN</m>
+    <m c=51>ASM_SIMP_TAC</m>[<m c=54>REAL_LT_MUL</m>; <a s=155>RH_MASK_SCALE_PROFILE_APPLY</a>; <a s=156>RH_PL_SMUL_APPLY</a>] <m c=24>THEN</m>
+    <m c=28>X_GEN_TAC</m> <t>`P:<m c=5>real</m>^2`</t> <m c=24>THEN</m>
+    <m c=55>USE_THEN</m> <g>"hf"</g> (<m c=37>MP_TAC</m> <m c=38>o</m> <m c=56>SPEC</m> <t>`P:<m c=5>real</m>^2`</t> <m c=38>o</m> <m c=57>CONJUNCT2</m> <m c=38>o</m>
+      <m c=58>C</m> <m c=39>MATCH_MP</m> (<m c=41>ASSUME</m> <t>`(i:<a s=16>idx</a>) <m c=12>IN</m> As`</t>) <m c=38>o</m> <m c=56>SPEC</m> <t>`i:<a s=16>idx</a>`</t>) <m c=24>THEN</m>
+    <m c=29>REWRITE_TAC</m>[<m c=59>REAL_ARITH</m> <t>`a <m c=19>*</m> b <m c=50>-</m> a <m c=19>*</m> c = a <m c=19>*</m> (b <m c=50>-</m> c)`</t>] <m c=24>THEN</m>
+    <m c=52>DISCH_TAC</m> <m c=24>THEN</m> <m c=27>MATCH_MP_TAC</m> <m c=60>REAL_LE_LMUL</m> <m c=24>THEN</m> <m c=51>ASM_SIMP_TAC</m>[<m c=61>REAL_LT_IMP_LE</m>];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=62>ABBREV_TAC</m> <t>`ctr = <a s=143>rh_price_center</a> (<a s=27>integer_mod_ring</a> q)
+    (J:<a s=12>plane_price_int</a>) (Tv:(<m c=5>real</m>^2)<a s=15>view</a>)`</t> <m c=24>THEN</m>
+  <m c=62>ABBREV_TAC</m> <t>`pb = <a s=133>rh_pricing_mask_price</a> (<a s=27>integer_mod_ring</a> q) (<a s=27>integer_mod_ring</a> q)
+              (<a s=134>rh_cold_price_pricing</a> (<a s=27>integer_mod_ring</a> q) J) t Tv As
+              (\<v>i</v>. <a s=135>rh_mask_scale</a> (M <v>i</v>) ((bs:<a s=16>idx</a>-&gt;<m c=5>real</m>) <v>i</v>)) x`</t> <m c=24>THEN</m>
+  <m c=62>ABBREV_TAC</m> <t>`pc = <a s=133>rh_pricing_mask_price</a> (<a s=27>integer_mod_ring</a> q) (<a s=27>integer_mod_ring</a> q)
+              (<a s=134>rh_cold_price_pricing</a> (<a s=27>integer_mod_ring</a> q) J) t Tv As
+              (\<v>i</v>. <a s=135>rh_mask_scale</a> (M <v>i</v>) ((cs:<a s=16>idx</a>-&gt;<m c=5>real</m>) <v>i</v>)) x`</t> <m c=24>THEN</m>
+  <m c=45>SUBGOAL_THEN</m> <t>`pb <m c=50>-</m> ctr <m c=14>&lt;=</m> cX <m c=9>/\</m> pc <m c=50>-</m> ctr <m c=14>&lt;=</m> cY`</t> <m c=33>STRIP_ASSUME_TAC</m> <m c=46>THENL</m>
+   [<m c=48>ASM_SMT_TAC</m>[];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=37>MP_TAC</m>(<m c=63>ISPECL</m> [<t>`<a s=27>integer_mod_ring</a> q`</t>; <t>`<a s=27>integer_mod_ring</a> q`</t>;
+                 <t>`<a s=134>rh_cold_price_pricing</a> (<a s=27>integer_mod_ring</a> q) J`</t>; <t>`t:<m c=5>real</m>`</t>;
+                 <t>`Tv:(<m c=5>real</m>^2)<a s=15>view</a>`</t>; <t>`As:<a s=16>idx</a>-&gt;<m c=7>bool</m>`</t>; <t>`M:<a s=16>idx</a>-&gt;<a s=97>rh_mask</a>`</t>;
+                 <t>`x:<a s=16>idx</a>-&gt;<a s=16>idx</a>-&gt;<m c=6>int</m>`</t>; <t>`u:<m c=5>real</m>`</t>; <t>`v:<m c=5>real</m>`</t>; <t>`bs:<a s=16>idx</a>-&gt;<m c=5>real</m>`</t>;
+                 <t>`cs:<a s=16>idx</a>-&gt;<m c=5>real</m>`</t>] <a s=179>RH_PRICING_MASK_PRICE_LE_SCALE</a>) <m c=24>THEN</m>
+  <m c=51>ASM_SIMP_TAC</m>[<a s=180>RH_COLD_PRICE_PRICING</a>] <m c=24>THEN</m>
+  <m c=64>ANTS_TAC</m> <m c=46>THENL</m>
+   [<m c=48>ASM_SMT_TAC</m>[<a s=183>RH_PROBES_IMPLEMENTS_NEG</a>];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=45>SUBGOAL_THEN</m> <t>`u <m c=19>*</m> (pb <m c=50>-</m> ctr) <m c=14>&lt;=</m> u <m c=19>*</m> cX <m c=9>/\</m> v <m c=19>*</m> (pc <m c=50>-</m> ctr) <m c=14>&lt;=</m> v <m c=19>*</m> cY`</t>
+  <m c=37>MP_TAC</m> <m c=46>THENL</m>
+   [<m c=65>CONJ_TAC</m> <m c=24>THEN</m> <m c=27>MATCH_MP_TAC</m> <m c=60>REAL_LE_LMUL</m> <m c=24>THEN</m> <m c=66>ASM_REWRITE_TAC</m>[];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=45>SUBGOAL_THEN</m> <t>`u <m c=19>*</m> ctr <m c=16>+</m> v <m c=19>*</m> ctr = ctr`</t> <m c=37>MP_TAC</m> <m c=46>THENL</m>
+   [<m c=66>ASM_REWRITE_TAC</m>[<m c=47>GSYM</m> <m c=67>REAL_ADD_RDISTRIB</m>; <m c=68>REAL_MUL_LID</m>];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=69>REAL_ARITH_TAC</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Internal lemmas: scaling of PL functions.                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=196>RH_PROBES_CONVEX_SMUL_ONE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>f</v>:<a s=19>pl</a>. <a s=71>rh_pl_smul</a> (<m c=15>&amp;</m>1) <v>f</v> = <v>f</v>`</t>,
+  <m c=48>ASM_SMT_TAC</m>[<a s=197>RH_PL_EXT</a>; <a s=156>RH_PL_SMUL_APPLY</a>]);;
+
+<k>let</k> <d s=198>RH_PROBES_CONVEX_SMUL_SMUL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>r</v> <v>s</v> (<v>f</v>:<a s=19>pl</a>). <a s=71>rh_pl_smul</a> <v>r</v> (<a s=71>rh_pl_smul</a> <v>s</v> <v>f</v>) = <a s=71>rh_pl_smul</a> (<v>r</v> <m c=19>*</m> <v>s</v>) <v>f</v>`</t>,
+  <m c=48>ASM_SMT_TAC</m>[<a s=197>RH_PL_EXT</a>; <a s=156>RH_PL_SMUL_APPLY</a>]);;
+
+<k>let</k> <d s=199>RH_PROBES_COST_CONVEX_BAND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q (J:<a s=12>plane_price_int</a>) (Tv:(<m c=5>real</m>^2)<a s=15>view</a>)
+    (cost:(((<a s=16>idx</a>-&gt;<m c=6>int</m>)#<a s=19>pl</a>)-&gt;<m c=7>bool</m>)-&gt;<m c=5>real</m>) X (f:<a s=19>pl</a>) (Is:I-&gt;<m c=7>bool</m>)
+    (x:<a s=16>idx</a>-&gt;I-&gt;<m c=6>int</m>).
+        <m c=8>prime</m> q <m c=9>/\</m>
+        <a s=26>rh_cold_price</a> (<a s=27>integer_mod_ring</a> q) J <m c=9>/\</m>
+        <m c=10>FINITE</m> (<a s=30>rh_view_carrier</a> Tv) <m c=9>/\</m> <m c=11>~</m>(<a s=30>rh_view_carrier</a> Tv = {}) <m c=9>/\</m>
+        (<m c=4>!</m><v>Y</v>. <v>Y</v> <m c=12>IN</m> <a s=35>rh_probes_batch</a> q (<a s=30>rh_view_carrier</a> Tv) <m c=9>/\</m> <a s=36>rh_probes_good</a> <v>Y</v>
+             <m c=13>==&gt;</m> (<m c=4>!</m><v>w</v>. <v>w</v> <m c=12>IN</m> <a s=37>rh_probes_rates</a> q J Tv <v>Y</v> <m c=13>==&gt;</m> <v>w</v> <m c=14>&lt;=</m> cost <v>Y</v>) <m c=9>/\</m>
+                 (<m c=4>!</m><v>b</v>. (<m c=4>!</m><v>w</v>. <v>w</v> <m c=12>IN</m> <a s=37>rh_probes_rates</a> q J Tv <v>Y</v> <m c=13>==&gt;</m> <v>w</v> <m c=14>&lt;=</m> <v>b</v>)
+                      <m c=13>==&gt;</m> cost <v>Y</v> <m c=14>&lt;=</m> <v>b</v>)) <m c=9>/\</m>
+        X <m c=12>IN</m> <a s=35>rh_probes_batch</a> q (<a s=30>rh_view_carrier</a> Tv) <m c=9>/\</m> <a s=36>rh_probes_good</a> X <m c=9>/\</m>
+        <a s=200>rh_probes_is_probe</a> f <m c=9>/\</m> <m c=10>FINITE</m> Is <m c=9>/\</m>
+        (<m c=4>!</m><v>e</v> <v>a</v>. <v>e</v> <m c=12>IN</m> <a s=30>rh_view_carrier</a> Tv <m c=9>/\</m> <v>a</v> <m c=12>IN</m> Is
+               <m c=13>==&gt;</m> x <v>e</v> <v>a</v> <m c=12>IN</m> <a s=201>ring_carrier</a> (<a s=27>integer_mod_ring</a> q))
+        <m c=13>==&gt;</m> (\<v>t</v>. cost (X <m c=70>UNION</m>
+                       <a s=204>rh_probes_single_band</a> (<a s=30>rh_view_carrier</a> Tv) Is x
+                         (<a s=71>rh_pl_smul</a> <v>t</v> f)))
+            <a s=205>real_convex_on</a> {t:<m c=5>real</m> | <m c=15>&amp;</m>0 <m c=18>&lt;</m> t}`</t>,
+  <m c=22>REPEAT</m> <m c=23>GEN_TAC</m> <m c=24>THEN</m> <m c=25>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=206>real_convex_on</a>; <m c=30>IN_ELIM_THM</m>] <m c=24>THEN</m>
+  <m c=71>MAP_EVERY</m> <m c=28>X_GEN_TAC</m> [<t>`b:<m c=5>real</m>`</t>; <t>`c:<m c=5>real</m>`</t>; <t>`u:<m c=5>real</m>`</t>; <t>`v:<m c=5>real</m>`</t>] <m c=24>THEN</m>
+  <m c=25>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=45>SUBGOAL_THEN</m> <t>`<m c=15>&amp;</m>0 <m c=18>&lt;</m> u <m c=19>*</m> b <m c=16>+</m> v <m c=19>*</m> c`</t> <m c=36>ASSUME_TAC</m> <m c=46>THENL</m>
+   [<m c=48>ASM_SMT_TAC</m>[<m c=54>REAL_LT_MUL</m>];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=62>ABBREV_TAC</m> <t>`a = u <m c=19>*</m> b <m c=16>+</m> v <m c=19>*</m> c`</t> <m c=24>THEN</m>
+  <m c=45>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>t</v>. <m c=15>&amp;</m>0 <m c=18>&lt;</m> <v>t</v>
+        <m c=13>==&gt;</m> (X:((<a s=16>idx</a>-&gt;<m c=6>int</m>)#<a s=19>pl</a>)-&gt;<m c=7>bool</m>) <m c=70>UNION</m>
+            <a s=204>rh_probes_single_band</a> (<a s=30>rh_view_carrier</a> (Tv:(<m c=5>real</m>^2)<a s=15>view</a>))
+              (Is:I-&gt;<m c=7>bool</m>) (x:<a s=16>idx</a>-&gt;I-&gt;<m c=6>int</m>) (<a s=71>rh_pl_smul</a> <v>t</v> f) <m c=12>IN</m>
+            <a s=35>rh_probes_batch</a> q (<a s=30>rh_view_carrier</a> Tv) <m c=9>/\</m>
+            <a s=36>rh_probes_good</a>
+              (X <m c=70>UNION</m> <a s=204>rh_probes_single_band</a> (<a s=30>rh_view_carrier</a> Tv) Is x
+                         (<a s=71>rh_pl_smul</a> <v>t</v> f))`</t>
+  (<m c=44>LABEL_TAC</m> <g>"good"</g>) <m c=46>THENL</m>
+   [<m c=51>ASM_SIMP_TAC</m>[<a s=209>RH_PROBES_BATCH_UNION</a>; <a s=210>RH_PROBES_SINGLE_BAND_BATCH</a>] <m c=24>THEN</m>
+    <m c=48>ASM_SMT_TAC</m>[<a s=211>RH_PROBES_GOOD_UNION</a>; <a s=212>RH_PROBES_GOOD_SINGLE_BAND</a>;
+      <a s=213>RH_PROBES_IS_PROBE_SMUL</a>];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=27>MATCH_MP_TAC</m> <a s=7>RH_PROBES_COST_LE_CONVEX</a> <m c=24>THEN</m>
+  <m c=71>MAP_EVERY</m> <m c=53>EXISTS_TAC</m> [<t>`q:<m c=72>num</m>`</t>; <t>`J:<a s=12>plane_price_int</a>`</t>; <t>`Tv:(<m c=5>real</m>^2)<a s=15>view</a>`</t>;
+    <t>`(X:((<a s=16>idx</a>-&gt;<m c=6>int</m>)#<a s=19>pl</a>)-&gt;<m c=7>bool</m>) <m c=70>UNION</m>
+     <a s=204>rh_probes_single_band</a> (<a s=30>rh_view_carrier</a> (Tv:(<m c=5>real</m>^2)<a s=15>view</a>)) (Is:I-&gt;<m c=7>bool</m>)
+       (x:<a s=16>idx</a>-&gt;I-&gt;<m c=6>int</m>) (<a s=71>rh_pl_smul</a> a f)`</t>;
+    <t>`(X:((<a s=16>idx</a>-&gt;<m c=6>int</m>)#<a s=19>pl</a>)-&gt;<m c=7>bool</m>) <m c=70>UNION</m>
+     <a s=204>rh_probes_single_band</a> (<a s=30>rh_view_carrier</a> (Tv:(<m c=5>real</m>^2)<a s=15>view</a>)) (Is:I-&gt;<m c=7>bool</m>)
+       (x:<a s=16>idx</a>-&gt;I-&gt;<m c=6>int</m>) (<a s=71>rh_pl_smul</a> b f)`</t>;
+    <t>`(X:((<a s=16>idx</a>-&gt;<m c=6>int</m>)#<a s=19>pl</a>)-&gt;<m c=7>bool</m>) <m c=70>UNION</m>
+     <a s=204>rh_probes_single_band</a> (<a s=30>rh_view_carrier</a> (Tv:(<m c=5>real</m>^2)<a s=15>view</a>)) (Is:I-&gt;<m c=7>bool</m>)
+       (x:<a s=16>idx</a>-&gt;I-&gt;<m c=6>int</m>) (<a s=71>rh_pl_smul</a> c f)`</t>] <m c=24>THEN</m>
+  <m c=55>USE_THEN</m> <g>"good"</g> (<k>fun</k> th -&gt;
+    <m c=33>STRIP_ASSUME_TAC</m>(<m c=73>MP</m> (<m c=56>SPEC</m> <t>`a:<m c=5>real</m>`</t> <a href="#L196">th</a>) (<m c=41>ASSUME</m> <t>`<m c=15>&amp;</m>0 <m c=18>&lt;</m> a`</t>)) <m c=24>THEN</m>
+    <m c=33>STRIP_ASSUME_TAC</m>(<m c=73>MP</m> (<m c=56>SPEC</m> <t>`b:<m c=5>real</m>`</t> <a href="#L196">th</a>) (<m c=41>ASSUME</m> <t>`<m c=15>&amp;</m>0 <m c=18>&lt;</m> b`</t>)) <m c=24>THEN</m>
+    <m c=33>STRIP_ASSUME_TAC</m>(<m c=73>MP</m> (<m c=56>SPEC</m> <t>`c:<m c=5>real</m>`</t> <a href="#L196">th</a>) (<m c=41>ASSUME</m> <t>`<m c=15>&amp;</m>0 <m c=18>&lt;</m> c`</t>))) <m c=24>THEN</m>
+  <m c=22>REPEAT</m> <m c=65>CONJ_TAC</m> <m c=24>THEN</m> <m c=74>TRY</m>(<m c=34>FIRST_ASSUM</m> <m c=75>ACCEPT_TAC</m>) <m c=24>THEN</m>
+  <m c=74>TRY</m>(<m c=51>ASM_SIMP_TAC</m>[] <m c=24>THEN</m> <m c=76>NO_TAC</m>) <m c=24>THEN</m>
+  <m c=28>X_GEN_TAC</m> <t>`z:(<a s=16>idx</a>-&gt;<m c=6>int</m>)#<a s=19>pl</a>`</t> <m c=24>THEN</m> <m c=29>REWRITE_TAC</m>[<m c=77>IN_UNION</m>] <m c=24>THEN</m> <m c=25>STRIP_TAC</m> <m c=46>THENL</m>
+   [<m c=71>MAP_EVERY</m> <m c=53>EXISTS_TAC</m> [<t>`<m c=15>&amp;</m>1`</t>; <t>`<m c=15>&amp;</m>1`</t>] <m c=24>THEN</m>
+    <m c=66>ASM_REWRITE_TAC</m>[<m c=78>REAL_LT_01</m>; <m c=79>REAL_MUL_RID</m>; <a s=196>RH_PROBES_CONVEX_SMUL_ONE</a>];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=71>MAP_EVERY</m> <m c=53>EXISTS_TAC</m> [<t>`b <m c=80>/</m> a`</t>; <t>`c <m c=80>/</m> a`</t>] <m c=24>THEN</m>
+  <m c=51>ASM_SIMP_TAC</m>[<m c=81>REAL_LT_DIV</m>] <m c=24>THEN</m> <m c=65>CONJ_TAC</m> <m c=46>THENL</m>
+   [<m c=51>ASM_SIMP_TAC</m>[<m c=82>real_div</m>; <m c=83>REAL_MUL_ASSOC</m>; <m c=47>GSYM</m> <m c=67>REAL_ADD_RDISTRIB</m>; <m c=84>REAL_MUL_RINV</m>;
+      <m c=85>REAL_LT_IMP_NZ</m>];
+    <m c=49>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=48>ASM_SMT_TAC</m>[<a s=243>rh_probes_single_band</a>; <m c=86>IN_IMAGE</m>; <a s=198>RH_PROBES_CONVEX_SMUL_SMUL</a>;
+    <m c=87>REAL_DIV_RMUL</m>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2180,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2888,"../../hol-light/int.ml.html"],[2017,"rh_pressure_pl_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2176,"rh_reflection_probes_batch.ml.html"],[2185,"rh_reflection_probes_implementation.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2912,"../../hol-light/simp.ml.html"],[1991,"rh_pressure_mask_basic.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2868,"../../hol-light/class.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2913,"../../hol-light/smt.ml.html"],[1818,"rh_activation_mask_price_defs.ml.html"],[1960,"rh_pressure_bose_pricing.ml.html"],[2340,"../Tensor/rh_price_view_cost.ml.html"],[2906,"../../hol-light/real.ml.html"],[1988,"rh_pressure_mask_affine.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[1817,"rh_activation_mask_price_convex.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2900,"../../hol-light/nums.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,40,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,383,91],[3,1694,266],[0,39778,6278],[8,62,76],[9,80,129],[10,31,592],[0,44642,6279],[11,176,93],[0,1065,6264],[12,114,75],[10,2621,590],[0,47232,6187],[0,4771,6041],[6,98,68],[7,394,88],[13,23052,2932],[0,47602,6205],[14,134,696],[8,66,55],[0,5102,6047],[6,429,74],[0,47507,6189],[14,39,680],[15,62,17],[15,107,19],[16,104,10],[0,4832,6042],[6,159,69],[10,75,564],[17,274,273],[0,29920,6079],[0,44686,6161],[18,44818,2800],[10,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[10,105,570],[17,49,270],[0,29695,6076],[0,44716,6167],[19,2659,1253],[20,52,34],[0,4999,6044],[6,326,71],[10,78,565],[17,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[10,130,572],[17,146,271],[0,29792,6077],[0,44741,6169],[21,68,376],[22,447,126],[0,27870,6065],[23,68,70],[11,215,79],[0,27873,6066],[23,71,71],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,6490,721],[5,688,89],[0,6500,723],[5,698,91],[0,6384,705],[5,582,73],[0,6274,694],[5,472,62],[0,7614,820],[24,666,55],[16,103,5],[0,47531,4875],[14,63,4],[0,6441,711],[5,639,79],[0,6444,712],[5,642,80],[25,56,53],[0,6473,717],[5,671,85],[0,6075,670],[5,273,38],[0,6422,707],[5,620,75],[0,6051,664],[5,249,32],[0,6248,690],[5,446,58],[0,98,109],[26,28,7],[0,5702,629],[27,501,17],[16,72,3],[0,4776,557],[6,103,12],[0,1492,279],[12,541,57],[0,9219,973],[28,302,39],[0,9335,991],[28,418,57],[0,6046,663],[5,244,31],[0,6507,724],[5,705,92],[0,5936,641],[5,134,9],[0,4637,541],[29,373,43],[0,27784,2842],[30,1875,62],[0,5979,646],[5,177,14],[31,40,6],[32,63,14],[25,257,52],[10,122,571],[17,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[19,2662,1254],[33,35,3],[16,118,6],[0,7686,841],[24,738,76],[25,268,34],[16,50,0],[0,6234,689],[5,432,57],[0,6276,696],[5,474,64],[0,41278,3924],[34,93,12],[35,184,18],[11,244,35],[0,6087,672],[5,285,40],[0,4922,576],[6,249,31],[0,4809,559],[6,136,14],[0,94,107],[26,24,5],[36,536,31],[36,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[37,557,40],[0,41824,4048],[34,639,136],[36,24,2],[0,40495,3880],[0,7696,844],[24,748,79],[0,4967,581],[6,294,36],[38,331,17],[32,67,5],[0,6564,732],[5,762,100],[16,65,2],[0,6340,699],[5,538,67],[0,7623,824],[24,675,59],[0,41266,3922],[34,81,10],[3,1721,211],[0,39805,3809],[0,41286,3925],[0,43711,4287],[37,566,41],[34,101,13],[4,136,1],[11,183,19],[4,140,2],[4,144,3],[15,38,16],[13,45,2851],[0,47559,6195],[14,91,686],[15,69,18],[39,7382,1433],[39,7381,701],[0,5994,651],[5,192,19],[15,95,8],[15,78,6],[15,120,13],[15,130,15],[15,47,2],[0,29258,6269],[40,62,38],[0,4836,564],[6,163,19],[0,5982,647],[5,180,15],[0,6139,677],[5,337,45],[0,5976,645],[5,174,13],[0,47650,4902],[14,182,31],[0,41376,3947],[34,191,35],[36,116,22],[0,40587,3900],[3,1783,261],[0,39867,6154],[21,76,378],[0,42345,4135],[34,1160,223],[3,1782,232],[0,39866,3830],[3,1721,210],[0,39805,3808],[0,41914,4064],[34,729,152],[0,41556,3992],[34,371,80],[15,68,4],[0,47693,4910],[14,225,39],[0,41936,4069],[34,751,157]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[17,18],[20,21],[22,23],[24,25],[28,29],[31,32],[33,34],[38,39],[40,41,42,43,44],[45,46,47,48],[49,50,51,52,53,54],[55,56],[57,58,59,60,61,62],[63,64,65,66,67,68],[69,70],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[91,92],[93,94],[95,96],[98,99],[100,101],[102,103],[104,105],[106,107],[108,109],[110,111],[113,114],[115,116],[117,118],[119,120],[121,122],[123,124],[125,126],[127,128],[129,130],[131,132],[136,137,138,139,140,141,142],[145,146],[149,150],[151,152],[153,154],[157,158],[159,160],[161,162],[163,164],[165,166,167,168,169,170],[171,172],[173,174],[175,176],[177,178],[181,182],[184,185],[186,187],[188,189],[190,191],[192,193,194,195],[202,203],[207,208],[214,215],[216,217],[218,219],[220,221],[222,223],[224,225],[226,227],[228,229],[230,231,232],[233,234],[235,236],[237,238],[239,240],[241,242],[244,245],[246,247]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

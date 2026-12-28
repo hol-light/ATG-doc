@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_width_reduction.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_width_reduction.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_width_reduction.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (21)</summary><ul class="outline"><li class="k-definition"><a href="#L79" title="beal_width_rho">beal_width_rho</a></li>
+<li class="k-constant"><a href="#L80" title="beal_width_rho">beal_width_rho</a></li>
+<li class="k-theorem"><a href="#L82" title="BEAL_WIDTH_LOSS_BOUND">BEAL_WIDTH_LOSS_BOUND</a></li>
+<li class="k-theorem"><a href="#L108" title="BEAL_WIDTH_GAIN_BOUND">BEAL_WIDTH_GAIN_BOUND</a></li>
+<li class="k-theorem"><a href="#L128" title="BEAL_WIDTH_START_EQ">BEAL_WIDTH_START_EQ</a></li>
+<li class="k-theorem"><a href="#L159" title="BEAL_WIDTH_Q_LO">BEAL_WIDTH_Q_LO</a></li>
+<li class="k-theorem"><a href="#L166" title="BEAL_WIDTH_Q_HI">BEAL_WIDTH_Q_HI</a></li>
+<li class="k-theorem"><a href="#L173" title="BEAL_WIDTH_N_LO">BEAL_WIDTH_N_LO</a></li>
+<li class="k-theorem"><a href="#L192" title="BEAL_WIDTH_N_HI">BEAL_WIDTH_N_HI</a></li>
+<li class="k-theorem"><a href="#L206" title="BEAL_WIDTH_ABSORB">BEAL_WIDTH_ABSORB</a></li>
+<li class="k-theorem"><a href="#L224" title="BEAL_WIDTH_STEP_ABSORB">BEAL_WIDTH_STEP_ABSORB</a></li>
+<li class="k-theorem"><a href="#L234" title="BEAL_WIDTH_LAUNCH_ABSORB">BEAL_WIDTH_LAUNCH_ABSORB</a></li>
+<li class="k-theorem"><a href="#L260" title="BEAL_WIDTH_TOTAL">BEAL_WIDTH_TOTAL</a></li>
+<li class="k-definition"><a href="#L306" title="beal_width_solo">beal_width_solo</a></li>
+<li class="k-constant"><a href="#L307" title="beal_width_solo">beal_width_solo</a></li>
+<li class="k-theorem"><a href="#L317" title="BEAL_WIDTH_REDUCTION_MARKERS_ZERO">BEAL_WIDTH_REDUCTION_MARKERS_ZERO</a></li>
+<li class="k-theorem"><a href="#L327" title="BEAL_WIDTH_REDUCTION_ADD_LZERO">BEAL_WIDTH_REDUCTION_ADD_LZERO</a></li>
+<li class="k-theorem"><a href="#L333" title="BEAL_WIDTH_SOLO_GAIN">BEAL_WIDTH_SOLO_GAIN</a></li>
+<li class="k-theorem"><a href="#L389" title="BEAL_WIDTH_SOLO_BOUND">BEAL_WIDTH_SOLO_BOUND</a></li>
+<li class="k-theorem"><a href="#L459" title="BEAL_WIDTH_GOOD">BEAL_WIDTH_GOOD</a></li>
+<li class="k-theorem"><a href="#L537" title="BEAL_WIDTH_PRICING_EVENTUAL">BEAL_WIDTH_PRICING_EVENTUAL</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_width_gradient.ml.html">Beal/beal_width_gradient.ml</a></li><li><a href="beal_angle_small.ml.html">Beal/beal_angle_small.ml</a></li><li><a href="beal_rate_tactic.ml.html">Beal/beal_rate_tactic.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_width_result.ml.html">Beal/beal_width_result.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="562"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The elementary reduction of the laws beal_width_api                       *)</c>
+<c>(* (Beal/beal_width_laws.ml) to the claims beal_width_pricing about a cold   *)</c>
+<c>(* price: the two losses are absorbed by deducting the absolute amount       *)</c>
+<c>(* beal_width_rho g from the output height, the gain of a step is bounded    *)</c>
+<c>(* below, the solo taps gain at every step, and the family of a setup with   *)</c>
+<c>(* the static constraints is good (BEAL_WIDTH_GOOD); hence for every large   *)</c>
+<c>(* rate a good family exists (BEAL_WIDTH_PRICING_EVENTUAL).                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_width_rho g              the absolute amount deducted from the     *)</c>
+<c>(*                                 output height                             *)</c>
+<c>(*     BEAL_WIDTH_LOSS_BOUND, _GAIN_BOUND, _START_EQ                         *)</c>
+<c>(*     BEAL_WIDTH_Q_LO, _Q_HI, _N_LO, _N_HI                                  *)</c>
+<c>(*     BEAL_WIDTH_ABSORB, _STEP_ABSORB, _LAUNCH_ABSORB, _TOTAL               *)</c>
+<c>(*   beal_width_solo k D P n t     the exact taps of height t on the one     *)</c>
+<c>(*                                 leaf beal_width_setup_leaf k D P n        *)</c>
+<c>(*     BEAL_WIDTH_SOLO_GAIN, _SOLO_BOUND                                     *)</c>
+<c>(*     BEAL_WIDTH_GOOD, BEAL_WIDTH_PRICING_EVENTUAL                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (see Beal/beal_width_gradient.ml and the files it needs).        *)</c>
+<c>(* - The powers of a rate g are beal_rate_r g (&amp;j) or (-- &amp;j), with an       *)</c>
+<c>(*   integer argument, and beal_rate_n g j; eventually in g is               *)</c>
+<c>(*   ?g0. !g. beal_rate_le g0 g ==&gt; ... (Beal/beal_rate.ml).                 *)</c>
+<c>(* - The degree of K over Q is                                               *)</c>
+<c>(*   extension_degree (subfield_generated k {},k) I.                         *)</c>
+<c>(* - The static constraints beal_width_setup_static k D P g e, the equation  *)</c>
+<c>(*   beal_angle_eta (beal_width_setup_angle P) =                             *)</c>
+<c>(*   beal_rate_r g (-- &amp;1000000000) and the claims beal_width_pricing k c    *)</c>
+<c>(*   are hypotheses of each statement that uses them. The statements about   *)</c>
+<c>(*   a setup P have number_field k and beal_width_setup k D P;               *)</c>
+<c>(*   BEAL_WIDTH_ABSORB has number_field k only.                              *)</c>
+<c>(* - A good family is beal_width_family_good k fam c g D e of                *)</c>
+<c>(*   Beal/beal_width_laws.ml.                                                *)</c>
+<c>(* - beal_width_solo k D P n t is a test on the environment of the packet    *)</c>
+<c>(*   with the one leaf beal_width_setup_leaf k D P n on the index set        *)</c>
+<c>(*   {ixunit}; the unit matrix is the term of Beal/beal_width_laws.ml, so    *)</c>
+<c>(*   that the condition BEAL_WIDTH_FAMILY_GOOD_LAUNCH of                     *)</c>
+<c>(*   beal_width_family_good is literally a statement about beal_width_solo.  *)</c>
+<c>(* - In BEAL_WIDTH_GAIN_BOUND ff is a finite nonempty set of any type (only  *)</c>
+<c>(*   its cardinal enters; the uses are at residue fields).                   *)</c>
+<c>(* - Logarithms. log(&amp;D) is taken under the validity of the setup (1 &lt; D);   *)</c>
+<c>(*   beal_width_family_good has lib_rlog(&amp;D), equal to it by LIB_RLOG_NUM.   *)</c>
+<c>(*   The logarithms of cardinals are taken at finite nonempty sets.          *)</c>
+<c>(*   beal_width_loss is used at u &gt;= beal_rate_r g (&amp;10000000) &gt; 0.          *)</c>
+<c>(* - BEAL_WIDTH_PRICING_EVENTUAL gives the validity of the family beside     *)</c>
+<c>(*   beal_width_family_good, in the form of the condition                    *)</c>
+<c>(*   BEAL_WIDTH_API_EVENTUAL of beal_width_api.                              *)</c>
+<c>(* Lemmas: BEAL_WIDTH_REDUCTION_MARKERS_ZERO (the markers of the empty       *)</c>
+<c>(* multisets are the zero test: BEAL_PACKET_MARKERS_ZERO of                  *)</c>
+<c>(* Beal/beal_packet_laws.ml, proved here because that file is not loaded),   *)</c>
+<c>(* BEAL_WIDTH_REDUCTION_ADD_LZERO (the zero test added on the left).         *)</c>
+<c>(* Inputs: Beal/beal_width_gradient.ml (the gradients, beal_width_gain,      *)</c>
+<c>(* beal_width_loss, the runs, beal_width_pricing; through it                 *)</c>
+<c>(* Beal/beal_width_setup.ml, Beal/beal_width_low.ml,                         *)</c>
+<c>(* Beal/beal_width_laws.ml, Beal/beal_rate.ml); Beal/beal_angle_small.ml     *)</c>
+<c>(* (BEAL_ANGLE_EXISTS_ANGLE); Beal/beal_rate_tactic.ml (BEAL_RATES_TAC, for  *)</c>
+<c>(* the arithmetic of the powers of a rate; it loads                          *)</c>
+<c>(* Beal/beal_rate_ladder.ml and Beal/beal_rate_upper.ml).                    *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 19 of the 21 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_width_gradient.ml.html"><g>"Beal/beal_width_gradient.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_angle_small.ml.html"><g>"Beal/beal_angle_small.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_rate_tactic.ml.html"><g>"Beal/beal_rate_tactic.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Absorbing the two losses.                                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The two losses are absorbed by deducting this absolute amount from the    *)</c>
+<c>(* output height in all price lower bounds                                   *)</c>
+<k>let</k> <d s=7>beal_width_rho</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_width_rho</d> (g:<a s=13>beal_rate</a>) = <a s=14>beal_rate_r</a> g (<m c=4>--</m> <m c=5>&amp;</m>2000000)`</t>;;
+
+<k>let</k> <d s=22>BEAL_WIDTH_LOSS_BOUND</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m><v>g</v> <v>a</v> <v>H</v> <v>u</v>.
+        <a s=27>beal_angle_eta</a> <v>a</v> = <a s=14>beal_rate_r</a> <v>g</v> (<m c=4>--</m> <m c=5>&amp;</m>1000000000) <m c=8>/\</m>
+        <m c=5>&amp;</m>0 <m c=9>&lt;=</m> <v>H</v> <m c=8>/\</m> <v>H</v> <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>500000) <m c=8>/\</m>
+        <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>10000000) <m c=9>&lt;=</m> <v>u</v> <m c=8>/\</m> <v>u</v> <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>200000000)
+        <m c=10>==&gt;</m> <v>H</v> <m c=11>*</m> <a s=43>beal_width_loss</a> <v>a</v> <v>u</v> <m c=9>&lt;=</m> <v>u</v> <m c=11>*</m> <a s=12>beal_width_rho</a> <v>g</v>`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m> <m c=15>REWRITE_TAC</m>[<a s=52>beal_width_loss</a>; <a s=7>beal_width_rho</a>] <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m> <t>`<m c=5>&amp;</m>0 <m c=9>&lt;=</m> u`</t> <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+   [<m c=19>MP_TAC</m>(<m c=20>SPECL</m> [<t>`g:<a s=13>beal_rate</a>`</t>; <t>`<m c=5>&amp;</m>10000000:<m c=21>int</m>`</t>] <a s=65>BEAL_RATE_R_POS</a>) <m c=14>THEN</m>
+    <m c=22>ASM_REAL_ARITH_TAC</m>;
+    <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m> <t>`<m c=5>&amp;</m>0 <m c=9>&lt;=</m> <m c=24>sqrt</m> u`</t> <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+   [<m c=25>ASM_SIMP_TAC</m>[<m c=26>SQRT_POS_LE</m>]; <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m> <t>`u = <m c=24>sqrt</m> u <m c=11>*</m> <m c=24>sqrt</m> u`</t> <m c=19>MP_TAC</m> <m c=18>THENL</m>
+   [<m c=25>ASM_SIMP_TAC</m>[<m c=27>GSYM</m> <m c=28>REAL_POW_2</m>; <m c=29>SQRT_POW_2</m>];
+    <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=30>ABBREV_TAC</m> <t>`w = <m c=24>sqrt</m> u`</t> <m c=14>THEN</m> <m c=31>DISCH_THEN</m> <m c=32>SUBST1_TAC</m> <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m>
+   <t>`w <m c=11>*</m> (H <m c=11>*</m> ((<m c=5>&amp;</m>22 <m c=11>*</m> <a s=27>beal_angle_eta</a> a <m c=33>+</m>
+               <m c=5>&amp;</m>4 <m c=11>*</m> (<a s=27>beal_angle_eta</a> a <m c=11>*</m> (w <m c=11>*</m> w))) <m c=11>*</m> w <m c=33>+</m> <m c=5>&amp;</m>2)) <m c=9>&lt;=</m>
+    w <m c=11>*</m> (w <m c=11>*</m> <a s=14>beal_rate_r</a> g (<m c=4>--</m> <m c=5>&amp;</m>2000000))`</t>
+  <m c=19>MP_TAC</m> <m c=18>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <m c=35>REAL_LE_LMUL</m> <m c=14>THEN</m> <m c=36>CONJ_TAC</m> <m c=18>THENL</m>
+     [<m c=37>ASM_REWRITE_TAC</m>[]; <a s=102>BEAL_RATES_TAC</a>[]];
+    <m c=38>REAL_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=107>BEAL_WIDTH_GAIN_BOUND</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m><v>g</v> <v>a</v> <v>H</v> (<v>n</v>:<m c=39>num</m>) (<v>ff</v>:Y-&gt;<m c=40>bool</m>).
+        <a s=27>beal_angle_eta</a> <v>a</v> = <a s=14>beal_rate_r</a> <v>g</v> (<m c=4>--</m> <m c=5>&amp;</m>1000000000) <m c=8>/\</m>
+        <m c=5>&amp;</m>0 <m c=9>&lt;=</m> <v>H</v> <m c=8>/\</m> <v>H</v> <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>500000) <m c=8>/\</m>
+        <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>10000000) <m c=9>&lt;=</m> <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m><v>n</v> <m c=8>/\</m>
+        <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m><v>n</v> <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>200000000) <m c=8>/\</m>
+        <m c=41>FINITE</m> <v>ff</v> <m c=8>/\</m> <m c=42>~</m>(<v>ff</v> = {})
+        <m c=10>==&gt;</m> <a s=116>beal_angle_omega</a> <v>a</v> <m c=11>*</m> <a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m> <v>ff</v>)) <m c=11>*</m>
+            (<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m><v>n</v> <m c=11>*</m> (<v>H</v> <m c=44>-</m> <a s=12>beal_width_rho</a> <v>g</v>)) <m c=9>&lt;=</m>
+            <a s=127>beal_width_gain</a> <v>a</v> <v>n</v> <v>H</v> (<a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m> <v>ff</v>)))`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m> <m c=15>REWRITE_TAC</m>[<a s=128>BEAL_WIDTH_GAIN_EQ</a>] <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m> <t>`<m c=5>&amp;</m>0 <m c=9>&lt;=</m> <a s=116>beal_angle_omega</a> a <m c=11>*</m> <a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m>(ff:Y-&gt;<m c=40>bool</m>)))`</t>
+  <m c=19>MP_TAC</m> <m c=18>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <m c=45>REAL_LE_MUL</m> <m c=14>THEN</m>
+    <m c=46>SIMP_TAC</m>[<a s=133>BEAL_ANGLE_OMEGA_POS</a>; <m c=47>REAL_LT_IMP_LE</m>] <m c=14>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <a s=136>LOG_POS</a> <m c=14>THEN</m> <m c=25>ASM_SIMP_TAC</m>[<m c=48>REAL_OF_NUM_LE</m>;
+      <m c=49>ARITH_RULE</m> <t>`1 <m c=9>&lt;=</m> c &lt;=&gt; <m c=42>~</m>(c = 0)`</t>; <m c=50>CARD_EQ_0</m>];
+    <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=51>ASM_SMT_TAC</m>[<m c=35>REAL_LE_LMUL</m>; <a s=22>BEAL_WIDTH_LOSS_BOUND</a>]);;
+
+<k>let</k> <d s=145>BEAL_WIDTH_START_EQ</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>D</v> <v>P</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v>
+        <m c=10>==&gt;</m> <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=52>I</m>) <m c=11>*</m>
+            <a s=153>beal_packet_leaf_width</a> <v>k</v> (<a s=154>beal_width_setup_q</a> <v>P</v>)
+                                   (<a s=155>beal_width_setup_leaf</a> <v>k</v> <v>D</v> <v>P</v> 0) =
+            <a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m>(<a s=156>ring_carrier</a>
+                        (<a s=157>beal_width_res</a> <v>k</v> (<a s=158>beal_width_setup_aux</a> <v>P</v>)))))`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m> <m c=15>REWRITE_TAC</m>[<a s=159>BEAL_WIDTH_SETUP_LEAF_ZERO</a>] <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=53>ISPECL</m>
+   [<t>`k:K <a s=146>ring</a>`</t>; <t>`<a s=158>beal_width_setup_aux</a> (P:<a s=162>beal_width_setup</a>)`</t>; <t>`D:<m c=39>num</m>`</t>;
+    <t>`<a s=154>beal_width_setup_q</a> (P:<a s=162>beal_width_setup</a>)`</t>;
+    <t>`<a s=163>beal_width_setup_s</a> (P:<a s=162>beal_width_setup</a>)`</t>] <a s=164>BEAL_WIDTH_SHAPE_WIDTH</a>) <m c=14>THEN</m>
+  <m c=54>ANTS_TAC</m> <m c=18>THENL</m>
+   [<m c=55>ASM_MESON_TAC</m>[<a s=169>BEAL_WIDTH_SETUP_AUX</a>; <a s=170>BEAL_WIDTH_SETUP_SHAPE</a>;
+                  <a s=171>BEAL_WIDTH_SETUP_POS</a>];
+    <m c=31>DISCH_THEN</m> <m c=32>SUBST1_TAC</m>] <m c=14>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<a s=172>beal_width_start</a>] <m c=14>THEN</m>
+  <m c=56>FIRST_ASSUM</m>(<m c=19>MP_TAC</m> <m c=57>o</m> <m c=58>MATCH_MP</m> <a s=179>NUMBER_FIELD_DEGREE_POS</a>) <m c=14>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<m c=27>GSYM</m> <m c=48>REAL_OF_NUM_LE</m>] <m c=14>THEN</m>
+  <m c=59>SPEC_TAC</m>(<t>`<a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m>(<a s=156>ring_carrier</a>(<a s=157>beal_width_res</a> (k:K <a s=146>ring</a>)
+                                      (<a s=158>beal_width_setup_aux</a> P)))))`</t>,
+           <t>`x:<m c=60>real</m>`</t>) <m c=14>THEN</m>
+  <m c=59>SPEC_TAC</m>(<t>`<m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> (k:K <a s=146>ring</a>) {},k) <m c=52>I</m>)`</t>,
+           <t>`d:<m c=60>real</m>`</t>) <m c=14>THEN</m>
+  <m c=61>CONV_TAC</m> <m c=62>REAL_FIELD</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Consequences of the static constraints.                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=188>BEAL_WIDTH_Q_LO</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>D</v> <v>P</v> <v>g</v> <v>e</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v>
+        <m c=10>==&gt;</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>10000000) <m c=9>&lt;=</m> <m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> <v>P</v>)`</t>,
+  <m c=51>ASM_SMT_TAC</m>[<a s=190>BEAL_WIDTH_SETUP_STATIC_Q_LO</a>; <a s=191>BEAL_RATE_CAST_N</a>]);;
+
+<k>let</k> <d s=192>BEAL_WIDTH_Q_HI</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>D</v> <v>P</v> <v>g</v> <v>e</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v>
+        <m c=10>==&gt;</m> <m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> <v>P</v>) <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>100000000)`</t>,
+  <m c=51>ASM_SMT_TAC</m>[<a s=193>BEAL_WIDTH_SETUP_STATIC_Q_HI</a>; <a s=191>BEAL_RATE_CAST_N</a>]);;
+
+<k>let</k> <d s=194>BEAL_WIDTH_N_LO</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>D</v> <v>P</v> <v>g</v> <v>e</v> <v>i</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v> <m c=8>/\</m>
+        <v>i</v> <m c=63>IN</m> <a s=197>beal_width_low_iota</a> (<a s=198>beal_width_setup_l</a> <v>P</v>)
+        <m c=10>==&gt;</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>10000000) <m c=9>&lt;=</m> <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=199>beal_width_setup_n</a> <v>P</v> <v>i</v>)`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=188>BEAL_WIDTH_Q_LO</a>) <m c=14>THEN</m>
+  <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=53>ISPECL</m> [<t>`k:K <a s=146>ring</a>`</t>; <t>`D:<m c=39>num</m>`</t>; <t>`<a s=198>beal_width_setup_l</a> (P:<a s=162>beal_width_setup</a>)`</t>;
+                 <t>`i:<a s=202>idx</a>`</t>] <a s=203>BEAL_WIDTH_LOW_POS</a>) <m c=14>THEN</m>
+  <m c=54>ANTS_TAC</m> <m c=18>THENL</m> [<m c=55>ASM_MESON_TAC</m>[<a s=204>BEAL_WIDTH_SETUP_LOW</a>]; <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<a s=205>beal_width_setup_n</a>; <m c=27>GSYM</m> <m c=65>REAL_OF_NUM_MUL</m>;
+              <m c=49>ARITH_RULE</m> <t>`0 <m c=66>&lt;</m> m &lt;=&gt; 1 <m c=9>&lt;=</m> m`</t>; <m c=27>GSYM</m> <m c=48>REAL_OF_NUM_LE</m>] <m c=14>THEN</m>
+  <m c=12>REPEAT</m> <m c=67>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=34>MATCH_MP_TAC</m>(<m c=68>REAL_ARITH</m>
+   <t>`r <m c=9>&lt;=</m> q <m c=8>/\</m> <m c=5>&amp;</m>0 <m c=9>&lt;=</m> (m <m c=44>-</m> <m c=5>&amp;</m>1) <m c=11>*</m> q <m c=33>+</m> m <m c=11>*</m> q <m c=10>==&gt;</m> r <m c=9>&lt;=</m> <m c=5>&amp;</m>2 <m c=11>*</m> m <m c=11>*</m> q`</t>) <m c=14>THEN</m>
+  <m c=51>ASM_SMT_TAC</m>[<m c=45>REAL_LE_MUL</m>]);;
+
+<k>let</k> <d s=222>BEAL_WIDTH_N_HI</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>D</v> <v>P</v> <v>g</v> <v>e</v> <v>i</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v> <m c=8>/\</m>
+        <v>i</v> <m c=63>IN</m> <a s=197>beal_width_low_iota</a> (<a s=198>beal_width_setup_l</a> <v>P</v>)
+        <m c=10>==&gt;</m> <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=199>beal_width_setup_n</a> <v>P</v> <v>i</v>) <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>200000000)`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=192>BEAL_WIDTH_Q_HI</a>) <m c=14>THEN</m>
+  <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=223>BEAL_WIDTH_SETUP_STATIC_M_LE</a>) <m c=14>THEN</m>
+  <m c=37>ASM_REWRITE_TAC</m>[<a s=205>beal_width_setup_n</a>; <m c=27>GSYM</m> <m c=65>REAL_OF_NUM_MUL</m>; <m c=27>GSYM</m> <m c=48>REAL_OF_NUM_LE</m>;
+    <a s=191>BEAL_RATE_CAST_N</a>] <m c=14>THEN</m>
+  <m c=12>REPEAT</m> <m c=67>DISCH_TAC</m> <m c=14>THEN</m> <a s=102>BEAL_RATES_TAC</a>[]);;
+
+<k>let</k> <d s=224>BEAL_WIDTH_ABSORB</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>g</v> <v>t</v> <v>w</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m>
+        <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=52>I</m>) <m c=11>*</m> <v>w</v> <m c=9>&lt;=</m>
+        <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>600000)
+        <m c=10>==&gt;</m> <v>t</v> <m c=11>*</m> <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=52>I</m>) <m c=11>*</m> <v>w</v> <m c=44>-</m>
+            <a s=14>beal_rate_r</a> <v>g</v> (<m c=4>--</m> <m c=5>&amp;</m>10000) <m c=9>&lt;=</m>
+            <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=52>I</m>) <m c=11>*</m> <v>w</v> <m c=11>*</m>
+            (<v>t</v> <m c=44>-</m> <a s=12>beal_width_rho</a> <v>g</v>)`</t>,
+  <m c=12>REPEAT</m> <m c=69>GEN_TAC</m> <m c=14>THEN</m> <m c=15>REWRITE_TAC</m>[<a s=7>beal_width_rho</a>] <m c=14>THEN</m>
+  <m c=30>ABBREV_TAC</m>
+   <t>`x = <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> (k:K <a s=146>ring</a>) {},k) <m c=52>I</m>) <m c=11>*</m> w`</t> <m c=14>THEN</m>
+  <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m>
+   <t>`x <m c=11>*</m> <a s=14>beal_rate_r</a> g (<m c=4>--</m> <m c=5>&amp;</m>2000000) <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> g (<m c=4>--</m> <m c=5>&amp;</m>10000)`</t>
+  <m c=19>MP_TAC</m> <m c=18>THENL</m> [<a s=102>BEAL_RATES_TAC</a>[]; <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=70>EXPAND_TAC</m> <g>"x"</g> <m c=14>THEN</m> <m c=38>REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=229>BEAL_WIDTH_STEP_ABSORB</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>D</v> <v>P</v> <v>g</v> <v>e</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v>
+        <m c=10>==&gt;</m> <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=52>I</m>) <m c=11>*</m>
+            <a s=117>log</a>(<m c=5>&amp;</m><v>D</v>) <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>2)`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=56>FIRST_ASSUM</m>(<m c=17>ASSUME_TAC</m> <m c=57>o</m> <m c=58>MATCH_MP</m> <a s=230>BEAL_WIDTH_SETUP_STATIC_STEP_LOG</a>) <m c=14>THEN</m>
+  <a s=102>BEAL_RATES_TAC</a>[]);;
+
+<k>let</k> <d s=231>BEAL_WIDTH_LAUNCH_ABSORB</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>D</v> <v>P</v> <v>g</v> <v>e</v> (<v>n</v>:<m c=39>num</m>).
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v> <m c=8>/\</m>
+        <v>n</v> <m c=9>&lt;=</m> <a s=232>beal_rate_n</a> <v>g</v> 510000
+        <m c=10>==&gt;</m> <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=52>I</m>) <m c=11>*</m>
+            <a s=153>beal_packet_leaf_width</a> <v>k</v> (<a s=154>beal_width_setup_q</a> <v>P</v>)
+                                   (<a s=155>beal_width_setup_leaf</a> <v>k</v> <v>D</v> <v>P</v> <v>n</v>) <m c=9>&lt;=</m>
+            <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>600000)`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<a s=233>BEAL_WIDTH_SETUP_WIDTH</a>] <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=145>BEAL_WIDTH_START_EQ</a>) <m c=14>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<a s=233>BEAL_WIDTH_SETUP_WIDTH</a>; <m c=71>REAL_MUL_LZERO</m>; <m c=72>REAL_ADD_RID</m>] <m c=14>THEN</m>
+  <m c=67>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=56>FIRST_ASSUM</m>(<m c=17>ASSUME_TAC</m> <m c=57>o</m> <m c=58>MATCH_MP</m> <a s=238>BEAL_WIDTH_SETUP_STATIC_LAUNCH_LOG</a>) <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=229>BEAL_WIDTH_STEP_ABSORB</a>) <m c=14>THEN</m>
+  <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=67>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=73>UNDISCH_TAC</m> <t>`n <m c=9>&lt;=</m> <a s=232>beal_rate_n</a> g 510000`</t> <m c=14>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<m c=27>GSYM</m> <m c=48>REAL_OF_NUM_LE</m>; <a s=191>BEAL_RATE_CAST_N</a>] <m c=14>THEN</m> <m c=67>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m>
+   <t>`<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> (k:K <a s=146>ring</a>) {},k) <m c=52>I</m>) <m c=11>*</m>
+    (<a s=241>beal_width_start</a> k (<a s=158>beal_width_setup_aux</a> P) <m c=33>+</m> <m c=5>&amp;</m>n <m c=11>*</m> <a s=117>log</a>(<m c=5>&amp;</m>D)) =
+    <a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m>(<a s=156>ring_carrier</a>(<a s=157>beal_width_res</a> k (<a s=158>beal_width_setup_aux</a> P))))) <m c=33>+</m>
+    <m c=5>&amp;</m>n <m c=11>*</m> (<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> k {},k) <m c=52>I</m>) <m c=11>*</m> <a s=117>log</a>(<m c=5>&amp;</m>D))`</t>
+  <m c=32>SUBST1_TAC</m> <m c=18>THENL</m> [<m c=22>ASM_REAL_ARITH_TAC</m>; <a s=102>BEAL_RATES_TAC</a>[]]);;
+
+<k>let</k> <d s=242>BEAL_WIDTH_TOTAL</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>D</v> <v>P</v> <v>g</v> <v>e</v> <v>H</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v> <m c=8>/\</m>
+        <a s=27>beal_angle_eta</a> (<a s=243>beal_width_setup_angle</a> <v>P</v>) =
+        <a s=14>beal_rate_r</a> <v>g</v> (<m c=4>--</m> <m c=5>&amp;</m>1000000000) <m c=8>/\</m>
+        <m c=5>&amp;</m>0 <m c=9>&lt;=</m> <v>H</v> <m c=8>/\</m> <v>H</v> <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>500000)
+        <m c=10>==&gt;</m> <a s=116>beal_angle_omega</a> (<a s=243>beal_width_setup_angle</a> <v>P</v>) <m c=11>*</m>
+            <m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> <v>P</v>) <m c=11>*</m>
+            (<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=52>I</m>) <m c=11>*</m>
+             <a s=117>log</a>(<m c=5>&amp;</m><v>D</v>) <m c=11>*</m> (<v>H</v> <m c=44>-</m> <a s=12>beal_width_rho</a> <v>g</v>)) <m c=9>&lt;=</m>
+            <a s=244>beal_width_setup_total_gain</a> <v>k</v> <v>P</v> <v>H</v>`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m> <m c=15>REWRITE_TAC</m>[<a s=245>beal_width_setup_total_gain</a>] <m c=14>THEN</m>
+  <m c=56>FIRST_ASSUM</m>(<m c=17>ASSUME_TAC</m> <m c=57>o</m> <m c=58>MATCH_MP</m> <a s=204>BEAL_WIDTH_SETUP_LOW</a>) <m c=14>THEN</m>
+  <m c=74>TRANS_TAC</m> <m c=75>REAL_LE_TRANS</m> <t>`<m c=76>sum</m> (<a s=197>beal_width_low_iota</a> (<a s=198>beal_width_setup_l</a> P)) (\<v>i</v>.
+    <a s=116>beal_angle_omega</a> (<a s=243>beal_width_setup_angle</a> P) <m c=11>*</m> <a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m>(<a s=156>ring_carrier</a>
+    (<a s=157>beal_width_res</a> (k:K <a s=146>ring</a>) (<a s=252>beal_width_low_v</a> (<a s=198>beal_width_setup_l</a> P) <v>i</v>))))) <m c=11>*</m> (<m c=5>&amp;</m>2
+    <m c=11>*</m> <m c=5>&amp;</m>(<a s=199>beal_width_setup_n</a> P <v>i</v>) <m c=11>*</m> (H <m c=44>-</m> <a s=12>beal_width_rho</a> g)))`</t> <m c=14>THEN</m>
+  <m c=36>CONJ_TAC</m> <m c=18>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <m c=77>REAL_EQ_IMP_LE</m> <m c=14>THEN</m>
+    <m c=16>SUBGOAL_THEN</m>
+     <t>`<m c=7>!</m><v>i</v>. <a s=116>beal_angle_omega</a> (<a s=243>beal_width_setup_angle</a> P) <m c=11>*</m>
+          <a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m>(<a s=156>ring_carrier</a>
+                 (<a s=157>beal_width_res</a> (k:K <a s=146>ring</a>)
+                    (<a s=252>beal_width_low_v</a> (<a s=198>beal_width_setup_l</a> P) <v>i</v>))))) <m c=11>*</m>
+          (<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=199>beal_width_setup_n</a> P <v>i</v>) <m c=11>*</m> (H <m c=44>-</m> <a s=12>beal_width_rho</a> g)) =
+          (<a s=116>beal_angle_omega</a> (<a s=243>beal_width_setup_angle</a> P) <m c=11>*</m>
+           <m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> P) <m c=11>*</m> <m c=5>&amp;</m>2 <m c=11>*</m> (H <m c=44>-</m> <a s=12>beal_width_rho</a> g)) <m c=11>*</m>
+          (<m c=5>&amp;</m>(<a s=255>beal_width_low_m</a> (<a s=198>beal_width_setup_l</a> P) <v>i</v>) <m c=11>*</m>
+           <a s=117>log</a>(<m c=5>&amp;</m>(<m c=43>CARD</m>(<a s=156>ring_carrier</a>
+                  (<a s=157>beal_width_res</a> k
+                     (<a s=252>beal_width_low_v</a> (<a s=198>beal_width_setup_l</a> P) <v>i</v>))))))`</t>
+     (<k>fun</k> th -&gt; <m c=15>REWRITE_TAC</m>[<a href="#L292">th</a>])
+    <m c=18>THENL</m>
+     [<m c=69>GEN_TAC</m> <m c=14>THEN</m> <m c=15>REWRITE_TAC</m>[<a s=205>beal_width_setup_n</a>; <m c=27>GSYM</m> <m c=65>REAL_OF_NUM_MUL</m>] <m c=14>THEN</m>
+      <m c=38>REAL_ARITH_TAC</m>;
+      <m c=25>ASM_SIMP_TAC</m>[<m c=78>SUM_LMUL</m>; <a s=258>BEAL_WIDTH_LOW_LOG_SUM</a>] <m c=14>THEN</m> <m c=38>REAL_ARITH_TAC</m>];
+    <m c=51>ASM_SMT_TAC</m>[<m c=79>SUM_LE</m>; <a s=261>BEAL_WIDTH_LOW_FIN</a>; <a s=107>BEAL_WIDTH_GAIN_BOUND</a>;
+      <a s=262>RING_CARRIER_NONEMPTY</a>; <a s=194>BEAL_WIDTH_N_LO</a>; <a s=222>BEAL_WIDTH_N_HI</a>;
+      <a s=263>BEAL_WIDTH_RES_FINITE</a>; <a s=264>BEAL_WIDTH_LOW_V</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The solo taps.                                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The exact taps of height t on the one leaf beal_width_setup_leaf k D P n  *)</c>
+<k>let</k> <d s=265>beal_width_solo</d> = <m c=3>new_definition</m>
+ <t>`<d s=266>beal_width_solo</d> (k:K <a s=146>ring</a>) (D:<m c=39>num</m>) (P:<a s=162>beal_width_setup</a>) (n:<m c=39>num</m>) (t:<m c=60>real</m>) =
+    <a s=267>beal_packet_taps</a> k (<a s=154>beal_width_setup_q</a> P) {<a s=268>ixunit</a>}
+      (<a s=269>beal_width_setup_packet</a> k P (\<v>a</v>. <a s=155>beal_width_setup_leaf</a> k D P n))
+      (\<v>a</v> <v>a'</v>. if <v>a</v> = <v>a'</v> then <a s=270>ring_1</a> (<a s=271>ring_of_integers</a> k)
+              else <a s=272>ring_0</a> (<a s=271>ring_of_integers</a> k))
+      (\<v>a</v>. t) 0`</t>;;
+
+<c>(* The markers of the empty multisets are the zero test (proved here as      *)</c>
+<c>(* BEAL_PACKET_MARKERS_ZERO in Beal/beal_packet_laws.ml, which this file     *)</c>
+<c>(* does not load)                                                            *)</c>
+<k>let</k> <d s=273>BEAL_WIDTH_REDUCTION_MARKERS_ZERO</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>q</v> <v>A</v> <v>P</v> <v>h</v>.
+        <m c=41>FINITE</m> <v>A</v>
+        <m c=10>==&gt;</m> <a s=274>beal_packet_markers</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> (\<v>a</v> <v>z</v>. 0) <v>h</v> = <a s=275>beal_wp_test_zero</a>`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<a s=276>beal_packet_markers</a>; <a s=277>BEAL_WP_MULTISET_BIND_ZERO</a>;
+    <m c=27>GSYM</m> <a s=278>beal_wp_test_zero</a>; <a s=279>BEAL_WP_TEST_SUM_APPLY</a>; <a s=280>BEAL_WP_TEST_ZERO</a>] <m c=14>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<a s=278>beal_wp_test_zero</a>; <m c=80>NSUM_0</m>]);;
+
+<c>(* The zero test added on the left *)</c>
+<k>let</k> <d s=283>BEAL_WIDTH_REDUCTION_ADD_LZERO</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m><v>t</v>:<a s=284>beal_wp_test</a>. <a s=285>beal_wp_test_add</a> <a s=275>beal_wp_test_zero</a> <v>t</v> = <v>t</v>`</t>,
+  <m c=15>REWRITE_TAC</m>[<a s=286>beal_wp_test_add</a>; <a s=278>beal_wp_test_zero</a>; <m c=81>ADD_CLAUSES</m>; <m c=82>ETA_AX</m>]);;
+
+<c>(* At full exact-tap depth the reserve is free, so there is a gain step for  *)</c>
+<c>(* the solo taps themselves                                                  *)</c>
+<k>let</k> <d s=291>BEAL_WIDTH_SOLO_GAIN</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>c</v> <v>D</v> <v>P</v> (<v>n</v>:<m c=39>num</m>) <v>t</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=292>beal_width_pricing</a> <v>k</v> <v>c</v> <m c=8>/\</m>
+        <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m> <m c=5>&amp;</m>0 <m c=9>&lt;=</m> <v>t</v>
+        <m c=10>==&gt;</m> <v>c</v> (<a s=293>beal_packet_env</a> {<a s=268>ixunit</a>}
+                 (<a s=269>beal_width_setup_packet</a> <v>k</v> <v>P</v>
+                    (\<v>a</v>. <a s=155>beal_width_setup_leaf</a> <v>k</v> <v>D</v> <v>P</v> <v>n</v>)))
+              (<a s=266>beal_width_solo</a> <v>k</v> <v>D</v> <v>P</v> <v>n</v> <v>t</v>) <m c=33>+</m>
+            <a s=244>beal_width_setup_total_gain</a> <v>k</v> <v>P</v> <v>t</v> <m c=9>&lt;=</m>
+            <v>c</v> (<a s=293>beal_packet_env</a> {<a s=268>ixunit</a>}
+                 (<a s=269>beal_width_setup_packet</a> <v>k</v> <v>P</v>
+                    (\<v>a</v>. <a s=155>beal_width_setup_leaf</a> <v>k</v> <v>D</v> <v>P</v> (<v>n</v> <m c=33>+</m> 1))))
+              (<a s=266>beal_width_solo</a> <v>k</v> <v>D</v> <v>P</v> (<v>n</v> <m c=33>+</m> 1) <v>t</v>)`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m>
+   <t>`<a s=294>beal_width_run</a> (k:K <a s=146>ring</a>) P {<a s=268>ixunit</a>}
+     (t,(\<v>a</v>:<a s=202>idx</a>. <a s=155>beal_width_setup_leaf</a> k D P n),
+      (\(<v>a</v>:<a s=202>idx</a>) (<v>a'</v>:<a s=202>idx</a>). if <v>a</v> = <v>a'</v> then <a s=270>ring_1</a> (<a s=271>ring_of_integers</a> k)
+                          else <a s=272>ring_0</a> (<a s=271>ring_of_integers</a> k)),
+      (\<v>a</v>:<a s=202>idx</a>. t),(\(<v>a</v>:<a s=202>idx</a>) (<v>z</v>:<a s=295>beal_packet_slot</a>). 0),t)`</t>
+  <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+   [<m c=51>ASM_SMT_TAC</m>[<a s=296>BEAL_WIDTH_RUN_TUPLE</a>; <m c=83>FINITE_SING</m>; <a s=299>BEAL_PACKET_SLOTS_ZERO</a>;
+     <a s=300>RING_DET_I</a>; <a s=301>RING_UNIT_1</a>; <a s=302>BEAL_WIDTH_SETUP_LEAF</a>; <a s=303>RING_1</a>];
+    <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=304>BEAL_WIDTH_PRICING_STEP</a>) <m c=14>THEN</m>
+  <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=57>o</m> <m c=20>SPECL</m>
+   [<t>`D:<m c=39>num</m>`</t>; <t>`P:<a s=162>beal_width_setup</a>`</t>; <t>`{<a s=268>ixunit</a>}`</t>;
+    <t>`(t,(\<v>a</v>:<a s=202>idx</a>. <a s=155>beal_width_setup_leaf</a> (k:K <a s=146>ring</a>) D P n),
+      (\(<v>a</v>:<a s=202>idx</a>) (<v>a'</v>:<a s=202>idx</a>). if <v>a</v> = <v>a'</v> then <a s=270>ring_1</a> (<a s=271>ring_of_integers</a> k)
+                          else <a s=272>ring_0</a> (<a s=271>ring_of_integers</a> k)),
+      (\<v>a</v>:<a s=202>idx</a>. t),(\(<v>a</v>:<a s=202>idx</a>) (<v>z</v>:<a s=295>beal_packet_slot</a>). 0),t):<a s=305>beal_width_run</a>`</t>]) <m c=14>THEN</m>
+  <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=306>BEAL_WIDTH_PRICING_RESERVE</a>) <m c=14>THEN</m>
+  <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=57>o</m> <m c=20>SPECL</m>
+   [<t>`<a s=154>beal_width_setup_q</a> (P:<a s=162>beal_width_setup</a>)`</t>; <t>`{<a s=268>ixunit</a>}`</t>;
+    <t>`<a s=269>beal_width_setup_packet</a> (k:K <a s=146>ring</a>) P
+       (\<v>a</v>:<a s=202>idx</a>. <a s=155>beal_width_setup_leaf</a> k D P (n <m c=33>+</m> 1))`</t>;
+    <t>`<a s=275>beal_wp_test_zero</a>:<a s=284>beal_wp_test</a>`</t>;
+    <t>`(\(<v>a</v>:<a s=202>idx</a>) (<v>a'</v>:<a s=202>idx</a>). if <v>a</v> = <v>a'</v> then <a s=270>ring_1</a> (<a s=271>ring_of_integers</a> (k:K <a s=146>ring</a>))
+                          else <a s=272>ring_0</a> (<a s=271>ring_of_integers</a> k))`</t>;
+    <t>`(\<v>a</v>:<a s=202>idx</a>. t:<m c=60>real</m>)`</t>; <t>`t:<m c=60>real</m>`</t>; <t>`D <m c=84>EXP</m> 2`</t>]) <m c=14>THEN</m>
+  <m c=54>ANTS_TAC</m> <m c=18>THENL</m>
+   [<m c=51>ASM_SMT_TAC</m>[<m c=83>FINITE_SING</m>; <a s=280>BEAL_WP_TEST_ZERO</a>; <m c=85>EXP_EQ_0</m>;
+      <a s=311>BEAL_WIDTH_SETUP_PACKET</a>; <a s=302>BEAL_WIDTH_SETUP_LEAF</a>; <a s=303>RING_1</a>;
+      <a s=204>BEAL_WIDTH_SETUP_LOW</a>; <a s=312>BEAL_WIDTH_LOW_GT</a>];
+    <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=46>SIMP_TAC</m>[<a s=313>beal_width_run_base</a>; <a s=314>beal_width_run_core</a>; <a s=315>beal_width_run_reserve</a>;
+    <a s=316>beal_width_run_old</a>; <a s=317>beal_width_run_large</a>; <a s=318>BEAL_WIDTH_RUN_CLAUSES</a>;
+    <m c=27>GSYM</m> <a s=319>BEAL_WIDTH_SETUP_LEAF_SUCC</a>; <a s=265>beal_width_solo</a>;
+    <a s=273>BEAL_WIDTH_REDUCTION_MARKERS_ZERO</a>; <m c=83>FINITE_SING</m>; <a s=283>BEAL_WIDTH_REDUCTION_ADD_LZERO</a>;
+    <m c=86>CARD_SING</m>; <m c=87>REAL_SUB_REFL</m>; <m c=71>REAL_MUL_LZERO</m>; <m c=88>SUM_0</m>; <m c=89>REAL_MUL_RZERO</m>; <m c=72>REAL_ADD_RID</m>;
+    <m c=90>REAL_MUL_LID</m>] <m c=14>THEN</m>
+  <m c=38>REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=330>BEAL_WIDTH_SOLO_BOUND</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>c</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v> <v>t</v> (<v>n</v>:<m c=39>num</m>).
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=292>beal_width_pricing</a> <v>k</v> <v>c</v> <m c=8>/\</m>
+        <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v> <m c=8>/\</m>
+        <a s=27>beal_angle_eta</a> (<a s=243>beal_width_setup_angle</a> <v>P</v>) =
+        <a s=14>beal_rate_r</a> <v>g</v> (<m c=4>--</m> <m c=5>&amp;</m>1000000000) <m c=8>/\</m>
+        <m c=5>&amp;</m>0 <m c=9>&lt;=</m> <v>t</v> <m c=8>/\</m> <v>t</v> <m c=9>&lt;=</m> <a s=14>beal_rate_r</a> <v>g</v> (<m c=5>&amp;</m>500000)
+        <m c=10>==&gt;</m> <a s=116>beal_angle_omega</a> (<a s=243>beal_width_setup_angle</a> <v>P</v>) <m c=11>*</m>
+            <m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> <v>P</v>) <m c=11>*</m>
+            (<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a> (<a s=150>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=52>I</m>) <m c=11>*</m>
+             <a s=153>beal_packet_leaf_width</a> <v>k</v> (<a s=154>beal_width_setup_q</a> <v>P</v>)
+                                    (<a s=155>beal_width_setup_leaf</a> <v>k</v> <v>D</v> <v>P</v> <v>n</v>) <m c=11>*</m>
+             (<v>t</v> <m c=44>-</m> <a s=12>beal_width_rho</a> <v>g</v>)) <m c=9>&lt;=</m>
+            <v>c</v> (<a s=293>beal_packet_env</a> {<a s=268>ixunit</a>}
+                 (<a s=269>beal_width_setup_packet</a> <v>k</v> <v>P</v>
+                    (\<v>a</v>. <a s=155>beal_width_setup_leaf</a> <v>k</v> <v>D</v> <v>P</v> <v>n</v>)))
+              (<a s=266>beal_width_solo</a> <v>k</v> <v>D</v> <v>P</v> <v>n</v> <v>t</v>)`</t>,
+  <m c=91>REPLICATE_TAC</m> 7 <m c=69>GEN_TAC</m> <m c=14>THEN</m> <m c=15>REWRITE_TAC</m>[<m c=92>RIGHT_FORALL_IMP_THM</m>] <m c=14>THEN</m>
+  <m c=13>STRIP_TAC</m> <m c=14>THEN</m> <m c=93>INDUCT_TAC</m> <m c=18>THENL</m>
+   [<m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=337>BEAL_WIDTH_PRICING_LAUNCH</a>) <m c=14>THEN</m>
+    <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+    <m c=31>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=57>o</m> <m c=20>SPECL</m> [<t>`D:<m c=39>num</m>`</t>; <t>`P:<a s=162>beal_width_setup</a>`</t>; <t>`t:<m c=60>real</m>`</t>]) <m c=14>THEN</m>
+    <m c=37>ASM_REWRITE_TAC</m>[<a s=265>beal_width_solo</a>; <a s=159>BEAL_WIDTH_SETUP_LEAF_ZERO</a>] <m c=14>THEN</m>
+    <m c=34>MATCH_MP_TAC</m>(<m c=94>REWRITE_RULE</m>[<m c=95>IMP_CONJ</m>] <m c=75>REAL_LE_TRANS</m>) <m c=14>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=145>BEAL_WIDTH_START_EQ</a>) <m c=14>THEN</m>
+    <m c=37>ASM_REWRITE_TAC</m>[<a s=159>BEAL_WIDTH_SETUP_LEAF_ZERO</a>] <m c=14>THEN</m> <m c=67>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=56>FIRST_ASSUM</m>(<m c=17>ASSUME_TAC</m> <m c=57>o</m> <m c=58>MATCH_MP</m> <a s=170>BEAL_WIDTH_SETUP_SHAPE</a>) <m c=14>THEN</m>
+    <m c=56>FIRST_ASSUM</m>(<m c=17>ASSUME_TAC</m> <m c=57>o</m> <m c=58>MATCH_MP</m> <a s=169>BEAL_WIDTH_SETUP_AUX</a>) <m c=14>THEN</m>
+    <m c=74>TRANS_TAC</m> <m c=75>REAL_LE_TRANS</m> <t>`<a s=127>beal_width_gain</a> (<a s=243>beal_width_setup_angle</a> P)
+      (<a s=342>beal_width_shape_d</a> (<a s=163>beal_width_setup_s</a> P)) t (<a s=117>log</a> (<m c=5>&amp;</m>(<m c=43>CARD</m> (<a s=156>ring_carrier</a>
+      (<a s=157>beal_width_res</a> (k:K <a s=146>ring</a>) (<a s=158>beal_width_setup_aux</a> P))))))`</t> <m c=14>THEN</m>
+    <m c=36>CONJ_TAC</m> <m c=18>THENL</m>
+     [<m c=23>ALL_TAC</m>;
+      <m c=51>ASM_SMT_TAC</m>[<a s=343>BEAL_WIDTH_GAIN_LE_SEG</a>; <a s=136>LOG_POS</a>; <m c=50>CARD_EQ_0</m>; <a s=263>BEAL_WIDTH_RES_FINITE</a>;
+        <a s=262>RING_CARRIER_NONEMPTY</a>]] <m c=14>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=188>BEAL_WIDTH_Q_LO</a>) <m c=14>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=192>BEAL_WIDTH_Q_HI</a>) <m c=14>THEN</m>
+    <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+    <m c=16>SUBGOAL_THEN</m>
+     <t>`<m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> (P:<a s=162>beal_width_setup</a>)) =
+      <m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=342>beal_width_shape_d</a> (<a s=163>beal_width_setup_s</a> P))`</t>
+    <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+     [<m c=51>ASM_SMT_TAC</m>[<a s=344>BEAL_WIDTH_SHAPE_LEN</a>];
+      <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+    <m c=12>REPEAT</m> <m c=67>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=53>ISPECL</m>
+     [<t>`g:<a s=13>beal_rate</a>`</t>; <t>`<a s=243>beal_width_setup_angle</a> (P:<a s=162>beal_width_setup</a>)`</t>;
+      <t>`t:<m c=60>real</m>`</t>; <t>`<a s=342>beal_width_shape_d</a> (<a s=163>beal_width_setup_s</a> (P:<a s=162>beal_width_setup</a>))`</t>;
+      <t>`<a s=156>ring_carrier</a> (<a s=157>beal_width_res</a> (k:K <a s=146>ring</a>) (<a s=158>beal_width_setup_aux</a> P))`</t>]
+      <a s=107>BEAL_WIDTH_GAIN_BOUND</a>) <m c=14>THEN</m>
+    <m c=25>ASM_SIMP_TAC</m>[<a s=263>BEAL_WIDTH_RES_FINITE</a>; <a s=262>RING_CARRIER_NONEMPTY</a>] <m c=14>THEN</m>
+    <m c=54>ANTS_TAC</m> <m c=18>THENL</m>
+     [<m c=96>FIRST_X_ASSUM</m>(<m c=32>SUBST1_TAC</m> <m c=57>o</m> <m c=97>SYM</m> <m c=57>o</m> <m c=98>check</m> (<k>fun</k> th -&gt;
+        <m c=99>is_eq</m>(<m c=100>concl</m> <a href="#L442">th</a>) &amp;&amp;
+        <m c=101>rand</m>(<m c=100>concl</m> <a href="#L442">th</a>) =
+        <t>`<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=342>beal_width_shape_d</a>
+                  (<a s=163>beal_width_setup_s</a> (P:<a s=162>beal_width_setup</a>)))`</t>)) <m c=14>THEN</m>
+      <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <a s=102>BEAL_RATES_TAC</a>[];
+      <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+    <m c=51>ASM_SMT_TAC</m>[];
+    <m c=15>REWRITE_TAC</m>[<m c=102>ADD1</m>] <m c=14>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=291>BEAL_WIDTH_SOLO_GAIN</a>) <m c=14>THEN</m>
+    <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=20>SPECL</m> [<t>`k:K <a s=146>ring</a>`</t>; <t>`D:<m c=39>num</m>`</t>; <t>`P:<a s=162>beal_width_setup</a>`</t>; <t>`g:<a s=13>beal_rate</a>`</t>;
+                  <t>`e:<m c=60>real</m>`</t>; <t>`t:<m c=60>real</m>`</t>] <a s=242>BEAL_WIDTH_TOTAL</a>) <m c=14>THEN</m>
+    <m c=51>ASM_SMT_TAC</m>[<a s=233>BEAL_WIDTH_SETUP_WIDTH</a>]]);;
+
+<c>(* The family of a setup with the static constraints is good for a price     *)</c>
+<c>(* with the claims beal_width_pricing                                        *)</c>
+<k>let</k> <d s=359>BEAL_WIDTH_GOOD</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>c</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=292>beal_width_pricing</a> <v>k</v> <v>c</v> <m c=8>/\</m>
+        <a s=148>beal_width_setup</a> <v>k</v> <v>D</v> <v>P</v> <m c=8>/\</m>
+        <a s=189>beal_width_setup_static</a> <v>k</v> <v>D</v> <v>P</v> <v>g</v> <v>e</v> <m c=8>/\</m>
+        <a s=27>beal_angle_eta</a> (<a s=243>beal_width_setup_angle</a> <v>P</v>) =
+        <a s=14>beal_rate_r</a> <v>g</v> (<m c=4>--</m> <m c=5>&amp;</m>1000000000)
+        <m c=10>==&gt;</m> <a s=360>beal_width_family_good</a> <v>k</v> (<a s=361>beal_width_setup_family</a> <v>k</v> <v>D</v> <v>P</v>) <v>c</v> <v>g</v> <v>D</v> <v>e</v>`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=56>FIRST_ASSUM</m>(<m c=17>ASSUME_TAC</m> <m c=57>o</m> <m c=58>MATCH_MP</m> <a s=204>BEAL_WIDTH_SETUP_LOW</a>) <m c=14>THEN</m>
+  <m c=56>FIRST_ASSUM</m>(<m c=17>ASSUME_TAC</m> <m c=57>o</m> <m c=58>MATCH_MP</m> <a s=312>BEAL_WIDTH_LOW_GT</a>) <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m> <t>`<a s=362>lib_rlog</a>(<m c=5>&amp;</m>D) = <a s=117>log</a>(<m c=5>&amp;</m>D)`</t> <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+   [<m c=51>ASM_SMT_TAC</m>[<a s=363>LIB_RLOG_NUM</a>];
+    <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m>
+   <t>`<m c=5>&amp;</m>0 <m c=9>&lt;=</m> <a s=116>beal_angle_omega</a> (<a s=243>beal_width_setup_angle</a> P) <m c=11>*</m>
+          <m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> (P:<a s=162>beal_width_setup</a>))`</t>
+  <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+   [<m c=25>ASM_SIMP_TAC</m>[<m c=45>REAL_LE_MUL</m>; <a s=133>BEAL_ANGLE_OMEGA_POS</a>; <m c=47>REAL_LT_IMP_LE</m>; <m c=103>REAL_POS</m>];
+    <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=37>ASM_REWRITE_TAC</m>[<a s=366>beal_width_family_good</a>; <a s=367>BEAL_WIDTH_SETUP_FAMILY_CLAUSES</a>;
+                  <a s=368>beal_width_family_packet</a>] <m c=14>THEN</m>
+  <m c=12>REPEAT</m> <m c=36>CONJ_TAC</m> <m c=18>THENL</m>
+   [<m c=55>ASM_MESON_TAC</m>[<a s=190>BEAL_WIDTH_SETUP_STATIC_Q_LO</a>];
+    <m c=55>ASM_MESON_TAC</m>[<a s=193>BEAL_WIDTH_SETUP_STATIC_Q_HI</a>];
+    <m c=51>ASM_SMT_TAC</m>[<a s=369>BEAL_WIDTH_SETUP_STAGE_CLAUSES</a>; <a s=370>BEAL_WIDTH_LOW_DVD_DELTA_POW</a>];
+    <m c=55>ASM_MESON_TAC</m>[<a s=371>BEAL_WIDTH_SETUP_STATIC_WIDTH_ZERO</a>];
+    <m c=51>ASM_SMT_TAC</m>[<a s=233>BEAL_WIDTH_SETUP_WIDTH</a>];
+    <m c=55>ASM_MESON_TAC</m>[<a s=372>BEAL_WIDTH_SETUP_STATIC_SHAPED</a>];
+    <m c=55>ASM_MESON_TAC</m>[<a s=373>BEAL_WIDTH_SETUP_STATIC_TAME</a>];
+    <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+    <m c=74>TRANS_TAC</m> <m c=75>REAL_LE_TRANS</m> <t>`<a s=116>beal_angle_omega</a> (<a s=243>beal_width_setup_angle</a> P) <m c=11>*</m>
+      <m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> (P:<a s=162>beal_width_setup</a>)) <m c=11>*</m> (<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a>
+      (<a s=150>subfield_generated</a> (k:K <a s=146>ring</a>) {},k) <m c=52>I</m>) <m c=11>*</m> <a s=153>beal_packet_leaf_width</a> k
+      (<a s=154>beal_width_setup_q</a> P) (<a s=155>beal_width_setup_leaf</a> k D P n) <m c=11>*</m> (t <m c=44>-</m> <a s=12>beal_width_rho</a>
+      g))`</t> <m c=14>THEN</m>
+    <m c=36>CONJ_TAC</m> <m c=18>THENL</m>
+     [<m c=34>MATCH_MP_TAC</m>(<m c=68>REAL_ARITH</m>
+       <t>`(a <m c=11>*</m> b) <m c=11>*</m> x <m c=9>&lt;=</m> (a <m c=11>*</m> b) <m c=11>*</m> y <m c=10>==&gt;</m> a <m c=11>*</m> b <m c=11>*</m> x <m c=9>&lt;=</m> a <m c=11>*</m> b <m c=11>*</m> y`</t>) <m c=14>THEN</m>
+      <m c=51>ASM_SMT_TAC</m>[<m c=35>REAL_LE_LMUL</m>; <a s=224>BEAL_WIDTH_ABSORB</a>; <a s=231>BEAL_WIDTH_LAUNCH_ABSORB</a>];
+      <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=330>BEAL_WIDTH_SOLO_BOUND</a>) <m c=14>THEN</m>
+      <m c=37>ASM_REWRITE_TAC</m>[<a s=265>beal_width_solo</a>; <a s=374>beal_width_setup_packet</a>] <m c=14>THEN</m>
+      <m c=31>DISCH_THEN</m> <m c=34>MATCH_MP_TAC</m> <m c=14>THEN</m> <a s=102>BEAL_RATES_TAC</a>[]];
+    <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=304>BEAL_WIDTH_PRICING_STEP</a>) <m c=14>THEN</m>
+    <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+    <m c=31>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=57>o</m> <m c=20>SPECL</m>
+     [<t>`D:<m c=39>num</m>`</t>; <t>`P:<a s=162>beal_width_setup</a>`</t>; <t>`A:<a s=202>idx</a>-&gt;<m c=40>bool</m>`</t>;
+      <t>`(<a s=14>beal_rate_r</a> g (<m c=5>&amp;</m>500000),
+        (\<v>a</v>:<a s=202>idx</a>. <a s=155>beal_width_setup_leaf</a> (k:K <a s=146>ring</a>) D P ((n:<a s=202>idx</a>-&gt;<m c=39>num</m>) <v>a</v>)),
+        (B:<a s=202>idx</a>-&gt;<a s=202>idx</a>-&gt;K),(h:<a s=202>idx</a>-&gt;<m c=60>real</m>),(ss:<a s=202>idx</a>-&gt;<a s=295>beal_packet_slot</a>-&gt;<m c=39>num</m>),
+        (top:<m c=60>real</m>)):<a s=305>beal_width_run</a>`</t>]) <m c=14>THEN</m>
+    <m c=37>ASM_REWRITE_TAC</m>[<a s=296>BEAL_WIDTH_RUN_TUPLE</a>] <m c=14>THEN</m>
+    <m c=54>ANTS_TAC</m> <m c=18>THENL</m>
+     [<m c=51>ASM_SMT_TAC</m>[<a s=65>BEAL_RATE_R_POS</a>; <a s=302>BEAL_WIDTH_SETUP_LEAF</a>];
+      <m c=23>ALL_TAC</m>] <m c=14>THEN</m>
+    <m c=15>REWRITE_TAC</m>[<a s=313>beal_width_run_base</a>; <a s=314>beal_width_run_core</a>;
+                <a s=315>beal_width_run_reserve</a>; <a s=316>beal_width_run_old</a>;
+                <a s=317>beal_width_run_large</a>; <a s=318>BEAL_WIDTH_RUN_CLAUSES</a>;
+                <a s=374>beal_width_setup_packet</a>; <a s=319>BEAL_WIDTH_SETUP_LEAF_SUCC</a>] <m c=14>THEN</m>
+    <m c=34>MATCH_MP_TAC</m>(<m c=68>REAL_ARITH</m> <t>`s <m c=9>&lt;=</m> t <m c=10>==&gt;</m> x <m c=33>+</m> t <m c=9>&lt;=</m> y <m c=10>==&gt;</m> x <m c=33>+</m> s <m c=9>&lt;=</m> y`</t>) <m c=14>THEN</m>
+  <m c=34>MATCH_MP_TAC</m>(<m c=68>REAL_ARITH</m>
+     <t>`n <m c=11>*</m> (a <m c=11>*</m> b <m c=11>*</m> x) <m c=9>&lt;=</m> n <m c=11>*</m> y <m c=10>==&gt;</m> a <m c=11>*</m> b <m c=11>*</m> n <m c=11>*</m> x <m c=9>&lt;=</m> n <m c=11>*</m> y`</t>) <m c=14>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <m c=35>REAL_LE_LMUL</m> <m c=14>THEN</m> <m c=15>REWRITE_TAC</m>[<m c=103>REAL_POS</m>] <m c=14>THEN</m>
+    <m c=74>TRANS_TAC</m> <m c=75>REAL_LE_TRANS</m> <t>`<a s=116>beal_angle_omega</a> (<a s=243>beal_width_setup_angle</a> P) <m c=11>*</m>
+      <m c=5>&amp;</m>(<a s=154>beal_width_setup_q</a> (P:<a s=162>beal_width_setup</a>)) <m c=11>*</m> (<m c=5>&amp;</m>2 <m c=11>*</m> <m c=5>&amp;</m>(<a s=149>extension_degree</a>
+      (<a s=150>subfield_generated</a> (k:K <a s=146>ring</a>) {},k) <m c=52>I</m>) <m c=11>*</m> <a s=117>log</a>(<m c=5>&amp;</m>D) <m c=11>*</m> (<a s=14>beal_rate_r</a> g (<m c=5>&amp;</m>500000) <m c=44>-</m>
+      <a s=12>beal_width_rho</a> g))`</t> <m c=14>THEN</m>
+    <m c=36>CONJ_TAC</m> <m c=18>THENL</m>
+     [<m c=34>MATCH_MP_TAC</m>(<m c=68>REAL_ARITH</m>
+       <t>`(a <m c=11>*</m> b) <m c=11>*</m> x <m c=9>&lt;=</m> (a <m c=11>*</m> b) <m c=11>*</m> y <m c=10>==&gt;</m> a <m c=11>*</m> b <m c=11>*</m> x <m c=9>&lt;=</m> a <m c=11>*</m> b <m c=11>*</m> y`</t>) <m c=14>THEN</m>
+      <m c=34>MATCH_MP_TAC</m> <m c=35>REAL_LE_LMUL</m> <m c=14>THEN</m> <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+      <m c=34>MATCH_MP_TAC</m> <a s=224>BEAL_WIDTH_ABSORB</a> <m c=14>THEN</m> <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+      <m c=19>MP_TAC</m>(<m c=64>SPEC_ALL</m> <a s=229>BEAL_WIDTH_STEP_ABSORB</a>) <m c=14>THEN</m>
+      <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=67>DISCH_TAC</m> <m c=14>THEN</m> <a s=102>BEAL_RATES_TAC</a>[];
+      <m c=25>ASM_SIMP_TAC</m>[<a s=242>BEAL_WIDTH_TOTAL</a>; <m c=104>REAL_LE_REFL</m>; <a s=65>BEAL_RATE_R_POS</a>;
+        <m c=47>REAL_LT_IMP_LE</m>]]]);;
+
+<k>let</k> <d s=377>BEAL_WIDTH_PRICING_EVENTUAL</d> = <m c=6>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:K <a s=146>ring</a>) <v>c</v> <v>D</v> <v>e</v>.
+        <a s=147>number_field</a> <v>k</v> <m c=8>/\</m> <a s=292>beal_width_pricing</a> <v>k</v> <v>c</v> <m c=8>/\</m> 1 <m c=66>&lt;</m> <v>D</v> <m c=8>/\</m> <m c=5>&amp;</m>0 <m c=66>&lt;</m> <v>e</v>
+        <m c=10>==&gt;</m> <m c=105>?</m><v>g0</v>. <m c=7>!</m><v>g</v>. <a s=380>beal_rate_le</a> <v>g0</v> <v>g</v>
+                     <m c=10>==&gt;</m> <m c=105>?</m><v>fam</v>. <a s=381>beal_width_family</a> <v>k</v> <v>fam</v> <m c=8>/\</m>
+                               <a s=360>beal_width_family_good</a> <v>k</v> <v>fam</v> <v>c</v> <v>g</v> <v>D</v> <v>e</v>`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=106>SPEC</m> <t>`<m c=5>&amp;</m>1 <m c=107>/</m> <m c=5>&amp;</m>10`</t> <a s=387>BEAL_RATE_SMALL</a>) <m c=14>THEN</m>
+  <m c=54>ANTS_TAC</m> <m c=18>THENL</m> [<m c=38>REAL_ARITH_TAC</m>; <m c=67>DISCH_TAC</m>] <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=53>ISPECL</m>
+   [<t>`\<v>g</v>. <m c=7>!</m><v>a</v>. <m c=105>?</m><v>P</v>. <a s=148>beal_width_setup</a> (k:K <a s=146>ring</a>) D <v>P</v> <m c=8>/\</m>
+                 <a s=243>beal_width_setup_angle</a> <v>P</v> = <v>a</v> <m c=8>/\</m>
+                 <a s=189>beal_width_setup_static</a> k D <v>P</v> <v>g</v> e`</t>;
+    <t>`\<v>g</v>. <a s=14>beal_rate_r</a> <v>g</v> (<m c=4>--</m> <m c=5>&amp;</m>1) <m c=9>&lt;=</m> <m c=5>&amp;</m>1 <m c=107>/</m> <m c=5>&amp;</m>10`</t>] <a s=388>BEAL_RATE_EVENTUALLY_AND</a>) <m c=14>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<a s=389>BEAL_WIDTH_EXISTS_SETUP</a>] <m c=14>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <m c=108>MONO_EXISTS</m> <m c=14>THEN</m> <m c=109>X_GEN_TAC</m> <t>`g0:<a s=13>beal_rate</a>`</t> <m c=14>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <m c=110>MONO_FORALL</m> <m c=14>THEN</m> <m c=109>X_GEN_TAC</m> <t>`g:<a s=13>beal_rate</a>`</t> <m c=14>THEN</m>
+  <m c=31>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=67>DISCH_TAC</m> <m c=14>THEN</m> <m c=19>MP_TAC</m> <a href="#L554">th</a>) <m c=14>THEN</m> <m c=37>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=111>CONJUNCTS_THEN2</m> <m c=17>ASSUME_TAC</m> <m c=17>ASSUME_TAC</m>) <m c=14>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=106>SPEC</m> <t>`<a s=14>beal_rate_r</a> g (<m c=4>--</m> <m c=5>&amp;</m>1000000000)`</t> <a s=398>BEAL_ANGLE_EXISTS_ANGLE</a>) <m c=14>THEN</m>
+  <m c=54>ANTS_TAC</m> <m c=18>THENL</m>
+   [<m c=51>ASM_SMT_TAC</m>[<a s=65>BEAL_RATE_R_POS</a>; <a s=399>BEAL_RATE_R_MONOTONE</a>];
+    <m c=31>DISCH_THEN</m>(<m c=112>X_CHOOSE_TAC</m> <t>`a:<a s=402>beal_angle</a>`</t>)] <m c=14>THEN</m>
+  <m c=51>ASM_SMT_TAC</m>[<a s=403>BEAL_WIDTH_SETUP_FAMILY</a>; <a s=359>BEAL_WIDTH_GOOD</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[967,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[839,"beal_rate.ml.html"],[2888,"../../hol-light/int.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[277,"beal_angle.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[962,"beal_width_gradient.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[842,"beal_rate_tactic.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[969,"beal_width_setup.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[684,"beal_packet.ml.html"],[970,"beal_width_shape.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2891,"../../hol-light/lib.ml.html"],[964,"beal_width_low.ml.html"],[958,"beal_width_algebra.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[993,"beal_window_price_test.ml.html"],[991,"beal_window_price_support_multiset.ml.html"],[2868,"../../hol-light/class.ml.html"],[2779,"../../hol-light/Library/ring_det.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[963,"beal_width_laws.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[278,"beal_angle_small.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,79,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,80,19],[7,57,48],[7,81,43],[8,95,569],[0,44706,6166],[9,2656,1252],[8,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[4,82,1],[0,6709,747],[10,907,115],[0,4917,6043],[11,244,70],[12,101,45],[0,4771,6041],[11,98,68],[8,75,564],[13,274,273],[0,29920,6079],[0,44686,6161],[14,44818,2800],[0,4832,6042],[11,159,69],[8,130,572],[13,146,271],[0,29792,6077],[0,44741,6169],[15,68,376],[16,447,126],[17,363,75],[0,5985,648],[10,183,16],[0,6490,721],[10,688,89],[0,5936,640],[10,134,8],[0,7614,820],[18,666,55],[17,362,29],[0,6507,724],[10,705,92],[0,6051,664],[10,249,32],[0,5936,641],[10,134,9],[0,6248,690],[10,446,58],[0,4936,577],[11,263,32],[8,31,592],[0,44642,6279],[7,117,14],[0,43762,4289],[19,617,43],[0,5979,646],[10,177,14],[0,42803,6158],[20,1618,335],[0,7686,841],[18,738,76],[0,42968,4218],[20,1783,306],[0,4637,541],[21,373,43],[22,120,23],[0,40591,3901],[0,42972,4219],[20,1787,307],[0,7696,844],[18,748,79],[0,6441,711],[10,639,79],[0,6206,685],[10,404,53],[8,105,570],[13,49,270],[0,29695,6076],[0,44716,6167],[9,2659,1253],[23,52,34],[0,6384,705],[10,582,73],[0,41824,4048],[20,639,136],[0,6340,699],[10,538,67],[0,7623,824],[18,675,59],[24,1078,110],[0,41286,3925],[0,43711,4287],[19,566,41],[20,101,13],[4,108,2],[0,29258,6269],[25,62,38],[0,1065,6264],[26,114,75],[0,47602,6205],[27,134,696],[0,5102,6047],[11,429,74],[12,104,46],[28,954,780],[0,49485,6215],[27,2017,706],[8,122,571],[13,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[9,2662,1254],[17,317,74],[17,367,30],[3,1724,218],[0,39808,3816],[0,7680,838],[18,732,73],[12,272,33],[22,24,2],[0,40495,3880],[28,1055,157],[3,1726,222],[0,39810,3820],[8,2159,492],[0,46770,4800],[0,49543,5184],[27,2075,313],[0,27784,2842],[29,1875,62],[4,128,3],[30,37,2976],[31,96,67],[32,126,64],[33,4547,717],[33,294,708],[0,9442,6052],[34,22,18],[35,446,109],[32,113,60],[32,274,69],[30,45,2851],[36,711,80],[32,116,61],[32,318,26],[0,4967,581],[11,294,36],[32,106,72],[32,122,63],[36,1361,70],[0,6564,732],[10,762,100],[0,11267,1107],[37,979,70],[32,151,8],[32,164,10],[32,146,7],[36,859,39],[0,6075,670],[10,273,38],[0,98,109],[38,28,7],[0,5702,629],[6,501,17],[31,414,12],[0,6268,693],[10,466,61],[3,1694,266],[0,39778,6278],[0,6152,678],[10,350,46],[0,43790,4293],[19,645,47],[4,159,4],[32,387,71],[32,406,33],[7,187,28],[4,166,5],[32,412,34],[4,173,6],[0,47507,6189],[27,39,680],[39,149,66],[32,119,62],[40,472,33],[0,4950,579],[11,277,34],[41,80,129],[39,222,10],[32,158,9],[40,471,11],[3,1726,224],[0,39810,3822],[8,78,565],[13,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,6234,689],[10,432,57],[22,536,31],[22,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[19,557,40],[4,192,7],[32,418,35],[4,206,8],[0,6320,697],[10,518,65],[0,7714,845],[18,766,80],[4,224,9],[32,425,36],[4,234,10],[7,85,44],[32,371,31],[0,40141,3848],[42,90,11],[0,40167,3853],[42,116,16],[32,432,37],[0,6260,692],[10,458,60],[36,860,82],[4,260,11],[32,110,59],[17,396,76],[17,395,32],[0,6405,706],[10,603,74],[3,1723,215],[0,39807,3813],[0,54918,6250],[43,2070,351],[39,152,67],[0,41552,3991],[20,367,79],[39,155,68],[0,54985,5772],[43,2137,221],[39,1144,65],[0,55012,5776],[43,2164,225],[39,203,7],[30,413,61],[36,756,32],[39,208,8],[4,306,12],[4,307,20],[35,814,126],[41,90,109],[32,200,66],[30,53,2853],[31,100,68],[30,49,2852],[4,317,13],[35,792,123],[44,398,128],[35,791,71],[45,282,25],[44,397,35],[44,443,43],[44,418,39],[0,54236,5675],[43,1388,124],[4,327,14],[44,377,153],[44,402,129],[44,401,36],[13,60,4],[0,29706,3027],[0,8933,934],[46,16,0],[4,333,15],[17,638,89],[35,557,117],[17,433,83],[35,378,133],[17,463,41],[0,48937,5126],[27,1469,255],[35,436,34],[47,977,42],[30,2667,263],[32,281,22],[30,96,11],[17,706,64],[17,405,90],[17,720,65],[13,219,272],[0,29865,6078],[13,222,35],[0,29868,3058],[32,205,15],[39,199,6],[17,540,52],[17,551,53],[17,562,54],[17,530,50],[17,534,51],[17,450,40],[32,325,27],[0,49548,5185],[27,2080,314],[0,41424,3959],[20,239,47],[0,54981,5771],[43,2133,220],[0,40137,3847],[42,86,10],[3,1721,211],[0,39805,3809],[4,389,16],[0,6006,654],[10,204,22],[48,329,53],[0,8057,899],[0,29361,3010],[25,165,21],[17,681,63],[0,7592,811],[18,644,46],[48,91,14],[0,7819,860],[36,1202,86],[17,377,31],[36,1285,62],[0,6500,723],[10,698,91],[0,4330,505],[21,66,7],[0,165,122],[38,95,20],[0,1603,293],[26,652,71],[0,1443,274],[26,492,52],[0,1361,263],[26,410,41],[13,137,19],[0,29783,3042],[4,459,17],[49,277,39],[32,292,70],[50,25,14],[50,72,10],[22,145,26],[0,40616,3904],[49,276,17],[32,298,24],[49,229,11],[32,181,12],[39,517,28],[32,440,38],[32,448,39],[32,455,40],[32,199,14],[3,1723,213],[0,39807,3811],[4,537,18],[0,4999,6044],[11,326,71],[7,89,45],[49,194,37],[0,4922,576],[11,249,31],[3,1783,261],[0,39867,6154],[15,76,378],[7,286,41],[7,257,37],[32,1090,58],[48,366,63],[0,8094,909],[0,6274,694],[10,472,62],[48,361,62],[0,8089,908],[0,6422,707],[10,620,75],[51,32,0],[7,122,15],[0,6275,695],[10,473,63],[12,97,54],[32,311,25]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[15,16,17],[18,19,20,21],[23,24],[25,26],[28,29],[30,31,32,33,34],[35,36],[37,38,39,40,41,42],[44,45],[46,47],[48,49],[50,51],[53,54],[55,56],[57,58],[59,60],[61,62],[63,64],[66,67],[68,69],[70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89,90,91,92,93],[94,95],[96,97],[98,99],[100,101],[103,104,105,106],[108,109],[110,111],[112,113],[114,115],[118,119],[120,121,122,123,124,125,126],[129,130],[131,132],[134,135],[137,138],[139,140],[141,142],[143,144],[151,152],[160,161],[165,166],[167,168],[173,174],[175,176],[177,178],[180,181],[182,183],[184,185],[186,187],[195,196],[200,201],[206,207],[208,209,210,211,212,213],[214,215],[216,217,218,219,220,221],[225,226],[227,228],[234,235],[236,237],[239,240],[246,247],[248,249],[250,251],[253,254],[256,257],[259,260],[281,282],[287,288],[289,290],[297,298],[307,308],[309,310],[320,321],[322,323],[324,325],[326,327],[328,329],[331,332],[333,334],[335,336],[338,339],[340,341],[345,346],[347,348],[349,350],[351,352],[353,354],[355,356],[357,358],[364,365],[375,376],[378,379],[382,383],[384,385,386],[390,391],[392,393],[394,395],[396,397],[400,401]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

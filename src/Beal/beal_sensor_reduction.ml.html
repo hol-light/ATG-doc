@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_sensor_reduction.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_sensor_reduction.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_sensor_reduction.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (12)</summary><ul class="outline"><li class="k-definition"><a href="#L59" title="beal_sens_trajectory_reduction">beal_sens_trajectory_reduction</a></li>
+<li class="k-constant"><a href="#L60" title="beal_sens_trajectory_reduction">beal_sens_trajectory_reduction</a></li>
+<li class="k-theorem"><a href="#L66" title="BEAL_SENS_TRAJECTORY_REDUCTION_EQ">BEAL_SENS_TRAJECTORY_REDUCTION_EQ</a></li>
+<li class="k-theorem"><a href="#L76" title="BEAL_SENS_TRAJECTORY_LINE_SHIFT">BEAL_SENS_TRAJECTORY_LINE_SHIFT</a></li>
+<li class="k-theorem"><a href="#L85" title="BEAL_SENS_TRAJECTORY_LID_SHIFT">BEAL_SENS_TRAJECTORY_LID_SHIFT</a></li>
+<li class="k-theorem"><a href="#L108" title="BEAL_SENS_TRAJECTORY_REDUCTION_LE">BEAL_SENS_TRAJECTORY_REDUCTION_LE</a></li>
+<li class="k-theorem"><a href="#L118" title="BEAL_SENS_TRAJECTORY_INTEGRABLE_REDUCTION">BEAL_SENS_TRAJECTORY_INTEGRABLE_REDUCTION</a></li>
+<li class="k-definition"><a href="#L144" title="beal_sens_trajectory_limiting">beal_sens_trajectory_limiting</a></li>
+<li class="k-constant"><a href="#L145" title="beal_sens_trajectory_limiting">beal_sens_trajectory_limiting</a></li>
+<li class="k-theorem"><a href="#L151" title="BEAL_SENS_TRAJECTORY_AE_LIMIT">BEAL_SENS_TRAJECTORY_AE_LIMIT</a></li>
+<li class="k-theorem"><a href="#L195" title="BEAL_SENS_TRAJECTORY_INTEGRAL_LIMITING">BEAL_SENS_TRAJECTORY_INTEGRAL_LIMITING</a></li>
+<li class="k-theorem"><a href="#L222" title="BEAL_SENS_TRAJECTORY_TENDS_REDUCTION">BEAL_SENS_TRAJECTORY_TENDS_REDUCTION</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_sensor_trajectory.ml.html">Beal/beal_sensor_trajectory.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_sensor_formula_limit.ml.html">Beal/beal_sensor_formula_limit.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="271"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The residual capacity correction: the reduction of the residual when the  *)</c>
+<c>(* slope perturbation gamma is turned on has a limiting integral governed    *)</c>
+<c>(* by the truncated geometric law (the key for the multiplexed sensor fee).  *)</c>
+<c>(* The integrals of this file are of a difference: no single residual need   *)</c>
+<c>(* be integrable for the limiting measure.                                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_sens_trajectory_reduction N z gm tt r                              *)</c>
+<c>(*                                 the reduction of the residual             *)</c>
+<c>(*   beal_sens_trajectory_limiting N z gm r                                  *)</c>
+<c>(*                                 its limit for almost all r                *)</c>
+<c>(*                                 (BEAL_SENS_TRAJECTORY_AE_LIMIT)           *)</c>
+<c>(* Theorems: BEAL_SENS_TRAJECTORY_REDUCTION_EQ,                              *)</c>
+<c>(* _LINE_SHIFT, _LID_SHIFT, _REDUCTION_LE, _INTEGRABLE_REDUCTION,            *)</c>
+<c>(* _AE_LIMIT, _INTEGRAL_LIMITING, _TENDS_REDUCTION.                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_sensor_trajectory.ml).                        *)</c>
+<c>(* - The curve without perturbation (gamma = 0) is                           *)</c>
+<c>(*   beal_sens_trajectory_curve z (\j. &amp;0) tt.                               *)</c>
+<c>(* - The sums over the N + 1 indices are sum {j | j &lt; N + 1}; the indicator  *)</c>
+<c>(*   of a region is a conditional: if r IN beal_sens_region N B j then       *)</c>
+<c>(*   gm j * inv r else &amp;0, with B the band beal_sens_trajectory_b z.         *)</c>
+<c>(* - Integrability is beal_meas_integrable_on beal_prof_log_haar (:real) f,  *)</c>
+<c>(*   the integral is beal_meas_integral_on (0 when not integrable), for      *)</c>
+<c>(*   almost all r is beal_meas_ae, the limit for tt to infinity is           *)</c>
+<c>(*   (f ---&gt; l) at_posinfinity, measurable is real_measurable_on (:real).    *)</c>
+<c>(* - The variable K is here a real bound.                                    *)</c>
+<c>(* - BEAL_SENS_TRAJECTORY_REDUCTION_EQ and _LINE_SHIFT hold for every        *)</c>
+<c>(*   tuple z and every index and are stated without typing hypotheses (they  *)</c>
+<c>(*   are identities). The other statements                                   *)</c>
+<c>(*   have the typing hypothesis beal_sens_trajectory N z.                    *)</c>
+<c>(* Inputs: Beal/beal_sensor_trajectory.ml and through it                     *)</c>
+<c>(* Beal/beal_sensor_regions.ml (beal_sens_region, BEAL_SENS_AE_WINNER,       *)</c>
+<c>(* BEAL_SENS_INTEGRAL_REGION_INV), Beal/beal_sensor_noise_profile.ml,        *)</c>
+<c>(* Beal/beal_sensor_curve.ml, Beal/beal_sensor_slots.ml (beal_sens_prob)     *)</c>
+<c>(* and the profile files.                                                    *)</c>
+<c>(* Proofs. BEAL_SENS_TRAJECTORY_TENDS_REDUCTION is dominated convergence     *)</c>
+<c>(* along at_posinfinity (BEAL_MEAS_DOMINATED_CONVERGENCE_AT_POSINFINITY of   *)</c>
+<c>(* Beal/beal_lib_meas.ml) with the dominating function abs(gm j0) / r on     *)</c>
+<c>(* {r | lo &lt;= r}, where j0 is an index of largest abs(gm j) (by              *)</c>
+<c>(* BEAL_SENS_EXISTS_MIN_LT of Beal/beal_sensor_regions.ml); the              *)</c>
+<c>(* integrability of the functions for large tt is                            *)</c>
+<c>(* BEAL_SENS_TRAJECTORY_INTEGRABLE_REDUCTION with                            *)</c>
+<c>(* BEAL_SENS_TRAJECTORY_EVENTUALLY_CURVE. BEAL_SENS_TRAJECTORY_AE_LIMIT:     *)</c>
+<c>(* the reduction is eventually constant (REALLIM_EVENTUALLY).                *)</c>
+<c>(* Arithmetic priority: real. Every index binder is annotated (j:num).       *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 10 of the 11 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_sensor_trajectory.ml.html"><g>"Beal/beal_sensor_trajectory.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* The reduction of the residual when we turn on the slope perturbation *)</c>
+<k>let</k> <d s=7>beal_sens_trajectory_reduction</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_sens_trajectory_reduction</d> (N:<m c=4>num</m>) (z:<a s=15>beal_sens_trajectory</a>)
+                                 (gm:<m c=4>num</m>-&gt;<m c=5>real</m>) (tt:<m c=5>real</m>) (r:<m c=5>real</m>) =
+    <a s=18>beal_sens_curve_resid</a> N (<a s=19>beal_sens_trajectory_curve</a> z (\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0) tt) r <m c=7>-</m>
+    <a s=18>beal_sens_curve_resid</a> N (<a s=19>beal_sens_trajectory_curve</a> z gm tt) r`</t>;;
+
+<c>(* The reduction is a difference of caps (an identity; for every z) *)</c>
+<k>let</k> <d s=31>BEAL_SENS_TRAJECTORY_REDUCTION_EQ</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>N</v>:<m c=4>num</m>) <v>z</v> <v>gm</v> <v>tt</v> <v>r</v>.
+        <a s=12>beal_sens_trajectory_reduction</a> <v>N</v> <v>z</v> <v>gm</v> <v>tt</v> <v>r</v> =
+        <a s=36>beal_sens_curve_cap</a> <v>N</v> (<a s=19>beal_sens_trajectory_curve</a> <v>z</v> <v>gm</v> <v>tt</v>) <v>r</v> <m c=7>-</m>
+        <a s=36>beal_sens_curve_cap</a> <v>N</v>
+          (<a s=19>beal_sens_trajectory_curve</a> <v>z</v> (\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0) <v>tt</v>) <v>r</v>`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<a s=7>beal_sens_trajectory_reduction</a>; <a s=39>beal_sens_curve_resid</a>;
+    <a s=40>BEAL_SENS_TRAJECTORY_FULL</a>]);;
+
+<c>(* The lines differ by gm j / r (an identity; for every z and j) *)</c>
+<k>let</k> <d s=41>BEAL_SENS_TRAJECTORY_LINE_SHIFT</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>z</v> <v>gm</v> <v>tt</v> <v>r</v> (<v>j</v>:<m c=4>num</m>).
+        <a s=42>beal_sens_curve_line</a> (<a s=19>beal_sens_trajectory_curve</a> <v>z</v> <v>gm</v> <v>tt</v>) <v>j</v> <v>r</v> <m c=7>-</m>
+        <a s=42>beal_sens_curve_line</a>
+          (<a s=19>beal_sens_trajectory_curve</a> <v>z</v> (\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0) <v>tt</v>) <v>j</v> <v>r</v> =
+        <v>gm</v> <v>j</v> <m c=11>/</m> <v>r</v>`</t>,
+  <m c=12>REWRITE_TAC</m>[<a s=48>BEAL_SENS_TRAJECTORY_CURVE_LINE</a>; <m c=13>real_div</m>] <m c=14>THEN</m>
+  <m c=15>CONV_TAC</m> <m c=16>REAL_RING</m>);;
+
+<k>let</k> <d s=57>BEAL_SENS_TRAJECTORY_LID_SHIFT</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>N</v>:<m c=4>num</m>) <v>z</v> <v>gm</v> <v>K</v> <v>tt</v> <v>r</v>.
+        <a s=58>beal_sens_trajectory</a> <v>N</v> <v>z</v> <m c=17>/\</m>
+        (<m c=9>!</m><v>j</v>:<m c=4>num</m>. <v>j</v> <m c=18>&lt;</m> <v>N</v> <m c=19>+</m> 1 <m c=20>==&gt;</m> <m c=21>abs</m>(<v>gm</v> <v>j</v>) <m c=22>&lt;=</m> <v>K</v>) <m c=17>/\</m> <m c=6>&amp;</m>0 <m c=18>&lt;</m> <v>r</v>
+        <m c=20>==&gt;</m> <m c=21>abs</m>(<a s=84>beal_sens_curve_lid</a> <v>N</v> (<a s=19>beal_sens_trajectory_curve</a> <v>z</v> <v>gm</v> <v>tt</v>) <v>r</v> <m c=7>-</m>
+                <a s=84>beal_sens_curve_lid</a> <v>N</v>
+                  (<a s=19>beal_sens_trajectory_curve</a> <v>z</v> (\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0) <v>tt</v>) <v>r</v>) <m c=22>&lt;=</m>
+            <v>K</v> <m c=11>/</m> <v>r</v>`</t>,
+  <m c=23>REPEAT</m> <m c=24>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=25>SUBGOAL_THEN</m>
+   <t>`<m c=9>!</m><v>j</v>:<m c=4>num</m>. <v>j</v> <m c=18>&lt;</m> N <m c=19>+</m> 1
+            <m c=20>==&gt;</m> <m c=21>abs</m>(<a s=42>beal_sens_curve_line</a>
+                      (<a s=19>beal_sens_trajectory_curve</a> z gm tt) <v>j</v> r <m c=7>-</m>
+                    <a s=42>beal_sens_curve_line</a>
+                      (<a s=19>beal_sens_trajectory_curve</a> z (\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0) tt) <v>j</v> r) <m c=22>&lt;=</m>
+                K <m c=11>/</m> r`</t>
+  (<m c=26>LABEL_TAC</m> <g>"h"</g>) <m c=27>THENL</m>
+   [<m c=28>X_GEN_TAC</m> <t>`j:<m c=4>num</m>`</t> <m c=14>THEN</m> <m c=29>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=30>ASM_SIMP_TAC</m>[<a s=41>BEAL_SENS_TRAJECTORY_LINE_SHIFT</a>; <m c=31>REAL_ABS_DIV</m>;
+      <m c=32>REAL_ARITH</m> <t>`<m c=6>&amp;</m>0 <m c=18>&lt;</m> r <m c=20>==&gt;</m> <m c=21>abs</m> r = r`</t>; <m c=33>REAL_LE_DIV2_EQ</m>];
+    <m c=34>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=10>ASM_SMT_TAC</m>[<a s=113>BEAL_SENS_CURVE_LID_INF</a>]);;
+
+<k>let</k> <d s=114>BEAL_SENS_TRAJECTORY_REDUCTION_LE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>N</v>:<m c=4>num</m>) <v>z</v> <v>gm</v> <v>K</v> <v>tt</v> <v>r</v>.
+        <a s=58>beal_sens_trajectory</a> <v>N</v> <v>z</v> <m c=17>/\</m>
+        (<m c=9>!</m><v>j</v>:<m c=4>num</m>. <v>j</v> <m c=18>&lt;</m> <v>N</v> <m c=19>+</m> 1 <m c=20>==&gt;</m> <m c=21>abs</m>(<v>gm</v> <v>j</v>) <m c=22>&lt;=</m> <v>K</v>) <m c=17>/\</m> <m c=6>&amp;</m>0 <m c=18>&lt;</m> <v>r</v>
+        <m c=20>==&gt;</m> <m c=21>abs</m>(<a s=12>beal_sens_trajectory_reduction</a> <v>N</v> <v>z</v> <v>gm</v> <v>tt</v> <v>r</v>) <m c=22>&lt;=</m> <v>K</v> <m c=11>/</m> <v>r</v>`</t>,
+  <m c=23>REPEAT</m> <m c=24>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=35>MP_TAC</m>(<m c=36>SPEC_ALL</m> <a s=57>BEAL_SENS_TRAJECTORY_LID_SHIFT</a>) <m c=14>THEN</m>
+  <m c=10>ASM_SMT_TAC</m>[<a s=31>BEAL_SENS_TRAJECTORY_REDUCTION_EQ</a>; <a s=119>beal_sens_curve_cap</a>;
+    <a s=40>BEAL_SENS_TRAJECTORY_FULL</a>]);;
+
+<k>let</k> <d s=120>BEAL_SENS_TRAJECTORY_INTEGRABLE_REDUCTION</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>N</v>:<m c=4>num</m>) <v>z</v> <v>gm</v> <v>tt</v>.
+        <a s=58>beal_sens_trajectory</a> <v>N</v> <v>z</v> <m c=17>/\</m>
+        <a s=121>beal_sens_curve_valid</a> <v>N</v>
+          (<a s=19>beal_sens_trajectory_curve</a> <v>z</v> (\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0) <v>tt</v>) <m c=17>/\</m>
+        <a s=121>beal_sens_curve_valid</a> <v>N</v> (<a s=19>beal_sens_trajectory_curve</a> <v>z</v> <v>gm</v> <v>tt</v>)
+        <m c=20>==&gt;</m> <a s=122>beal_meas_integrable_on</a> <a s=123>beal_prof_log_haar</a> (:<m c=5>real</m>)
+              (<a s=12>beal_sens_trajectory_reduction</a> <v>N</v> <v>z</v> <v>gm</v> <v>tt</v>)`</t>,
+  <m c=23>REPEAT</m> <m c=24>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=35>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`\<v>j</v>:<m c=4>num</m>. <m c=38>--</m><m c=21>abs</m>((gm:<m c=4>num</m>-&gt;<m c=5>real</m>) <v>j</v>)`</t>; <t>`N:<m c=4>num</m>`</t>]
+    <a s=129>BEAL_SENS_EXISTS_MIN_LT</a>) <m c=14>THEN</m>
+  <m c=12>REWRITE_TAC</m>[<m c=39>REAL_LE_NEG2</m>] <m c=14>THEN</m>
+  <m c=40>DISCH_THEN</m>(<m c=41>X_CHOOSE_THEN</m> <t>`j0:<m c=4>num</m>`</t> <m c=42>STRIP_ASSUME_TAC</m>) <m c=14>THEN</m>
+  <m c=25>SUBGOAL_THEN</m>
+   <t>`<a s=12>beal_sens_trajectory_reduction</a> N z gm tt =
+    (\<v>r</v>. <a s=18>beal_sens_curve_resid</a> N
+           (<a s=19>beal_sens_trajectory_curve</a> z (\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0) tt) <v>r</v> <m c=7>-</m>
+         <a s=18>beal_sens_curve_resid</a> N (<a s=19>beal_sens_trajectory_curve</a> z gm tt) <v>r</v>)`</t>
+  <m c=43>SUBST1_TAC</m> <m c=27>THENL</m>
+   [<m c=12>REWRITE_TAC</m>[<m c=44>FUN_EQ_THM</m>; <a s=7>beal_sens_trajectory_reduction</a>]; <m c=34>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=45>MATCH_MP_TAC</m> <a s=144>BEAL_PROF_RADIAL_LOG_INTEGRABLE_SUB</a> <m c=14>THEN</m>
+  <m c=46>MAP_EVERY</m> <m c=47>EXISTS_TAC</m> [<t>`<m c=6>&amp;</m>0`</t>; <t>`<m c=21>abs</m>((gm:<m c=4>num</m>-&gt;<m c=5>real</m>) j0)`</t>] <m c=14>THEN</m>
+  <m c=30>ASM_SIMP_TAC</m>[<m c=48>ETA_AX</m>; <a s=151>BEAL_SENS_CURVE_VALID_RADIAL_RESID</a>] <m c=14>THEN</m>
+  <m c=10>ASM_SMT_TAC</m>[<a s=7>beal_sens_trajectory_reduction</a>;
+    <a s=114>BEAL_SENS_TRAJECTORY_REDUCTION_LE</a>]);;
+
+<k>let</k> <d s=152>beal_sens_trajectory_limiting</d> = <m c=3>new_definition</m>
+ <t>`<d s=153>beal_sens_trajectory_limiting</d> (N:<m c=4>num</m>) (z:<a s=15>beal_sens_trajectory</a>)
+                                (gm:<m c=4>num</m>-&gt;<m c=5>real</m>) (r:<m c=5>real</m>) =
+    <m c=49>sum</m> {j:<m c=4>num</m> | j <m c=18>&lt;</m> N <m c=19>+</m> 1}
+        (\<v>j</v>. if r <m c=50>IN</m> <a s=158>beal_sens_region</a> N (<a s=159>beal_sens_trajectory_b</a> z) <v>j</v>
+             then gm <v>j</v> <m c=51>*</m> <a s=166>inv</a> r else <m c=6>&amp;</m>0)`</t>;;
+
+<k>let</k> <d s=167>BEAL_SENS_TRAJECTORY_AE_LIMIT</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>N</v>:<m c=4>num</m>) <v>z</v> <v>gm</v>.
+        <a s=58>beal_sens_trajectory</a> <v>N</v> <v>z</v>
+        <m c=20>==&gt;</m> <a s=168>beal_meas_ae</a> <a s=123>beal_prof_log_haar</a>
+              (\<v>r</v>. ((\<v>tt</v>. <a s=12>beal_sens_trajectory_reduction</a> <v>N</v> <v>z</v> <v>gm</v> <v>tt</v> <v>r</v>) <a s=169>---&gt;</a>
+                    <a s=153>beal_sens_trajectory_limiting</a> <v>N</v> <v>z</v> <v>gm</v> <v>r</v>) <a s=170>at_posinfinity</a>)`</t>,
+  <m c=23>REPEAT</m> <m c=24>STRIP_TAC</m> <m c=14>THEN</m> <m c=45>MATCH_MP_TAC</m> <a s=171>BEAL_MEAS_AE_MONO</a> <m c=14>THEN</m>
+  <m c=47>EXISTS_TAC</m>
+   <t>`\<v>r</v>. <m c=6>&amp;</m>0 <m c=18>&lt;</m> <v>r</v> <m c=17>/\</m>
+        (<v>r</v> <m c=18>&lt;</m> <a s=172>beal_band_lo</a> (<a s=159>beal_sens_trajectory_b</a> z) <m c=52>\/</m>
+         <m c=53>?</m><v>k</v>:<m c=4>num</m>. <a s=177>beal_sens_winner</a> N (<a s=159>beal_sens_trajectory_b</a> z) <v>k</v> <v>r</v>)`</t> <m c=14>THEN</m>
+  <m c=54>CONJ_TAC</m> <m c=27>THENL</m>
+   [<m c=12>REWRITE_TAC</m>[<a s=180>BEAL_MEAS_AE_AND</a>; <a s=181>BEAL_PROF_LOG_HAAR_AE_POS</a>;
+                <a s=182>BEAL_SENS_AE_WINNER</a>];
+    <m c=34>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=28>X_GEN_TAC</m> <t>`r:<m c=5>real</m>`</t> <m c=14>THEN</m> <m c=12>REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=40>DISCH_THEN</m>(<m c=55>CONJUNCTS_THEN2</m> <m c=56>ASSUME_TAC</m> <m c=35>MP_TAC</m>) <m c=14>THEN</m>
+  <m c=40>DISCH_THEN</m>(<m c=57>DISJ_CASES_THEN2</m> <m c=56>ASSUME_TAC</m>
+   (<m c=41>X_CHOOSE_THEN</m> <t>`k:<m c=4>num</m>`</t> <m c=56>ASSUME_TAC</m>)) <m c=14>THEN</m>
+  <m c=45>MATCH_MP_TAC</m> <a s=189>REALLIM_EVENTUALLY</a> <m c=27>THENL</m>
+   [<m c=35>MP_TAC</m>(<m c=36>SPEC_ALL</m> <a s=190>BEAL_SENS_TRAJECTORY_EVENTUALLY_CURVE</a>) <m c=14>THEN</m>
+    <m c=35>MP_TAC</m>(<m c=58>SPECL</m> [<t>`N:<m c=4>num</m>`</t>; <t>`z:<a s=15>beal_sens_trajectory</a>`</t>; <t>`\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0`</t>]
+      <a s=190>BEAL_SENS_TRAJECTORY_EVENTUALLY_CURVE</a>) <m c=14>THEN</m>
+    <m c=59>ASM_REWRITE_TAC</m>[<m c=60>IMP_IMP</m>; <m c=61>GSYM</m> <a s=199>EVENTUALLY_AND</a>] <m c=14>THEN</m>
+    <m c=10>ASM_SMT_TAC</m>[<a s=200>EVENTUALLY_MONO</a>; <a s=31>BEAL_SENS_TRAJECTORY_REDUCTION_EQ</a>;
+      <a s=201>BEAL_SENS_TRAJECTORY_CAP_ZERO</a>; <m c=62>REAL_LT_IMP_LE</m>;
+        <a s=152>beal_sens_trajectory_limiting</a>; <m c=63>SUM_EQ_0</m>; <a s=206>BEAL_SENS_REGION_SUBSET</a>];
+    <m c=34>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=35>MP_TAC</m>(<m c=58>SPECL</m> [<t>`N:<m c=4>num</m>`</t>; <t>`z:<a s=15>beal_sens_trajectory</a>`</t>; <t>`gm:<m c=4>num</m>-&gt;<m c=5>real</m>`</t>;
+                <t>`k:<m c=4>num</m>`</t>; <t>`r:<m c=5>real</m>`</t>] <a s=207>BEAL_SENS_TRAJECTORY_EVENTUALLY_CAP</a>) <m c=14>THEN</m>
+  <m c=35>MP_TAC</m>(<m c=58>SPECL</m> [<t>`N:<m c=4>num</m>`</t>; <t>`z:<a s=15>beal_sens_trajectory</a>`</t>; <t>`\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0`</t>;
+                <t>`k:<m c=4>num</m>`</t>; <t>`r:<m c=5>real</m>`</t>] <a s=207>BEAL_SENS_TRAJECTORY_EVENTUALLY_CAP</a>) <m c=14>THEN</m>
+  <m c=59>ASM_REWRITE_TAC</m>[<m c=60>IMP_IMP</m>; <m c=61>GSYM</m> <a s=199>EVENTUALLY_AND</a>] <m c=14>THEN</m>
+  <m c=45>MATCH_MP_TAC</m>(<m c=64>REWRITE_RULE</m>[<m c=65>IMP_CONJ</m>] <a s=200>EVENTUALLY_MONO</a>) <m c=14>THEN</m>
+  <m c=28>X_GEN_TAC</m> <t>`tt:<m c=5>real</m>`</t> <m c=14>THEN</m> <m c=12>REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=24>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=59>ASM_REWRITE_TAC</m>[<a s=31>BEAL_SENS_TRAJECTORY_REDUCTION_EQ</a>;
+    <a s=41>BEAL_SENS_TRAJECTORY_LINE_SHIFT</a>; <a s=152>beal_sens_trajectory_limiting</a>] <m c=14>THEN</m>
+  <m c=66>TRANS_TAC</m> <m c=67>EQ_TRANS</m>
+   <t>`<m c=49>sum</m> {i:<m c=4>num</m> | i <m c=18>&lt;</m> N <m c=19>+</m> 1} (\<v>i</v>. if <v>i</v> = k then gm k <m c=51>*</m> <a s=166>inv</a> r else <m c=6>&amp;</m>0)`</t> <m c=14>THEN</m>
+  <m c=54>CONJ_TAC</m> <m c=27>THENL</m>
+   [<m c=30>ASM_SIMP_TAC</m>[<m c=68>SUM_DELTA</m>; <m c=69>IN_ELIM_THM</m>; <m c=13>real_div</m>; <a s=220>BEAL_SENS_WINNER_INDEX</a>];
+    <m c=10>ASM_SMT_TAC</m>[<m c=70>SUM_EQ</m>; <a s=223>BEAL_SENS_REGION_UNIQUE</a>; <a s=220>BEAL_SENS_WINNER_INDEX</a>;
+      <a s=224>BEAL_SENS_WINNER_MEM</a>]]);;
+
+<k>let</k> <d s=225>BEAL_SENS_TRAJECTORY_INTEGRAL_LIMITING</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>N</v>:<m c=4>num</m>) <v>z</v> <v>gm</v>.
+        <a s=58>beal_sens_trajectory</a> <v>N</v> <v>z</v>
+        <m c=20>==&gt;</m> <a s=226>beal_meas_integral_on</a> <a s=123>beal_prof_log_haar</a> (:<m c=5>real</m>)
+              (<a s=153>beal_sens_trajectory_limiting</a> <v>N</v> <v>z</v> <v>gm</v>) =
+            <m c=49>sum</m> {j:<m c=4>num</m> | j <m c=18>&lt;</m> <v>N</v> <m c=19>+</m> 1}
+                (\<v>j</v>. <a s=227>beal_sens_prob</a> <v>N</v> (<a s=159>beal_sens_trajectory_b</a> <v>z</v>) <v>j</v> <m c=51>*</m> <v>gm</v> <v>j</v>) <m c=11>/</m>
+            <a s=172>beal_band_lo</a> (<a s=159>beal_sens_trajectory_b</a> <v>z</v>)`</t>,
+  <m c=23>REPEAT</m> <m c=24>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=25>SUBGOAL_THEN</m>
+   <t>`<a s=153>beal_sens_trajectory_limiting</a> N z gm =
+    (\<v>r</v>. <m c=49>sum</m> {j:<m c=4>num</m> | j <m c=18>&lt;</m> N <m c=19>+</m> 1}
+             (\<v>j</v>. if <v>r</v> <m c=50>IN</m> <a s=158>beal_sens_region</a> N (<a s=159>beal_sens_trajectory_b</a> z) <v>j</v>
+                  then gm <v>j</v> <m c=51>*</m> <a s=166>inv</a> <v>r</v> else <m c=6>&amp;</m>0))`</t>
+  <m c=43>SUBST1_TAC</m> <m c=27>THENL</m>
+   [<m c=12>REWRITE_TAC</m>[<m c=44>FUN_EQ_THM</m>; <a s=152>beal_sens_trajectory_limiting</a>]; <m c=34>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=35>MP_TAC</m>(<m c=37>ISPECL</m>
+   [<t>`<a s=123>beal_prof_log_haar</a>`</t>; <t>`(:<m c=5>real</m>)`</t>; <t>`{j:<m c=4>num</m> | j <m c=18>&lt;</m> N <m c=19>+</m> 1}`</t>;
+    <t>`\(<v>j</v>:<m c=4>num</m>) (<v>r</v>:<m c=5>real</m>).
+        if <v>r</v> <m c=50>IN</m> <a s=158>beal_sens_region</a> N (<a s=159>beal_sens_trajectory_b</a> z) <v>j</v>
+        then (gm:<m c=4>num</m>-&gt;<m c=5>real</m>) <v>j</v> <m c=51>*</m> <a s=166>inv</a> <v>r</v> else <m c=6>&amp;</m>0`</t>]
+   <a s=228>BEAL_MEAS_INTEGRAL_SUM</a>) <m c=14>THEN</m>
+  <m c=30>ASM_SIMP_TAC</m>[<m c=71>FINITE_NUMSEG_LT</m>; <a s=231>BEAL_MEAS_INTEGRAL_RESTRICT</a>; <m c=72>INTER_UNIV</m>;
+    <a s=234>BEAL_MEAS_INTEGRAL_CMUL</a>; <a s=235>BEAL_MEAS_INTEGRABLE_CMUL</a>;
+    <a s=236>BEAL_SENS_INTEGRABLE_ON_REGION_INV</a>] <m c=14>THEN</m> <m c=10>ASM_SMT_TAC</m>[<m c=13>real_div</m>; <m c=73>SUM_RMUL</m>;
+    <m c=70>SUM_EQ</m>; <a s=239>BEAL_SENS_INTEGRAL_REGION_INV</a>]);;
+
+<k>let</k> <d s=240>BEAL_SENS_TRAJECTORY_TENDS_REDUCTION</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>N</v>:<m c=4>num</m>) <v>z</v> <v>gm</v>.
+        <a s=58>beal_sens_trajectory</a> <v>N</v> <v>z</v>
+        <m c=20>==&gt;</m> ((\<v>tt</v>. <a s=226>beal_meas_integral_on</a> <a s=123>beal_prof_log_haar</a> (:<m c=5>real</m>)
+                     (<a s=12>beal_sens_trajectory_reduction</a> <v>N</v> <v>z</v> <v>gm</v> <v>tt</v>))
+             <a s=169>---&gt;</a> <m c=49>sum</m> {j:<m c=4>num</m> | j <m c=18>&lt;</m> <v>N</v> <m c=19>+</m> 1}
+                      (\<v>j</v>. <a s=227>beal_sens_prob</a> <v>N</v> (<a s=159>beal_sens_trajectory_b</a> <v>z</v>) <v>j</v> <m c=51>*</m>
+                           <v>gm</v> <v>j</v>) <m c=11>/</m>
+                  <a s=172>beal_band_lo</a> (<a s=159>beal_sens_trajectory_b</a> <v>z</v>))
+            <a s=170>at_posinfinity</a>`</t>,
+  <m c=23>REPEAT</m> <m c=24>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=30>ASM_SIMP_TAC</m>[<m c=61>GSYM</m> <a s=225>BEAL_SENS_TRAJECTORY_INTEGRAL_LIMITING</a>] <m c=14>THEN</m>
+  <m c=35>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`\<v>j</v>:<m c=4>num</m>. <m c=38>--</m><m c=21>abs</m>((gm:<m c=4>num</m>-&gt;<m c=5>real</m>) <v>j</v>)`</t>; <t>`N:<m c=4>num</m>`</t>]
+    <a s=129>BEAL_SENS_EXISTS_MIN_LT</a>) <m c=14>THEN</m>
+  <m c=12>REWRITE_TAC</m>[<m c=39>REAL_LE_NEG2</m>] <m c=14>THEN</m>
+  <m c=40>DISCH_THEN</m>(<m c=41>X_CHOOSE_THEN</m> <t>`j0:<m c=4>num</m>`</t> <m c=42>STRIP_ASSUME_TAC</m>) <m c=14>THEN</m>
+  <m c=35>MP_TAC</m>(<m c=37>ISPECL</m>
+   [<t>`<a s=123>beal_prof_log_haar</a>`</t>; <t>`(:<m c=5>real</m>)`</t>;
+    <t>`<a s=12>beal_sens_trajectory_reduction</a> N z gm`</t>;
+    <t>`<a s=153>beal_sens_trajectory_limiting</a> N z gm`</t>;
+    <t>`\<v>r</v>. if <v>r</v> <m c=50>IN</m> {<v>r</v> | <a s=172>beal_band_lo</a> (<a s=159>beal_sens_trajectory_b</a> z) <m c=22>&lt;=</m> <v>r</v>}
+         then <m c=21>abs</m>((gm:<m c=4>num</m>-&gt;<m c=5>real</m>) j0) <m c=51>*</m> <a s=166>inv</a> <v>r</v> else <m c=6>&amp;</m>0`</t>]
+   <a s=241>BEAL_MEAS_DOMINATED_CONVERGENCE_AT_POSINFINITY</a>) <m c=14>THEN</m>
+  <m c=12>REWRITE_TAC</m>[<a s=242>BEAL_PROF_LOG_HAAR_MEAS</a>; <m c=74>IN_UNIV</m>] <m c=14>THEN</m>
+  <m c=75>ANTS_TAC</m> <m c=27>THENL</m> [<m c=34>ALL_TAC</m>; <m c=76>SIMP_TAC</m>[]] <m c=14>THEN</m>
+  <m c=23>REPEAT</m> <m c=54>CONJ_TAC</m> <m c=27>THENL</m>
+   [<m c=35>MP_TAC</m>(<m c=36>SPEC_ALL</m> <a s=190>BEAL_SENS_TRAJECTORY_EVENTUALLY_CURVE</a>) <m c=14>THEN</m>
+    <m c=35>MP_TAC</m>(<m c=58>SPECL</m> [<t>`N:<m c=4>num</m>`</t>; <t>`z:<a s=15>beal_sens_trajectory</a>`</t>; <t>`\<v>i</v>:<m c=4>num</m>. <m c=6>&amp;</m>0`</t>]
+      <a s=190>BEAL_SENS_TRAJECTORY_EVENTUALLY_CURVE</a>) <m c=14>THEN</m>
+    <m c=59>ASM_REWRITE_TAC</m>[<m c=60>IMP_IMP</m>; <m c=61>GSYM</m> <a s=199>EVENTUALLY_AND</a>] <m c=14>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<a s=249>BEAL_PROF_EVENTUALLY_AT_TOP</a>] <m c=14>THEN</m>
+    <m c=40>DISCH_THEN</m>(<m c=41>X_CHOOSE_THEN</m> <t>`u:<m c=5>real</m>`</t> <m c=56>ASSUME_TAC</m>) <m c=14>THEN</m>
+    <m c=47>EXISTS_TAC</m> <t>`u:<m c=5>real</m>`</t> <m c=14>THEN</m> <m c=28>X_GEN_TAC</m> <t>`tt:<m c=5>real</m>`</t> <m c=14>THEN</m> <m c=29>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=77>FIRST_X_ASSUM</m>(<m c=35>MP_TAC</m> <m c=78>o</m> <m c=79>SPEC</m> <t>`tt:<m c=5>real</m>`</t>) <m c=14>THEN</m> <m c=59>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+    <m c=24>STRIP_TAC</m> <m c=14>THEN</m> <m c=54>CONJ_TAC</m> <m c=27>THENL</m>
+     [<m c=30>ASM_SIMP_TAC</m>[<a s=120>BEAL_SENS_TRAJECTORY_INTEGRABLE_REDUCTION</a>];
+      <m c=34>ALL_TAC</m>] <m c=14>THEN</m>
+    <m c=45>MATCH_MP_TAC</m> <a s=171>BEAL_MEAS_AE_MONO</a> <m c=14>THEN</m> <m c=47>EXISTS_TAC</m> <t>`\<v>r</v>:<m c=5>real</m>. <m c=6>&amp;</m>0 <m c=18>&lt;</m> <v>r</v>`</t> <m c=14>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<a s=181>BEAL_PROF_LOG_HAAR_AE_POS</a>; <m c=69>IN_ELIM_THM</m>] <m c=14>THEN</m>
+    <m c=28>X_GEN_TAC</m> <t>`r:<m c=5>real</m>`</t> <m c=14>THEN</m> <m c=29>DISCH_TAC</m> <m c=14>THEN</m> <m c=80>COND_CASES_TAC</m> <m c=27>THENL</m>
+     [<m c=10>ASM_SMT_TAC</m>[<m c=13>real_div</m>; <a s=114>BEAL_SENS_TRAJECTORY_REDUCTION_LE</a>];
+      <m c=12>REWRITE_TAC</m>[<a s=31>BEAL_SENS_TRAJECTORY_REDUCTION_EQ</a>] <m c=14>THEN</m>
+      <m c=35>MP_TAC</m>(<m c=36>SPEC_ALL</m> <a s=201>BEAL_SENS_TRAJECTORY_CAP_ZERO</a>) <m c=14>THEN</m>
+      <m c=10>ASM_SMT_TAC</m>[<a s=201>BEAL_SENS_TRAJECTORY_CAP_ZERO</a>]];
+    <m c=30>ASM_SIMP_TAC</m>[<a s=231>BEAL_MEAS_INTEGRAL_RESTRICT</a>; <m c=72>INTER_UNIV</m>;
+      <a s=235>BEAL_MEAS_INTEGRABLE_CMUL</a>; <a s=258>BEAL_PROF_LOG_HAAR_INTEGRABLE_ON_ICI_INV</a>;
+      <a s=259>BEAL_BAND_POS</a>];
+    <m c=30>ASM_SIMP_TAC</m>[<a s=167>BEAL_SENS_TRAJECTORY_AE_LIMIT</a>]]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[916,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2900,"../../hol-light/nums.ml.html"],[926,"beal_sensor_trajectory.ml.html"],[896,"beal_sensor_curve.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2906,"../../hol-light/real.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[906,"beal_sensor_noise_profile.ml.html"],[623,"beal_lib_meas.ml.html"],[815,"beal_profile_log_haar.ml.html"],[917,"beal_sensor_regions.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2868,"../../hol-light/class.ml.html"],[822,"beal_profile_radial.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[283,"beal_band.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2872,"../../hol-light/equal.ml.html"],[921,"beal_sensor_slots.ml.html"],[2891,"../../hol-light/lib.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,59,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,60,10],[0,29258,6269],[7,62,38],[8,78,35],[3,1694,266],[0,39778,6278],[9,102,22],[8,124,33],[10,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[10,122,571],[11,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[12,2662,1254],[4,66,1],[0,6709,747],[13,907,115],[0,4917,6043],[14,244,70],[9,97,21],[0,27784,2842],[15,1875,62],[9,101,9],[8,308,23],[4,76,2],[9,87,19],[3,1783,261],[0,39867,6154],[16,76,378],[0,7614,820],[17,666,55],[8,278,20],[3,1782,232],[0,39866,3830],[0,5936,640],[13,134,8],[0,6152,678],[13,350,46],[0,43648,4282],[18,503,36],[4,85,3],[8,104,32],[0,4771,6041],[14,98,68],[10,78,565],[11,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[10,105,570],[11,49,270],[0,29695,6076],[0,44716,6167],[12,2659,1253],[19,52,34],[0,4832,6042],[14,159,69],[10,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[10,75,564],[11,274,273],[0,29920,6079],[0,44686,6161],[20,44818,2800],[9,92,20],[0,5985,648],[13,183,16],[0,6490,721],[13,688,89],[0,6507,724],[13,705,92],[0,6046,663],[13,244,31],[0,5936,641],[13,134,9],[0,6274,694],[13,472,62],[0,6234,689],[13,432,57],[0,7686,841],[17,738,76],[0,41963,4073],[21,778,161],[22,536,31],[22,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[18,557,40],[0,42132,4103],[21,947,191],[0,5979,646],[13,177,14],[23,153,7],[4,108,4],[0,6248,690],[13,446,58],[0,4950,579],[14,277,34],[9,96,8],[4,118,5],[9,106,23],[24,84,84],[25,100,32],[0,4967,581],[14,294,36],[10,95,569],[0,44706,6166],[12,2656,1252],[26,260,20],[0,40185,3856],[27,134,19],[0,6441,711],[13,639,79],[0,6444,712],[13,642,80],[0,6473,717],[13,671,85],[0,6206,685],[13,404,53],[0,8952,937],[28,35,3],[0,6384,705],[13,582,73],[29,543,53],[0,5994,651],[13,192,19],[0,6276,696],[13,474,64],[0,8933,934],[28,16,0],[23,425,37],[4,144,6],[4,145,11],[0,54918,6250],[30,2070,351],[0,47507,6189],[31,39,680],[26,138,26],[8,81,28],[10,130,572],[11,146,271],[0,29792,6077],[0,44741,6169],[16,68,376],[32,447,126],[16,72,377],[4,151,7],[24,105,88],[20,22175,2758],[33,2894,2532],[24,392,31],[34,56,33],[0,5046,6045],[14,373,72],[0,4999,6044],[14,326,71],[26,232,27],[0,6340,699],[13,538,67],[24,396,32],[25,285,13],[26,268,21],[0,6422,707],[13,620,75],[0,6051,664],[13,249,32],[0,6434,709],[13,632,77],[35,357,59],[8,234,18],[0,4936,577],[14,263,32],[0,7623,824],[17,675,59],[36,95,15],[0,7823,861],[0,4637,541],[37,373,43],[20,10879,927],[20,10873,926],[8,330,25],[22,24,2],[0,40495,3880],[0,54976,5770],[30,2128,219],[26,165,12],[8,340,26],[0,7592,811],[17,644,46],[36,91,14],[0,7819,860],[0,6405,706],[13,603,74],[36,33,4],[0,7761,850],[0,55132,5792],[30,2284,241],[0,47531,4875],[31,63,4],[26,240,16],[0,55052,5781],[30,2204,230],[26,170,13],[26,248,18],[4,195,8],[24,89,85],[38,103,17],[24,612,52],[0,51064,5352],[31,3596,481],[24,664,57],[0,48054,4972],[31,586,101],[24,590,51],[24,500,42],[26,288,22],[0,54999,5773],[30,2151,222],[26,296,23],[4,222,9],[24,1152,82],[25,132,5],[0,47646,4901],[31,178,30],[0,6564,732],[13,762,100],[0,7680,838],[17,732,73],[29,149,11],[0,6500,723],[13,698,91],[0,98,109],[39,28,7],[0,4922,576],[14,249,31],[0,9322,990],[28,405,56],[25,531,30],[34,64,5]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[16,17],[20,21,22,23],[24,25,26,27,28,29,30],[32,33],[34,35],[37,38],[43,44,45],[46,47],[49,50],[51,52],[53,54],[55,56],[59,60],[61,62,63,64,65,66],[67,68,69,70,71,72],[73,74],[75,76,77,78],[79,80,81,82,83],[85,86],[87,88],[89,90],[91,92],[93,94],[95,96],[97,98],[99,100],[101,102],[103,104,105,106,107,108],[109,110],[111,112],[115,116],[117,118],[124,125],[126,127,128],[130,131],[132,133],[134,135],[136,137],[138,139],[140,141],[142,143],[145,146],[147,148],[149,150],[154,155],[156,157],[160,161,162,163,164,165],[173,174],[175,176],[178,179],[183,184],[185,186],[187,188],[191,192],[193,194],[195,196],[197,198],[202,203],[204,205],[208,209],[210,211],[212,213],[214,215],[216,217],[218,219],[221,222],[229,230],[232,233],[237,238],[243,244],[245,246],[247,248],[250,251],[252,253],[254,255],[256,257]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

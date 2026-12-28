@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_cyclic_local_inactive.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_cyclic_local_inactive.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_cyclic_local_inactive.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (7)</summary><ul class="outline"><li class="k-theorem"><a href="#L54" title="BEAL_JBOUND_OF_WRONSKIAN">BEAL_JBOUND_OF_WRONSKIAN</a></li>
+<li class="k-theorem"><a href="#L92" title="BEAL_CYCLIC_LOCAL_INACTIVE_LOCK">BEAL_CYCLIC_LOCAL_INACTIVE_LOCK</a></li>
+<li class="k-theorem"><a href="#L100" title="BEAL_CYCLIC_SHAPE_WRONSKIAN">BEAL_CYCLIC_SHAPE_WRONSKIAN</a></li>
+<li class="k-theorem"><a href="#L172" title="BEAL_CYCLIC_SHAPE_ROW_DEPTH">BEAL_CYCLIC_SHAPE_ROW_DEPTH</a></li>
+<li class="k-theorem"><a href="#L257" title="BEAL_CYCLIC_LOCAL_INACTIVE_FLAGS">BEAL_CYCLIC_LOCAL_INACTIVE_FLAGS</a></li>
+<li class="k-theorem"><a href="#L291" title="BEAL_CYCLIC_SHAPE_INACTIVE_AUX">BEAL_CYCLIC_SHAPE_INACTIVE_AUX</a></li>
+<li class="k-theorem"><a href="#L350" title="BEAL_CYCLIC_SHAPE_WITNESS_INACTIVE">BEAL_CYCLIC_SHAPE_WITNESS_INACTIVE</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_cyclic_local_witness.ml.html">Beal/beal_cyclic_local_witness.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_cyclic_local_estimate.ml.html">Beal/beal_cyclic_local_estimate.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="372"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Beal's conjecture, the bridge, second half: the witness at an inactive    *)</c>
+<c>(* prime. The slope of the row of the cover is bounded through the jet       *)</c>
+<c>(* Wronskian of its two entries, for one of the two flags with matrix        *)</c>
+<c>(* (1 0; 0 1) or (0 1; -1 0).                                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   BEAL_JBOUND_OF_WRONSKIAN        slope estimate from the jet Wronskian   *)</c>
+<c>(*   BEAL_CYCLIC_SHAPE_WRONSKIAN     the bound of the jet Wronskian of the   *)</c>
+<c>(*                                   two entries of the row                  *)</c>
+<c>(*   BEAL_CYCLIC_SHAPE_ROW_DEPTH     an exponent b that bounds both entries  *)</c>
+<c>(*                                   of the row and is exact for one of them *)</c>
+<c>(*   BEAL_CYCLIC_SHAPE_INACTIVE_AUX  the witness, from the jet of z          *)</c>
+<c>(*   BEAL_CYCLIC_SHAPE_WITNESS_INACTIVE                                      *)</c>
+<c>(*                                   the witness, from the jet of z pow n    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding: as Beal/beal_cyclic_jets.ml. The jets are the maps dd with      *)</c>
+<c>(* beal_jet f dd (maps on the algebraic numbers with algebraic values). The  *)</c>
+<c>(* two entries of the row are FST and SND of the pair                        *)</c>
+<c>(* beal_cyclic_shape_row s w z.                                              *)</c>
+<c>(* - x, y, z, w have no typing hypothesis: beal_vexact, beal_vbound,         *)</c>
+<c>(*   beal_jexact contain that their element is algebraic, a root w of the    *)</c>
+<c>(*   shape is algebraic, and in BEAL_CYCLIC_SHAPE_WITNESS_INACTIVE z is      *)</c>
+<c>(*   algebraic because z pow n is (PBEAL_M3_ALG_OF_POW; n is 2 or 3).        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Inputs: Beal/beal_cyclic_local_witness.ml (beal_cyclic_shape_witness,     *)</c>
+<c>(* BEAL_CYCLIC_SHAPE_CORR_EQ, BEAL_CYCLIC_SHAPE_WITNESS_ZERO,                *)</c>
+<c>(* beal_cyclic_shape_bare), and through it the jet calculus and the roots    *)</c>
+<c>(* of the shape (Beal/beal_cyclic_local_root.ml: the jets of w and of        *)</c>
+<c>(* vel w, the valuation of det w).                                           *)</c>
+<c>(* Proofs.                                                                   *)</c>
+<c>(* - BEAL_CYCLIC_SHAPE_WRONSKIAN: the two proxies are                        *)</c>
+<c>(*   BEAL_CYCLIC_LOCAL_INACTIVE_LOCK; the two error products are brought to  *)</c>
+<c>(*   the exponent 2 min 0 t + g one by one (BEAL_VBOUND_MONO, then           *)</c>
+<c>(*   BEAL_VBOUND_SUB).                                                       *)</c>
+<c>(* - BEAL_CYCLIC_SHAPE_ROW_DEPTH: the exponent b is chosen first with its    *)</c>
+<c>(*   four properties, the two upper bounds b &lt;= vd and b &lt;= vd + t are       *)</c>
+<c>(*   proved once for both cases.                                             *)</c>
+<c>(* - BEAL_CYCLIC_SHAPE_INACTIVE_AUX: the flags are                           *)</c>
+<c>(*   beal_cyclic_shape_bare (1,0) (0,1) and                                  *)</c>
+<c>(*   beal_cyclic_shape_bare (0,1) (-1,0); their pivot, cross and slope are   *)</c>
+<c>(*   computed in BEAL_CYCLIC_LOCAL_INACTIVE_FLAGS.                           *)</c>
+<c>(* Priority: num (every binder is annotated).                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cyclic_local_witness.ml.html"><g>"Beal/beal_cyclic_local_witness.ml"</g></a>;;
+<m c=1>prioritize_real</m>();;
+<m c=2>prioritize_num</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* Slope estimate from the jet Wronskian *)</c>
+<k>let</k> <d s=7>BEAL_JBOUND_OF_WRONSKIAN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>p</v>:<m c=5>num</m>) (<v>f</v>:<a s=14>complex</a>-&gt;<m c=6>real</m>) (<v>x</v>:<a s=14>complex</a>) (<v>y</v>:<a s=14>complex</a>) (<v>b</v>:<m c=6>real</m>) (<v>d</v>:<m c=6>real</m>).
+        <a s=17>beal_pabs</a> <v>p</v> <v>f</v> <m c=7>/\</m> <a s=20>beal_vexact</a> <v>p</v> <v>f</v> <v>x</v> <v>b</v> <m c=7>/\</m> <a s=21>beal_vbound</a> <v>p</v> <v>f</v> <v>y</v> <v>b</v> <m c=7>/\</m>
+        <v>d</v> <m c=8>&lt;=</m> <m c=9>&amp;</m>0 <m c=7>/\</m>
+        (<m c=4>!</m><v>dd</v>:<a s=14>complex</a>-&gt;<a s=14>complex</a>.
+              <a s=31>beal_jet</a> <v>f</v> <v>dd</v>
+              <m c=10>==&gt;</m> <a s=21>beal_vbound</a> <v>p</v> <v>f</v> (<v>x</v> <m c=11>*</m> <v>dd</v> <v>y</v> <m c=12>-</m> <v>y</v> <m c=11>*</m> <v>dd</v> <v>x</v>) (<m c=9>&amp;</m>2 <m c=11>*</m> <v>b</v> <m c=13>+</m> <v>d</v>))
+        <m c=10>==&gt;</m> <a s=53>beal_jbound</a> <v>p</v> <v>f</v> (<v>y</v> <m c=14>/</m> <v>x</v>) (<m c=9>&amp;</m>0) <v>d</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=65>beal_jbound</a>] <m c=17>THEN</m> <m c=19>CONJ_TAC</m> <m c=20>THENL</m>
+   [<m c=21>MP_TAC</m>(<m c=22>ISPECL</m> [<t>`p:<m c=5>num</m>`</t>; <t>`f:<a s=14>complex</a>-&gt;<m c=6>real</m>`</t>; <t>`y:<a s=14>complex</a>`</t>; <t>`x:<a s=14>complex</a>`</t>;
+                   <t>`b:<m c=6>real</m>`</t>; <t>`b:<m c=6>real</m>`</t>] <a s=74>BEAL_VBOUND_DIV</a>) <m c=17>THEN</m>
+    <m c=23>ASM_REWRITE_TAC</m>[<m c=24>REAL_SUB_REFL</m>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=26>X_GEN_TAC</m> <t>`dd:<a s=14>complex</a>-&gt;<a s=14>complex</a>`</t> <m c=17>THEN</m> <m c=27>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=28>FIRST_X_ASSUM</m>(<m c=21>MP_TAC</m> <m c=29>o</m> <m c=30>SPEC</m> <t>`dd:<a s=14>complex</a>-&gt;<a s=14>complex</a>`</t>) <m c=17>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=27>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=32>ASSUME_TAC</m> <m c=29>o</m> <m c=33>MATCH_MP</m> <a s=97>BEAL_VEXACT_BOUND</a>) <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=35>~</m>(x = <a s=102>Cx</a>(<m c=9>&amp;</m>0))`</t> <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<a s=105>BEAL_VEXACT_NE</a>]; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=106>complex_div</a>] <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=22>ISPECL</m>
+   [<t>`p:<m c=5>num</m>`</t>; <t>`f:<a s=14>complex</a>-&gt;<m c=6>real</m>`</t>; <t>`dd:<a s=14>complex</a>-&gt;<a s=14>complex</a>`</t>;
+    <t>`(y:<a s=14>complex</a>) <m c=11>*</m> <a s=107>inv</a> x`</t>;
+    <t>`y <m c=11>*</m> (<m c=37>--</m>(<a s=107>inv</a> x <m c=38>pow</m> 2) <m c=11>*</m> dd x) <m c=13>+</m> <a s=107>inv</a> x <m c=11>*</m> (dd:<a s=14>complex</a>-&gt;<a s=14>complex</a>) y`</t>;
+    <t>`b <m c=13>+</m> <m c=37>--</m>b`</t>; <t>`d:<m c=6>real</m>`</t>] <a s=117>BEAL_JET_PROXY_DER_IFF</a>) <m c=17>THEN</m>
+  <m c=39>ASM_SIMP_TAC</m>[<a s=120>BEAL_JET_PROXY_MUL</a>; <a s=121>BEAL_JET_PROXY</a>; <a s=122>BEAL_JET_PROXY_INV</a>] <m c=17>THEN</m>
+  <m c=40>ANTS_TAC</m> <m c=20>THENL</m> [<m c=41>ASM_REAL_ARITH_TAC</m>; <m c=42>DISCH_THEN</m> <m c=43>SUBST1_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`y <m c=11>*</m> (<m c=37>--</m>(<a s=107>inv</a> x <m c=38>pow</m> 2) <m c=11>*</m> dd x) <m c=13>+</m> <a s=107>inv</a> x <m c=11>*</m> (dd:<a s=14>complex</a>-&gt;<a s=14>complex</a>) y =
+    <a s=107>inv</a> x <m c=38>pow</m> 2 <m c=11>*</m> (x <m c=11>*</m> dd y <m c=12>-</m> y <m c=11>*</m> dd x)`</t>
+  <m c=43>SUBST1_TAC</m> <m c=20>THENL</m>
+   [<m c=44>UNDISCH_TAC</m> <t>`<m c=35>~</m>(x = <a s=102>Cx</a>(<m c=9>&amp;</m>0))`</t> <m c=17>THEN</m> <m c=45>CONV_TAC</m> <a s=135>COMPLEX_FIELD</a>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`d = <m c=9>&amp;</m>2 <m c=11>*</m> <m c=37>--</m>b <m c=13>+</m> (<m c=9>&amp;</m>2 <m c=11>*</m> b <m c=13>+</m> d)`</t> <m c=43>SUBST1_TAC</m> <m c=20>THENL</m>
+   [<m c=46>REAL_ARITH_TAC</m>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=47>MATCH_MP_TAC</m> <a s=142>BEAL_VBOUND_MUL</a> <m c=17>THEN</m> <m c=48>ASM_SMT_TAC</m>[<a s=97>BEAL_VEXACT_BOUND</a>;
+    <a s=145>BEAL_VEXACT_POW</a>; <a s=146>BEAL_VEXACT_INV</a>]);;
+
+<c>(* A jet bound gives the proxy 0 at the depth of the derivative              *)</c>
+<k>let</k> <d s=147>BEAL_CYCLIC_LOCAL_INACTIVE_LOCK</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>p</v>:<m c=5>num</m>) (<v>f</v>:<a s=14>complex</a>-&gt;<m c=6>real</m>) (<v>dd</v>:<a s=14>complex</a>-&gt;<a s=14>complex</a>) (<v>x</v>:<a s=14>complex</a>) (<v>a</v>:<m c=6>real</m>)
+    (<v>c</v>:<m c=6>real</m>).
+        <a s=17>beal_pabs</a> <v>p</v> <v>f</v> <m c=7>/\</m> <a s=31>beal_jet</a> <v>f</v> <v>dd</v> <m c=7>/\</m> <a s=53>beal_jbound</a> <v>p</v> <v>f</v> <v>x</v> <v>a</v> <v>c</v>
+        <m c=10>==&gt;</m> <a s=148>beal_jet_proxy</a> <v>p</v> <v>f</v> <v>dd</v> <v>x</v> (<a s=102>Cx</a>(<m c=9>&amp;</m>0)) <v>c</v>`</t>,
+  <m c=48>ASM_SMT_TAC</m>[<a s=149>beal_jet_proxy</a>; <a s=150>COMPLEX_SUB_RZERO</a>; <a s=151>BEAL_JBOUND_DER_VAL</a>;
+    <a s=65>beal_jbound</a>]);;
+
+<k>let</k> <d s=152>BEAL_CYCLIC_SHAPE_WRONSKIAN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>s</v>:<a s=153>beal_cyclic_shape</a>) (<v>p</v>:<m c=5>num</m>) (<v>f</v>:<a s=14>complex</a>-&gt;<m c=6>real</m>) (<v>w</v>:<a s=14>complex</a>) (<v>z</v>:<a s=14>complex</a>)
+    (<v>t</v>:<m c=6>real</m>) (<v>dl</v>:<m c=6>real</m>) (<v>g</v>:<m c=6>real</m>) (<v>dd</v>:<a s=14>complex</a>-&gt;<a s=14>complex</a>).
+        <a s=17>beal_pabs</a> <v>p</v> <v>f</v> <m c=7>/\</m> <a s=154>beal_cyclic_shape_root</a> <v>s</v> <v>w</v> <m c=7>/\</m>
+        <a s=155>beal_jexact</a> <v>p</v> <v>f</v> <v>z</v> <v>t</v> (<v>t</v> <m c=12>-</m> <v>dl</v>) <m c=7>/\</m>
+        <v>g</v> <m c=8>&lt;=</m> <m c=37>--</m>(<a s=156>beal_cyclic_shape_vd</a> <v>s</v> <v>p</v>) <m c=7>/\</m>
+        <v>g</v> <m c=8>&lt;=</m> <a s=156>beal_cyclic_shape_vd</a> <v>s</v> <v>p</v> <m c=12>-</m> <v>dl</v> <m c=13>+</m> <m c=49>abs</m> <v>t</v> <m c=7>/\</m>
+        <a s=31>beal_jet</a> <v>f</v> <v>dd</v>
+        <m c=10>==&gt;</m> <a s=21>beal_vbound</a> <v>p</v> <v>f</v>
+              (<m c=50>FST</m>(<a s=163>beal_cyclic_shape_row</a> <v>s</v> <v>w</v> <v>z</v>) <m c=11>*</m>
+               <v>dd</v>(<m c=51>SND</m>(<a s=163>beal_cyclic_shape_row</a> <v>s</v> <v>w</v> <v>z</v>)) <m c=12>-</m>
+               <m c=51>SND</m>(<a s=163>beal_cyclic_shape_row</a> <v>s</v> <v>w</v> <v>z</v>) <m c=11>*</m>
+               <v>dd</v>(<m c=50>FST</m>(<a s=163>beal_cyclic_shape_row</a> <v>s</v> <v>w</v> <v>z</v>)))
+              (<m c=9>&amp;</m>2 <m c=11>*</m> min (<m c=9>&amp;</m>0) <v>t</v> <m c=13>+</m> <v>g</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=52>GEN_TAC</m> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=168>BEAL_CYCLIC_SHAPE_ROW_ZERO</a>; <a s=169>BEAL_CYCLIC_SHAPE_ROW_ONE</a>] <m c=17>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=172>BEAL_CYCLIC_SHAPE_ROOT_JET</a>) <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=173>BEAL_CYCLIC_SHAPE_ROOT_JET_VEL</a>) <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=174>BEAL_CYCLIC_SHAPE_ROOT_VAL_DET</a>) <m c=17>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[<a s=175>beal_cyclic_shape_det</a>] <m c=17>THEN</m>
+  <m c=54>ABBREV_TAC</m> <t>`v = <a s=178>beal_cyclic_shape_vel</a> s w`</t> <m c=17>THEN</m>
+  <m c=54>ABBREV_TAC</m> <t>`vd = <a s=156>beal_cyclic_shape_vd</a> s p`</t> <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=27>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=44>UNDISCH_TAC</m> <t>`<a s=155>beal_jexact</a> p f z t (t <m c=12>-</m> dl)`</t> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=179>beal_jexact</a>] <m c=17>THEN</m>
+  <m c=42>DISCH_THEN</m>(<m c=55>CONJUNCTS_THEN2</m> <m c=32>ASSUME_TAC</m>
+   (<m c=21>MP_TAC</m> <m c=29>o</m> <m c=30>SPEC</m> <t>`dd:<a s=14>complex</a>-&gt;<a s=14>complex</a>`</t>)) <m c=17>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=27>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=148>beal_jet_proxy</a> p f dd w (<a s=102>Cx</a>(<m c=9>&amp;</m>0)) (<m c=37>--</m>vd) <m c=7>/\</m>
+    <a s=148>beal_jet_proxy</a> p f dd v (<a s=102>Cx</a>(<m c=9>&amp;</m>0)) (<m c=37>--</m>vd)`</t>
+  <m c=56>STRIP_ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=48>ASM_SMT_TAC</m>[<a s=147>BEAL_CYCLIC_LOCAL_INACTIVE_LOCK</a>; <a s=184>BEAL_JEXACT_BOUND</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<a s=148>beal_jet_proxy</a> p f dd z (dd z) (min (<m c=9>&amp;</m>0) t)`</t>
+  <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=47>MATCH_MP_TAC</m> <a s=185>BEAL_JET_PROXY_MONO</a> <m c=17>THEN</m> <m c=57>EXISTS_TAC</m> <t>`t:<m c=6>real</m>`</t> <m c=17>THEN</m>
+    <m c=48>ASM_SMT_TAC</m>[<a s=121>BEAL_JET_PROXY</a>; <a s=97>BEAL_VEXACT_BOUND</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=148>beal_jet_proxy</a> p f dd (<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z) (<a s=102>Cx</a>(<m c=9>&amp;</m>0) <m c=12>-</m> dd z) (min (<m c=9>&amp;</m>0) t)`</t>
+  (<m c=56>STRIP_ASSUME_TAC</m> <m c=29>o</m> <m c=58>REWRITE_RULE</m>[<a s=149>beal_jet_proxy</a>]) <m c=20>THENL</m>
+   [<m c=47>MATCH_MP_TAC</m> <a s=190>BEAL_JET_PROXY_SUB</a> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+    <m c=47>MATCH_MP_TAC</m> <a s=185>BEAL_JET_PROXY_MONO</a> <m c=17>THEN</m> <m c=48>ASM_SMT_TAC</m>[<a s=191>BEAL_JET_PROXY_ONE</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=148>beal_jet_proxy</a> p f dd (w <m c=13>+</m> v <m c=11>*</m> z)
+      (<a s=102>Cx</a>(<m c=9>&amp;</m>0) <m c=13>+</m> (v <m c=11>*</m> dd z <m c=13>+</m> z <m c=11>*</m> <a s=102>Cx</a>(<m c=9>&amp;</m>0))) (<m c=37>--</m>vd <m c=13>+</m> min (<m c=9>&amp;</m>0) t)`</t>
+  (<m c=56>STRIP_ASSUME_TAC</m> <m c=29>o</m> <m c=58>REWRITE_RULE</m>[<a s=149>beal_jet_proxy</a>]) <m c=20>THENL</m>
+   [<m c=47>MATCH_MP_TAC</m> <a s=192>BEAL_JET_PROXY_ADD</a> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+    <m c=19>CONJ_TAC</m> <m c=20>THENL</m>
+     [<m c=47>MATCH_MP_TAC</m> <a s=185>BEAL_JET_PROXY_MONO</a> <m c=17>THEN</m> <m c=48>ASM_SMT_TAC</m>[];
+      <m c=47>MATCH_MP_TAC</m> <a s=120>BEAL_JET_PROXY_MUL</a> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[]];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`(<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z) <m c=11>*</m> dd(w <m c=13>+</m> v <m c=11>*</m> z) <m c=12>-</m> (w <m c=13>+</m> v <m c=11>*</m> z) <m c=11>*</m> dd(<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z) =
+    ((<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z) <m c=11>*</m>
+     (dd(w <m c=13>+</m> v <m c=11>*</m> z) <m c=12>-</m> (<a s=102>Cx</a>(<m c=9>&amp;</m>0) <m c=13>+</m> (v <m c=11>*</m> dd z <m c=13>+</m> z <m c=11>*</m> <a s=102>Cx</a>(<m c=9>&amp;</m>0)))) <m c=12>-</m>
+     (w <m c=13>+</m> v <m c=11>*</m> z) <m c=11>*</m> (dd(<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z) <m c=12>-</m> (<a s=102>Cx</a>(<m c=9>&amp;</m>0) <m c=12>-</m> dd z))) <m c=13>+</m>
+    (w <m c=13>+</m> v) <m c=11>*</m> (dd:<a s=14>complex</a>-&gt;<a s=14>complex</a>) z`</t>
+  <m c=43>SUBST1_TAC</m> <m c=20>THENL</m> [<m c=45>CONV_TAC</m> <a s=193>COMPLEX_RING</a>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=47>MATCH_MP_TAC</m> <a s=194>BEAL_VBOUND_ADD</a> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=19>CONJ_TAC</m> <m c=20>THENL</m>
+   [<m c=47>MATCH_MP_TAC</m> <a s=195>BEAL_VBOUND_SUB</a> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=19>CONJ_TAC</m> <m c=17>THEN</m>
+    <m c=47>MATCH_MP_TAC</m> <a s=196>BEAL_VBOUND_MONO</a> <m c=20>THENL</m>
+     [<m c=57>EXISTS_TAC</m> <t>`min (<m c=9>&amp;</m>0) t <m c=13>+</m> (<m c=37>--</m>vd <m c=13>+</m> min (<m c=9>&amp;</m>0) t)`</t>;
+      <m c=57>EXISTS_TAC</m> <t>`(<m c=37>--</m>vd <m c=13>+</m> min (<m c=9>&amp;</m>0) t) <m c=13>+</m> min (<m c=9>&amp;</m>0) t`</t>] <m c=17>THEN</m>
+    <m c=48>ASM_SMT_TAC</m>[<a s=142>BEAL_VBOUND_MUL</a>];
+    <m c=47>MATCH_MP_TAC</m> <a s=196>BEAL_VBOUND_MONO</a> <m c=17>THEN</m>
+    <m c=57>EXISTS_TAC</m> <t>`(vd:<m c=6>real</m>) <m c=13>+</m> (t <m c=12>-</m> dl)`</t> <m c=17>THEN</m>
+    <m c=48>ASM_SMT_TAC</m>[<a s=142>BEAL_VBOUND_MUL</a>; <a s=97>BEAL_VEXACT_BOUND</a>]]);;
+
+<k>let</k> <d s=197>BEAL_CYCLIC_SHAPE_ROW_DEPTH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>s</v>:<a s=153>beal_cyclic_shape</a>) (<v>p</v>:<m c=5>num</m>) (<v>f</v>:<a s=14>complex</a>-&gt;<m c=6>real</m>) (<v>w</v>:<a s=14>complex</a>) (<v>z</v>:<a s=14>complex</a>)
+    (<v>t</v>:<m c=6>real</m>).
+        <a s=17>beal_pabs</a> <v>p</v> <v>f</v> <m c=7>/\</m> <a s=154>beal_cyclic_shape_root</a> <v>s</v> <v>w</v> <m c=7>/\</m>
+        <a s=20>beal_vexact</a> <v>p</v> <v>f</v> <v>z</v> <v>t</v> <m c=7>/\</m>
+        <m c=35>~</m>(<v>z</v> <m c=38>pow</m> (<a s=198>beal_cyclic_shape_n</a> <v>s</v>) = <a s=102>Cx</a>(<m c=9>&amp;</m>1))
+        <m c=10>==&gt;</m> <m c=59>?</m><v>b</v>:<m c=6>real</m>.
+                min (<m c=9>&amp;</m>0) <v>t</v> <m c=8>&lt;=</m> <v>b</v> <m c=7>/\</m>
+                <v>b</v> <m c=12>-</m> min (<m c=9>&amp;</m>0) <v>t</v> <m c=8>&lt;=</m> <a s=156>beal_cyclic_shape_vd</a> <v>s</v> <v>p</v> <m c=7>/\</m>
+                <a s=21>beal_vbound</a> <v>p</v> <v>f</v> (<m c=50>FST</m>(<a s=163>beal_cyclic_shape_row</a> <v>s</v> <v>w</v> <v>z</v>)) <v>b</v> <m c=7>/\</m>
+                <a s=21>beal_vbound</a> <v>p</v> <v>f</v> (<m c=51>SND</m>(<a s=163>beal_cyclic_shape_row</a> <v>s</v> <v>w</v> <v>z</v>)) <v>b</v> <m c=7>/\</m>
+                (<a s=20>beal_vexact</a> <v>p</v> <v>f</v> (<m c=50>FST</m>(<a s=163>beal_cyclic_shape_row</a> <v>s</v> <v>w</v> <v>z</v>)) <v>b</v> <m c=60>\/</m>
+                 <a s=20>beal_vexact</a> <v>p</v> <v>f</v> (<m c=51>SND</m>(<a s=163>beal_cyclic_shape_row</a> <v>s</v> <v>w</v> <v>z</v>)) <v>b</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=52>GEN_TAC</m> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=168>BEAL_CYCLIC_SHAPE_ROW_ZERO</a>; <a s=169>BEAL_CYCLIC_SHAPE_ROW_ONE</a>] <m c=17>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=203>BEAL_CYCLIC_SHAPE_ROOT_PADIC_UNIT</a>) <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=173>BEAL_CYCLIC_SHAPE_ROOT_JET_VEL</a>) <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=174>BEAL_CYCLIC_SHAPE_ROOT_VAL_DET</a>) <m c=17>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[<a s=175>beal_cyclic_shape_det</a>; <a s=65>beal_jbound</a>] <m c=17>THEN</m>
+  <m c=54>ABBREV_TAC</m> <t>`v = <a s=178>beal_cyclic_shape_vel</a> s w`</t> <m c=17>THEN</m>
+  <m c=54>ABBREV_TAC</m> <t>`vd = <a s=156>beal_cyclic_shape_vd</a> s p`</t> <m c=17>THEN</m>
+  <m c=27>DISCH_TAC</m> <m c=17>THEN</m> <m c=42>DISCH_THEN</m>(<m c=32>ASSUME_TAC</m> <m c=29>o</m> <m c=61>CONJUNCT1</m>) <m c=17>THEN</m>
+  <m c=42>DISCH_THEN</m>(<m c=32>ASSUME_TAC</m> <m c=29>o</m> <m c=33>MATCH_MP</m> <a s=97>BEAL_VEXACT_BOUND</a>) <m c=17>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=32>ASSUME_TAC</m> <m c=29>o</m> <m c=33>MATCH_MP</m> <a s=97>BEAL_VEXACT_BOUND</a> <m c=29>o</m>
+    <m c=62>check</m> (<k>fun</k> th -&gt; <m c=63>rand</m>(<m c=64>rator</m>(<m c=65>concl</m> <a href="#L197">th</a>)) = <t>`z:<a s=14>complex</a>`</t>)) <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<a s=21>beal_vbound</a> p f (<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z) (min (<m c=9>&amp;</m>0) t)`</t> <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=39>ASM_SIMP_TAC</m>[<a s=214>BEAL_VBOUND_SUB_MIN</a>; <a s=215>BEAL_VEXACT_ONE</a>; <a s=97>BEAL_VEXACT_BOUND</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<a s=21>beal_vbound</a> p f (w <m c=13>+</m> v <m c=11>*</m> z) (min (<m c=9>&amp;</m>0) t)`</t> <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=47>MATCH_MP_TAC</m> <a s=216>BEAL_VBOUND_ADD_MIN</a> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+    <m c=34>SUBGOAL_THEN</m> <t>`t = <m c=9>&amp;</m>0 <m c=13>+</m> t`</t> <m c=43>SUBST1_TAC</m> <m c=20>THENL</m>
+     [<m c=46>REAL_ARITH_TAC</m>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=47>MATCH_MP_TAC</m> <a s=142>BEAL_VBOUND_MUL</a> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z <m c=66>IN</m> <a s=219>ring_carrier</a> <a s=220>algebraic_numbers</a> <m c=7>/\</m>
+    w <m c=13>+</m> v <m c=11>*</m> z <m c=66>IN</m> <a s=219>ring_carrier</a> <a s=220>algebraic_numbers</a>`</t>
+  <m c=56>STRIP_ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=48>ASM_SMT_TAC</m>[<a s=221>BEAL_VBOUND_ALG</a>]; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=35>~</m>(<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z = <a s=102>Cx</a>(<m c=9>&amp;</m>0))`</t> <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=27>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=44>UNDISCH_TAC</m> <t>`<m c=35>~</m>(z <m c=38>pow</m> <a s=198>beal_cyclic_shape_n</a> s = <a s=102>Cx</a>(<m c=9>&amp;</m>1))`</t> <m c=17>THEN</m>
+    <m c=34>SUBGOAL_THEN</m> <t>`z = <a s=102>Cx</a>(<m c=9>&amp;</m>1)`</t> <m c=43>SUBST1_TAC</m> <m c=20>THENL</m>
+     [<m c=67>POP_ASSUM</m> <m c=21>MP_TAC</m> <m c=17>THEN</m> <m c=45>CONV_TAC</m> <a s=193>COMPLEX_RING</a>;
+      <m c=18>REWRITE_TAC</m>[<a s=224>COMPLEX_POW_ONE</a>]];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=59>?</m><v>b</v>. min (<m c=9>&amp;</m>0) t <m c=8>&lt;=</m> <v>b</v> <m c=7>/\</m>
+        <a s=21>beal_vbound</a> p f (<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z) <v>b</v> <m c=7>/\</m>
+        <a s=21>beal_vbound</a> p f (w <m c=13>+</m> v <m c=11>*</m> z) <v>b</v> <m c=7>/\</m>
+        (<a s=20>beal_vexact</a> p f (<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z) <v>b</v> <m c=60>\/</m> <a s=20>beal_vexact</a> p f (w <m c=13>+</m> v <m c=11>*</m> z) <v>b</v>)`</t>
+  (<m c=68>X_CHOOSE_THEN</m> <t>`b:<m c=6>real</m>`</t> (<m c=69>REPEAT_TCL</m> <m c=70>CONJUNCTS_THEN</m> <m c=32>ASSUME_TAC</m>)) <m c=20>THENL</m>
+   [<m c=71>DISJ_CASES_TAC</m>(<m c=72>SPECL</m> [<t>`(f:<a s=14>complex</a>-&gt;<m c=6>real</m>)(w <m c=13>+</m> v <m c=11>*</m> z)`</t>;
+                          <t>`(f:<a s=14>complex</a>-&gt;<m c=6>real</m>)(<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z)`</t>]
+      <m c=73>REAL_LE_TOTAL</m>) <m c=20>THENL</m>
+     [<m c=48>ASM_SMT_TAC</m>[<a s=237>BEAL_VEXACT_EXISTS</a>; <a s=97>BEAL_VEXACT_BOUND</a>;
+       <a s=238>BEAL_VEXACT_BOUND_IFF</a>; <a s=239>BEAL_VBOUND_OF_NORM_LE</a>];
+      <m c=34>SUBGOAL_THEN</m> <t>`<m c=35>~</m>(w <m c=13>+</m> v <m c=11>*</m> z = <a s=102>Cx</a>(<m c=9>&amp;</m>0))`</t> <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+       [<m c=27>DISCH_TAC</m> <m c=17>THEN</m> <a s=240>BEAL_JETS_TAC</a> <m c=17>THEN</m>
+        <m c=48>ASM_SMT_TAC</m>[];
+        <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+      <m c=48>ASM_SMT_TAC</m>[<a s=237>BEAL_VEXACT_EXISTS</a>; <a s=97>BEAL_VEXACT_BOUND</a>;
+        <a s=238>BEAL_VEXACT_BOUND_IFF</a>; <a s=239>BEAL_VBOUND_OF_NORM_LE</a>]];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=57>EXISTS_TAC</m> <t>`b:<m c=6>real</m>`</t> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`(b:<m c=6>real</m>) <m c=8>&lt;=</m> vd <m c=7>/\</m> b <m c=8>&lt;=</m> vd <m c=13>+</m> t`</t> <m c=21>MP_TAC</m> <m c=20>THENL</m>
+   [<m c=25>ALL_TAC</m>; <m c=46>REAL_ARITH_TAC</m>] <m c=17>THEN</m>
+  <m c=19>CONJ_TAC</m> <m c=20>THENL</m>
+   [<m c=39>ASM_SIMP_TAC</m>[<m c=74>GSYM</m> <a s=238>BEAL_VEXACT_BOUND_IFF</a>] <m c=17>THEN</m>
+    <m c=34>SUBGOAL_THEN</m> <t>`(w:<a s=14>complex</a>) <m c=13>+</m> v = (w <m c=13>+</m> v <m c=11>*</m> z) <m c=13>+</m> v <m c=11>*</m> (<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z)`</t>
+    <m c=43>SUBST1_TAC</m> <m c=20>THENL</m> [<m c=45>CONV_TAC</m> <a s=193>COMPLEX_RING</a>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=47>MATCH_MP_TAC</m> <a s=194>BEAL_VBOUND_ADD</a> <m c=17>THEN</m>
+    <m c=48>ASM_SMT_TAC</m>[<a s=142>BEAL_VBOUND_MUL</a>];
+    <m c=21>MP_TAC</m>(<m c=72>SPECL</m> [<t>`p:<m c=5>num</m>`</t>; <t>`f:<a s=14>complex</a>-&gt;<m c=6>real</m>`</t>; <t>`(w:<a s=14>complex</a>) <m c=13>+</m> v`</t>;
+                  <t>`z:<a s=14>complex</a>`</t>; <t>`vd:<m c=6>real</m>`</t>; <t>`t:<m c=6>real</m>`</t>] <a s=243>BEAL_VEXACT_MUL</a>) <m c=17>THEN</m>
+    <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=27>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=39>ASM_SIMP_TAC</m>[<m c=74>GSYM</m> <a s=238>BEAL_VEXACT_BOUND_IFF</a>] <m c=17>THEN</m>
+    <m c=34>SUBGOAL_THEN</m> <t>`((w:<a s=14>complex</a>) <m c=13>+</m> v) <m c=11>*</m> z = (w <m c=13>+</m> v <m c=11>*</m> z) <m c=12>-</m> w <m c=11>*</m> (<a s=102>Cx</a>(<m c=9>&amp;</m>1) <m c=12>-</m> z)`</t>
+    <m c=43>SUBST1_TAC</m> <m c=20>THENL</m> [<m c=45>CONV_TAC</m> <a s=193>COMPLEX_RING</a>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=47>MATCH_MP_TAC</m> <a s=195>BEAL_VBOUND_SUB</a> <m c=17>THEN</m>
+    <m c=48>ASM_SMT_TAC</m>[<a s=142>BEAL_VBOUND_MUL</a>]]);;
+
+<c>(* Pivot, cross and slope of the two bare flags (1 0; 0 1) and (0 1; -1 0)  *)</c>
+<c>(* (rows alpha, beta)                                                        *)</c>
+<k>let</k> <d s=244>BEAL_CYCLIC_LOCAL_INACTIVE_FLAGS</d> = <m c=3>prove</m>
+ (<t>`(<m c=4>!</m>y:<a s=14>complex</a>#<a s=14>complex</a>.
+        <a s=245>beal_spectral_flag_pivot</a>
+          (<a s=246>beal_cyclic_shape_bare</a> (<m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>) (<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>)) y =
+        <m c=50>FST</m> y <m c=7>/\</m>
+        <a s=249>beal_spectral_flag_cross</a>
+          (<a s=246>beal_cyclic_shape_bare</a> (<m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>) (<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>)) y =
+        <m c=51>SND</m> y <m c=7>/\</m>
+        <a s=250>beal_spectral_flag_slope</a>
+          (<a s=246>beal_cyclic_shape_bare</a> (<m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>) (<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>)) y =
+        <m c=51>SND</m> y <m c=14>/</m> <m c=50>FST</m> y) <m c=7>/\</m>
+   (<m c=4>!</m>y:<a s=14>complex</a>#<a s=14>complex</a>.
+        <a s=245>beal_spectral_flag_pivot</a>
+          (<a s=246>beal_cyclic_shape_bare</a> (<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>) (<m c=37>--</m> <m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>)) y =
+        <m c=51>SND</m> y <m c=7>/\</m>
+        <a s=249>beal_spectral_flag_cross</a>
+          (<a s=246>beal_cyclic_shape_bare</a> (<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>) (<m c=37>--</m> <m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>)) y =
+        <m c=37>--</m>(<m c=50>FST</m> y) <m c=7>/\</m>
+        <a s=250>beal_spectral_flag_slope</a>
+          (<a s=246>beal_cyclic_shape_bare</a> (<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>) (<m c=37>--</m> <m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>)) y =
+        <m c=37>--</m>(<m c=50>FST</m> y) <m c=14>/</m> <m c=51>SND</m> y)`</t>,
+  <m c=21>MP_TAC</m>(<m c=22>ISPECL</m> [<t>`(<m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>)`</t>; <t>`(<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>)`</t>]
+    <a s=251>BEAL_CYCLIC_SHAPE_BARE</a>) <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=22>ISPECL</m> [<t>`(<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>)`</t>; <t>`(<m c=37>--</m> <m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>)`</t>]
+    <a s=251>BEAL_CYCLIC_SHAPE_BARE</a>) <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=40>ANTS_TAC</m> <m c=20>THENL</m> [<m c=76>INT_ARITH_TAC</m>; <m c=16>STRIP_TAC</m>] <m c=17>THEN</m>
+  <m c=40>ANTS_TAC</m> <m c=20>THENL</m> [<m c=76>INT_ARITH_TAC</m>; <m c=16>STRIP_TAC</m>] <m c=17>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[<a s=256>beal_spectral_flag_slope</a>; <a s=257>beal_spectral_flag_pivot</a>;
+    <a s=258>beal_spectral_flag_cross</a>; <m c=77>int_of_num_th</m>; <m c=78>int_neg_th</m>; <a s=263>CX_NEG</a>] <m c=17>THEN</m>
+  <m c=48>ASM_SMT_TAC</m>[<a s=264>COMPLEX_MUL_LID</a>; <a s=265>COMPLEX_MUL_RID</a>; <a s=266>COMPLEX_MUL_LZERO</a>;
+    <a s=267>COMPLEX_MUL_RZERO</a>; <a s=150>COMPLEX_SUB_RZERO</a>; <a s=268>COMPLEX_MUL_RNEG</a>;
+    <a s=269>COMPLEX_SUB_RNEG</a>; <a s=270>COMPLEX_ADD_LID</a>; <a s=271>COMPLEX_NEG_NEG</a>]);;
+
+<k>let</k> <d s=272>BEAL_CYCLIC_SHAPE_INACTIVE_AUX</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>s</v>:<a s=153>beal_cyclic_shape</a>) (<v>p</v>:<m c=5>num</m>) (<v>f</v>:<a s=14>complex</a>-&gt;<m c=6>real</m>) (<v>q</v>:<m c=6>real</m>) (<v>w</v>:<a s=14>complex</a>)
+    (<v>z</v>:<a s=14>complex</a>) (<v>t</v>:<m c=6>real</m>) (<v>dl</v>:<m c=6>real</m>) (<v>g</v>:<m c=6>real</m>).
+        <a s=17>beal_pabs</a> <v>p</v> <v>f</v> <m c=7>/\</m> <m c=9>&amp;</m>1 <m c=79>&lt;</m> <v>q</v> <m c=7>/\</m> <a s=154>beal_cyclic_shape_root</a> <v>s</v> <v>w</v> <m c=7>/\</m>
+        <a s=155>beal_jexact</a> <v>p</v> <v>f</v> <v>z</v> <v>t</v> (<v>t</v> <m c=12>-</m> <v>dl</v>) <m c=7>/\</m>
+        <m c=35>~</m>(<v>z</v> <m c=38>pow</m> (<a s=198>beal_cyclic_shape_n</a> <v>s</v>) = <a s=102>Cx</a>(<m c=9>&amp;</m>1)) <m c=7>/\</m>
+        <v>g</v> <m c=8>&lt;=</m> <m c=37>--</m>(<a s=156>beal_cyclic_shape_vd</a> <v>s</v> <v>p</v>) <m c=7>/\</m>
+        <v>g</v> <m c=8>&lt;=</m> <a s=156>beal_cyclic_shape_vd</a> <v>s</v> <v>p</v> <m c=12>-</m> <v>dl</v> <m c=13>+</m> <m c=49>abs</m> <v>t</v>
+        <m c=10>==&gt;</m> <a s=279>beal_cyclic_shape_witness</a> <v>s</v> <v>p</v> <v>f</v> <v>q</v> <v>w</v> <v>z</v> <v>g</v>`</t>,
+  <m c=15>REPEAT</m> <m c=52>GEN_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<a s=20>beal_vexact</a> p f z t`</t> <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=44>UNDISCH_TAC</m> <t>`<a s=155>beal_jexact</a> p f z t (t <m c=12>-</m> dl)`</t> <m c=17>THEN</m> <m c=80>SIMP_TAC</m>[<a s=179>beal_jexact</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=197>BEAL_CYCLIC_SHAPE_ROW_DEPTH</a>) <m c=17>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=42>DISCH_THEN</m>(<m c=68>X_CHOOSE_THEN</m> <t>`b:<m c=6>real</m>`</t>
+   (<m c=69>REPEAT_TCL</m> <m c=70>CONJUNCTS_THEN</m> <m c=32>ASSUME_TAC</m>)) <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=282>BEAL_CYCLIC_SHAPE_VD_NONNEG</a>) <m c=17>THEN</m>
+  <m c=27>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`g <m c=12>-</m> <m c=9>&amp;</m>2 <m c=11>*</m> (b <m c=12>-</m> min (<m c=9>&amp;</m>0) t) <m c=8>&lt;=</m> <m c=9>&amp;</m>0`</t> <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=41>ASM_REAL_ARITH_TAC</m>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`w <m c=66>IN</m> <a s=219>ring_carrier</a> <a s=220>algebraic_numbers</a>`</t> <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=48>ASM_SMT_TAC</m>[<a s=283>BEAL_CYCLIC_SHAPE_ROOT_ALGEBRAIC</a>]; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>dd</v>. <a s=31>beal_jet</a> f <v>dd</v>
+         <m c=10>==&gt;</m> <a s=21>beal_vbound</a> p f
+              (<m c=50>FST</m>(<a s=163>beal_cyclic_shape_row</a> s w z) <m c=11>*</m>
+               <v>dd</v>(<m c=51>SND</m>(<a s=163>beal_cyclic_shape_row</a> s w z)) <m c=12>-</m>
+               <m c=51>SND</m>(<a s=163>beal_cyclic_shape_row</a> s w z) <m c=11>*</m>
+               <v>dd</v>(<m c=50>FST</m>(<a s=163>beal_cyclic_shape_row</a> s w z)))
+              (<m c=9>&amp;</m>2 <m c=11>*</m> b <m c=13>+</m> (g <m c=12>-</m> <m c=9>&amp;</m>2 <m c=11>*</m> (b <m c=12>-</m> min (<m c=9>&amp;</m>0) t)))`</t>
+  <m c=32>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+    <m c=34>SUBGOAL_THEN</m>
+     <t>`<m c=9>&amp;</m>2 <m c=11>*</m> b <m c=13>+</m> (g <m c=12>-</m> <m c=9>&amp;</m>2 <m c=11>*</m> (b <m c=12>-</m> min (<m c=9>&amp;</m>0) t)) = <m c=9>&amp;</m>2 <m c=11>*</m> min (<m c=9>&amp;</m>0) t <m c=13>+</m> g`</t>
+    <m c=43>SUBST1_TAC</m> <m c=20>THENL</m> [<m c=46>REAL_ARITH_TAC</m>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=39>ASM_SIMP_TAC</m>[<a s=152>BEAL_CYCLIC_SHAPE_WRONSKIAN</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=28>FIRST_X_ASSUM</m>(<m c=71>DISJ_CASES_TAC</m> <m c=29>o</m> <m c=62>check</m> (<m c=81>is_disj</m> <m c=29>o</m> <m c=65>concl</m>)) <m c=17>THEN</m>
+  <m c=47>MATCH_MP_TAC</m> <a s=286>BEAL_CYCLIC_SHAPE_WITNESS_ZERO</a> <m c=20>THENL</m>
+   [<m c=82>MAP_EVERY</m> <m c=57>EXISTS_TAC</m>
+     [<t>`b <m c=12>-</m> min (<m c=9>&amp;</m>0) t`</t>;
+      <t>`<a s=246>beal_cyclic_shape_bare</a> (<m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>) (<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>)`</t>] <m c=17>THEN</m>
+    <m c=48>ASM_SMT_TAC</m>[<a s=244>BEAL_CYCLIC_LOCAL_INACTIVE_FLAGS</a>; <a s=289>BEAL_CYCLIC_SHAPE_CORR_EQ</a>;
+      <a s=105>BEAL_VEXACT_NE</a>; <a s=7>BEAL_JBOUND_OF_WRONSKIAN</a>];
+    <m c=82>MAP_EVERY</m> <m c=57>EXISTS_TAC</m>
+     [<t>`b <m c=12>-</m> min (<m c=9>&amp;</m>0) t`</t>;
+      <t>`<a s=246>beal_cyclic_shape_bare</a> (<m c=9>&amp;</m>0:<m c=75>int</m>,<m c=9>&amp;</m>1:<m c=75>int</m>) (<m c=37>--</m> <m c=9>&amp;</m>1:<m c=75>int</m>,<m c=9>&amp;</m>0:<m c=75>int</m>)`</t>] <m c=17>THEN</m>
+    <m c=23>ASM_REWRITE_TAC</m>[<a s=244>BEAL_CYCLIC_LOCAL_INACTIVE_FLAGS</a>] <m c=17>THEN</m>
+    <m c=15>REPEAT</m> <m c=19>CONJ_TAC</m> <m c=20>THENL</m>
+     [<m c=48>ASM_SMT_TAC</m>[<a s=289>BEAL_CYCLIC_SHAPE_CORR_EQ</a>; <a s=244>BEAL_CYCLIC_LOCAL_INACTIVE_FLAGS</a>;
+        <a s=290>BEAL_VBOUND_NEG</a>];
+      <m c=48>ASM_SMT_TAC</m>[<a s=105>BEAL_VEXACT_NE</a>];
+      <m c=18>REWRITE_TAC</m>[<a s=106>complex_div</a>; <a s=291>COMPLEX_MUL_LNEG</a>] <m c=17>THEN</m>
+      <m c=18>REWRITE_TAC</m>[<m c=74>GSYM</m> <a s=106>complex_div</a>] <m c=17>THEN</m>
+      <m c=47>MATCH_MP_TAC</m> <a s=292>BEAL_JBOUND_NEG</a> <m c=17>THEN</m> <m c=23>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+      <m c=47>MATCH_MP_TAC</m> <a s=7>BEAL_JBOUND_OF_WRONSKIAN</a> <m c=17>THEN</m> <m c=57>EXISTS_TAC</m> <t>`b:<m c=6>real</m>`</t> <m c=17>THEN</m>
+      <m c=48>ASM_SMT_TAC</m>[<a s=290>BEAL_VBOUND_NEG</a>; <a s=293>COMPLEX_NEG_SUB</a>]]]);;
+
+<k>let</k> <d s=294>BEAL_CYCLIC_SHAPE_WITNESS_INACTIVE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>s</v>:<a s=153>beal_cyclic_shape</a>) (<v>p</v>:<m c=5>num</m>) (<v>f</v>:<a s=14>complex</a>-&gt;<m c=6>real</m>) (<v>q</v>:<m c=6>real</m>) (<v>w</v>:<a s=14>complex</a>)
+    (<v>z</v>:<a s=14>complex</a>) (<v>m</v>:<m c=6>real</m>) (<v>dl</v>:<m c=6>real</m>) (<v>g</v>:<m c=6>real</m>).
+        <a s=17>beal_pabs</a> <v>p</v> <v>f</v> <m c=7>/\</m> <m c=9>&amp;</m>1 <m c=79>&lt;</m> <v>q</v> <m c=7>/\</m> <a s=154>beal_cyclic_shape_root</a> <v>s</v> <v>w</v> <m c=7>/\</m>
+        <m c=35>~</m>(<v>z</v> <m c=38>pow</m> (<a s=198>beal_cyclic_shape_n</a> <v>s</v>) = <a s=102>Cx</a>(<m c=9>&amp;</m>1)) <m c=7>/\</m>
+        <a s=155>beal_jexact</a> <v>p</v> <v>f</v> (<v>z</v> <m c=38>pow</m> (<a s=198>beal_cyclic_shape_n</a> <v>s</v>)) <v>m</v> (<v>m</v> <m c=12>-</m> <v>dl</v>) <m c=7>/\</m>
+        <v>g</v> <m c=8>&lt;=</m> min (<m c=37>--</m>(<a s=156>beal_cyclic_shape_vd</a> <v>s</v> <v>p</v>))
+                 (<a s=156>beal_cyclic_shape_vd</a> <v>s</v> <v>p</v> <m c=12>-</m> <a s=295>beal_cyclic_shape_wild</a> <v>s</v> <v>p</v> <m c=12>-</m>
+                  <v>dl</v> <m c=13>+</m> <m c=49>abs</m> <v>m</v> <m c=14>/</m> <m c=9>&amp;</m>(<a s=198>beal_cyclic_shape_n</a> <v>s</v>))
+        <m c=10>==&gt;</m> <a s=279>beal_cyclic_shape_witness</a> <v>s</v> <v>p</v> <v>f</v> <v>q</v> <v>w</v> <v>z</v> <v>g</v>`</t>,
+  <m c=15>REPEAT</m> <m c=52>GEN_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<m c=83>REAL_LE_MIN</m>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=47>MATCH_MP_TAC</m> <a s=272>BEAL_CYCLIC_SHAPE_INACTIVE_AUX</a> <m c=17>THEN</m>
+  <m c=82>MAP_EVERY</m> <m c=57>EXISTS_TAC</m>
+   [<t>`m <m c=14>/</m> <m c=9>&amp;</m>(<a s=198>beal_cyclic_shape_n</a> s)`</t>; <t>`dl <m c=13>+</m> <a s=295>beal_cyclic_shape_wild</a> s p`</t>] <m c=17>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[<m c=84>REAL_ABS_DIV</m>; <m c=85>REAL_ABS_NUM</m>] <m c=17>THEN</m> <m c=19>CONJ_TAC</m> <m c=20>THENL</m>
+   [<m c=21>MP_TAC</m>(<m c=22>ISPECL</m> [<t>`p:<m c=5>num</m>`</t>; <t>`f:<a s=14>complex</a>-&gt;<m c=6>real</m>`</t>; <t>`z:<a s=14>complex</a>`</t>; <t>`m:<m c=6>real</m>`</t>;
+                   <t>`<a s=295>beal_cyclic_shape_wild</a> s p`</t>; <t>`dl:<m c=6>real</m>`</t>;
+                   <t>`<a s=198>beal_cyclic_shape_n</a> s`</t>] <a s=302>BEAL_JEXACT_OF_POW</a>) <m c=17>THEN</m>
+    <m c=39>ASM_SIMP_TAC</m>[<a s=303>BEAL_CYCLIC_SHAPE_VAL_N</a>;
+      <m c=86>REAL_ARITH</m> <t>`(t:<m c=6>real</m>) <m c=12>-</m> dl <m c=12>-</m> w = t <m c=12>-</m> (dl <m c=13>+</m> w)`</t>];
+    <m c=41>ASM_REAL_ARITH_TAC</m>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[427,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[418,"beal_cyclic_jets.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2912,"../../hol-light/simp.ml.html"],[423,"beal_cyclic_jets_valuation.ml.html"],[2906,"../../hol-light/real.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2896,"../../hol-light/meson.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[419,"beal_cyclic_jets_algebra.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2913,"../../hol-light/smt.ml.html"],[406,"beal_cyclic_cover.ml.html"],[424,"beal_cyclic_local.ml.html"],[2901,"../../hol-light/pair.ml.html"],[429,"beal_cyclic_local_root.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[249,"../ANT/algebraic_numbers.ml.html"],[2872,"../../hol-light/equal.ml.html"],[929,"beal_spectral.ml.html"],[430,"beal_cyclic_local_witness.ml.html"],[434,"beal_cyclic_shape.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2907,"../../hol-light/realarith.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,1757,225],[0,39841,3823],[3,48,0],[0,38132,3598],[4,54,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[0,29258,6269],[7,62,38],[8,12,385],[3,1694,266],[0,39778,6278],[9,67,10],[0,4771,6041],[6,98,68],[9,100,13],[9,96,12],[10,75,564],[11,274,273],[0,29920,6079],[0,44686,6161],[12,44818,2800],[10,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[9,81,11],[0,4832,6042],[6,159,69],[10,130,572],[11,146,271],[0,29792,6077],[0,44741,6169],[8,68,376],[13,447,126],[10,122,571],[11,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[14,2662,1254],[10,105,570],[11,49,270],[0,29695,6076],[0,44716,6167],[14,2659,1253],[15,52,34],[9,108,14],[3,1783,261],[0,39867,6154],[8,76,378],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,7614,820],[16,666,55],[9,107,5],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[17,251,27],[0,7623,824],[16,675,59],[0,41424,3959],[18,239,47],[0,5979,646],[5,177,14],[0,6274,694],[5,472,62],[0,6234,689],[5,432,57],[0,6500,723],[5,698,91],[0,98,109],[19,28,7],[0,4922,576],[6,249,31],[0,6075,670],[5,273,38],[0,6051,664],[5,249,32],[0,5702,629],[20,501,17],[17,117,9],[0,6507,724],[5,705,92],[0,5102,6047],[6,429,74],[8,58,374],[0,11267,1107],[21,979,70],[17,219,23],[8,75,8],[8,72,377],[10,95,569],[0,44706,6166],[14,2656,1252],[10,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[8,79,379],[22,1149,233],[23,197,16],[0,7686,841],[16,738,76],[23,184,15],[23,125,8],[23,231,19],[0,6564,732],[5,762,100],[0,43762,4289],[24,617,43],[0,6441,711],[5,639,79],[0,6206,685],[5,404,53],[0,6260,692],[5,458,60],[0,6152,678],[5,350,46],[8,867,160],[0,41286,3925],[0,43711,4287],[24,566,41],[18,101,13],[0,6384,705],[5,582,73],[17,228,24],[0,27784,2842],[25,1875,62],[17,292,31],[17,244,26],[4,92,1],[9,122,16],[9,121,7],[8,332,66],[23,289,25],[4,100,2],[26,33,15],[26,48,11],[9,113,15],[27,51,11],[10,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[0,27870,6065],[28,68,70],[26,52,12],[0,27873,6066],[28,71,71],[0,6320,697],[5,518,65],[29,110,11],[29,114,12],[0,4950,579],[6,277,34],[29,169,15],[29,214,16],[29,140,14],[29,106,10],[0,7696,844],[16,748,79],[29,103,19],[9,112,6],[0,6422,707],[5,620,75],[0,6473,717],[5,671,85],[23,260,20],[23,131,9],[0,6276,696],[5,474,64],[0,7592,811],[16,644,46],[23,177,14],[23,144,11],[23,151,12],[8,758,146],[17,133,12],[17,141,13],[17,147,14],[4,172,3],[26,38,9],[0,4999,6044],[6,326,71],[0,5046,6045],[6,373,72],[29,124,13],[0,4797,558],[6,124,13],[0,165,122],[19,95,20],[0,1361,263],[30,410,41],[0,1356,262],[30,405,40],[0,1443,274],[30,492,52],[17,160,16],[17,105,7],[17,154,15],[0,47507,6189],[31,39,680],[32,45,2851],[33,61,22],[23,44,0],[0,6061,666],[5,259,34],[8,453,92],[0,6444,712],[5,642,80],[0,6020,657],[5,218,25],[0,6431,708],[5,629,76],[0,6358,702],[5,556,70],[0,4936,577],[6,263,32],[3,1723,216],[0,39807,3814],[17,331,34],[17,170,17],[17,110,8],[17,86,5],[0,4637,541],[34,373,43],[17,236,25],[4,257,4],[35,261,68],[36,73,13],[10,31,592],[0,44642,6279],[35,255,67],[35,266,69],[36,77,1],[10,701,332],[10,2327,496],[0,45312,4640],[0,46938,4804],[35,265,15],[35,260,14],[35,254,13],[10,89,14],[0,44700,4322],[10,97,16],[0,44708,4324],[8,485,98],[8,184,30],[8,208,35],[8,232,41],[8,228,40],[8,240,43],[8,340,68],[8,168,26],[8,236,42],[4,291,5],[10,78,565],[11,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[36,157,14],[0,7680,838],[16,732,73],[29,65,3],[37,55,2],[0,1987,345],[38,338,48],[36,237,11],[0,5994,651],[5,192,19],[36,178,8],[17,121,10],[8,244,44],[23,337,31],[8,304,59],[4,350,6],[27,45,10],[0,41722,4031],[18,537,119],[0,41963,4073],[18,778,161],[0,40215,3860],[39,164,23],[23,488,45],[29,85,7],[40,536,31],[40,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[24,557,40]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[12,13],[15,16],[18,19],[22,23,24,25,26],[27,28,29,30],[32,33],[34,35,36,37,38,39],[40,41,42,43,44,45,46],[47,48,49,50,51,52],[54,55,56],[57,58],[59,60],[61,62],[63,64],[66,67],[68,69],[70,71],[72,73],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[87,88],[89,90],[91,92],[93,94],[95,96],[98,99],[100,101],[103,104],[108,109,110],[111,112,113,114,115,116],[118,119],[123,124],[125,126],[127,128],[129,130],[131,132],[133,134],[136,137,138,139],[140,141],[143,144],[157,158,159,160],[161,162],[164,165],[166,167],[170,171],[176,177],[180,181],[182,183],[186,187],[188,189],[199,200],[201,202],[204,205],[206,207],[208,209],[210,211],[212,213],[217,218],[222,223],[225,226],[227,228],[229,230],[231,232],[233,234],[235,236],[241,242],[247,248],[252,253,254,255],[259,260],[261,262],[273,274,275,276,277,278],[280,281],[284,285],[287,288],[296,297],[298,299],[300,301],[304,305,306,307,308,309]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

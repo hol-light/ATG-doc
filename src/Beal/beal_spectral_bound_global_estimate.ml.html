@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_spectral_bound_global_estimate.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_spectral_bound_global_estimate.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_spectral_bound_global_estimate.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (10)</summary><ul class="outline"><li class="k-theorem"><a href="#L102" title="BEAL_SB_EVENTUALLY_READY">BEAL_SB_EVENTUALLY_READY</a></li>
+<li class="k-theorem"><a href="#L129" title="BEAL_SB_EVENTUALLY_MARGIN">BEAL_SB_EVENTUALLY_MARGIN</a></li>
+<li class="k-definition"><a href="#L150" title="beal_sb_range_of">beal_sb_range_of</a></li>
+<li class="k-constant"><a href="#L151" title="beal_sb_range_of">beal_sb_range_of</a></li>
+<li class="k-theorem"><a href="#L154" title="BEAL_SB_EVENTUALLY_DISJOINT">BEAL_SB_EVENTUALLY_DISJOINT</a></li>
+<li class="k-theorem"><a href="#L173" title="BEAL_SB_EVENTUALLY_CLEAR">BEAL_SB_EVENTUALLY_CLEAR</a></li>
+<li class="k-value"><a href="#L183" title="beal_sb_rate_conj">beal_sb_rate_conj</a></li>
+<li class="k-theorem"><a href="#L190" title="BEAL_SB_EVENTUALLY_SOLVENT">BEAL_SB_EVENTUALLY_SOLVENT</a></li>
+<li class="k-theorem"><a href="#L246" title="BEAL_SB_EVENTUALLY_BALANCED">BEAL_SB_EVENTUALLY_BALANCED</a></li>
+<li class="k-theorem"><a href="#L288" title="BEAL_SB_BOUND">BEAL_SB_BOUND</a></li></ul></details>
+<details open><summary>Loads (7)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_spectral_bound_comparison.ml.html">Beal/beal_spectral_bound_comparison.ml</a></li><li><a href="beal_spectral_bound_total_cost.ml.html">Beal/beal_spectral_bound_total_cost.ml</a></li><li><a href="beal_calibration_fee.ml.html">Beal/beal_calibration_fee.ml</a></li><li><a href="beal_rate_tactic.ml.html">Beal/beal_rate_tactic.ml</a></li><li><a href="beal_prime_estimate_main.ml.html">Beal/beal_prime_estimate_main.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_spectral_bound_inequality.ml.html">Beal/beal_spectral_bound_inequality.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="355"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* THE GLOBAL ESTIMATE: for all large rates a regular snapshot is ready and  *)</c>
+<c>(* balanced (the fees, the margin, the solvency from the Mertens estimate    *)</c>
+<c>(* over the resonance range of primes), and therefore a source of            *)</c>
+<c>(* comparison records together with a calibration gives the spectral bound   *)</c>
+<c>(* of the input:                                                             *)</c>
+<c>(*     BEAL_SB_BOUND: beal_sb_source k s C /\ beal_cal_calibrated k s C      *)</c>
+<c>(*                    ==&gt; beal_spectral_input_bound k s.                     *)</c>
+<c>(* Beal/beal_spectral_bound_inequality.ml applies it to the cold price of a  *)</c>
+<c>(* pricing system (beal_sb_source by BEAL_SB_SOURCE_OF_LAWS of               *)</c>
+<c>(* Beal/beal_spectral_bound_warm_comparisons.ml, beal_cal_calibrated by      *)</c>
+<c>(* BEAL_CAL_CALIBRATE of Beal/beal_calibration_calibrate.ml) and obtains     *)</c>
+<c>(* beal_spectral_inequality.                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The statements BEAL_SB_EVENTUALLY_... hold for all large rates.           *)</c>
+<c>(*   BEAL_SB_EVENTUALLY_READY      a regular snapshot is ready               *)</c>
+<c>(*   BEAL_SB_EVENTUALLY_MARGIN     its margin is small                       *)</c>
+<c>(*   beal_sb_range_of g            the logarithmic resonance range of        *)</c>
+<c>(*                                 primes                                    *)</c>
+<c>(*   BEAL_SB_EVENTUALLY_DISJOINT   the range avoids the small places         *)</c>
+<c>(*   BEAL_SB_EVENTUALLY_CLEAR      the prime estimate, as                    *)</c>
+<c>(*                                 beal_sb_echo_clear                        *)</c>
+<c>(*   BEAL_SB_EVENTUALLY_SOLVENT    the solvency                              *)</c>
+<c>(*   BEAL_SB_EVENTUALLY_BALANCED   a regular snapshot is balanced            *)</c>
+<c>(*   BEAL_SB_BOUND                 the spectral bound                        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_spectral_bound_total_cost.ml and              *)</c>
+<c>(* Beal/beal_calibration_fee.ml).                                            *)</c>
+<c>(* - For all large rates g is ?g0. !g. beal_rate_le g0 g ==&gt; .. (the form    *)</c>
+<c>(*   of Beal/beal_rate.ml: BEAL_RATE_EVENTUALLY_AND, BEAL_RATE_BIG_R,        *)</c>
+<c>(*   BEAL_RATE_BIG_N, BEAL_RATE_BOTH, BEAL_RATE_SMALL; it is eventually ..   *)</c>
+<c>(*   beal_rate_at_top by BEAL_RATE_EVENTUALLY_AT_TOP). Under it the          *)</c>
+<c>(*   quantifier over the states is !q A st e with FINITE A (and ~(A = {})    *)</c>
+<c>(*   in BEAL_SB_EVENTUALLY_MARGIN, _EVENTUALLY_SOLVENT,                      *)</c>
+<c>(*   _EVENTUALLY_BALANCED) and beal_cal_state k s q A st, as in              *)</c>
+<c>(*   BEAL_CAL_STATE_EVENTUALLY_FEE.                                          *)</c>
+<c>(* - The powers of the rate are beal_rate_r g (&amp;500000),                     *)</c>
+<c>(*   beal_rate_r g (-- &amp;150000); a membership in a closed interval is two    *)</c>
+<c>(*   inequalities.                                                           *)</c>
+<c>(* - The prime estimate is not a hypothesis: it is the theorem               *)</c>
+<c>(*   BEAL_PE_RESULT of Beal/beal_prime_estimate_main.ml, and                 *)</c>
+<c>(*   BEAL_SB_EVENTUALLY_CLEAR cites its consequence                          *)</c>
+<c>(*   BEAL_PE_RESULT_CLEAR_RATE of that file. That the field is a Galois      *)</c>
+<c>(*   extension of the rationals is                                           *)</c>
+<c>(*   galois_extension (subfield_generated k {},k) I. beal_sb_source k s C    *)</c>
+<c>(*   and beal_cal_calibrated k s C quantify over the finite sets of idx in   *)</c>
+<c>(*   the same form.                                                          *)</c>
+<c>(* - BEAL_SB_EVENTUALLY_READY, _EVENTUALLY_DISJOINT, _EVENTUALLY_BALANCED    *)</c>
+<c>(*   have the validity beal_sb_scene k s z of the scene as a hypothesis.     *)</c>
+<c>(* - BEAL_SB_EVENTUALLY_CLEAR is BEAL_PE_RESULT_CLEAR_RATE in the terms      *)</c>
+<c>(*   beal_sb_echo_clear, beal_sb_echo_primes of                              *)</c>
+<c>(*   Beal/beal_spectral_bound_prime_errors.ml.                               *)</c>
+<c>(* Inputs: Beal/beal_spectral_bound_comparison.ml (beal_sb_source,           *)</c>
+<c>(* beal_sb_ready), Beal/beal_spectral_bound_total_cost.ml                    *)</c>
+<c>(* (beal_sb_balanced, beal_sb_settled, BEAL_SB_SETTLED_BOUND,                *)</c>
+<c>(* beal_sb_margin, beal_sb_backlog), Beal/beal_calibration_fee.ml            *)</c>
+<c>(* (BEAL_CAL_STATE_EVENTUALLY_OLD_FEE, _EVENTUALLY_FEE),                     *)</c>
+<c>(* Beal/beal_rate_tactic.ml (the acceptance tests BEAL_RATES_USE_GE_...:     *)</c>
+<c>(* every goal on rates of this file is a proved statement there),            *)</c>
+<c>(* Beal/beal_prime_estimate_main.ml (BEAL_PE_RESULT_CLEAR_RATE).             *)</c>
+<c>(* Proofs. Each goal on rates is closed by its acceptance test               *)</c>
+<c>(* BEAL_RATES_USE_GE_... of Beal/beal_rate_tactic.ml (proved there by        *)</c>
+<c>(* BEAL_RATES_TAC). Statements for all large rates are joined by the helper  *)</c>
+<c>(* rule beal_sb_rate_conj (the n-fold BEAL_RATE_EVENTUALLY_AND).             *)</c>
+<c>(* BEAL_SB_EVENTUALLY_READY: BEAL_RATE_BIG_R at beal_sb_scene_u z,           *)</c>
+<c>(* beal_sb_scene_low z, &amp;2 / beal_band_lo (..); BEAL_RATES_USE_GE_27,        *)</c>
+<c>(* _GE_31, _GE_32, _GE_34, _GE_35 with BEAL_CAL_STATE_REGULAR_D_BOUNDS,      *)</c>
+<c>(* _REGULAR_TOP, _REGULAR_Q_LO, _REGULAR_LEN. BEAL_SB_EVENTUALLY_MARGIN:     *)</c>
+<c>(* BEAL_RATE_BIG_N at the number of letters and at the degree;               *)</c>
+<c>(* BEAL_RATES_USE_GE_44_A, _GE_44_B. BEAL_SB_EVENTUALLY_DISJOINT: a bound    *)</c>
+<c>(* of log of the residue primes of the small places                          *)</c>
+<c>(* (UPPER_BOUND_FINITE_SET_REAL), BEAL_RATE_BIG_R, BEAL_RATES_USE_GE_56.     *)</c>
+<c>(* BEAL_SB_EVENTUALLY_SOLVENT: BEAL_SB_ECHO_CLEAR_SUM_DEPTH                  *)</c>
+<c>(* (BEAL_RATES_USE_GE_73), _GE_77, BEAL_CAL_STATE_REGULAR_SUM_REBATE         *)</c>
+<c>(* (BEAL_RATES_USE_GE_78_A, _GE_78_B).                                       *)</c>
+<c>(* BEAL_SB_EVENTUALLY_BALANCED: BEAL_CAL_STATE_EVENTUALLY_OLD_FEE            *)</c>
+<c>(* (BEAL_RATES_USE_GE_94), _EVENTUALLY_FEE (_GE_95), _GE_96,                 *)</c>
+<c>(* P = beal_sb_range_of g. BEAL_SB_BOUND: BEAL_SB_BOUND_IFF; REALLIM_LBOUND  *)</c>
+<c>(* along beal_rate_at_top with BEAL_RATE_TENDSTO_ZERO at -500; the           *)</c>
+<c>(* calibration at the scene that beal_sb_source k s C gives; a rate g above  *)</c>
+<c>(* the four thresholds; BEAL_RATES_USE_GE_116; BEAL_SB_SETTLED_BOUND.        *)</c>
+<c>(* Arithmetic priority: real. Natural-number binders (q, m) annotated.       *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_spectral_bound_comparison.ml.html"><g>"Beal/beal_spectral_bound_comparison.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_spectral_bound_total_cost.ml.html"><g>"Beal/beal_spectral_bound_total_cost.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_fee.ml.html"><g>"Beal/beal_calibration_fee.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_rate_tactic.ml.html"><g>"Beal/beal_rate_tactic.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prime_estimate_main.ml.html"><g>"Beal/beal_prime_estimate_main.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* For all large rates a regular snapshot is ready, its margin is small, and *)</c>
+<c>(* the resonance range of primes avoids the small places.                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>BEAL_SB_EVENTUALLY_READY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v> <v>z</v>.
+        <a s=12>beal_spectral_field</a> <v>k</v> <m c=5>/\</m> <a s=15>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=5>/\</m>
+        <a s=16>beal_sb_scene</a> <v>k</v> <v>s</v> <v>z</v>
+        <m c=6>==&gt;</m> <m c=7>?</m><v>g0</v>. <m c=4>!</m><v>g</v>. <a s=21>beal_rate_le</a> <v>g0</v> <v>g</v>
+              <m c=6>==&gt;</m> <m c=4>!</m>(<v>q</v>:<m c=8>num</m>) <v>A</v> <v>st</v> <v>e</v>.
+                    <m c=9>FINITE</m> <v>A</v> <m c=5>/\</m> <a s=26>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=5>/\</m>
+                    <a s=27>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>
+                    <m c=6>==&gt;</m> <m c=4>!</m><v>m</v>:<m c=8>num</m>.
+                          0 <m c=10>&lt;</m> <v>m</v> <m c=5>/\</m> <a s=34>beal_sb_scene_m</a> <v>z</v> <m c=11>divides</m> <v>m</v>
+                          <m c=6>==&gt;</m> <a s=39>beal_sb_ready</a> <v>s</v> <v>q</v> <v>A</v> <v>z</v> <v>st</v> <v>m</v>
+                                (<a s=40>beal_rate_r</a> <v>g</v> (<m c=12>&amp;</m>500000))`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=17>ISPECL</m>
+   [<t>`\<v>g</v>. <a s=55>beal_sb_scene_u</a> z <m c=18>&lt;=</m> <a s=40>beal_rate_r</a> <v>g</v> (<m c=12>&amp;</m>1)`</t>;
+    <t>`\<v>g</v>. <a s=61>beal_sb_scene_low</a> z <m c=18>&lt;=</m> <a s=40>beal_rate_r</a> <v>g</v> (<m c=12>&amp;</m>1) <m c=5>/\</m>
+         <m c=12>&amp;</m>2 <m c=19>/</m> <a s=65>beal_band_lo</a> (<a s=66>beal_spectral_input_band</a> s) <m c=18>&lt;=</m>
+         <a s=40>beal_rate_r</a> <v>g</v> (<m c=12>&amp;</m>1)`</t>] <a s=67>BEAL_RATE_EVENTUALLY_AND</a>) <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=21>ANTS_TAC</m> <m c=22>THENL</m>
+   [<m c=23>ASM_SMT_TAC</m>[<a s=76>BEAL_RATE_BIG_R</a>];
+    <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=23>ASM_SMT_TAC</m>[<a s=79>beal_sb_ready</a>;
+    <a s=80>BEAL_CAL_STATE_REGULAR_D_BOUNDS</a>; <a s=81>BEAL_CAL_STATE_REGULAR_TOP</a>;
+    <a s=82>BEAL_CAL_STATE_REGULAR_Q_LO</a>; <a s=83>BEAL_CAL_STATE_REGULAR_LEN</a>;
+    <a s=84>BEAL_RATES_USE_GE_27</a>; <a s=85>BEAL_RATES_USE_GE_31</a>; <a s=86>BEAL_RATES_USE_GE_32</a>;
+    <a s=87>BEAL_RATES_USE_GE_34</a>]);;
+
+<k>let</k> <d s=88>BEAL_SB_EVENTUALLY_MARGIN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v>.
+        <a s=12>beal_spectral_field</a> <v>k</v> <m c=5>/\</m> <a s=15>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v>
+        <m c=6>==&gt;</m> <m c=7>?</m><v>g0</v>. <m c=4>!</m><v>g</v>. <a s=21>beal_rate_le</a> <v>g0</v> <v>g</v>
+              <m c=6>==&gt;</m> <m c=4>!</m>(<v>q</v>:<m c=8>num</m>) <v>A</v> <v>st</v> <v>e</v>.
+                    <m c=9>FINITE</m> <v>A</v> <m c=5>/\</m> <m c=25>~</m>(<v>A</v> = {}) <m c=5>/\</m> <a s=26>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=5>/\</m>
+                    <a s=27>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>
+                    <m c=6>==&gt;</m> <m c=12>&amp;</m>0 <m c=18>&lt;=</m> <a s=91>beal_sb_margin</a> <v>k</v> <v>s</v> <v>A</v> <v>st</v> <v>g</v> <m c=5>/\</m>
+                        <a s=91>beal_sb_margin</a> <v>k</v> <v>s</v> <v>A</v> <v>st</v> <v>g</v> <m c=18>&lt;=</m>
+                        <a s=40>beal_rate_r</a> <v>g</v> (<m c=26>--</m> <m c=12>&amp;</m>150000)`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=17>ISPECL</m>
+   [<t>`\<v>g</v>. <m c=27>CARD</m> (<a s=97>beal_cal_letter</a> (<a s=98>beal_spectral_input_m</a> s)) <m c=18>&lt;=</m> <a s=99>beal_rate_n</a> <v>g</v> 1`</t>;
+    <t>`\<v>g</v>. <a s=100>extension_degree</a> (<a s=101>subfield_generated</a> (k:<a s=102>complex</a> <a s=103>ring</a>) {},k) <m c=28>I</m> <m c=18>&lt;=</m>
+         <a s=99>beal_rate_n</a> <v>g</v> 1`</t>] <a s=67>BEAL_RATE_EVENTUALLY_AND</a>) <m c=15>THEN</m>
+  <m c=23>ASM_SMT_TAC</m>[<a s=106>BEAL_RATE_BIG_N</a>; <a s=107>beal_sb_margin</a>;
+    <a s=81>BEAL_CAL_STATE_REGULAR_TOP</a>; <a s=108>BEAL_CAL_STATE_REGULAR_ETA</a>;
+    <a s=109>BEAL_CAL_STATE_REGULAR_H_LE</a>; <a s=110>BEAL_RATES_USE_GE_44_A</a>; <a s=111>BEAL_RATES_USE_GE_44_B</a>;
+    <a s=112>BEAL_CAL_STATE_H_NONNEG</a>]);;
+
+<c>(* The logarithmic resonance range *)</c>
+<k>let</k> <d s=113>beal_sb_range_of</d> = <m c=29>new_definition</m>
+ <t>`<d s=118>beal_sb_range_of</d> (g:<a s=119>beal_rate</a>) =
+    <a s=120>beal_sb_echo_primes</a> (<a s=40>beal_rate_r</a> g (<m c=12>&amp;</m>48000)) (<a s=40>beal_rate_r</a> g (<m c=12>&amp;</m>71000))`</t>;;
+
+<k>let</k> <d s=121>BEAL_SB_EVENTUALLY_DISJOINT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v> <v>z</v>.
+        <a s=12>beal_spectral_field</a> <v>k</v> <m c=5>/\</m> <a s=15>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=5>/\</m>
+        <a s=16>beal_sb_scene</a> <v>k</v> <v>s</v> <v>z</v>
+        <m c=6>==&gt;</m> <m c=7>?</m><v>g0</v>. <m c=4>!</m><v>g</v>. <a s=21>beal_rate_le</a> <v>g0</v> <v>g</v>
+              <m c=6>==&gt;</m> <m c=30>DISJOINT</m> (<a s=124>beal_sb_scene_small</a> <v>z</v>)
+                           (<a s=125>beal_wsum_over_primes</a> <v>k</v> (<a s=118>beal_sb_range_of</a> <v>g</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=32>ASSUME_TAC</m> <m c=33>o</m> <m c=34>MATCH_MP</m> <a s=134>BEAL_SB_SCENE_SMALL_FINITE</a>) <m c=15>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <m c=35>SPEC</m>
+   <t>`\<v>v</v>:<a s=102>complex</a>-&gt;<m c=36>bool</m>.
+       <a s=139>log</a>(<m c=12>&amp;</m>(<a s=140>tr_arith_fin_place_res_prime</a> (k:<a s=102>complex</a> <a s=103>ring</a>) <v>v</v>))`</t> <m c=33>o</m>
+   <m c=34>MATCH_MP</m> <a s=141>UPPER_BOUND_FINITE_SET_REAL</a>) <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=37>DISCH_THEN</m>(<m c=38>X_CHOOSE_TAC</m> <t>`b:<m c=39>real</m>`</t>) <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=35>SPEC</m> <t>`b:<m c=39>real</m>`</t> <a s=76>BEAL_RATE_BIG_R</a>) <m c=15>THEN</m>
+  <m c=40>MATCH_MP_TAC</m> <m c=41>MONO_EXISTS</m> <m c=15>THEN</m> <m c=23>ASM_SMT_TAC</m>[<m c=42>DISJOINT</m>;
+    <a s=154>BEAL_WSUM_MEM_OVER_PRIMES</a>;
+    <a s=113>beal_sb_range_of</a>; <a s=155>BEAL_SB_ECHO_MEM_PRIMES</a>; <a s=156>BEAL_RATES_USE_GE_56</a>]);;
+
+<k>let</k> <d s=157>BEAL_SB_EVENTUALLY_CLEAR</d> = <m c=3>prove</m>
+ (<t>`<m c=7>?</m><v>g0</v>. <m c=4>!</m><v>g</v>. <a s=21>beal_rate_le</a> <v>g0</v> <v>g</v>
+          <m c=6>==&gt;</m> <a s=158>beal_sb_echo_clear</a> (<a s=40>beal_rate_r</a> <v>g</v> (<m c=12>&amp;</m>48000))
+                                 (<a s=40>beal_rate_r</a> <v>g</v> (<m c=26>--</m> <m c=12>&amp;</m>1000000))`</t>,
+  <m c=16>MP_TAC</m> <a s=159>BEAL_PE_RESULT_CLEAR_RATE</a> <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=160>beal_sb_echo_clear</a>; <a s=161>BEAL_SB_ECHO_PRIMES</a>]);;
+
+<c>(* Helper rule (not a statement): from |- E1 /\ .. /\ En, each Ei of the     *)</c>
+<c>(* form ?g0. !g. beal_rate_le g0 g ==&gt; Pi g, the theorem                     *)</c>
+<c>(* |- ?g0. !g. beal_rate_le g0 g ==&gt; P1 g /\ .. /\ Pn g                      *)</c>
+<k>let</k> <k>rec</k> <d s=162>beal_sb_rate_conj</d> th =
+  <k>if</k> <m c=43>is_conj</m> (<m c=44>concl</m> <a href="#L183">th</a>) <k>then</k>
+    <m c=45>CONV_RULE</m> (<m c=46>DEPTH_CONV</m> <m c=47>BETA_CONV</m>)
+     (<m c=34>MATCH_MP</m> <a s=67>BEAL_RATE_EVENTUALLY_AND</a>
+       (<m c=48>CONJ</m> (<m c=49>CONJUNCT1</m> <a href="#L183">th</a>) (<a s=162>beal_sb_rate_conj</a> (<m c=50>CONJUNCT2</m> <a href="#L183">th</a>))))
+  <k>else</k> <a href="#L183">th</a>;;
+
+<k>let</k> <d s=179>BEAL_SB_EVENTUALLY_SOLVENT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v>.
+        <a s=12>beal_spectral_field</a> <v>k</v> <m c=5>/\</m> <a s=15>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v>
+        <m c=6>==&gt;</m> <m c=7>?</m><v>g0</v>. <m c=4>!</m><v>g</v>. <a s=21>beal_rate_le</a> <v>g0</v> <v>g</v>
+              <m c=6>==&gt;</m> <m c=4>!</m>(<v>q</v>:<m c=8>num</m>) <v>A</v> <v>st</v> <v>e</v>.
+                    <m c=9>FINITE</m> <v>A</v> <m c=5>/\</m> <m c=25>~</m>(<v>A</v> = {}) <m c=5>/\</m> <a s=26>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=5>/\</m>
+                    <a s=40>beal_rate_r</a> <v>g</v> (<m c=26>--</m> <m c=12>&amp;</m>1) <m c=18>&lt;=</m> <v>e</v> <m c=5>/\</m>
+                    <a s=27>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>
+                    <m c=6>==&gt;</m> <a s=180>beal_sb_backlog</a> <v>s</v> <v>A</v> <v>st</v> <m c=51>-</m> <v>e</v> <m c=18>&lt;=</m>
+                        <m c=52>sum</m> (<a s=118>beal_sb_range_of</a> <v>g</v>)
+                            (\<v>p</v>. <a s=190>beal_cal_state_rebate</a> <v>s</v> <v>A</v> <v>st</v> <v>p</v> <m c=51>-</m>
+                                 <a s=91>beal_sb_margin</a> <v>k</v> <v>s</v> <v>A</v> <v>st</v> <v>g</v> <m c=53>*</m>
+                                 <a s=197>beal_sb_echo_depth</a>
+                                   (<a s=66>beal_spectral_input_band</a> <v>s</v>) <v>p</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=35>SPEC</m> <t>`<a s=198>beal_band_len</a> (<a s=66>beal_spectral_input_band</a> s)`</t>
+    <a s=76>BEAL_RATE_BIG_R</a>) <m c=15>THEN</m>
+  <m c=54>MAP_EVERY</m> (<k>fun</k> t -&gt; <m c=16>MP_TAC</m>(<m c=35>SPEC</m> <a href="#L207">t</a> <a s=201>BEAL_RATE_BOTH</a>))
+   [<t>`<a s=202>beal_band_width</a> (<a s=66>beal_spectral_input_band</a> s)`</t>;
+    <t>`<a s=203>beal_band_hi</a> (<a s=66>beal_spectral_input_band</a> s)`</t>;
+    <t>`<a s=65>beal_band_lo</a> (<a s=66>beal_spectral_input_band</a> s)`</t>] <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=204>BEAL_BAND_WIDTH_POS</a>; <a s=205>BEAL_BAND_HI_POS</a>; <a s=206>BEAL_BAND_POS</a>] <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=55>SPEC_ALL</m> <a s=88>BEAL_SB_EVENTUALLY_MARGIN</a>) <m c=15>THEN</m>
+  <m c=21>ANTS_TAC</m> <m c=22>THENL</m> [<m c=56>ASM_REWRITE_TAC</m>[]; <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=16>MP_TAC</m> <a s=157>BEAL_SB_EVENTUALLY_CLEAR</a> <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<m c=57>IMP_IMP</m>; <m c=58>GSYM</m> <m c=59>CONJ_ASSOC</m>] <m c=15>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <a s=162>beal_sb_rate_conj</a>) <m c=15>THEN</m>
+  <m c=40>MATCH_MP_TAC</m> <m c=41>MONO_EXISTS</m> <m c=15>THEN</m> <m c=60>X_GEN_TAC</m> <t>`g0:<a s=119>beal_rate</a>`</t> <m c=15>THEN</m>
+  <m c=40>MATCH_MP_TAC</m> <m c=61>MONO_FORALL</m> <m c=15>THEN</m> <m c=60>X_GEN_TAC</m> <t>`g:<a s=119>beal_rate</a>`</t> <m c=15>THEN</m>
+  <m c=37>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=62>DISCH_TAC</m> <m c=15>THEN</m> <m c=16>MP_TAC</m> <a href="#L219">th</a>) <m c=15>THEN</m> <m c=56>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+  <m c=14>STRIP_TAC</m> <m c=15>THEN</m> <m c=13>REPEAT</m> <m c=63>GEN_TAC</m> <m c=15>THEN</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=64>FIRST_X_ASSUM</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <m c=65>SPECL</m>
+   [<t>`q:<m c=8>num</m>`</t>; <t>`A:<a s=229>idx</a>-&gt;<m c=36>bool</m>`</t>; <t>`st:<a s=230>beal_cal_state</a>`</t>; <t>`e:<m c=39>real</m>`</t>]) <m c=15>THEN</m>
+  <m c=56>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=17>ISPECL</m>
+   [<t>`g:<a s=119>beal_rate</a>`</t>; <t>`<a s=202>beal_band_width</a> (<a s=66>beal_spectral_input_band</a> s)`</t>;
+    <t>`<a s=231>beal_cal_state_h</a> A st`</t>; <t>`<a s=91>beal_sb_margin</a> k s A st g`</t>;
+    <t>`<m c=52>sum</m> (<a s=120>beal_sb_echo_primes</a> (<a s=40>beal_rate_r</a> g (<m c=12>&amp;</m>48000))
+                              (<a s=40>beal_rate_r</a> g (<m c=12>&amp;</m>71000)))
+         (\<v>p</v>. <a s=197>beal_sb_echo_depth</a> (<a s=66>beal_spectral_input_band</a> s) <v>p</v>)`</t>;
+    <t>`<a s=65>beal_band_lo</a> (<a s=66>beal_spectral_input_band</a> s)`</t>; <t>`e:<m c=39>real</m>`</t>]
+   <a s=232>BEAL_RATES_USE_GE_77</a>) <m c=15>THEN</m>
+  <m c=66>ASM_SIMP_TAC</m>[<a s=109>BEAL_CAL_STATE_REGULAR_H_LE</a>; <a s=235>BEAL_SB_ECHO_CLEAR_SUM_DEPTH</a>;
+    <a s=236>BEAL_RATES_USE_GE_73</a>] <m c=15>THEN</m> <m c=62>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=17>ISPECL</m>
+   [<t>`k:<a s=102>complex</a> <a s=103>ring</a>`</t>; <t>`emb:(<a s=102>complex</a>-&gt;<m c=36>bool</m>)-&gt;<a s=102>complex</a>-&gt;<m c=39>real</m>`</t>; <t>`s:<a s=237>beal_input</a>`</t>;
+    <t>`q:<m c=8>num</m>`</t>; <t>`A:<a s=229>idx</a>-&gt;<m c=36>bool</m>`</t>; <t>`st:<a s=230>beal_cal_state</a>`</t>; <t>`g:<a s=119>beal_rate</a>`</t>; <t>`e:<m c=39>real</m>`</t>;
+    <t>`<a s=40>beal_rate_r</a> g (<m c=12>&amp;</m>48000)`</t>; <t>`<a s=40>beal_rate_r</a> g (<m c=12>&amp;</m>71000)`</t>;
+    <t>`<a s=40>beal_rate_r</a> g (<m c=26>--</m> <m c=12>&amp;</m>1000000)`</t>] <a s=238>BEAL_CAL_STATE_REGULAR_SUM_REBATE</a>) <m c=15>THEN</m>
+  <m c=56>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=21>ANTS_TAC</m> <m c=22>THENL</m>
+   [<m c=23>ASM_SMT_TAC</m>[<a s=239>BEAL_RATES_USE_GE_78_A</a>; <a s=240>BEAL_RATES_USE_GE_78_B</a>];
+    <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=67>SIMP_TAC</m>[<a s=113>beal_sb_range_of</a>; <a s=243>beal_sb_backlog</a>; <m c=68>SUM_SUB</m>;
+    <a s=246>BEAL_SB_ECHO_PRIMES_FINITE</a>; <m c=69>SUM_LMUL</m>] <m c=15>THEN</m>
+  <m c=70>ASM_REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=251>BEAL_SB_EVENTUALLY_BALANCED</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v> <v>z</v>.
+        <a s=12>beal_spectral_field</a> <v>k</v> <m c=5>/\</m> <a s=15>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=5>/\</m>
+        <a s=252>galois_extension</a> (<a s=101>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=28>I</m> <m c=5>/\</m>
+        <a s=16>beal_sb_scene</a> <v>k</v> <v>s</v> <v>z</v>
+        <m c=6>==&gt;</m> <m c=7>?</m><v>g0</v>. <m c=4>!</m><v>g</v>. <a s=21>beal_rate_le</a> <v>g0</v> <v>g</v>
+              <m c=6>==&gt;</m> <m c=4>!</m>(<v>q</v>:<m c=8>num</m>) <v>A</v> <v>st</v> <v>e</v>.
+                    <m c=9>FINITE</m> <v>A</v> <m c=5>/\</m> <m c=25>~</m>(<v>A</v> = {}) <m c=5>/\</m> <a s=26>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=5>/\</m>
+                    <a s=40>beal_rate_r</a> <v>g</v> (<m c=26>--</m> <m c=12>&amp;</m>1) <m c=18>&lt;=</m> <v>e</v> <m c=5>/\</m> <v>e</v> <m c=18>&lt;=</m> <m c=12>&amp;</m>1 <m c=5>/\</m>
+                    <a s=27>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>
+                    <m c=6>==&gt;</m> <a s=253>beal_sb_balanced</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>z</v> <v>st</v> <v>g</v> <v>e</v>`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=32>ASSUME_TAC</m> <m c=33>o</m> <m c=34>MATCH_MP</m> <a s=134>BEAL_SB_SCENE_SMALL_FINITE</a>) <m c=15>THEN</m>
+  <m c=71>SUBGOAL_THEN</m>
+   <t>`<m c=7>?</m><v>g0</v>. <m c=4>!</m><v>g</v>. <a s=21>beal_rate_le</a> <v>g0</v> <v>g</v>
+             <m c=6>==&gt;</m> <m c=4>!</m><v>v</v>. <v>v</v> <m c=72>IN</m> <a s=124>beal_sb_scene_small</a> z
+                     <m c=6>==&gt;</m> <m c=73>abs</m>(<a s=262>beal_sb_scene_change</a> k s z <v>v</v>) <m c=18>&lt;=</m>
+                         <a s=40>beal_rate_r</a> <v>g</v> (<m c=12>&amp;</m>1)`</t>
+  <m c=16>MP_TAC</m> <m c=22>THENL</m>
+   [<m c=31>FIRST_ASSUM</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <m c=35>SPEC</m>
+     <t>`\<v>v</v>:<a s=102>complex</a>-&gt;<m c=36>bool</m>. <m c=73>abs</m>(<a s=262>beal_sb_scene_change</a> k s z <v>v</v>)`</t> <m c=33>o</m>
+     <m c=34>MATCH_MP</m> <a s=141>UPPER_BOUND_FINITE_SET_REAL</a>) <m c=15>THEN</m>
+    <m c=23>ASM_SMT_TAC</m>[<a s=76>BEAL_RATE_BIG_R</a>];
+    <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=35>SPEC</m> <t>`<a s=61>beal_sb_scene_low</a> z`</t> <a s=201>BEAL_RATE_BOTH</a>) <m c=15>THEN</m>
+  <m c=21>ANTS_TAC</m> <m c=22>THENL</m> [<m c=74>ASM_MESON_TAC</m>[<a s=265>BEAL_SB_SCENE_LOW_POS</a>]; <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=54>MAP_EVERY</m> (<k>fun</k> th -&gt;
+    <m c=16>MP_TAC</m>(<m c=55>SPEC_ALL</m> <a href="#L272">th</a>) <m c=15>THEN</m> <m c=21>ANTS_TAC</m> <m c=22>THENL</m> [<m c=56>ASM_REWRITE_TAC</m>[]; <m c=24>ALL_TAC</m>])
+   [<a s=121>BEAL_SB_EVENTUALLY_DISJOINT</a>; <a s=179>BEAL_SB_EVENTUALLY_SOLVENT</a>;
+    <a s=88>BEAL_SB_EVENTUALLY_MARGIN</a>; <a s=266>BEAL_CAL_STATE_EVENTUALLY_FEE</a>;
+    <a s=267>BEAL_CAL_STATE_EVENTUALLY_OLD_FEE</a>] <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<m c=57>IMP_IMP</m>; <m c=58>GSYM</m> <m c=59>CONJ_ASSOC</m>] <m c=15>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <a s=162>beal_sb_rate_conj</a>) <m c=15>THEN</m>
+  <m c=40>MATCH_MP_TAC</m> <m c=41>MONO_EXISTS</m> <m c=15>THEN</m> <m c=23>ASM_SMT_TAC</m>[<a s=81>BEAL_CAL_STATE_REGULAR_TOP</a>;
+    <a s=268>beal_sb_balanced</a>; <a s=269>BEAL_RATES_USE_GE_94</a>; <a s=270>BEAL_RATES_USE_GE_95</a>;
+    <a s=271>BEAL_RATES_USE_GE_96</a>;
+    <a s=113>beal_sb_range_of</a>; <a s=246>BEAL_SB_ECHO_PRIMES_FINITE</a>; <a s=272>BEAL_SB_ECHO_PRIMES_PRIME</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The spectral bound from a source of comparison records and a calibration. *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=273>BEAL_SB_BOUND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v> <v>C</v>.
+        <a s=12>beal_spectral_field</a> <v>k</v> <m c=5>/\</m> <a s=15>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=5>/\</m>
+        <a s=252>galois_extension</a> (<a s=101>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=28>I</m> <m c=5>/\</m>
+        <a s=274>beal_sb_source</a> <v>k</v> <v>s</v> <v>C</v> <m c=5>/\</m>
+        <a s=275>beal_cal_calibrated</a> <v>k</v> <v>s</v> <v>C</v>
+        <m c=6>==&gt;</m> <a s=276>beal_spectral_input_bound</a> <v>k</v> <v>s</v>`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=32>ASSUME_TAC</m> <m c=33>o</m> <m c=34>MATCH_MP</m> <a s=277>BEAL_SPECTRAL_FIELD_NUMBER_FIELD</a>) <m c=15>THEN</m>
+  <m c=66>ASM_SIMP_TAC</m>[<a s=278>BEAL_SB_BOUND_IFF</a>] <m c=15>THEN</m>
+  <m c=64>FIRST_X_ASSUM</m>(<m c=75>X_CHOOSE_THEN</m> <t>`z:<a s=281>beal_sb_scene</a>`</t> <m c=76>STRIP_ASSUME_TAC</m> <m c=33>o</m>
+    <m c=77>GEN_REWRITE_RULE</m> <m c=78>I</m> [<a s=288>beal_sb_source</a>]) <m c=15>THEN</m>
+  <m c=40>MATCH_MP_TAC</m>(<m c=79>REAL_ARITH</m> <t>`<m c=4>!</m><v>p</v>. a <m c=18>&lt;=</m> b <m c=80>+</m> <v>p</v> <m c=53>*</m> <m c=12>&amp;</m>0 <m c=6>==&gt;</m> a <m c=18>&lt;=</m> b`</t>) <m c=15>THEN</m>
+  <m c=81>EXISTS_TAC</m> <t>`<a s=303>beal_sb_scene_penalty</a> k s z`</t> <m c=15>THEN</m>
+  <m c=40>MATCH_MP_TAC</m>(<m c=82>ISPEC</m> <t>`<a s=306>beal_rate_at_top</a>`</t> <m c=83>REALLIM_LBOUND</m>) <m c=15>THEN</m>
+  <m c=81>EXISTS_TAC</m> <t>`\<v>r</v>. <a s=309>beal_sb_target_r</a> k s <m c=80>+</m>
+                  <a s=303>beal_sb_scene_penalty</a> k s z <m c=53>*</m> <a s=40>beal_rate_r</a> <v>r</v> (<m c=26>--</m> <m c=12>&amp;</m>500)`</t> <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=310>BEAL_RATE_AT_TOP_NONTRIVIAL</a>] <m c=15>THEN</m> <m c=84>CONJ_TAC</m> <m c=22>THENL</m>
+   [<m c=40>MATCH_MP_TAC</m> <a s=313>REALLIM_ADD</a> <m c=15>THEN</m> <m c=23>ASM_SMT_TAC</m>[<m c=85>REALLIM_CONST</m>; <a s=316>REALLIM_LMUL</a>;
+     <a s=317>BEAL_RATE_TENDSTO_ZERO</a>];
+    <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=318>BEAL_RATE_EVENTUALLY_AT_TOP</a>] <m c=15>THEN</m>
+  <m c=64>FIRST_X_ASSUM</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <m c=65>SPECL</m> [<t>`<a s=55>beal_sb_scene_u</a> z`</t>; <t>`<a s=319>beal_sb_scene_t</a> z`</t>] <m c=33>o</m>
+    <m c=77>GEN_REWRITE_RULE</m> <m c=78>I</m> [<a s=320>beal_cal_calibrated</a>]) <m c=15>THEN</m>
+  <m c=21>ANTS_TAC</m> <m c=22>THENL</m>
+   [<m c=23>ASM_SMT_TAC</m>[<a s=321>BEAL_SB_SCENE_WIDTH_LT</a>; <a s=322>BEAL_SB_SCENE_T_LT</a>;
+                  <a s=323>BEAL_SB_SCENE_FLAG_LT</a>; <a s=324>BEAL_SB_SCENE_FLAG_ADD_LT</a>];
+    <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <m c=65>SPECL</m> [<t>`<a s=124>beal_sb_scene_small</a> z`</t>; <t>`<a s=34>beal_sb_scene_m</a> z`</t>]) <m c=15>THEN</m>
+  <m c=21>ANTS_TAC</m> <m c=22>THENL</m>
+   [<m c=23>ASM_SMT_TAC</m>[<a s=134>BEAL_SB_SCENE_SMALL_FINITE</a>; <a s=325>BEAL_SB_SCENE_SMALL_SUBSET</a>;
+                  <a s=326>BEAL_SB_SCENE_M_POS</a>];
+    <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=40>MATCH_MP_TAC</m> <m c=41>MONO_EXISTS</m> <m c=15>THEN</m> <m c=60>X_GEN_TAC</m> <t>`r0:<a s=119>beal_rate</a>`</t> <m c=15>THEN</m>
+  <m c=40>MATCH_MP_TAC</m> <m c=61>MONO_FORALL</m> <m c=15>THEN</m> <m c=60>X_GEN_TAC</m> <t>`r:<a s=119>beal_rate</a>`</t> <m c=15>THEN</m>
+  <m c=37>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=62>DISCH_TAC</m> <m c=15>THEN</m> <m c=16>MP_TAC</m> <a href="#L323">th</a>) <m c=15>THEN</m> <m c=56>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+  <m c=62>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=55>SPEC_ALL</m> <a s=251>BEAL_SB_EVENTUALLY_BALANCED</a>) <m c=15>THEN</m>
+  <m c=21>ANTS_TAC</m> <m c=22>THENL</m> [<m c=56>ASM_REWRITE_TAC</m>[]; <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=55>SPEC_ALL</m> <a s=7>BEAL_SB_EVENTUALLY_READY</a>) <m c=15>THEN</m>
+  <m c=21>ANTS_TAC</m> <m c=22>THENL</m> [<m c=56>ASM_REWRITE_TAC</m>[]; <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=16>MP_TAC</m>(<m c=35>SPEC</m> <t>`<a s=40>beal_rate_r</a> r (<m c=26>--</m> <m c=12>&amp;</m>500)`</t> <a s=327>BEAL_RATE_SMALL</a>) <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=328>BEAL_RATE_R_POS</a>] <m c=15>THEN</m>
+  <m c=64>FIRST_X_ASSUM</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <m c=86>check</m> (<m c=87>is_exists</m> <m c=33>o</m> <m c=44>concl</m>)) <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<m c=57>IMP_IMP</m>; <m c=58>GSYM</m> <m c=59>CONJ_ASSOC</m>] <m c=15>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=16>MP_TAC</m> <m c=33>o</m> <a s=162>beal_sb_rate_conj</a>) <m c=15>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=75>X_CHOOSE_THEN</m> <t>`g:<a s=119>beal_rate</a>`</t> (<m c=16>MP_TAC</m> <m c=33>o</m> <m c=35>SPEC</m> <t>`g:<a s=119>beal_rate</a>`</t>)) <m c=15>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=333>BEAL_RATE_LE_REFL</a>] <m c=15>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=88>CONJUNCTS_THEN2</m>
+   (<m c=75>X_CHOOSE_THEN</m> <t>`q:<m c=8>num</m>`</t> (<m c=75>X_CHOOSE_THEN</m> <t>`A:<a s=229>idx</a>-&gt;<m c=36>bool</m>`</t>
+     (<m c=75>X_CHOOSE_THEN</m> <t>`st:<a s=230>beal_cal_state</a>`</t> (<m c=75>X_CHOOSE_THEN</m> <t>`m:<m c=8>num</m>`</t>
+        <m c=76>STRIP_ASSUME_TAC</m>))))
+   <m c=76>STRIP_ASSUME_TAC</m>) <m c=15>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=32>ASSUME_TAC</m> <m c=33>o</m> <m c=34>MATCH_MP</m> <a s=336>BEAL_CAL_STATE_GOOD_REGULAR</a>) <m c=15>THEN</m>
+  <m c=71>SUBGOAL_THEN</m> <t>`<a s=39>beal_sb_ready</a> s q A z st m (<a s=40>beal_rate_r</a> g (<m c=12>&amp;</m>500000))`</t>
+  <m c=32>ASSUME_TAC</m> <m c=22>THENL</m> [<m c=23>ASM_SMT_TAC</m>[]; <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=71>SUBGOAL_THEN</m>
+   <t>`<m c=7>?</m><v>W</v>. <a s=337>beal_sb_record</a> k s q A z st m (<a s=40>beal_rate_r</a> g (<m c=12>&amp;</m>500000)) C <v>W</v>`</t>
+   (<m c=38>X_CHOOSE_TAC</m>
+     <t>`W:(<a s=102>complex</a>-&gt;<m c=36>bool</m>)-&gt;<a s=338>beal_env</a>-&gt;((<a s=102>complex</a>)<a s=339>beal_wp_cmd</a>#<m c=39>real</m>-&gt;<m c=8>num</m>)-&gt;<m c=39>real</m>`</t>)
+  <m c=22>THENL</m> [<m c=23>ASM_SMT_TAC</m>[]; <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=71>SUBGOAL_THEN</m> <t>`<a s=253>beal_sb_balanced</a> k s q A z st g (<a s=40>beal_rate_r</a> r (<m c=26>--</m> <m c=12>&amp;</m>500))`</t>
+  <m c=32>ASSUME_TAC</m> <m c=22>THENL</m>
+   [<m c=23>ASM_SMT_TAC</m>[<a s=340>BEAL_RATES_USE_GE_116</a>];
+    <m c=24>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=66>ASM_SIMP_TAC</m>[<a s=341>BEAL_SB_SETTLED_BOUND</a>; <a s=342>beal_sb_settled</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[936,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[929,"beal_spectral.ml.html"],[931,"beal_spectral_bound_comparison.ml.html"],[839,"beal_rate.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2911,"../../hol-light/sets.ml.html"],[330,"beal_calibration_state.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[283,"beal_band.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[842,"beal_rate_tactic.ml.html"],[946,"beal_spectral_bound_total_cost.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[319,"beal_calibration_move.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[331,"beal_calibration_state_bounds.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[941,"beal_spectral_bound_prime_errors.ml.html"],[957,"beal_weighted_sum.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[732,"beal_prime_estimate_main.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[939,"beal_spectral_bound_marker_error.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2764,"../../hol-light/Library/galois.ml.html"],[2896,"../../hol-light/meson.ml.html"],[316,"beal_calibration_fee.ml.html"],[315,"beal_calibration_calibrated.ml.html"],[933,"beal_spectral_bound_discriminant.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[375,"beal_cone_environment.ml.html"],[993,"beal_window_price_test.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,102,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,285,71],[0,4771,6041],[6,98,68],[7,456,87],[8,167,52],[0,4832,6042],[6,159,69],[0,4999,6044],[6,326,71],[9,89,45],[0,29258,6269],[10,62,38],[0,47602,6205],[11,134,696],[12,155,59],[12,457,75],[13,78,565],[14,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[8,163,51],[13,1184,580],[13,2121,585],[0,45795,6177],[0,46732,6182],[8,294,54],[9,81,43],[13,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[8,151,48],[13,75,564],[14,274,273],[0,29920,6079],[0,44686,6161],[15,44818,2800],[8,155,49],[3,1783,261],[0,39867,6154],[16,76,378],[17,56,33],[7,434,81],[9,257,37],[0,7614,820],[18,666,55],[0,6564,732],[5,762,100],[0,5936,641],[5,134,9],[0,27784,2842],[19,1875,62],[9,277,39],[0,5979,646],[5,177,14],[8,293,23],[12,499,42],[12,507,43],[12,513,44],[12,566,50],[20,1134,113],[20,1139,114],[20,1146,115],[20,1152,116],[4,129,1],[0,5102,6047],[6,429,74],[21,102,24],[13,95,569],[0,44706,6166],[22,2656,1252],[0,49485,6215],[11,2017,706],[23,111,49],[7,443,84],[9,85,44],[24,4547,717],[24,294,708],[16,12,385],[25,37,2976],[0,9442,6052],[26,22,18],[9,282,40],[21,101,3],[12,519,45],[27,180,11],[20,1165,118],[20,1175,119],[27,166,8],[4,150,2],[0,5776,631],[0,27952,2870],[28,150,27],[29,575,19],[4,151,9],[9,57,48],[30,101,11],[4,154,3],[0,47591,6203],[11,123,694],[8,145,46],[31,65,6],[0,6075,670],[5,273,38],[0,6051,664],[5,249,32],[0,98,109],[32,28,7],[0,5702,629],[29,501,17],[8,184,11],[0,4922,576],[6,249,31],[0,1065,6264],[33,114,75],[34,954,780],[35,107,57],[36,92,14],[0,6441,711],[5,639,79],[0,6275,695],[5,473,63],[3,1694,266],[0,39778,6278],[0,6384,705],[5,582,73],[37,366,63],[0,8094,909],[0,47590,4888],[11,122,17],[31,78,4],[30,104,1],[20,1186,120],[4,173,4],[30,131,12],[38,685,39],[30,130,5],[30,124,4],[4,183,5],[0,1972,334],[39,323,37],[0,1443,274],[33,492,52],[0,4608,538],[40,344,40],[0,4479,530],[40,215,32],[0,4310,502],[40,46,4],[0,4776,557],[6,103,12],[0,4797,558],[6,124,13],[0,4809,559],[6,136,14],[4,190,6],[21,96,23],[13,122,571],[14,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[22,2662,1254],[0,54918,6250],[41,2070,351],[30,211,13],[13,130,572],[14,146,271],[0,29792,6077],[0,44741,6169],[16,68,376],[42,447,126],[43,91,16],[17,141,38],[0,5994,651],[5,192,19],[9,292,42],[17,158,39],[17,59,34],[17,160,22],[17,128,15],[17,64,5],[0,4950,579],[6,277,34],[0,7623,824],[18,675,59],[37,95,15],[0,7823,861],[0,4637,541],[40,373,43],[37,59,8],[0,7787,854],[0,6274,694],[5,472,62],[37,361,62],[0,8089,908],[0,6234,689],[5,432,57],[0,6320,697],[5,518,65],[0,6500,723],[5,698,91],[0,4936,577],[6,263,32],[44,80,129],[12,116,76],[12,379,71],[20,1203,123],[0,7686,841],[18,738,76],[30,136,6],[20,1197,122],[7,429,98],[30,220,10],[20,1217,124],[20,1223,125],[0,7680,838],[18,732,73],[21,95,2],[0,55008,5775],[41,2160,224],[30,112,2],[0,54985,5772],[41,2137,221],[0,43762,4289],[45,617,43],[4,246,7],[46,662,293],[21,124,26],[0,6507,724],[5,705,92],[0,47507,6189],[11,39,680],[13,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[21,78,22],[0,11267,1107],[47,979,70],[8,232,18],[48,70,1],[48,43,0],[21,123,5],[20,1230,126],[20,1236,127],[20,1242,128],[30,118,3],[4,288,8],[8,631,58],[49,215,16],[7,588,92],[7,288,18],[50,155,9],[0,6444,712],[5,642,80],[8,141,59],[0,6473,717],[5,671,85],[0,7588,809],[18,640,44],[0,90,105],[32,20,3],[8,630,44],[51,536,31],[51,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[45,557,40],[13,105,570],[14,49,270],[0,29695,6076],[0,44716,6167],[22,2659,1253],[52,52,34],[0,6276,696],[5,474,64],[21,112,25],[0,4959,580],[6,286,35],[9,98,47],[15,22212,1737],[53,380,62],[50,145,15],[9,252,36],[0,6340,699],[5,538,67],[53,152,25],[15,22191,1734],[53,120,18],[53,124,19],[9,263,38],[9,226,35],[8,148,47],[49,214,11],[8,203,14],[8,209,15],[8,215,16],[8,223,17],[8,191,12],[8,238,19],[9,286,41],[9,117,14],[0,165,122],[32,95,20],[0,1983,342],[39,334,45],[9,200,30],[0,6422,707],[5,620,75],[49,142,5],[8,403,57],[54,145,95],[55,360,152],[20,1252,129],[21,438,21],[21,202,10]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[17,18],[19,20],[22,23],[24,25],[28,29,30,31,32,33],[35,36,37,38],[41,42,43,44],[45,46],[47,48],[49,50],[51,52],[53,54],[56,57,58,59,60],[62,63,64],[68,69],[70,71],[72,73],[74,75],[77,78],[89,90],[92,93,94],[95,96],[104,105],[114,115,116,117],[122,123],[126,127],[128,129],[130,131],[132,133],[135,136],[137,138],[142,143],[144,145],[146,147],[148,149],[150,151],[152,153],[163,164],[165,166],[167,168],[169,170],[171,172],[173,174],[175,176],[177,178],[181,182,183,184,185,186,187],[188,189],[191,192,193,194,195,196],[199,200],[207,208],[209,210],[211,212],[213,214],[215,216],[217,218],[219,220],[221,222],[223,224],[225,226],[227,228],[233,234],[241,242],[244,245],[247,248],[249,250],[254,255],[256,257],[258,259,260,261],[263,264],[279,280],[282,283],[284,285],[286,287],[289,290,291,292,293,294],[295,296,297,298,299,300],[301,302],[304,305],[307,308],[311,312],[314,315],[329,330],[331,332],[334,335]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

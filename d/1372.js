@@ -1,0 +1,1 @@
+HOLDOC.defs(1372,[["value","mf_eischar_saved_interface","","FLT/mf_eischar.ml:9"],["theorem","DIRICHLET_CHARACTER_NORM_LE","|- !d c n. dirichlet_character d c ==> norm(c n) <= &1","FLT/mf_eischar.ml:18"]]);

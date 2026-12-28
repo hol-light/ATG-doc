@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_window_price_standard.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_window_price_standard.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_window_price_standard.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (5)</summary><ul class="outline"><li class="k-theorem"><a href="#L63" title="BEAL_WP_TEST_EXISTS_UB">BEAL_WP_TEST_EXISTS_UB</a></li>
+<li class="k-theorem"><a href="#L143" title="BEAL_SM_CONST_TEST_PRICE">BEAL_SM_CONST_TEST_PRICE</a></li>
+<li class="k-theorem"><a href="#L180" title="BEAL_SM_TEST_PRICE_CONGR">BEAL_SM_TEST_PRICE_CONGR</a></li>
+<li class="k-theorem"><a href="#L187" title="BEAL_SM_TEST_PRICE_LE_OF_UB">BEAL_SM_TEST_PRICE_LE_OF_UB</a></li>
+<li class="k-theorem"><a href="#L217" title="BEAL_SM_TEST_PRICE_LE">BEAL_SM_TEST_PRICE_LE</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_window_price_local.ml.html">Beal/beal_window_price_local.ml</a></li></ul></details>
+<details><summary>Loaded by (5)</summary><ul><li><a href="beal_calibration_polar_proof.ml.html">Beal/beal_calibration_polar_proof.ml</a></li><li><a href="beal_calibration_taper_thermal.ml.html">Beal/beal_calibration_taper_thermal.ml</a></li><li><a href="beal_spectral_bound_cost_bounds.ml.html">Beal/beal_spectral_bound_cost_bounds.ml</a></li><li><a href="beal_window_price_cost_reduction.ml.html">Beal/beal_window_price_cost_reduction.ml</a></li><li><a href="beal_window_price_reduce.ml.html">Beal/beal_window_price_reduce.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="231"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The cost of the reading of a test is standard. It is bounded uniformly    *)</c>
+<c>(* over the scaled models at a place and temperature, so the test price of   *)</c>
+<c>(* a scaled model (the standard part of the cost) IS the cost, and           *)</c>
+<c>(* inequalities between readings become inequalities of prices.              *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   BEAL_WP_TEST_EXISTS_UB          a uniform bound over all scaled models  *)</c>
+<c>(*                                   at a given place and temperature        *)</c>
+<c>(*   BEAL_SM_CONST_TEST_PRICE        test prices really are the cost of the  *)</c>
+<c>(*                                   reading                                 *)</c>
+<c>(*   BEAL_SM_TEST_PRICE_LE           beal_pc_read_le between two readings    *)</c>
+<c>(*                                   gives &lt;= between the prices             *)</c>
+<c>(*   BEAL_SM_TEST_PRICE_CONGR        the price is a function of the reading  *)</c>
+<c>(*   BEAL_SM_TEST_PRICE_LE_OF_UB     beal_pc_read_ub between two readings    *)</c>
+<c>(*                                   with a constant c gives &lt;= between the  *)</c>
+<c>(*                                   prices up to c                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Z is the scaled model; the window laws are the hypothesis               *)</c>
+<c>(*   beal_sm_window_laws k v kappa Z (Beal/beal_profile_rules.ml). In        *)</c>
+<c>(*   BEAL_WP_TEST_EXISTS_UB the quantifier over the scaled models is the     *)</c>
+<c>(*   quantifier over Z:beal_sm with both predicates as antecedents.          *)</c>
+<c>(* - A constant c is \z. c; the equation of the price and the cost is        *)</c>
+<c>(*   beal_asym_eq (beal_sm_uu Z); the price of the test t is                 *)</c>
+<c>(*   beal_sm_test_price k v kappa Z A t.                                     *)</c>
+<c>(* - BEAL_WP_TEST_EXISTS_UB: the bound c is uniform over the scaled models   *)</c>
+<c>(*   Z:beal_sm of ONE pair of types B, I (the type variables of the          *)</c>
+<c>(*   theorem). The witness depends on t, v, kappa only, so every instance of *)</c>
+<c>(*   the theorem has the same witness; the uses (BEAL_SM_CONST_TEST_PRICE;   *)</c>
+<c>(*   Beal/beal_window_price_candidate.ml, where the oracles are              *)</c>
+<c>(*   beal_wp_test_price_at with the same phantom types) need no more.        *)</c>
+<c>(* - BEAL_WP_TEST_EXISTS_UB has no number_field k and no typing of v:        *)</c>
+<c>(*   without a scaled model at (v, kappa) it is vacuous.                     *)</c>
+<c>(* - BEAL_SM_TEST_PRICE_CONGR has no hypothesis but the equation of the      *)</c>
+<c>(*   readings (no window laws; the price is a function of the reading).      *)</c>
+<c>(* Inputs: Beal/beal_window_price_local.ml (BEAL_WP_TAP_READ_LE_TAP,         *)</c>
+<c>(* BEAL_WP_WIN_READ_UB_BOT, BEAL_WP_WIN_READ_MONO for the proof of           *)</c>
+<c>(* BEAL_WP_TEST_EXISTS_UB; through it everything below).                     *)</c>
+<c>(* Used in Beal/beal_window_price_cost_reduction.ml                          *)</c>
+<c>(* (BEAL_SM_CONST_TEST_PRICE is the certificate of its tactic).              *)</c>
+<c>(* Proof note for BEAL_WP_TEST_EXISTS_UB: BEAL_WP_TEST_INDUCT2 (zero, add,   *)</c>
+<c>(* tap, win) with the witnesses 0, c + d,                                    *)</c>
+<c>(* beal_cone_sector_width (beal_cut_i cut) (\r. max h (&amp;0)) *                *)</c>
+<c>(* lib_rlog (&amp;(CARD (IMAGE x (carrier A)))) and                              *)</c>
+<c>(* mass * (len D * max h (&amp;0) + max slope (&amp;0) * width D);                   *)</c>
+<c>(* BEAL_WP_TEST_READ_ZERO, _READ_ADD, _READ_TAP, _READ_WIN,                  *)</c>
+<c>(* BEAL_PC_READ_UB_REFL, _UB_SUP, _UB_MONO, BEAL_PC_READ_TAP_UB,             *)</c>
+<c>(* BEAL_WP_TAP_READ_LE_TAP, BEAL_WP_WIN_READ_UB_BOT, BEAL_WP_WIN_READ_MONO.  *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_local.ml.html"><g>"Beal/beal_window_price_local.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* A uniform bound over all labs at a given place and temperature. (For      *)</c>
+<c>(* junk k, v, kappa there is no scaled model and the statement is vacuous:   *)</c>
+<c>(* no number_field k.)                                                       *)</c>
+<k>let</k> <d s=7>BEAL_WP_TEST_EXISTS_UB</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>A</v> <v>t</v> <v>v</v> <v>kappa</v>.
+        <m c=5>FINITE</m> (<a s=15>beal_cone_env_carrier</a> <v>A</v>) <m c=6>/\</m>
+        <m c=7>~</m>(<a s=15>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=6>/\</m>
+        <a s=20>beal_wp_test</a> <v>k</v> <v>A</v> <v>t</v>
+        <m c=8>==&gt;</m> <m c=9>?</m><v>c</v>. <m c=4>!</m>(<v>Z</v>:<a s=25>beal_sm</a>).
+                   <a s=26>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+                   <a s=27>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                   <m c=8>==&gt;</m> <a s=28>beal_pc_read_ub</a> (<a s=29>beal_sm_series</a> <v>Z</v>) (\<v>z</v>. <v>A</v>)
+                         (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v>)
+                         (<a s=31>beal_pc_read_bot</a> (<a s=29>beal_sm_series</a> <v>Z</v>) (\<v>z</v>. <v>A</v>))
+                         (\<v>z</v>. <v>c</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>GEN_TAC</m> <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=42>beal_pc_envs</a> (\<v>z</v>:<a s=43>beal_sm_iota</a>. (A:<a s=44>beal_env</a>))`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=17>ASM_REWRITE_TAC</m>[<a s=51>beal_pc_envs</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=19>UNDISCH_TAC</m> <t>`<a s=20>beal_wp_test</a> (k:K <a s=12>ring</a>) A t`</t> <m c=12>THEN</m>
+  <m c=20>SPEC_TAC</m>(<t>`t:<a s=58>beal_wp_test</a>`</t>,<t>`t:<a s=58>beal_wp_test</a>`</t>) <m c=12>THEN</m>
+  <m c=21>MATCH_MP_TAC</m> <a s=61>BEAL_WP_TEST_INDUCT2</a> <m c=12>THEN</m>
+  <m c=10>REPEAT</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<c>(* zero *)</c>
+    <m c=23>EXISTS_TAC</m> <t>`<m c=24>&amp;</m>0`</t> <m c=12>THEN</m>
+    <m c=25>REWRITE_TAC</m>[<a s=72>BEAL_WP_TEST_READ_ZERO</a>; <a s=73>BEAL_PC_READ_UB_REFL</a>];
+    <c>(* tap *)</c>
+    <m c=10>REPEAT</m> <m c=11>GEN_TAC</m> <m c=12>THEN</m> <m c=26>DISCH_TAC</m> <m c=12>THEN</m>
+    <m c=23>EXISTS_TAC</m>
+     <t>`<a s=76>beal_cone_sector_width</a> (<a s=77>beal_cut_i</a> (<a s=78>beal_wp_tap_cut</a> (x:<a s=79>beal_wp_tap</a>)))
+        (\<v>r</v>. max h (<m c=24>&amp;</m>0)) <m c=27>*</m>
+      <a s=86>lib_rlog</a> (<m c=24>&amp;</m>(<m c=28>CARD</m> (<m c=29>IMAGE</m> (<a s=91>beal_wp_tap_x</a> x) (<a s=15>beal_cone_env_carrier</a> A))))`</t> <m c=12>THEN</m>
+    <m c=30>X_GEN_TAC</m> <t>`Z:<a s=25>beal_sm</a>`</t> <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=31>FIRST_ASSUM</m>(<m c=15>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=100>BEAL_SM_SERIES</a>) <m c=12>THEN</m>
+    <m c=34>ASM_SIMP_TAC</m>[<a s=103>BEAL_WP_TEST_READ_TAP</a>] <m c=12>THEN</m>
+    <m c=21>MATCH_MP_TAC</m> <a s=104>BEAL_PC_READ_UB_MONO</a> <m c=12>THEN</m>
+    <m c=35>MAP_EVERY</m> <m c=23>EXISTS_TAC</m>
+     [<t>`<a s=107>beal_pc_read_tap</a> (<a s=29>beal_sm_series</a> (Z:<a s=25>beal_sm</a>))
+         (\<v>z</v>:<a s=43>beal_sm_iota</a>. (A:<a s=44>beal_env</a>)) (<a s=108>beal_cone_up</a> h)
+         (\<v>z</v>:<a s=43>beal_sm_iota</a>. <a s=91>beal_wp_tap_x</a> (x:<a s=79>beal_wp_tap</a>))`</t>;
+      <t>`<a s=31>beal_pc_read_bot</a> (<a s=29>beal_sm_series</a> (Z:<a s=25>beal_sm</a>))
+         (\<v>z</v>:<a s=43>beal_sm_iota</a>. (A:<a s=44>beal_env</a>))`</t>] <m c=12>THEN</m>
+    <m c=34>ASM_SIMP_TAC</m>[<a s=109>BEAL_PC_READ_LE_REFL</a>; <a s=110>BEAL_PC_READ_TAP</a>; <a s=111>BEAL_PC_READ_BOT</a>] <m c=12>THEN</m>
+    <m c=10>REPEAT</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=34>ASM_SIMP_TAC</m>[<a s=112>BEAL_WP_TAP_READ</a>];
+      <m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+       [<t>`<a s=29>beal_sm_series</a> (Z:<a s=25>beal_sm</a>)`</t>; <t>`\<v>z</v>:<a s=43>beal_sm_iota</a>. (A:<a s=44>beal_env</a>)`</t>;
+        <t>`<a s=77>beal_cut_i</a> (<a s=78>beal_wp_tap_cut</a> (x:<a s=79>beal_wp_tap</a>))`</t>; <t>`<a s=108>beal_cone_up</a> h`</t>;
+        <t>`(<a s=117>vec</a> 0):<m c=38>real</m>^2`</t>;
+        <t>`\<v>z</v>:<a s=43>beal_sm_iota</a>. <a s=91>beal_wp_tap_x</a> (x:<a s=79>beal_wp_tap</a>)`</t>]
+       <a s=120>BEAL_PC_READ_TAP_UB</a>) <m c=12>THEN</m>
+      <m c=34>ASM_SIMP_TAC</m>[<a s=121>BEAL_PC_READ_TAP_ZERO</a>; <a s=122>BEAL_CONE_TEMP_UP</a>; <a s=123>BEAL_CONE_TEMP_ZERO</a>;
+        <m c=39>REAL_SUB_RZERO</m>; <a s=126>ALWAYS_EVENTUALLY</a>; <a s=127>BEAL_WP_TAP_TYPED</a>];
+      <m c=34>ASM_SIMP_TAC</m>[<a s=128>BEAL_WP_TAP_READ_LE_TAP</a>]];
+    <c>(* win *)</c>
+    <m c=35>MAP_EVERY</m> <m c=30>X_GEN_TAC</m> [<t>`w:<a s=129>beal_wp_win</a>`</t>; <t>`D:<a s=130>beal_band</a>`</t>; <t>`h:<m c=38>real</m>`</t>] <m c=12>THEN</m>
+    <m c=26>DISCH_TAC</m> <m c=12>THEN</m>
+    <m c=23>EXISTS_TAC</m>
+     <t>`<a s=131>beal_cone_sector_mass</a> (<a s=132>beal_cut_j</a> (<a s=133>beal_wp_win_cut</a> (w:<a s=129>beal_wp_win</a>))) <m c=27>*</m>
+      (<a s=134>beal_band_len</a> D <m c=27>*</m> max h (<m c=24>&amp;</m>0) <m c=40>+</m>
+       max (<a s=141>beal_wp_win_slope</a> (k:K <a s=12>ring</a>) w v kappa) (<m c=24>&amp;</m>0) <m c=27>*</m>
+       <a s=142>beal_band_width</a> D)`</t> <m c=12>THEN</m>
+    <m c=30>X_GEN_TAC</m> <t>`Z:<a s=25>beal_sm</a>`</t> <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=31>FIRST_ASSUM</m>(<m c=15>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=100>BEAL_SM_SERIES</a>) <m c=12>THEN</m>
+    <m c=34>ASM_SIMP_TAC</m>[<a s=143>BEAL_WP_TEST_READ_WIN</a>] <m c=12>THEN</m>
+    <m c=21>MATCH_MP_TAC</m> <a s=104>BEAL_PC_READ_UB_MONO</a> <m c=12>THEN</m>
+    <m c=35>MAP_EVERY</m> <m c=23>EXISTS_TAC</m>
+     [<t>`<a s=144>beal_wp_win_read</a> (Z:<a s=25>beal_sm</a>) A (w:<a s=129>beal_wp_win</a>) D (max h (<m c=24>&amp;</m>0))
+         (max (<a s=141>beal_wp_win_slope</a> (k:K <a s=12>ring</a>) w v kappa) (<m c=24>&amp;</m>0))`</t>;
+      <t>`<a s=31>beal_pc_read_bot</a> (<a s=29>beal_sm_series</a> (Z:<a s=25>beal_sm</a>))
+         (\<v>z</v>:<a s=43>beal_sm_iota</a>. (A:<a s=44>beal_env</a>))`</t>] <m c=12>THEN</m>
+    <m c=41>ASM_SMT_TAC</m>[<a s=109>BEAL_PC_READ_LE_REFL</a>; <a s=111>BEAL_PC_READ_BOT</a>; <a s=147>BEAL_WP_WIN_READ</a>;
+      <a s=148>BEAL_WP_WIN_READ_UB_BOT</a>; <a s=149>BEAL_WP_WIN_READ_MONO</a>];
+    <c>(* add *)</c>
+    <m c=10>REPEAT</m> <m c=11>GEN_TAC</m> <m c=12>THEN</m>
+    <m c=42>DISCH_THEN</m>(<m c=43>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> (<m c=43>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m>
+     (<m c=43>CONJUNCTS_THEN2</m> (<m c=44>X_CHOOSE_TAC</m> <t>`c:<m c=38>real</m>`</t>) (<m c=44>X_CHOOSE_TAC</m> <t>`d:<m c=38>real</m>`</t>)))) <m c=12>THEN</m>
+    <m c=23>EXISTS_TAC</m> <t>`c <m c=40>+</m> d:<m c=38>real</m>`</t> <m c=12>THEN</m> <m c=30>X_GEN_TAC</m> <t>`Z:<a s=25>beal_sm</a>`</t> <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=31>FIRST_ASSUM</m>(<m c=15>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=100>BEAL_SM_SERIES</a>) <m c=12>THEN</m>
+    <m c=25>REWRITE_TAC</m>[<a s=156>BEAL_WP_TEST_READ_ADD</a>] <m c=12>THEN</m>
+    <m c=45>GEN_REWRITE_TAC</m> (<m c=46>RATOR_CONV</m> <m c=32>o</m> <m c=47>RAND_CONV</m>) [<m c=48>GSYM</m> <a s=165>BEAL_PC_READ_SUP_IDEM</a>] <m c=12>THEN</m>
+    <m c=34>ASM_SIMP_TAC</m>[<a s=166>BEAL_PC_READ_UB_SUP</a>; <a s=111>BEAL_PC_READ_BOT</a>; <a s=167>BEAL_WP_TEST_READ</a>]]);;
+
+<c>(* Test prices really are the cost of the reading *)</c>
+<k>let</k> <d s=168>BEAL_SM_CONST_TEST_PRICE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=25>beal_sm</a>) <v>A</v> <v>t</v>.
+        <a s=26>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <a s=27>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <m c=5>FINITE</m> (<a s=15>beal_cone_env_carrier</a> <v>A</v>) <m c=6>/\</m>
+        <m c=7>~</m>(<a s=15>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=6>/\</m>
+        <a s=20>beal_wp_test</a> <v>k</v> <v>A</v> <v>t</v>
+        <m c=8>==&gt;</m> <a s=169>beal_asym_eq</a> (<a s=170>beal_sm_uu</a> <v>Z</v>)
+              (\<v>z</v>. <a s=171>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v>)
+              (<a s=172>beal_pc_read_cost</a> (<a s=29>beal_sm_series</a> <v>Z</v>) (\<v>z</v>. <v>A</v>)
+                 (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=15>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=173>BEAL_SM_UU</a>) <m c=12>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=15>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=100>BEAL_SM_SERIES</a>) <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=49>SPEC_ALL</m> <a s=7>BEAL_WP_TEST_EXISTS_UB</a>) <m c=12>THEN</m>
+  <m c=17>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=42>DISCH_THEN</m>(<m c=50>X_CHOOSE_THEN</m> <t>`c:<m c=38>real</m>`</t> (<m c=36>MP_TAC</m> <m c=32>o</m> <m c=51>SPEC</m> <t>`Z:<a s=25>beal_sm</a>`</t>)) <m c=12>THEN</m>
+  <m c=17>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=26>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=25>REWRITE_TAC</m>[<a s=180>BEAL_SM_TEST_PRICE_COST</a>] <m c=12>THEN</m>
+  <m c=21>MATCH_MP_TAC</m> <a s=181>BEAL_ASYM_CONST_ST_OF_NONNEG</a> <m c=12>THEN</m>
+  <m c=23>EXISTS_TAC</m> <t>`c:<m c=38>real</m>`</t> <m c=12>THEN</m> <m c=17>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=41>ASM_SMT_TAC</m>[<a s=182>BEAL_PC_READ_COST_NONNEG</a>; <a s=183>BEAL_SM_SERIES_U</a>; <a s=167>BEAL_WP_TEST_READ</a>];
+    <m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+     [<t>`<a s=29>beal_sm_series</a> (Z:<a s=25>beal_sm</a>)`</t>; <t>`\<v>z</v>:<a s=43>beal_sm_iota</a>. (A:<a s=44>beal_env</a>)`</t>;
+      <t>`<a s=30>beal_wp_test_read</a> (k:K <a s=12>ring</a>) v kappa (Z:<a s=25>beal_sm</a>) A t`</t>;
+      <t>`<a s=31>beal_pc_read_bot</a> (<a s=29>beal_sm_series</a> (Z:<a s=25>beal_sm</a>)) (\<v>z</v>. (A:<a s=44>beal_env</a>))`</t>;
+      <t>`\<v>z</v>:<a s=43>beal_sm_iota</a>. (c:<m c=38>real</m>)`</t>]
+     <a s=184>BEAL_PC_READ_UB_COST</a>) <m c=12>THEN</m>
+    <m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+     [<t>`<a s=29>beal_sm_series</a> (Z:<a s=25>beal_sm</a>)`</t>; <t>`\<v>z</v>:<a s=43>beal_sm_iota</a>. (A:<a s=44>beal_env</a>)`</t>]
+     <a s=185>BEAL_PC_READ_COST_BOT</a>) <m c=12>THEN</m>
+    <m c=34>ASM_SIMP_TAC</m>[<a s=183>BEAL_SM_SERIES_U</a>; <a s=51>beal_pc_envs</a>; <a s=167>BEAL_WP_TEST_READ</a>;
+                 <a s=111>BEAL_PC_READ_BOT</a>] <m c=12>THEN</m>
+    <m c=42>DISCH_THEN</m>(<k>fun</k> a -&gt; <m c=42>DISCH_THEN</m>(<k>fun</k> b -&gt; <a s=186>BEAL_ASYM_LINARITH_TAC</a>[<a href="#L176">a</a>; <a href="#L176">b</a>]))]);;
+
+<c>(* No window law; it holds for all arguments: the price is a function of     *)</c>
+<c>(* the reading                                                               *)</c>
+<k>let</k> <d s=187>BEAL_SM_TEST_PRICE_CONGR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=25>beal_sm</a>) <v>A</v> <v>t</v> <v>t'</v>.
+        <a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v> = <a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t'</v>
+        <m c=8>==&gt;</m> <a s=171>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v> =
+            <a s=171>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t'</v>`</t>,
+  <m c=52>SIMP_TAC</m>[<a s=180>BEAL_SM_TEST_PRICE_COST</a>]);;
+
+<k>let</k> <d s=190>BEAL_SM_TEST_PRICE_LE_OF_UB</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=25>beal_sm</a>) <v>A</v> <v>t</v> <v>t'</v> <v>c</v>.
+        <a s=26>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <a s=27>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <m c=5>FINITE</m> (<a s=15>beal_cone_env_carrier</a> <v>A</v>) <m c=6>/\</m>
+        <m c=7>~</m>(<a s=15>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=6>/\</m>
+        <a s=20>beal_wp_test</a> <v>k</v> <v>A</v> <v>t</v> <m c=6>/\</m> <a s=20>beal_wp_test</a> <v>k</v> <v>A</v> <v>t'</v> <m c=6>/\</m>
+        <a s=28>beal_pc_read_ub</a> (<a s=29>beal_sm_series</a> <v>Z</v>) (\<v>z</v>. <v>A</v>)
+          (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v>)
+          (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t'</v>) (\<v>z</v>. <v>c</v>)
+        <m c=8>==&gt;</m> <a s=171>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v> <m c=53>&lt;=</m>
+            <a s=171>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t'</v> <m c=40>+</m> <v>c</v>`</t>,
+  <m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=15>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=173>BEAL_SM_UU</a>) <m c=12>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<m c=15>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=100>BEAL_SM_SERIES</a>) <m c=12>THEN</m>
+  <m c=31>FIRST_ASSUM</m>(<k>fun</k> th -&gt;
+    <m c=45>GEN_REWRITE_TAC</m> <m c=54>I</m> [<m c=48>GSYM</m>(<m c=33>MATCH_MP</m> <a s=198>BEAL_ASYM_CONST_LE</a> <a href="#L202">th</a>)]) <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=49>SPEC_ALL</m> <a s=168>BEAL_SM_CONST_TEST_PRICE</a>) <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`v:K-&gt;<m c=55>bool</m>`</t>; <t>`kappa:<m c=38>real</m>`</t>; <t>`Z:<a s=25>beal_sm</a>`</t>;
+                 <t>`A:<a s=44>beal_env</a>`</t>; <t>`t':<a s=58>beal_wp_test</a>`</t>] <a s=168>BEAL_SM_CONST_TEST_PRICE</a>) <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+   [<t>`<a s=29>beal_sm_series</a> (Z:<a s=25>beal_sm</a>)`</t>; <t>`\<v>z</v>:<a s=43>beal_sm_iota</a>. (A:<a s=44>beal_env</a>)`</t>;
+    <t>`<a s=30>beal_wp_test_read</a> (k:K <a s=12>ring</a>) v kappa (Z:<a s=25>beal_sm</a>) A t`</t>;
+    <t>`<a s=30>beal_wp_test_read</a> (k:K <a s=12>ring</a>) v kappa (Z:<a s=25>beal_sm</a>) A t'`</t>;
+    <t>`\<v>z</v>:<a s=43>beal_sm_iota</a>. (c:<m c=38>real</m>)`</t>]
+   <a s=184>BEAL_PC_READ_UB_COST</a>) <m c=12>THEN</m>
+  <m c=34>ASM_SIMP_TAC</m>[<a s=167>BEAL_WP_TEST_READ</a>; <a s=183>BEAL_SM_SERIES_U</a>] <m c=12>THEN</m>
+  <m c=42>DISCH_THEN</m>(<k>fun</k> a -&gt; <m c=42>DISCH_THEN</m>(<k>fun</k> b -&gt; <m c=42>DISCH_THEN</m>(<k>fun</k> c -&gt;
+    <a s=186>BEAL_ASYM_LINARITH_TAC</a>[<a href="#L214">a</a>; <a href="#L214">b</a>; <a href="#L214">c</a>]))));;
+
+<k>let</k> <d s=201>BEAL_SM_TEST_PRICE_LE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=25>beal_sm</a>) <v>A</v> <v>t</v> <v>t'</v>.
+        <a s=26>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <a s=27>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <m c=5>FINITE</m> (<a s=15>beal_cone_env_carrier</a> <v>A</v>) <m c=6>/\</m>
+        <m c=7>~</m>(<a s=15>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=6>/\</m>
+        <a s=20>beal_wp_test</a> <v>k</v> <v>A</v> <v>t</v> <m c=6>/\</m> <a s=20>beal_wp_test</a> <v>k</v> <v>A</v> <v>t'</v> <m c=6>/\</m>
+        <a s=202>beal_pc_read_le</a> (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v>)
+                        (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t'</v>)
+        <m c=8>==&gt;</m> <a s=171>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t</v> <m c=53>&lt;=</m>
+            <a s=171>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>t'</v>`</t>,
+  <m c=41>ASM_SMT_TAC</m>[<a s=100>BEAL_SM_SERIES</a>; <a s=190>BEAL_SM_TEST_PRICE_LE_OF_UB</a>; <a s=203>BEAL_PC_READ_UB_ZERO</a>;
+    <a s=167>BEAL_WP_TEST_READ</a>; <m c=56>REAL_ADD_RID</m>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[990,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2911,"../../hol-light/sets.ml.html"],[375,"beal_cone_environment.ml.html"],[993,"beal_window_price_test.ml.html"],[847,"beal_scaled_model.ml.html"],[831,"beal_profile_rules.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[853,"beal_scaled_model_series.ml.html"],[985,"beal_window_price_read.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2888,"../../hol-light/int.ml.html"],[787,"beal_probe_calculus_reading_laws_c.ml.html"],[388,"beal_cone_sector.ml.html"],[397,"beal_cut.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2906,"../../hol-light/real.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[980,"beal_window_price_local.ml.html"],[283,"beal_band.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2872,"../../hol-light/equal.ml.html"],[280,"beal_asymptotic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2863,"../../hol-light/calc_int.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,63,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[0,47602,6205],[8,134,696],[9,149,81],[0,4771,6041],[6,98,68],[0,5102,6047],[6,429,74],[10,381,127],[0,4832,6042],[6,159,69],[0,4999,6044],[6,326,71],[11,106,51],[11,134,46],[12,148,17],[13,336,96],[14,60,5],[15,147,24],[13,285,88],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,6490,721],[5,688,89],[0,6507,724],[5,705,92],[16,76,15],[11,110,52],[9,145,95],[0,6051,664],[5,249,32],[0,5936,641],[5,134,9],[0,7623,824],[17,675,59],[16,75,3],[0,5979,646],[5,177,14],[0,6260,692],[5,458,60],[0,6268,693],[5,466,61],[10,377,153],[0,6384,705],[5,582,73],[10,896,98],[0,6340,699],[5,538,67],[0,6276,696],[5,474,64],[18,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,7614,820],[17,666,55],[15,211,11],[19,808,70],[0,6234,689],[5,432,57],[20,218,57],[21,46,11],[10,191,115],[10,188,150],[18,130,572],[22,146,271],[0,29792,6077],[0,44741,6169],[23,68,376],[24,447,126],[25,25,14],[0,49485,6215],[8,2017,706],[0,47613,6207],[8,145,698],[10,194,116],[0,6274,694],[5,472,62],[0,6075,670],[5,273,38],[0,98,109],[26,28,7],[0,5702,629],[27,501,17],[14,79,3],[0,7686,841],[17,738,76],[15,240,14],[19,819,72],[0,5994,651],[5,192,19],[13,312,92],[20,185,50],[19,347,14],[19,496,37],[19,468,34],[15,158,7],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[28,87,1241],[3,1694,266],[0,39778,6278],[19,1027,89],[19,959,84],[20,234,32],[20,264,38],[0,41508,3980],[29,323,68],[30,10869,925],[10,222,10],[31,538,22],[10,260,151],[32,52,41],[20,214,56],[21,49,12],[10,263,120],[32,141,38],[18,105,570],[22,49,270],[0,29695,6076],[0,44716,6167],[28,2659,1253],[33,52,34],[15,98,20],[32,158,39],[15,251,15],[15,128,22],[0,27784,2842],[34,1875,62],[15,169,8],[31,424,16],[31,211,6],[0,6441,711],[5,639,79],[0,6422,707],[5,620,75],[0,6275,695],[5,473,63],[15,218,12],[0,7610,818],[17,662,53],[0,4397,519],[35,133,21],[0,4403,520],[35,139,22],[0,4637,541],[35,373,43],[19,393,23],[19,873,77],[15,196,10],[4,143,1],[36,83,56],[11,156,47],[15,304,25],[13,302,90],[11,302,30],[0,4950,579],[6,277,34],[0,6444,712],[5,642,80],[0,4922,576],[6,249,31],[15,310,19],[36,622,50],[19,941,82],[14,68,1],[19,792,68],[19,925,80],[36,302,22],[4,180,2],[0,7680,838],[17,732,73],[4,187,3],[18,75,564],[22,274,273],[0,29920,6079],[0,44686,6161],[30,44818,2800],[0,90,105],[26,20,3],[36,566,44],[0,1065,6264],[37,114,75],[4,217,4],[13,278,86],[19,800,69],[0,40167,3853],[38,116,16]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[16,17],[18,19],[21,22],[23,24],[32,33],[34,35],[36,37],[38,39],[40,41],[45,46],[47,48],[49,50],[52,53],[54,55],[56,57],[59,60],[62,63],[64,65],[66,67,68,69],[70,71],[74,75],[80,81,82,83,84,85],[87,88],[89,90],[92,93],[94,95],[96,97],[98,99],[101,102],[105,106],[113,114],[115,116],[118,119],[124,125],[135,136,137,138,139,140],[145,146],[150,151],[152,153],[154,155],[157,158],[159,160],[161,162],[163,164],[174,175],[176,177],[178,179],[188,189],[191,192,193,194,195],[196,197],[199,200],[204,205]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

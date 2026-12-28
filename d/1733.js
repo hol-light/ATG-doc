@@ -1,0 +1,1 @@
+HOLDOC.defs(1733,[["theorem","OAI_LINEAR_ALGEBRA_SPECTRAL_BOOKS_MEAN_WIDTH_TRANSLATE","|- !t (a:real^2).\n        FINITE t /\\ ~(t = {})\n        ==> oai_linear_algebra_spectral_books_mean_width (IMAGE (\\x. x + a) t) =\n            oai_linear_algebra_spectral_books_mean_width t","RH/oai_linear_algebra_spectral_books_angular_width.ml:22"]]);

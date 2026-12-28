@@ -1,0 +1,1 @@
+HOLDOC.shard("pd",[["PDIV_EXPDIFF_CONG","PDIV_EXPDIFF_CONG","theorem","src/FLT/zsigmondy.ml.html#L59","FLT/zsigmondy.ml"],["PDIV_ORDER_BRIDGE","PDIV_ORDER_BRIDGE","theorem","src/FLT/zsigmondy.ml.html#L86","FLT/zsigmondy.ml"]]);

@@ -1,0 +1,1 @@
+HOLDOC.shard("vb",[["VB_A_L2","VB_A_L2","theorem","hol-light/Sieve/bv.ml.html#L987","HOL Light: Sieve/bv.ml"],["VB_B_L2","VB_B_L2","theorem","hol-light/Sieve/bv.ml.html#L1040","HOL Light: Sieve/bv.ml"]]);

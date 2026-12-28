@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modular/theta_classes.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Modular/theta_classes.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Modular/theta_classes.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (15)</summary><ul class="outline"><li class="k-theorem"><a href="#L86" title="INT_CONG_NUM_OF_INT_REM">INT_CONG_NUM_OF_INT_REM</a></li>
+<li class="k-theorem"><a href="#L91" title="CEXP_2PI_II_INT_CONG">CEXP_2PI_II_INT_CONG</a></li>
+<li class="k-theorem"><a href="#L118" title="FAMILY_SUMS_INT_RESIDUES">FAMILY_SUMS_INT_RESIDUES</a></li>
+<li class="k-theorem"><a href="#L144" title="FAMILY_SUMS_INT_SERIES_PAIRED">FAMILY_SUMS_INT_SERIES_PAIRED</a></li>
+<li class="k-definition"><a href="#L172" title="theta_class">theta_class</a></li>
+<li class="k-constant"><a href="#L173" title="theta_class">theta_class</a></li>
+<li class="k-theorem"><a href="#L178" title="FAMILY_SUMMABLE_THETA_CLASS">FAMILY_SUMMABLE_THETA_CLASS</a></li>
+<li class="k-theorem"><a href="#L186" title="FAMILY_SUMS_THETA_CLASS">FAMILY_SUMS_THETA_CLASS</a></li>
+<li class="k-theorem"><a href="#L198" title="THETA_CLASS_CONG">THETA_CLASS_CONG</a></li>
+<li class="k-theorem"><a href="#L205" title="THETA_CLASS_NEG">THETA_CLASS_NEG</a></li>
+<li class="k-theorem"><a href="#L227" title="FAMILY_SUMS_THETA_CLASSES">FAMILY_SUMS_THETA_CLASSES</a></li>
+<li class="k-theorem"><a href="#L242" title="THETA_CLASS_QSERIES">THETA_CLASS_QSERIES</a></li>
+<li class="k-theorem"><a href="#L253" title="HOLOMORPHIC_ON_THETA_CLASS">HOLOMORPHIC_ON_THETA_CLASS</a></li>
+<li class="k-theorem"><a href="#L266" title="THETA_CLASS_INVERSION_IMAGINARY_AXIS">THETA_CLASS_INVERSION_IMAGINARY_AXIS</a></li>
+<li class="k-theorem"><a href="#L376" title="THETA_CLASS_INVERSION">THETA_CLASS_INVERSION</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="theta.ml.html">Modular/theta.ml</a></li></ul></details>
+<details><summary>Loaded by (4)</summary><ul><li><a href="../Congruent/tunnellfourier.ml.html">Congruent/tunnellfourier.ml</a></li><li><a href="../Congruent/tunnelltheta.ml.html">Congruent/tunnelltheta.ml</a></li><li><a href="theta_progression.ml.html">Modular/theta_progression.ml</a></li><li><a href="weil_theta.ml.html">Modular/weil_theta.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="417"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The theta series of a residue class and its inversion formula.            *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   theta_class N r z = the sum over the integers n = r (mod N) of          *)</c>
+<c>(*                       exp(2 pi i n^2 z),                                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* the part of the theta series jacobi_theta z of Modular/theta.ml that      *)</c>
+<c>(* belongs to the residue class of r modulo N, defined as the sum of a       *)</c>
+<c>(* family over a set of integers in the sense of                             *)</c>
+<c>(* Multivariate/family_sums.ml. (For N = 0 the class is {r} and the series   *)</c>
+<c>(* has the one term exp(2 pi i r^2 z).)                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The series (z is in the upper half-plane, &amp;0 &lt; Im z):                     *)</c>
+<c>(*   FAMILY_SUMMABLE_THETA_CLASS, FAMILY_SUMS_THETA_CLASS: the family is     *)</c>
+<c>(*     summable, and theta_class N r z is its sum.                           *)</c>
+<c>(*   THETA_CLASS_CONG, THETA_CLASS_NEG: theta_class N r depends on r modulo  *)</c>
+<c>(*     N only, and it is the same for r and -r.                              *)</c>
+<c>(*   FAMILY_SUMS_THETA_CLASSES: if the function c on the integers has the    *)</c>
+<c>(*     period N &gt; 0, then the sum over all integers n of                     *)</c>
+<c>(*     c(n) exp(2 pi i n^2 z) is the sum of the c(s) theta_class N s z over  *)</c>
+<c>(*     s = 0, ..., N - 1.                                                    *)</c>
+<c>(*   THETA_CLASS_QSERIES, HOLOMORPHIC_ON_THETA_CLASS: it is the sum of a     *)</c>
+<c>(*     series in nome (&amp;1) z whose coefficient of index m is the number of   *)</c>
+<c>(*     the integers x = r (mod N) with x^2 = m; so it is holomorphic on the  *)</c>
+<c>(*     upper half-plane.                                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The inversion formula:                                                    *)</c>
+<c>(*   THETA_CLASS_INVERSION: for N &gt; 0 and z in the upper half-plane,         *)</c>
+<c>(*       theta_class N r (-1 / (4 z)) =                                      *)</c>
+<c>(*       csqrt(-2 i z) / N *                                                 *)</c>
+<c>(*       sum_{s = 0}^{N - 1} exp(2 pi i s r / N) theta_class N s (z / N^2)   *)</c>
+<c>(*     with the principal square root (the real part of -2 i z is positive). *)</c>
+<c>(*     For N = 1 this is JACOBI_THETA_INVERSION of Modular/theta.ml. With    *)</c>
+<c>(*     theta(z; h, N) = theta_class N h (z / (2 N)), the sum of the          *)</c>
+<c>(*     exp(2 pi i m^2 z / (2 N)) over the m = h (mod N), it reads            *)</c>
+<c>(*       theta(-1 / z; k, N) =                                               *)</c>
+<c>(*       N^(-1/2) (-i z)^(1/2) *                                             *)</c>
+<c>(*       sum_{h mod N} exp(2 pi i h k / N) theta(z; h, N).                   *)</c>
+<c>(*   THETA_CLASS_INVERSION_IMAGINARY_AXIS: the formula at z = i t, t &gt; 0,    *)</c>
+<c>(*     where the root is the real number sqrt(2 t).                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* General lemmas on the way:                                                *)</c>
+<c>(*   FAMILY_SUMS_INT_RESIDUES: if a family over the integers has a sum over  *)</c>
+<c>(*     each residue class modulo N &gt; 0, then it has a sum over the integers, *)</c>
+<c>(*     the sum of the sums over the classes of 0, ..., N - 1.                *)</c>
+<c>(*   FAMILY_SUMS_INT_SERIES_PAIRED: the sum of a family f over the integers  *)</c>
+<c>(*     is the sum of the series with the terms f(n) + f(-(n + 1)), n &gt;= 0.   *)</c>
+<c>(*   CEXP_2PI_II_INT_CONG: exp(2 pi i a / N) depends on the integer a modulo *)</c>
+<c>(*     N only.                                                               *)</c>
+<c>(*   INT_CONG_NUM_OF_INT_REM: for i &lt; N, an integer x is congruent to i      *)</c>
+<c>(*     modulo N iff num_of_int(x rem &amp;N) = i.                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Method. The class of r modulo N is the image of the integers under        *)</c>
+<c>(* m |-&gt; r + N m, so at z = i t / (2 N^2), t &gt; 0, the series is the sum over *)</c>
+<c>(* all integers m of exp(-pi t (m + r / N)^2). By THETA_INVERSION_EVEN of    *)</c>
+<c>(* Multivariate/poisson_summation.ml (Poisson summation for the Gaussian,    *)</c>
+<c>(* with a real shift) this is                                                *)</c>
+<c>(*   t^(-1/2) (1 + 2 sum_{n &gt;= 1} exp(-pi n^2 / t) cos(2 pi n r / N)),       *)</c>
+<c>(* and the sum in brackets is the sum over all integers n of                 *)</c>
+<c>(* exp(2 pi i n r / N) exp(-pi n^2 / t), the terms of n and -n taken         *)</c>
+<c>(* together. The first factor has the period N in n, so this sum is the      *)</c>
+<c>(* combination of the series of the classes modulo N at i / (2 t) with the   *)</c>
+<c>(* coefficients exp(2 pi i s r / N). This is the formula on the imaginary    *)</c>
+<c>(* axis. Both of its sides are holomorphic on the upper half-plane, so they  *)</c>
+<c>(* agree there (ANALYTIC_CONTINUATION_UPPER_HALFPLANE_II_CX).                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Sources: G. Shimura, On modular forms of half integral weight (Annals of  *)</c>
+<c>(* Mathematics 97, 1973), where the formula is stated for the series         *)</c>
+<c>(* theta(z; h, N) with an additional factor m^nu; H. Iwaniec, Topics in      *)</c>
+<c>(* Classical Automorphic Forms, chapter 10, for the proof by Poisson         *)</c>
+<c>(* summation.                                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 14 of the 24 theorems of this file are kept.  *)</c>
+
+<a s=0>needs</a> <a href="theta.ml.html"><g>"Modular/theta.ml"</g></a>;;
+
+<m c=0>prioritize_num</m>();;
+<m c=1>prioritize_real</m>();;
+<a s=5>prioritize_complex</a>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Residue classes of integers: the residue of x modulo N as a natural       *)</c>
+<c>(* number, and exp(2 pi i a / N) as a function of a modulo N.                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=6>INT_CONG_NUM_OF_INT_REM</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>i</v> <v>x</v>. <v>i</v> <m c=4>&lt;</m> <v>N</v>
+           <m c=5>==&gt;</m> ((<v>x</v> <m c=6>==</m> <m c=7>&amp;</m><v>i</v>) (<m c=8>mod</m> <m c=7>&amp;</m><v>N</v>) &lt;=&gt; <m c=9>num_of_int</m>(<v>x</v> rem <m c=7>&amp;</m><v>N</v>) = <v>i</v>)`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<m c=11>INT_REM_LT</m>; <m c=12>INT_REM_EQ</m>]);;
+
+<k>let</k> <d s=37>CEXP_2PI_II_INT_CONG</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>a</v> <v>b</v>. (<v>a</v> <m c=6>==</m> <v>b</v>) (<m c=8>mod</m> <m c=7>&amp;</m><v>N</v>)
+           <m c=5>==&gt;</m> <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(real_of_int <v>a</v>) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m><v>N</v>)) =
+               <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(real_of_int <v>b</v>) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m><v>N</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=18>ASM_CASES_TAC</m> <t>`N = 0`</t> <m c=17>THEN</m>
+  <m c=19>ASM_SIMP_TAC</m>[<a s=61>INT_CONG_MOD_0</a>] <m c=17>THEN</m>
+  <m c=20>SUBGOAL_THEN</m> <t>`<m c=21>~</m>(<a s=39>Cx</a>(<m c=7>&amp;</m>N) = <a s=39>Cx</a>(<m c=7>&amp;</m>0))`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_REWRITE_TAC</m>[<a s=72>CX_INJ</a>; <m c=25>REAL_OF_NUM_EQ</m>]; <m c=26>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<a s=79>INT_CONG</a>; <m c=28>int_divides</m>] <m c=17>THEN</m>
+  <m c=29>DISCH_THEN</m>(<m c=30>X_CHOOSE_THEN</m> <t>`d:<m c=31>int</m>`</t> <m c=32>MP_TAC</m>) <m c=17>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=33>INT_ARITH</m> <t>`a <m c=34>-</m> b:<m c=31>int</m> = N <m c=13>*</m> d &lt;=&gt; a = b <m c=35>+</m> N <m c=13>*</m> d`</t>] <m c=17>THEN</m>
+  <m c=29>DISCH_THEN</m> <m c=36>SUBST1_TAC</m> <m c=17>THEN</m>
+  <m c=20>SUBGOAL_THEN</m>
+   <t>`<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(real_of_int(b <m c=35>+</m> <m c=7>&amp;</m>N <m c=13>*</m> d)) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m>N) =
+    <a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(real_of_int b) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m>N) <m c=35>+</m>
+    <a s=39>Cx</a>(<m c=7>&amp;</m>2 <m c=13>*</m> real_of_int d <m c=13>*</m> <a s=46>pi</a>) <m c=13>*</m> <a s=47>ii</a>`</t>
+  <m c=36>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=27>REWRITE_TAC</m>[<m c=37>int_add_th</m>; <m c=38>int_mul_th</m>; <m c=39>int_of_num_th</m>; <a s=115>CX_ADD</a>; <a s=116>CX_MUL</a>] <m c=17>THEN</m>
+    <m c=40>UNDISCH_TAC</m> <t>`<m c=21>~</m>(<a s=39>Cx</a>(<m c=7>&amp;</m>N) = <a s=39>Cx</a>(<m c=7>&amp;</m>0))`</t> <m c=17>THEN</m> <m c=41>CONV_TAC</m> <a s=121>COMPLEX_FIELD</a>;
+    <m c=42>SIMP_TAC</m>[<a s=124>CEXP_ADD</a>; <a s=125>CEXP_INTEGER_2PI</a>; <m c=43>INTEGER_REAL_OF_INT</m>;
+      <a s=128>COMPLEX_MUL_RID</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Families over the integers: the sum over the residue classes modulo N,    *)</c>
+<c>(* and the series that pairs n &gt;= 0 with -(n + 1).                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=129>FAMILY_SUMS_INT_RESIDUES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> (<v>f</v>:<m c=31>int</m>-&gt;<m c=44>real</m>^M) <v>l</v>.
+        <m c=21>~</m>(<v>N</v> = 0) <m c=45>/\</m>
+        (<m c=3>!</m><v>i</v>. <v>i</v> <m c=4>&lt;</m> <v>N</v> <m c=5>==&gt;</m> (<v>f</v> <a s=134>family_sums</a> <v>l</v> <v>i</v>) {n | (n <m c=6>==</m> <m c=7>&amp;</m><v>i</v>) (<m c=8>mod</m> <m c=7>&amp;</m><v>N</v>)})
+        <m c=5>==&gt;</m> (<v>f</v> <a s=134>family_sums</a> <a s=135>vsum</a> (0<m c=46>..</m><v>N</v><m c=34>-</m>1) <v>l</v>) (:<m c=31>int</m>)`</t>,
+  <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=32>MP_TAC</m>(<m c=48>ISPECL</m>
+   [<t>`(:<m c=31>int</m>)`</t>; <t>`0<m c=46>..</m>N<m c=34>-</m>1`</t>;
+    <t>`\<v>i</v> <v>n</v>. if <v>n</v> <m c=49>IN</m> {<v>n</v>:<m c=31>int</m> | (<v>n</v> <m c=6>==</m> <m c=7>&amp;</m><v>i</v>) (<m c=8>mod</m> <m c=7>&amp;</m>N)}
+           then (f:<m c=31>int</m>-&gt;<m c=44>real</m>^M) <v>n</v> else <a s=144>vec</a> 0`</t>;
+    <t>`l:<m c=50>num</m>-&gt;<m c=44>real</m>^M`</t>] <a s=147>FAMILY_SUMS_VSUM</a>) <m c=17>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=51>FINITE_NUMSEG</m>; <a s=150>FAMILY_SUMS_RESTRICT</a>; <m c=52>IN_NUMSEG</m>; <m c=53>LE_0</m>] <m c=17>THEN</m>
+  <m c=54>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m> <m c=55>FIRST_X_ASSUM</m> <m c=56>MATCH_MP_TAC</m> <m c=17>THEN</m> <m c=57>ASM_ARITH_TAC</m>;
+    <m c=26>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=56>MATCH_MP_TAC</m>(<m c=58>REWRITE_RULE</m>[<m c=59>IMP_CONJ</m>] <a s=167>FAMILY_SUMS_EQ</a>) <m c=17>THEN</m>
+  <m c=60>X_GEN_TAC</m> <t>`x:<m c=31>int</m>`</t> <m c=17>THEN</m> <m c=61>DISCH_TAC</m> <m c=17>THEN</m> <m c=27>REWRITE_TAC</m>[<m c=62>IN_ELIM_THM</m>] <m c=17>THEN</m>
+  <m c=63>TRANS_TAC</m> <m c=64>EQ_TRANS</m>
+   <t>`<a s=135>vsum</a> (0<m c=46>..</m>N<m c=34>-</m>1)
+      (\<v>i</v>. if <v>i</v> = <m c=9>num_of_int</m>(x rem <m c=7>&amp;</m>N) then (f:<m c=31>int</m>-&gt;<m c=44>real</m>^M) x else <a s=144>vec</a> 0)`</t> <m c=17>THEN</m>
+  <m c=65>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <a s=180>VSUM_EQ</a> <m c=17>THEN</m> <m c=60>X_GEN_TAC</m> <t>`i:<m c=50>num</m>`</t> <m c=17>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<m c=52>IN_NUMSEG</m>; <m c=53>LE_0</m>] <m c=17>THEN</m> <m c=10>ASM_SMT_TAC</m>[<a s=6>INT_CONG_NUM_OF_INT_REM</a>];
+    <m c=27>REWRITE_TAC</m>[<a s=181>VSUM_DELTA</a>; <m c=52>IN_NUMSEG</m>; <m c=53>LE_0</m>] <m c=17>THEN</m>
+    <m c=10>ASM_SMT_TAC</m>[]]);;
+
+<k>let</k> <d s=182>FAMILY_SUMS_INT_SERIES_PAIRED</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v>:<m c=31>int</m>-&gt;<m c=44>real</m>^N l.
+        (<v>f</v> <a s=134>family_sums</a> l) (:<m c=31>int</m>)
+        <m c=5>==&gt;</m> ((\<v>n</v>. <v>f</v>(<m c=7>&amp;</m><v>n</v>) <m c=35>+</m> <v>f</v>(<m c=66>--</m>(<m c=7>&amp;</m><v>n</v> <m c=35>+</m> <m c=7>&amp;</m>1))) <a s=186>sums</a> l) (<a s=187>from</a> 0)`</t>,
+  <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=67>FIRST_ASSUM</m>(<m c=22>ASSUME_TAC</m> <m c=68>o</m> <m c=69>MATCH_MP</m> <a s=194>FAMILY_SUMS_SUMMABLE</a>) <m c=17>THEN</m>
+  <m c=20>SUBGOAL_THEN</m>
+   <t>`l:<m c=44>real</m>^N = <a s=195>infsum</a> (<a s=187>from</a> 0) (\<v>n</v>. (f:<m c=31>int</m>-&gt;<m c=44>real</m>^N)(<m c=7>&amp;</m><v>n</v>)) <m c=35>+</m>
+               <a s=195>infsum</a> (<a s=187>from</a> 1) (\<v>n</v>. f(<m c=66>--</m>(<m c=7>&amp;</m><v>n</v>)))`</t>
+  <m c=36>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=10>ASM_SMT_TAC</m>[<a s=196>FAMILY_SUM_UNIQUE</a>; <a s=197>FAMILY_SUM_INT</a>];
+    <m c=26>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=55>FIRST_X_ASSUM</m>(<m c=32>MP_TAC</m> <m c=68>o</m>
+    <m c=70>GEN_REWRITE_RULE</m> <m c=71>I</m> [<m c=72>SPECL</m> [<t>`f:<m c=31>int</m>-&gt;<m c=44>real</m>^N`</t>; <t>`0`</t>; <t>`1`</t>]
+      <a s=204>FAMILY_SUMMABLE_INT</a>]) <m c=17>THEN</m>
+  <m c=29>DISCH_THEN</m>(<m c=73>CONJUNCTS_THEN</m>
+    (<m c=22>ASSUME_TAC</m> <m c=68>o</m> <m c=69>MATCH_MP</m> <a s=207>SERIES_LIFT_ABSCONV_IMP_CONV</a>)) <m c=17>THEN</m>
+  <m c=56>MATCH_MP_TAC</m> <a s=208>SERIES_ADD</a> <m c=17>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[<a s=209>SUMS_INFSUM</a>] <m c=17>THEN</m>
+  <m c=32>MP_TAC</m>(<m c=48>ISPECL</m> [<t>`1`</t>; <t>`\<v>n</v>. (f:<m c=31>int</m>-&gt;<m c=44>real</m>^N)(<m c=66>--</m>(<m c=7>&amp;</m><v>n</v>))`</t>;
+                 <t>`<a s=195>infsum</a> (<a s=187>from</a> 1) (\<v>n</v>. (f:<m c=31>int</m>-&gt;<m c=44>real</m>^N)(<m c=66>--</m>(<m c=7>&amp;</m><v>n</v>)))`</t>; <t>`0`</t>]
+    <a s=210>SUMS_REINDEX</a>) <m c=17>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<m c=74>ADD_CLAUSES</m>; <a s=209>SUMS_INFSUM</a>; <m c=75>GSYM</m> <m c=76>INT_OF_NUM_ADD</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The theta series of the residue class of r modulo N, as the sum of a      *)</c>
+<c>(* family over the class.                                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=217>theta_class</d> = <m c=77>new_definition</m>
+ <t>`<d s=222>theta_class</d> (N:<m c=50>num</m>) (r:<m c=31>int</m>) (z:<a s=223>complex</a>) =
+        <a s=224>family_sum</a> {n:<m c=31>int</m> | (n <m c=6>==</m> r) (<m c=8>mod</m> <m c=7>&amp;</m>N)}
+                   (\<v>n</v>. <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m>
+                             <a s=39>Cx</a>(real_of_int <v>n</v>) <m c=78>pow</m> 2 <m c=13>*</m> z))`</t>;;
+
+<k>let</k> <d s=231>FAMILY_SUMMABLE_THETA_CLASS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>z</v>. <m c=7>&amp;</m>0 <m c=4>&lt;</m> <a s=232>Im</a> <v>z</v>
+           <m c=5>==&gt;</m> <a s=233>family_summable</a> {n:<m c=31>int</m> | (n <m c=6>==</m> <v>r</v>) (<m c=8>mod</m> <m c=7>&amp;</m><v>N</v>)}
+                 (\<v>n</v>. <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m>
+                           <a s=39>Cx</a>(real_of_int <v>n</v>) <m c=78>pow</m> 2 <m c=13>*</m> <v>z</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m> <m c=56>MATCH_MP_TAC</m> <a s=234>FAMILY_SUMMABLE_SUBSET</a> <m c=17>THEN</m>
+  <m c=79>ASM_MESON_TAC</m>[<a s=237>FAMILY_SUMMABLE_JACOBI_THETA</a>; <m c=80>SUBSET_UNIV</m>]);;
+
+<k>let</k> <d s=240>FAMILY_SUMS_THETA_CLASS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>z</v>. <m c=7>&amp;</m>0 <m c=4>&lt;</m> <a s=232>Im</a> <v>z</v>
+           <m c=5>==&gt;</m> ((\<v>n</v>. <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m>
+                          <a s=39>Cx</a>(real_of_int <v>n</v>) <m c=78>pow</m> 2 <m c=13>*</m> <v>z</v>))
+                <a s=134>family_sums</a> <a s=222>theta_class</a> <v>N</v> <v>r</v> <v>z</v>) {n:<m c=31>int</m> | (n <m c=6>==</m> <v>r</v>) (<m c=8>mod</m> <m c=7>&amp;</m><v>N</v>)}`</t>,
+  <m c=27>REWRITE_TAC</m>[<a s=217>theta_class</a>; <a s=241>FAMILY_SUMS_FAMILY_SUM</a>;
+    <a s=231>FAMILY_SUMMABLE_THETA_CLASS</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The dependence on the class: congruent r, and the class of -r.            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=242>THETA_CLASS_CONG</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>r'</v>. (<v>r</v> <m c=6>==</m> <v>r'</v>) (<m c=8>mod</m> <m c=7>&amp;</m><v>N</v>) <m c=5>==&gt;</m> <a s=222>theta_class</a> <v>N</v> <v>r</v> = <a s=222>theta_class</a> <v>N</v> <v>r'</v>`</t>,
+  <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m> <m c=27>REWRITE_TAC</m>[<m c=81>FUN_EQ_THM</m>; <a s=217>theta_class</a>] <m c=17>THEN</m>
+  <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=82>AP_THM_TAC</m> <m c=17>THEN</m> <m c=83>AP_TERM_TAC</m> <m c=17>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=84>EXTENSION</m>; <m c=62>IN_ELIM_THM</m>] <m c=17>THEN</m>
+  <m c=85>POP_ASSUM</m> <m c=32>MP_TAC</m> <m c=17>THEN</m> <m c=41>CONV_TAC</m> <m c=86>INTEGER_RULE</m>);;
+
+<k>let</k> <d s=257>THETA_CLASS_NEG</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>z</v>. <a s=222>theta_class</a> <v>N</v> (<m c=66>--</m><v>r</v>) <v>z</v> = <a s=222>theta_class</a> <v>N</v> <v>r</v> <v>z</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=27>REWRITE_TAC</m>[<a s=217>theta_class</a>; <a s=258>family_sum</a>] <m c=17>THEN</m>
+  <m c=83>AP_TERM_TAC</m> <m c=17>THEN</m> <m c=87>ABS_TAC</m> <m c=17>THEN</m>
+  <m c=32>MP_TAC</m>(<m c=48>ISPECL</m>
+   [<t>`{n:<m c=31>int</m> | (n <m c=6>==</m> r) (<m c=8>mod</m> <m c=7>&amp;</m>N)}`</t>;
+    <t>`\<v>n</v>. <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(real_of_int <v>n</v>) <m c=78>pow</m> 2 <m c=13>*</m> z)`</t>;
+    <t>`l:<a s=223>complex</a>`</t>] <a s=261>FAMILY_SUMS_REFLECT</a>) <m c=17>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=88>int_neg_th</m>; <a s=264>CX_NEG</a>; <a s=265>COMPLEX_POW_NEG</a>; <m c=89>ARITH</m>] <m c=17>THEN</m>
+  <m c=29>DISCH_THEN</m>(<m c=36>SUBST1_TAC</m> <m c=68>o</m> <m c=90>SYM</m>) <m c=17>THEN</m> <m c=83>AP_TERM_TAC</m> <m c=17>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=84>EXTENSION</m>; <m c=91>IN_IMAGE</m>; <m c=62>IN_ELIM_THM</m>] <m c=17>THEN</m>
+  <m c=60>X_GEN_TAC</m> <t>`n:<m c=31>int</m>`</t> <m c=17>THEN</m> <m c=92>EQ_TAC</m> <m c=23>THENL</m>
+   [<m c=61>DISCH_TAC</m> <m c=17>THEN</m> <m c=93>EXISTS_TAC</m> <t>`<m c=66>--</m>n:<m c=31>int</m>`</t> <m c=17>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<m c=94>INT_NEG_NEG</m>] <m c=17>THEN</m> <m c=85>POP_ASSUM</m> <m c=32>MP_TAC</m> <m c=17>THEN</m>
+    <m c=41>CONV_TAC</m> <m c=86>INTEGER_RULE</m>;
+    <m c=41>CONV_TAC</m> <m c=86>INTEGER_RULE</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Sums over all integers with coefficients of period N as combinations of   *)</c>
+<c>(* the series of the classes.                                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=278>FAMILY_SUMS_THETA_CLASSES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>c</v> <v>z</v>. <m c=21>~</m>(<v>N</v> = 0) <m c=45>/\</m> (<m c=3>!</m><v>m</v> <v>n</v>. (<v>m</v> <m c=6>==</m> <v>n</v>) (<m c=8>mod</m> <m c=7>&amp;</m><v>N</v>) <m c=5>==&gt;</m> <v>c</v> <v>m</v> = <v>c</v> <v>n</v>) <m c=45>/\</m> <m c=7>&amp;</m>0 <m c=4>&lt;</m> <a s=232>Im</a> <v>z</v>
+           <m c=5>==&gt;</m> ((\<v>n</v>. <v>c</v> <v>n</v> <m c=13>*</m> <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m>
+                                <a s=39>Cx</a>(real_of_int <v>n</v>) <m c=78>pow</m> 2 <m c=13>*</m> <v>z</v>))
+                <a s=134>family_sums</a>
+                <a s=135>vsum</a> (0<m c=46>..</m><v>N</v><m c=34>-</m>1) (\<v>i</v>. <v>c</v>(<m c=7>&amp;</m><v>i</v>) <m c=13>*</m> <a s=222>theta_class</a> <v>N</v> (<m c=7>&amp;</m><v>i</v>) <v>z</v>)) (:<m c=31>int</m>)`</t>,
+  <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=56>MATCH_MP_TAC</m> <a s=129>FAMILY_SUMS_INT_RESIDUES</a> <m c=17>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=60>X_GEN_TAC</m> <t>`i:<m c=50>num</m>`</t> <m c=17>THEN</m> <m c=61>DISCH_TAC</m> <m c=17>THEN</m> <m c=56>MATCH_MP_TAC</m> <a s=167>FAMILY_SUMS_EQ</a> <m c=17>THEN</m>
+  <m c=10>ASM_SMT_TAC</m>[<a s=279>FAMILY_SUMS_COMPLEX_LMUL</a>; <a s=240>FAMILY_SUMS_THETA_CLASS</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The q-series, and holomorphy.                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=280>THETA_CLASS_QSERIES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>z</v>. <m c=7>&amp;</m>0 <m c=4>&lt;</m> <a s=232>Im</a> <v>z</v>
+           <m c=5>==&gt;</m> ((\<v>n</v>. <a s=39>Cx</a>(<m c=7>&amp;</m>(<m c=95>CARD</m> {x:<m c=31>int</m> | (x <m c=6>==</m> <v>r</v>) (<m c=8>mod</m> <m c=7>&amp;</m><v>N</v>) <m c=45>/\</m> x <m c=78>pow</m> 2 = <m c=7>&amp;</m><v>n</v>})) <m c=13>*</m>
+                     <a s=283>nome</a> (<m c=7>&amp;</m>1) <v>z</v> <m c=78>pow</m> <v>n</v>) <a s=186>sums</a> <a s=222>theta_class</a> <v>N</v> <v>r</v> <v>z</v>) (<a s=187>from</a> 0)`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m>
+  <m c=32>MP_TAC</m>(<m c=48>ISPECL</m>
+   [<t>`<m c=7>&amp;</m>1`</t>; <t>`{n:<m c=31>int</m> | (n <m c=6>==</m> r) (<m c=8>mod</m> <m c=7>&amp;</m>N)}`</t>; <t>`\<v>x</v>:<m c=31>int</m>. <m c=9>num_of_int</m>(<m c=96>abs</m> <v>x</v>) <m c=97>EXP</m> 2`</t>;
+    <t>`<a s=222>theta_class</a> N r`</t>; <t>`<m c=7>&amp;</m>0`</t>] <a s=290>QSERIES_FAMILY_SUMS_NOME_POW</a>) <m c=17>THEN</m>
+  <m c=42>SIMP_TAC</m>[<m c=75>GSYM</m> <a s=291>JACOBI_THETA_TERM</a>; <a s=240>FAMILY_SUMS_THETA_CLASS</a>; <m c=62>IN_ELIM_THM</m>;
+    <a s=292>INT_SQUARE_EQ_NUM</a>]);;
+
+<k>let</k> <d s=293>HOLOMORPHIC_ON_THETA_CLASS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>r</v>. <a s=222>theta_class</a> <v>N</v> <v>r</v> <a s=294>holomorphic_on</a> <a s=295>upper_halfplane</a>`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=27>REWRITE_TAC</m>[<a s=296>upper_halfplane</a>] <m c=17>THEN</m>
+  <m c=56>MATCH_MP_TAC</m> <a s=297>QSERIES_IMP_HOLOMORPHIC</a> <m c=17>THEN</m> <m c=93>EXISTS_TAC</m> <t>`<m c=7>&amp;</m>1`</t> <m c=17>THEN</m>
+  <m c=79>ASM_MESON_TAC</m>[<m c=98>REAL_LT_01</m>; <a s=280>THETA_CLASS_QSERIES</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The inversion formula on the imaginary axis. With a = r / N, the series   *)</c>
+<c>(* of the class at i t / (2 N^2) is the left side of THETA_INVERSION_EVEN of *)</c>
+<c>(* Multivariate/poisson_summation.ml, and the right side of that is the      *)</c>
+<c>(* combination of the series of all classes at i / (2 t).                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=300>THETA_CLASS_INVERSION_IMAGINARY_AXIS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>t</v>. <m c=21>~</m>(<v>N</v> = 0) <m c=45>/\</m> <m c=7>&amp;</m>0 <m c=4>&lt;</m> <v>t</v>
+           <m c=5>==&gt;</m> <a s=222>theta_class</a> <v>N</v> <v>r</v> (<a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(<a s=301>inv</a>(<m c=7>&amp;</m>4 <m c=13>*</m> <v>t</v>))) =
+               <a s=39>Cx</a>(<m c=99>sqrt</m>(<m c=7>&amp;</m>2 <m c=13>*</m> <v>t</v>) <m c=14>/</m> <m c=7>&amp;</m><v>N</v>) <m c=13>*</m>
+               <a s=135>vsum</a> (0<m c=46>..</m><v>N</v><m c=34>-</m>1)
+                 (\<v>s</v>. <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m>
+                           <a s=39>Cx</a>(real_of_int(<m c=7>&amp;</m><v>s</v> <m c=13>*</m> <v>r</v>)) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m><v>N</v>)) <m c=13>*</m>
+                      <a s=222>theta_class</a> <v>N</v> (<m c=7>&amp;</m><v>s</v>) (<a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(<v>t</v> <m c=14>/</m> <m c=7>&amp;</m><v>N</v> <m c=78>pow</m> 2)))`</t>,
+  <k>let</k> lemma1 = <m c=2>prove</m>
+   (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>t</v>. <m c=21>~</m>(<v>N</v> = 0) <m c=45>/\</m> <m c=7>&amp;</m>0 <m c=4>&lt;</m> <v>t</v>
+             <m c=5>==&gt;</m> <a s=222>theta_class</a> <v>N</v> <v>r</v> (<a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(<v>t</v> <m c=14>/</m> (<m c=7>&amp;</m>2 <m c=13>*</m> <m c=7>&amp;</m><v>N</v> <m c=78>pow</m> 2))) =
+                 <a s=39>Cx</a>(<a s=301>inv</a>(<m c=99>sqrt</m> <v>t</v>) <m c=13>*</m>
+                    (<m c=7>&amp;</m>1 <m c=35>+</m> <m c=7>&amp;</m>2 <m c=13>*</m> <m c=100>real_infsum</m> (<a s=187>from</a> 1)
+                       (\<v>n</v>. <a s=306>exp</a>(<m c=66>--</m>(<a s=46>pi</a> <m c=13>*</m> <m c=7>&amp;</m><v>n</v> <m c=78>pow</m> 2 <m c=14>/</m> <v>t</v>)) <m c=13>*</m>
+                            <a s=307>cos</a>(<m c=7>&amp;</m>2 <m c=13>*</m> <a s=46>pi</a> <m c=13>*</m> <m c=7>&amp;</m><v>n</v> <m c=13>*</m> (real_of_int <v>r</v> <m c=14>/</m> <m c=7>&amp;</m><v>N</v>)))))`</t>,
+    <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m>
+    <m c=20>SUBGOAL_THEN</m> <t>`<m c=21>~</m>(<a s=39>Cx</a>(<m c=7>&amp;</m>N) = <a s=39>Cx</a>(<m c=7>&amp;</m>0))`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=24>ASM_REWRITE_TAC</m>[<a s=72>CX_INJ</a>; <m c=25>REAL_OF_NUM_EQ</m>]; <m c=26>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=32>MP_TAC</m>(<m c=72>SPECL</m> [<t>`N:<m c=50>num</m>`</t>; <t>`r:<m c=31>int</m>`</t>; <t>`<a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(t <m c=14>/</m> (<m c=7>&amp;</m>2 <m c=13>*</m> <m c=7>&amp;</m>N <m c=78>pow</m> 2))`</t>]
+      <a s=240>FAMILY_SUMS_THETA_CLASS</a>) <m c=17>THEN</m>
+    <m c=19>ASM_SIMP_TAC</m>[<a s=308>IM_MUL_II</a>; <a s=309>RE_CX</a>; <m c=101>REAL_LT_DIV</m>; <m c=102>REAL_LT_MUL</m>; <m c=103>REAL_POW_LT</m>;
+                 <m c=104>REAL_OF_NUM_LT</m>; <m c=105>LT_NZ</m>; <m c=89>ARITH</m>] <m c=17>THEN</m>
+    <m c=20>SUBGOAL_THEN</m>
+     <t>`{n:<m c=31>int</m> | (n <m c=6>==</m> r) (<m c=8>mod</m> <m c=7>&amp;</m>N)} = <m c=106>IMAGE</m> (\<v>m</v>. r <m c=35>+</m> <m c=7>&amp;</m>N <m c=13>*</m> <v>m</v>) (:<m c=31>int</m>)`</t>
+    <m c=36>SUBST1_TAC</m> <m c=23>THENL</m>
+     [<m c=27>REWRITE_TAC</m>[<m c=84>EXTENSION</m>; <m c=62>IN_ELIM_THM</m>; <m c=91>IN_IMAGE</m>; <m c=107>IN_UNIV</m>] <m c=17>THEN</m>
+      <m c=10>ASM_SMT_TAC</m>[<a s=79>INT_CONG</a>; <m c=28>int_divides</m>];
+      <m c=26>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=19>ASM_SIMP_TAC</m>[<a s=324>FAMILY_SUMS_REINDEX</a>; <m c=108>INT_EQ_ADD_LCANCEL</m>; <m c=109>INT_EQ_MUL_LCANCEL</m>;
+                 <m c=110>INT_OF_NUM_EQ</m>] <m c=17>THEN</m>
+    <m c=29>DISCH_THEN</m>(<m c=32>MP_TAC</m> <m c=68>o</m> <m c=69>MATCH_MP</m> <a s=182>FAMILY_SUMS_INT_SERIES_PAIRED</a>) <m c=17>THEN</m>
+    <m c=32>MP_TAC</m>(<m c=72>SPECL</m> [<t>`t:<m c=44>real</m>`</t>; <t>`real_of_int r <m c=14>/</m> <m c=7>&amp;</m>N`</t>] <a s=331>THETA_INVERSION_EVEN</a>) <m c=17>THEN</m>
+    <m c=24>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=29>DISCH_THEN</m>(<m c=32>MP_TAC</m> <m c=68>o</m> <m c=111>CONJUNCT2</m>) <m c=17>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<a s=334>REAL_SUMS_COMPLEX</a>; <m c=112>o_DEF</m>; <m c=113>IMP_IMP</m>] <m c=17>THEN</m>
+    <m c=56>MATCH_MP_TAC</m>(<m c=114>MESON</m>[<a s=341>SERIES_UNIQUE</a>]
+     <t>`(f:<m c=50>num</m>-&gt;<a s=223>complex</a>) = g
+      <m c=5>==&gt;</m> (f <a s=186>sums</a> a) s <m c=45>/\</m> (g <a s=186>sums</a> b) s <m c=5>==&gt;</m> b = a`</t>) <m c=17>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<m c=81>FUN_EQ_THM</m>] <m c=17>THEN</m> <m c=60>X_GEN_TAC</m> <t>`n:<m c=50>num</m>`</t> <m c=17>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<a s=115>CX_ADD</a>; <a s=342>CX_EXP</a>] <m c=17>THEN</m> <m c=115>BINOP_TAC</m> <m c=17>THEN</m> <m c=83>AP_TERM_TAC</m> <m c=17>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<m c=37>int_add_th</m>; <m c=38>int_mul_th</m>; <m c=39>int_of_num_th</m>; <m c=88>int_neg_th</m>; <a s=115>CX_ADD</a>;
+                <a s=116>CX_MUL</a>; <a s=264>CX_NEG</a>; <a s=345>CX_DIV</a>; <a s=346>CX_POW</a>; <a s=347>CX_SUB</a>] <m c=17>THEN</m>
+    <m c=40>UNDISCH_TAC</m> <t>`<m c=21>~</m>(<a s=39>Cx</a>(<m c=7>&amp;</m>N) = <a s=39>Cx</a>(<m c=7>&amp;</m>0))`</t> <m c=17>THEN</m> <m c=32>MP_TAC</m> <a s=348>COMPLEX_POW_II_2</a> <m c=17>THEN</m>
+    <m c=41>CONV_TAC</m> <a s=121>COMPLEX_FIELD</a>)
+  <k>and</k> lemma2 = <m c=2>prove</m>
+   (<t>`<m c=3>!</m><v>x</v> <v>e</v>. <a s=39>Cx</a>(<m c=7>&amp;</m>2 <m c=13>*</m> <a s=306>exp</a> <v>e</v> <m c=13>*</m> <a s=307>cos</a> <v>x</v>) =
+           <a s=38>cexp</a>(<a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a> <v>x</v>) <m c=13>*</m> <a s=38>cexp</a>(<a s=39>Cx</a> <v>e</v>) <m c=35>+</m> <a s=38>cexp</a>(<m c=66>--</m><a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a> <v>x</v>) <m c=13>*</m> <a s=38>cexp</a>(<a s=39>Cx</a> <v>e</v>)`</t>,
+    <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=27>REWRITE_TAC</m>[<a s=116>CX_MUL</a>; <a s=342>CX_EXP</a>; <a s=349>CX_COS</a>; <a s=350>ccos</a>] <m c=17>THEN</m>
+    <m c=41>CONV_TAC</m> <a s=121>COMPLEX_FIELD</a>) <k>in</k>
+  <k>let</k> lemma3 = <m c=2>prove</m>
+   (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>t</v>. <m c=21>~</m>(<v>N</v> = 0) <m c=45>/\</m> <m c=7>&amp;</m>0 <m c=4>&lt;</m> <v>t</v>
+             <m c=5>==&gt;</m> <a s=135>vsum</a> (0<m c=46>..</m><v>N</v><m c=34>-</m>1)
+                   (\<v>j</v>. <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m>
+                             <a s=39>Cx</a>(real_of_int(<m c=7>&amp;</m><v>j</v> <m c=13>*</m> <v>r</v>)) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m><v>N</v>)) <m c=13>*</m>
+                        <a s=222>theta_class</a> <v>N</v> (<m c=7>&amp;</m><v>j</v>) (<a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(<a s=301>inv</a>(<m c=7>&amp;</m>2 <m c=13>*</m> <v>t</v>)))) =
+                 <a s=39>Cx</a>(<m c=7>&amp;</m>1 <m c=35>+</m> <m c=7>&amp;</m>2 <m c=13>*</m> <m c=100>real_infsum</m> (<a s=187>from</a> 1)
+                      (\<v>n</v>. <a s=306>exp</a>(<m c=66>--</m>(<a s=46>pi</a> <m c=13>*</m> <m c=7>&amp;</m><v>n</v> <m c=78>pow</m> 2 <m c=14>/</m> <v>t</v>)) <m c=13>*</m>
+                           <a s=307>cos</a>(<m c=7>&amp;</m>2 <m c=13>*</m> <a s=46>pi</a> <m c=13>*</m> <m c=7>&amp;</m><v>n</v> <m c=13>*</m> (real_of_int <v>r</v> <m c=14>/</m> <m c=7>&amp;</m><v>N</v>))))`</t>,
+    <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m>
+    <m c=32>MP_TAC</m>(<m c=48>ISPECL</m>
+     [<t>`N:<m c=50>num</m>`</t>;
+      <t>`\<v>k</v>:<m c=31>int</m>. <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(real_of_int(<v>k</v> <m c=13>*</m> r)) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m>N))`</t>;
+      <t>`<a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(<a s=301>inv</a>(<m c=7>&amp;</m>2 <m c=13>*</m> t))`</t>] <a s=278>FAMILY_SUMS_THETA_CLASSES</a>) <m c=17>THEN</m>
+    <m c=24>ASM_REWRITE_TAC</m>[<a s=308>IM_MUL_II</a>; <a s=309>RE_CX</a>; <m c=116>REAL_LT_INV_EQ</m>] <m c=17>THEN</m>
+    <m c=54>ANTS_TAC</m> <m c=23>THENL</m>
+     [<m c=65>CONJ_TAC</m> <m c=23>THENL</m> [<m c=26>ALL_TAC</m>; <m c=117>ASM_REAL_ARITH_TAC</m>] <m c=17>THEN</m>
+      <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m> <m c=56>MATCH_MP_TAC</m> <a s=37>CEXP_2PI_II_INT_CONG</a> <m c=17>THEN</m>
+      <m c=85>POP_ASSUM</m> <m c=32>MP_TAC</m> <m c=17>THEN</m> <m c=41>CONV_TAC</m> <m c=86>INTEGER_RULE</m>;
+      <m c=26>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=29>DISCH_THEN</m>(<m c=32>MP_TAC</m> <m c=68>o</m> <m c=69>MATCH_MP</m> <a s=355>FAMILY_SUMS_INT_SERIES</a>) <m c=17>THEN</m>
+    <m c=32>MP_TAC</m>(<m c=72>SPECL</m> [<t>`t:<m c=44>real</m>`</t>; <t>`real_of_int r <m c=14>/</m> <m c=7>&amp;</m>N`</t>] <a s=331>THETA_INVERSION_EVEN</a>) <m c=17>THEN</m>
+    <m c=24>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=29>DISCH_THEN</m>(<m c=32>MP_TAC</m> <m c=68>o</m> <m c=118>CONJUNCT1</m>) <m c=17>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<m c=75>GSYM</m> <m c=119>REAL_SUMS_INFSUM</m>] <m c=17>THEN</m>
+    <m c=29>DISCH_THEN</m>(<m c=32>MP_TAC</m> <m c=68>o</m> <m c=120>SPEC</m> <t>`<m c=7>&amp;</m>2`</t> <m c=68>o</m> <m c=69>MATCH_MP</m> <a s=362>REAL_SERIES_LMUL</a>) <m c=17>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<a s=334>REAL_SUMS_COMPLEX</a>; <m c=112>o_DEF</m>; <m c=113>IMP_IMP</m>] <m c=17>THEN</m>
+    <m c=56>MATCH_MP_TAC</m>(<m c=114>MESON</m>[<a s=341>SERIES_UNIQUE</a>]
+     <t>`(f:<m c=50>num</m>-&gt;<a s=223>complex</a>) = g <m c=45>/\</m> (a = b <m c=5>==&gt;</m> p)
+      <m c=5>==&gt;</m> (f <a s=186>sums</a> a) s <m c=45>/\</m> (g <a s=186>sums</a> b) s <m c=5>==&gt;</m> p`</t>) <m c=17>THEN</m>
+    <m c=65>CONJ_TAC</m> <m c=23>THENL</m>
+     [<m c=27>REWRITE_TAC</m>[<m c=81>FUN_EQ_THM</m>] <m c=17>THEN</m> <m c=60>X_GEN_TAC</m> <t>`n:<m c=50>num</m>`</t> <m c=17>THEN</m>
+      <m c=121>GEN_REWRITE_TAC</m> <m c=122>LAND_CONV</m> [<a href="#L309">lemma2</a>] <m c=17>THEN</m>
+      <m c=115>BINOP_TAC</m> <m c=17>THEN</m> <m c=115>BINOP_TAC</m> <m c=17>THEN</m> <m c=83>AP_TERM_TAC</m> <m c=17>THEN</m>
+      <m c=27>REWRITE_TAC</m>[<m c=38>int_mul_th</m>; <m c=88>int_neg_th</m>; <m c=39>int_of_num_th</m>; <a s=264>CX_NEG</a>; <a s=116>CX_MUL</a>;
+                  <a s=345>CX_DIV</a>; <a s=346>CX_POW</a>; <a s=367>CX_INV</a>] <m c=17>THEN</m>
+      <m c=32>MP_TAC</m> <a s=348>COMPLEX_POW_II_2</a> <m c=17>THEN</m> <m c=41>CONV_TAC</m> <a s=121>COMPLEX_FIELD</a>;
+      <m c=27>REWRITE_TAC</m>[<m c=123>INT_MUL_LZERO</m>; <m c=39>int_of_num_th</m>; <a s=370>complex_div</a>;
+                  <a s=371>COMPLEX_MUL_LZERO</a>; <a s=372>COMPLEX_MUL_RZERO</a>; <a s=373>COMPLEX_POW_ZERO</a>;
+                  <m c=89>ARITH</m>; <a s=374>CEXP_0</a>; <a s=375>COMPLEX_MUL_LID</a>; <a s=115>CX_ADD</a>] <m c=17>THEN</m>
+      <m c=124>MATCH_ACCEPT_TAC</m>(<a s=378>COMPLEX_RING</a>
+       <t>`a = v <m c=34>-</m> <a s=39>Cx</a>(<m c=7>&amp;</m>1) <m c=5>==&gt;</m> v = <a s=39>Cx</a>(<m c=7>&amp;</m>1) <m c=35>+</m> a`</t>)]) <k>in</k>
+  <m c=15>REPEAT</m> <m c=47>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=20>SUBGOAL_THEN</m> <t>`<m c=7>&amp;</m>0 <m c=4>&lt;</m> <m c=7>&amp;</m>N`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_REWRITE_TAC</m>[<m c=104>REAL_OF_NUM_LT</m>; <m c=105>LT_NZ</m>]; <m c=26>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=32>MP_TAC</m>(<m c=72>SPECL</m> [<t>`N:<m c=50>num</m>`</t>; <t>`r:<m c=31>int</m>`</t>; <t>`<m c=7>&amp;</m>N <m c=78>pow</m> 2 <m c=14>/</m> (<m c=7>&amp;</m>2 <m c=13>*</m> t)`</t>] <a href="#L314">lemma3</a>) <m c=17>THEN</m>
+  <m c=32>MP_TAC</m>(<m c=72>SPECL</m> [<t>`N:<m c=50>num</m>`</t>; <t>`r:<m c=31>int</m>`</t>; <t>`<m c=7>&amp;</m>N <m c=78>pow</m> 2 <m c=14>/</m> (<m c=7>&amp;</m>2 <m c=13>*</m> t)`</t>] <a href="#L274">lemma1</a>) <m c=17>THEN</m>
+  <m c=20>SUBGOAL_THEN</m>
+   <t>`(<m c=7>&amp;</m>N <m c=78>pow</m> 2 <m c=14>/</m> (<m c=7>&amp;</m>2 <m c=13>*</m> t)) <m c=14>/</m> (<m c=7>&amp;</m>2 <m c=13>*</m> <m c=7>&amp;</m>N <m c=78>pow</m> 2) = <a s=301>inv</a>(<m c=7>&amp;</m>4 <m c=13>*</m> t) <m c=45>/\</m>
+    <a s=301>inv</a>(<m c=7>&amp;</m>2 <m c=13>*</m> <m c=7>&amp;</m>N <m c=78>pow</m> 2 <m c=14>/</m> (<m c=7>&amp;</m>2 <m c=13>*</m> t)) = t <m c=14>/</m> <m c=7>&amp;</m>N <m c=78>pow</m> 2 <m c=45>/\</m>
+    <a s=301>inv</a>(<m c=99>sqrt</m>(<m c=7>&amp;</m>N <m c=78>pow</m> 2 <m c=14>/</m> (<m c=7>&amp;</m>2 <m c=13>*</m> t))) = <m c=99>sqrt</m>(<m c=7>&amp;</m>2 <m c=13>*</m> t) <m c=14>/</m> <m c=7>&amp;</m>N`</t>
+   (<k>fun</k> th -&gt; <m c=27>REWRITE_TAC</m>[<a href="#L364">th</a>])
+  <m c=23>THENL</m>
+   [<m c=19>ASM_SIMP_TAC</m>[<m c=125>SQRT_DIV</m>; <m c=126>POW_2_SQRT</m>; <m c=127>REAL_LT_IMP_LE</m>; <m c=128>REAL_INV_DIV</m>] <m c=17>THEN</m>
+    <m c=129>MAP_EVERY</m> <m c=40>UNDISCH_TAC</m> [<t>`<m c=7>&amp;</m>0 <m c=4>&lt;</m> <m c=7>&amp;</m>N`</t>; <t>`<m c=7>&amp;</m>0 <m c=4>&lt;</m> t`</t>] <m c=17>THEN</m> <m c=41>CONV_TAC</m> <m c=130>REAL_FIELD</m>;
+    <m c=19>ASM_SIMP_TAC</m>[<a s=116>CX_MUL</a>; <m c=101>REAL_LT_DIV</m>; <m c=103>REAL_POW_LT</m>; <m c=102>REAL_LT_MUL</m>; <m c=104>REAL_OF_NUM_LT</m>;
+      <m c=89>ARITH</m>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The inversion formula on the upper half-plane: both sides are             *)</c>
+<c>(* holomorphic there and agree on the imaginary axis.                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=391>THETA_CLASS_INVERSION</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>N</v> <v>r</v> <v>z</v>. <m c=21>~</m>(<v>N</v> = 0) <m c=45>/\</m> <m c=7>&amp;</m>0 <m c=4>&lt;</m> <a s=232>Im</a> <v>z</v>
+           <m c=5>==&gt;</m> <a s=222>theta_class</a> <v>N</v> <v>r</v> (<m c=66>--</m><a s=301>inv</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>4) <m c=13>*</m> <v>z</v>)) =
+               <a s=392>csqrt</a>(<m c=66>--</m>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <v>z</v>)) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m><v>N</v>) <m c=13>*</m>
+               <a s=135>vsum</a> (0<m c=46>..</m><v>N</v><m c=34>-</m>1)
+                    (\<v>s</v>. <a s=38>cexp</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=39>Cx</a> <a s=46>pi</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m>
+                              <a s=39>Cx</a>(real_of_int(<m c=7>&amp;</m><v>s</v> <m c=13>*</m> <v>r</v>)) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m><v>N</v>)) <m c=13>*</m>
+                         <a s=222>theta_class</a> <v>N</v> (<m c=7>&amp;</m><v>s</v>) (<v>z</v> <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m><v>N</v>) <m c=78>pow</m> 2))`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=18>ASM_CASES_TAC</m> <t>`N = 0`</t> <m c=17>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=131>SPEC_TAC</m>(<t>`z:<a s=223>complex</a>`</t>,<t>`z:<a s=223>complex</a>`</t>) <m c=17>THEN</m>
+  <m c=20>SUBGOAL_THEN</m> <t>`<m c=7>&amp;</m>0 <m c=4>&lt;</m> <m c=7>&amp;</m>N <m c=45>/\</m> <m c=21>~</m>(<a s=39>Cx</a>(<m c=7>&amp;</m>N) = <a s=39>Cx</a>(<m c=7>&amp;</m>0))`</t> <m c=132>STRIP_ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_REWRITE_TAC</m>[<a s=72>CX_INJ</a>; <m c=25>REAL_OF_NUM_EQ</m>; <m c=104>REAL_OF_NUM_LT</m>; <m c=105>LT_NZ</m>];
+    <m c=26>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=75>GSYM</m> <a s=397>IN_UPPER_HALFPLANE</a>] <m c=17>THEN</m>
+  <m c=56>MATCH_MP_TAC</m> <a s=398>ANALYTIC_CONTINUATION_UPPER_HALFPLANE_II_CX</a> <m c=17>THEN</m>
+  <m c=42>SIMP_TAC</m>[<a s=399>HOLOMORPHIC_ON_COMPOSE_NEG_INV_UPPER_HALFPLANE</a>;
+           <a s=293>HOLOMORPHIC_ON_THETA_CLASS</a>; <m c=104>REAL_OF_NUM_LT</m>; <m c=89>ARITH</m>] <m c=17>THEN</m>
+  <m c=65>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <a s=400>HOLOMORPHIC_ON_MUL</a> <m c=17>THEN</m> <m c=65>CONJ_TAC</m> <m c=23>THENL</m>
+     [<m c=19>ASM_SIMP_TAC</m>[<a s=401>HOLOMORPHIC_ON_DIV</a>; <a s=402>HOLOMORPHIC_ON_CONST</a>; <m c=104>REAL_OF_NUM_LT</m>;
+                   <m c=89>ARITH</m>; <a s=403>HOLOMORPHIC_ON_CSQRT_UPPER_HALFPLANE</a>];
+      <m c=56>MATCH_MP_TAC</m> <a s=404>HOLOMORPHIC_ON_VSUM</a> <m c=17>THEN</m>
+      <m c=27>REWRITE_TAC</m>[<m c=51>FINITE_NUMSEG</m>] <m c=17>THEN</m> <m c=60>X_GEN_TAC</m> <t>`j:<m c=50>num</m>`</t> <m c=17>THEN</m> <m c=61>DISCH_TAC</m> <m c=17>THEN</m>
+      <m c=56>MATCH_MP_TAC</m> <a s=400>HOLOMORPHIC_ON_MUL</a> <m c=17>THEN</m>
+      <m c=27>REWRITE_TAC</m>[<a s=402>HOLOMORPHIC_ON_CONST</a>] <m c=17>THEN</m>
+      <m c=32>MP_TAC</m>(<m c=48>ISPECL</m>
+       [<t>`\<v>z</v>. <v>z</v> <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m>N) <m c=78>pow</m> 2`</t>; <t>`<a s=222>theta_class</a> N (<m c=7>&amp;</m>j)`</t>; <t>`<a s=295>upper_halfplane</a>`</t>;
+        <t>`<a s=295>upper_halfplane</a>`</t>] <a s=405>HOLOMORPHIC_ON_COMPOSE_GEN</a>) <m c=17>THEN</m>
+      <m c=27>REWRITE_TAC</m>[<m c=112>o_DEF</m>] <m c=17>THEN</m> <m c=29>DISCH_THEN</m> <m c=56>MATCH_MP_TAC</m> <m c=17>THEN</m>
+      <m c=19>ASM_SIMP_TAC</m>[<a s=293>HOLOMORPHIC_ON_THETA_CLASS</a>; <a s=401>HOLOMORPHIC_ON_DIV</a>;
+        <a s=406>HOLOMORPHIC_ON_ID</a>; <a s=402>HOLOMORPHIC_ON_CONST</a>; <a s=407>COMPLEX_POW_EQ_0</a>;
+        <a s=397>IN_UPPER_HALFPLANE</a>; <m c=75>GSYM</m> <a s=346>CX_POW</a>; <a s=408>IM_DIV_CX</a>; <m c=101>REAL_LT_DIV</m>; <m c=103>REAL_POW_LT</m>]];
+    <m c=60>X_GEN_TAC</m> <t>`t:<m c=44>real</m>`</t> <m c=17>THEN</m> <m c=61>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=32>MP_TAC</m>(<m c=133>SPEC_ALL</m> <a s=300>THETA_CLASS_INVERSION_IMAGINARY_AXIS</a>) <m c=17>THEN</m>
+    <m c=20>SUBGOAL_THEN</m>
+     <t>`<m c=66>--</m><a s=301>inv</a>(<a s=39>Cx</a>(<m c=7>&amp;</m>4) <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a> t) = <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(<a s=301>inv</a>(<m c=7>&amp;</m>4 <m c=13>*</m> t)) <m c=45>/\</m>
+      <m c=66>--</m>(<a s=39>Cx</a>(<m c=7>&amp;</m>2) <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a> t) = <a s=39>Cx</a>(<m c=7>&amp;</m>2 <m c=13>*</m> t) <m c=45>/\</m>
+      (<a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a> t) <m c=14>/</m> <a s=39>Cx</a>(<m c=7>&amp;</m>N) <m c=78>pow</m> 2 = <a s=47>ii</a> <m c=13>*</m> <a s=39>Cx</a>(t <m c=14>/</m> <m c=7>&amp;</m>N <m c=78>pow</m> 2)`</t>
+    (<m c=134>CONJUNCTS_THEN2</m> <m c=36>SUBST1_TAC</m> (<m c=73>CONJUNCTS_THEN</m> <m c=36>SUBST1_TAC</m>)) <m c=23>THENL</m>
+     [<m c=27>REWRITE_TAC</m>[<a s=345>CX_DIV</a>; <a s=367>CX_INV</a>; <a s=116>CX_MUL</a>; <a s=346>CX_POW</a>] <m c=17>THEN</m>
+      <m c=32>MP_TAC</m> <a s=348>COMPLEX_POW_II_2</a> <m c=17>THEN</m> <m c=41>CONV_TAC</m> <a s=121>COMPLEX_FIELD</a>;
+      <m c=19>ASM_SIMP_TAC</m>[<a s=413>CSQRT_CX</a>; <m c=135>REAL_ARITH</m> <t>`<m c=7>&amp;</m>0 <m c=4>&lt;</m> t <m c=5>==&gt;</m> <m c=7>&amp;</m>0 <m c=136>&lt;=</m> <m c=7>&amp;</m>2 <m c=13>*</m> t`</t>; <a s=345>CX_DIV</a>]]]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[1576,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2868,"../../hol-light/class.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2766,"../../hol-light/Library/integer.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2798,"../../hol-light/Multivariate/family_sums.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2901,"../../hol-light/pair.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2896,"../../hol-light/meson.ml.html"],[1574,"theta.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[2811,"../../hol-light/Multivariate/periodic_holomorphic.ml.html"],[2786,"../../hol-light/Multivariate/canal.ml.html"],[1553,"modular_group.ml.html"],[2906,"../../hol-light/real.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2812,"../../hol-light/Multivariate/poisson_summation.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2907,"../../hol-light/realarith.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,38132,3598],[1,1757,225],[2,39841,3823],[3,14,0],[4,86,0],[2,6709,747],[5,907,115],[2,4917,6043],[6,244,70],[7,78,565],[8,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[2,4832,6042],[6,159,69],[7,1165,578],[2,45776,6175],[7,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[7,1201,581],[7,2124,586],[2,45812,6178],[2,46735,6183],[7,2078,584],[2,46689,6181],[2,27784,2842],[9,1875,62],[7,1367,387],[2,45978,4695],[7,1397,392],[2,46008,4700],[4,91,1],[10,17,774],[3,58,374],[7,130,572],[8,146,271],[2,29792,6077],[2,44741,6169],[3,68,376],[11,447,126],[10,1182,781],[3,61,375],[1,1783,261],[2,39867,6154],[3,76,378],[2,5985,648],[5,183,16],[2,6320,697],[5,518,65],[2,5936,640],[5,134,8],[2,9082,952],[12,165,18],[2,7686,841],[13,738,76],[14,600,122],[2,6507,724],[5,705,92],[2,5102,6047],[6,429,74],[2,6051,664],[5,249,32],[2,5936,641],[5,134,9],[2,7623,824],[13,675,59],[3,481,97],[1,1726,221],[2,39810,3819],[2,5979,646],[5,177,14],[2,7614,820],[13,666,55],[14,608,124],[7,1183,375],[2,45794,4683],[2,6441,711],[5,639,79],[2,6444,712],[5,642,80],[7,31,592],[2,44642,6279],[2,6248,690],[5,446,58],[7,670,331],[7,2200,495],[2,45281,4639],[2,46811,4803],[7,122,571],[8,842,281],[1,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[15,2662,1254],[7,105,570],[8,49,270],[2,29695,6076],[2,44716,6167],[15,2659,1253],[16,52,34],[2,6206,685],[5,404,53],[7,107,18],[2,44718,4326],[7,132,22],[2,44743,4330],[7,89,14],[2,44700,4322],[3,489,99],[3,504,102],[2,6260,692],[5,458,60],[2,6152,678],[5,350,46],[3,867,160],[2,7680,838],[13,732,73],[10,227,17],[10,1656,229],[7,43,6],[2,44654,4314],[3,208,35],[4,118,2],[1,1694,266],[2,39778,6278],[2,4771,6041],[6,98,68],[17,98,233],[15,1229,1245],[2,52867,6240],[18,19,341],[2,6490,721],[5,688,89],[2,4967,581],[6,294,36],[2,47507,6189],[19,39,680],[15,87,1241],[2,29258,6269],[20,62,38],[17,453,44],[2,52869,5552],[18,21,1],[17,336,34],[2,52895,5558],[18,47,7],[8,322,55],[2,29968,3078],[2,6564,732],[5,762,100],[2,6500,723],[5,698,91],[2,6384,705],[5,582,73],[7,2192,494],[2,46803,4802],[2,7592,811],[13,644,46],[21,91,14],[2,7819,860],[17,195,17],[2,6274,694],[5,472,62],[2,6234,689],[5,432,57],[2,47531,4875],[19,63,4],[2,6405,706],[5,603,74],[21,33,4],[2,7761,850],[2,6340,699],[5,538,67],[15,1314,185],[15,1448,208],[4,144,3],[7,95,569],[2,44706,6166],[15,2656,1252],[22,21779,2551],[23,846,200],[2,6075,670],[5,273,38],[2,98,109],[24,28,7],[2,5702,629],[25,501,17],[17,135,5],[22,21782,2552],[17,131,4],[17,1900,143],[2,7588,809],[13,640,44],[2,90,105],[24,20,3],[2,4936,577],[6,263,32],[17,1883,142],[2,6431,708],[5,629,76],[22,22578,1907],[22,21855,1834],[22,21791,1824],[22,21959,1848],[8,60,4],[2,29706,3027],[2,4637,541],[26,373,43],[7,511,232],[2,45122,4540],[4,172,4],[2,5776,631],[2,27952,2870],[27,150,27],[25,575,19],[4,173,14],[3,12,385],[17,105,234],[7,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[3,79,379],[28,1149,233],[4,178,5],[3,48,372],[17,108,235],[17,851,80],[2,11267,1107],[29,979,70],[30,100,3],[2,47890,4940],[19,422,69],[4,186,6],[17,139,6],[4,198,7],[2,8952,937],[12,35,3],[2,6198,683],[5,396,51],[2,6194,682],[5,392,50],[2,47513,4872],[19,45,1],[2,6061,666],[5,259,34],[7,1333,382],[7,2071,477],[2,45944,4690],[2,46682,4785],[4,205,8],[17,104,1],[2,6173,680],[5,371,48],[17,2275,179],[7,97,16],[2,44708,4324],[3,485,98],[3,446,91],[2,32195,3339],[31,196,17],[2,4330,505],[26,66,7],[2,47693,4910],[19,225,39],[2,6253,691],[5,451,59],[2,6276,696],[5,474,64],[7,505,226],[2,45116,4534],[4,227,9],[17,552,57],[4,242,10],[2,49485,6215],[19,2017,706],[32,186,115],[7,142,573],[1,1776,259],[2,39860,6152],[2,44753,6170],[8,219,272],[2,29865,6078],[30,56,0],[30,94,2],[14,1343,227],[4,253,11],[33,971,385],[34,182,82],[34,181,16],[32,811,54],[2,41376,3947],[35,191,35],[4,266,12],[3,72,377],[2,42803,6158],[35,1618,335],[36,22254,2761],[37,477,1418],[10,451,777],[10,621,779],[3,596,121],[3,536,108],[2,42345,4135],[35,1160,223],[2,41278,3924],[35,93,12],[2,41813,4046],[35,628,134],[2,41202,3912],[35,17,0],[8,459,78],[2,30105,3101],[2,47613,6207],[19,145,698],[2,47646,4901],[19,178,30],[17,1148,96],[7,364,85],[2,44975,4393],[7,370,91],[2,44981,4399],[7,513,234],[2,45124,4542],[38,1151,23],[2,4809,559],[6,136,14],[37,499,78],[2,9438,1000],[39,18,0],[21,95,15],[2,7823,861],[2,11275,1109],[29,987,72],[22,21808,1827],[10,465,54],[2,6202,684],[5,400,52],[3,514,104],[3,509,103],[3,493,100],[3,462,94],[10,646,85],[10,317,26],[2,41893,4060],[35,708,148],[2,43762,4289],[40,617,43],[17,1943,145],[2,4797,558],[6,124,13],[36,22263,1744],[37,535,84],[2,4922,576],[6,249,31],[37,654,104],[2,7610,818],[13,662,53],[2,4409,521],[26,145,23],[3,497,101],[7,487,208],[2,45098,4516],[3,75,8],[3,232,41],[3,228,40],[3,473,96],[10,19,1],[3,184,30],[2,6376,704],[5,574,72],[3,758,146],[2,42990,4223],[35,1805,311],[2,42816,4208],[35,1631,296],[41,24,2],[2,40495,3880],[2,41977,4075],[35,792,163],[2,5994,651],[5,192,19],[2,43790,4293],[40,645,47],[4,376,13],[3,1316,381],[2,6268,693],[5,466,61],[2,6473,717],[5,671,85],[34,184,17],[34,810,79],[30,238,14],[33,1647,206],[33,1666,210],[33,1617,200],[30,253,15],[33,1677,212],[33,1694,214],[33,1621,201],[3,467,95],[3,631,128],[2,4950,579],[6,277,34],[2,6422,707],[5,620,75],[3,1378,235],[41,536,31],[41,690,33],[2,41007,3909],[2,41161,3911],[2,43702,4286],[40,557,40],[7,75,564],[8,274,273],[2,29920,6079],[2,44686,6161],[36,44818,2800]];window.HOLDOC_SETS=[[1,2],[3,4],[7,8],[9,10],[11,12,13,14,15,16],[17,18],[19,20],[21,22,23,24],[25,26,27,28],[29,30],[31,32],[33,34],[35,36],[40,41,42,43,44,45],[48,49,50],[51,52],[53,54],[55,56],[57,58],[59,60],[62,63],[64,65],[66,67],[68,69],[70,71],[73,74],[75,76],[77,78],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91,92,93],[94,95,96,97,98,99,100],[101,102,103,104,105,106],[107,108],[109,110],[111,112],[113,114],[117,118],[119,120],[122,123],[126,127],[130,131],[132,133],[136,137],[138,139],[140,141],[142,143],[145,146],[148,149],[151,152],[153,154],[155,156],[157,158],[159,160],[161,162],[163,164],[165,166],[168,169],[170,171],[172,173],[174,175],[176,177],[178,179],[183,184,185],[188,189],[190,191],[192,193],[198,199],[200,201],[202,203],[205,206],[211,212],[213,214],[215,216],[218,219,220,221],[225,226,227,228,229,230],[235,236],[238,239],[243,244],[245,246],[247,248],[249,250],[251,252],[253,254,255,256],[259,260],[262,263],[266,267],[268,269],[270,271],[272,273],[274,275],[276,277],[281,282],[284,285,286,287],[288,289],[298,299],[302,303],[304,305],[310,311],[312,313],[314,315],[316,317],[318,319],[320,321],[322,323],[325,326],[327,328],[329,330],[332,333],[335,336],[337,338],[339,340],[343,344],[351,352],[353,354],[356,357],[358,359],[360,361],[363,364],[365,366],[368,369],[376,377],[379,380],[381,382],[383,384],[385,386],[387,388],[389,390],[393,394],[395,396],[409,410],[411,412],[414,415,416,417,418,419],[420,421,422,423,424]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

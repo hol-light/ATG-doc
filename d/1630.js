@@ -1,0 +1,1 @@
+HOLDOC.defs(1630,[["theorem","ERH_CLOCK_DIGIT","|- !(kh:A ring) Q sa H Jq (kty:K->bool) (bty:B->bool).\n        erh_digit_prime kh Q /\\ 1000000 <= erh_digit_prime_q Q /\\\n        rh_cold_price kh H /\\\n        rh_cold_price (integer_mod_ring (erh_digit_prime_q Q)) Jq\n        ==> erh_has_digit_circuits kh Q sa H Jq kty bty","RH/erh_clock_digit.ml:44"]]);

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_klein_box.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_klein_box.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_klein_box.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (10)</summary><ul class="outline"><li class="k-definition"><a href="#L67" title="beal_klein_box_weight">beal_klein_box_weight</a></li>
+<li class="k-constant"><a href="#L68" title="beal_klein_box_weight">beal_klein_box_weight</a></li>
+<li class="k-definition"><a href="#L74" title="beal_klein_box_ok">beal_klein_box_ok</a></li>
+<li class="k-constant"><a href="#L75" title="beal_klein_box_ok">beal_klein_box_ok</a></li>
+<li class="k-theorem"><a href="#L92" title="BEAL_KLEIN_BOX_ALL_OK">BEAL_KLEIN_BOX_ALL_OK</a></li>
+<li class="k-theorem"><a href="#L107" title="BEAL_KLEIN_BOX_EVAL">BEAL_KLEIN_BOX_EVAL</a></li>
+<li class="k-theorem"><a href="#L137" title="BEAL_KLEIN_BOX_WEIGHT_LEMMA">BEAL_KLEIN_BOX_WEIGHT_LEMMA</a></li>
+<li class="k-theorem"><a href="#L175" title="BEAL_KLEIN_BOX_WEIGHT_BOUND">BEAL_KLEIN_BOX_WEIGHT_BOUND</a></li>
+<li class="k-theorem"><a href="#L190" title="BEAL_KLEIN_BOX_COORDINATE">BEAL_KLEIN_BOX_COORDINATE</a></li>
+<li class="k-theorem"><a href="#L255" title="BEAL_KLEIN_BOX_EXCLUDE">BEAL_KLEIN_BOX_EXCLUDE</a></li></ul></details>
+<details open><summary>Loads (8)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_klein_theory.ml.html">Beal/beal_klein_theory.ml</a></li><li><a href="beal_klein_map.ml.html">Beal/beal_klein_map.ml</a></li><li><a href="beal_klein_lattice.ml.html">Beal/beal_klein_lattice.ml</a></li><li><a href="beal_klein_real_geometry.ml.html">Beal/beal_klein_real_geometry.ml</a></li><li><a href="beal_klein_sieve.ml.html">Beal/beal_klein_sieve.ml</a></li><li><a href="beal_klein_physical.ml.html">Beal/beal_klein_physical.ml</a></li><li><a href="beal_klein_geometry.ml.html">Beal/beal_klein_geometry.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_klein_conclude.ml.html">Beal/beal_klein_conclude.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="333"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Beal's conjecture, signature (3,4,7): the size of the boxes for the final *)</c>
+<c>(* searches.                                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Suppose a triple in Gamma gives the model specified by one of the boxes   *)</c>
+<c>(* and is blocked at 2 and 3. The saturation result then gives integral      *)</c>
+<c>(* coordinates for the lift of the solution. This file shows that their      *)</c>
+<c>(* absolute values are &lt;= 100, so that they are within the search region for *)</c>
+<c>(* that model: the lower bounds for the invariants control each of the three *)</c>
+<c>(* column lengths (BEAL_KLEIN_BOX_WEIGHT_BOUND), and Hadamard then does it   *)</c>
+<c>(* (BEAL_KLEIN_BOX_COORDINATE, with BEAL_KLEIN_MAT_COORD_BOUND).             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Main result: BEAL_KLEIN_BOX_EXCLUDE (closing a box).                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Computation (direct evaluation by INT_REDUCE_CONV after expanding the     *)</c>
+<c>(* definitions): BEAL_KLEIN_BOX_ALL_OK. For each of the 21 boxes             *)</c>
+<c>(* (A,g,d): g = d &gt; 0 and, for the weights x, y, z of the three unit         *)</c>
+<c>(* vectors, (78^2)^42 (y z) &lt;= (108 100^2)^42 and the two cyclic variants.   *)</c>
+<c>(* A weight is the maximum of three powers (the 21st, 14th and 6th) of the   *)</c>
+<c>(* values of q, h, t9 at a unit vector: 63 weights of at most 196 bits, 63   *)</c>
+<c>(* comparisons with a constant of 842 bits ((78^2)^42 has 528 bits). The     *)</c>
+<c>(* tightest (box 16) has slack below 4. No certificate.                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - beal_klein_box_weight and beal_klein_box_ok take the box as a triple    *)</c>
+<c>(*   (A,g,d); beal_klein_box_ok is a proposition; the unit vectors are       *)</c>
+<c>(*   written out.                                                            *)</c>
+<c>(* - BEAL_KLEIN_BOX_EVAL and BEAL_KLEIN_BOX_WEIGHT_BOUND (which exploit      *)</c>
+<c>(*   g = d in the list) are stated for a tensor A and a number d; the        *)</c>
+<c>(*   solution is u v z. The physical laws and the geometry laws are not      *)</c>
+<c>(*   hypotheses: the proofs cite BEAL_KLEIN_PHYS_EVAL, BEAL_KLEIN_PHYS_LOWER *)</c>
+<c>(*   of the first and BEAL_KLEIN_GEO_COORDS of the second. Nor is the search *)</c>
+<c>(*   goal: BEAL_KLEIN_BOX_EXCLUDE cites the theorem BEAL_KLEIN_SIEVE_BOXGOAL *)</c>
+<c>(*   of Beal/beal_klein_sieve.ml.                                            *)</c>
+<c>(* - In BEAL_KLEIN_BOX_COORDINATE the bound on the integer k is              *)</c>
+<c>(*   abs k &lt;= &amp;100.                                                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The real inequality inside BEAL_KLEIN_BOX_WEIGHT_BOUND is the lemma       *)</c>
+<c>(* BEAL_KLEIN_BOX_WEIGHT_LEMMA.                                              *)</c>
+<c>(* Inputs: Beal/beal_klein_lattice.ml, Beal/beal_klein_real_geometry.ml      *)</c>
+<c>(* (BEAL_KLEIN_MAT_COORD_BOUND), Beal/beal_klein_map.ml (the casts);         *)</c>
+<c>(* Beal/beal_klein_physical.ml (BEAL_KLEIN_PHYS_EVAL and                     *)</c>
+<c>(* BEAL_KLEIN_PHYS_LOWER of the physical laws); Beal/beal_klein_geometry.ml  *)</c>
+<c>(* (BEAL_KLEIN_GEO_COORDS of the geometry laws); BEAL_KLEIN_SIEVE_BOXGOAL of *)</c>
+<c>(* Beal/beal_klein_sieve.ml.                                                 *)</c>
+<c>(* Priority: real (int quantities are annotated).                            *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_theory.ml.html"><g>"Beal/beal_klein_theory.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_map.ml.html"><g>"Beal/beal_klein_map.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_lattice.ml.html"><g>"Beal/beal_klein_lattice.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_real_geometry.ml.html"><g>"Beal/beal_klein_real_geometry.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_sieve.ml.html"><g>"Beal/beal_klein_sieve.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_physical.ml.html"><g>"Beal/beal_klein_physical.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_geometry.ml.html"><g>"Beal/beal_klein_geometry.ml"</g></a>;;
+
+<m c=0>prioritize_num</m>();;
+<m c=1>prioritize_real</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A small check, on the list of boxes.                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* An integer bound for (d |v|^2)^42 at the vector with coordinates u.       *)</c>
+
+<k>let</k> <d s=5>beal_klein_box_weight</d> = <m c=2>new_definition</m>
+ <t>`<d s=10>beal_klein_box_weight</d> ((A,g,d):<a s=11>beal_klein_iform</a>#<m c=3>int</m>#<m c=3>int</m>) (u:<a s=14>beal_klein_ivec</a>)
+   =
+        max ((<m c=4>&amp;</m>18 <m c=5>*</m> d <m c=5>*</m> <m c=6>abs</m>(<a s=29>beal_klein_iform_q</a> A u)) <m c=7>pow</m> 21)
+            (max ((<m c=4>&amp;</m>10 <m c=5>*</m> d <m c=7>pow</m> 2 <m c=5>*</m> <m c=6>abs</m>(<a s=36>beal_klein_iform_h</a> A u)) <m c=7>pow</m> 14)
+                 ((<m c=4>&amp;</m>12 <m c=5>*</m> d <m c=7>pow</m> 5 <m c=5>*</m> <m c=6>abs</m>(<a s=37>beal_klein_iform_t9</a> A u)) <m c=7>pow</m> 6))`</t>;;
+
+<k>let</k> <d s=38>beal_klein_box_ok</d> = <m c=2>new_definition</m>
+ <t>`<d s=39>beal_klein_box_ok</d> ((A,g,d):<a s=11>beal_klein_iform</a>#<m c=3>int</m>#<m c=3>int</m>) &lt;=&gt;
+        (g = d <m c=8>/\</m> <m c=4>&amp;</m>0 <m c=9>&lt;</m> d) <m c=8>/\</m>
+        (<m c=4>&amp;</m>78 <m c=7>pow</m> 2) <m c=7>pow</m> 42 <m c=5>*</m>
+        (<a s=10>beal_klein_box_weight</a> (A,g,d) (<m c=4>&amp;</m>0,<m c=4>&amp;</m>1,<m c=4>&amp;</m>0) <m c=5>*</m> <a s=10>beal_klein_box_weight</a>
+          (A,g,d) (<m c=4>&amp;</m>0,<m c=4>&amp;</m>0,<m c=4>&amp;</m>1)) <m c=10>&lt;=</m>
+        (<m c=4>&amp;</m>108 <m c=5>*</m> <m c=4>&amp;</m>100 <m c=7>pow</m> 2) <m c=7>pow</m> 42 <m c=8>/\</m>
+        (<m c=4>&amp;</m>78 <m c=7>pow</m> 2) <m c=7>pow</m> 42 <m c=5>*</m>
+        (<a s=10>beal_klein_box_weight</a> (A,g,d) (<m c=4>&amp;</m>0,<m c=4>&amp;</m>0,<m c=4>&amp;</m>1) <m c=5>*</m> <a s=10>beal_klein_box_weight</a>
+          (A,g,d) (<m c=4>&amp;</m>1,<m c=4>&amp;</m>0,<m c=4>&amp;</m>0)) <m c=10>&lt;=</m>
+        (<m c=4>&amp;</m>108 <m c=5>*</m> <m c=4>&amp;</m>100 <m c=7>pow</m> 2) <m c=7>pow</m> 42 <m c=8>/\</m>
+        (<m c=4>&amp;</m>78 <m c=7>pow</m> 2) <m c=7>pow</m> 42 <m c=5>*</m>
+        (<a s=10>beal_klein_box_weight</a> (A,g,d) (<m c=4>&amp;</m>1,<m c=4>&amp;</m>0,<m c=4>&amp;</m>0) <m c=5>*</m> <a s=10>beal_klein_box_weight</a>
+          (A,g,d) (<m c=4>&amp;</m>0,<m c=4>&amp;</m>1,<m c=4>&amp;</m>0)) <m c=10>&lt;=</m>
+        (<m c=4>&amp;</m>108 <m c=5>*</m> <m c=4>&amp;</m>100 <m c=7>pow</m> 2) <m c=7>pow</m> 42`</t>;;
+
+<c>(* Computation: beal_klein_box_ok holds of every box of the list.            *)</c>
+
+<k>let</k> <d s=53>BEAL_KLEIN_BOX_ALL_OK</d> = <m c=11>prove</m>
+ (<t>`<m c=12>!</m><v>b</v>. <m c=13>MEM</m> <v>b</v> <a s=60>beal_klein_boxes</a> <m c=14>==&gt;</m> <a s=39>beal_klein_box_ok</a> <v>b</v>`</t>,
+  <m c=15>REWRITE_TAC</m>[<a s=65>beal_klein_boxes</a>; <m c=16>MEM</m>] <m c=17>THEN</m> <m c=18>REPEAT</m> <m c=19>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<a s=38>beal_klein_box_ok</a>; <a s=5>beal_klein_box_weight</a>] <m c=17>THEN</m>
+  <m c=15>REWRITE_TAC</m>(<a s=76>BEAL_KLEIN_IFORM_DEFS</a> @ <a s=77>BEAL_KLEIN_IMAT_DEFS</a> @
+              <a s=78>BEAL_KLEIN_IVEC_DEFS</a>) <m c=17>THEN</m>
+  <m c=21>CONV_TAC</m> <m c=22>INT_REDUCE_CONV</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The bound for the coordinates.                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* Evaluation in a box model.                                                *)</c>
+
+<k>let</k> <d s=83>BEAL_KLEIN_BOX_EVAL</d> = <m c=11>prove</m>
+ (<t>`<m c=12>!</m><v>Y</v> (<v>A</v>:<a s=11>beal_klein_iform</a>) (<v>d</v>:<m c=3>int</m>) (<v>p</v>:<a s=14>beal_klein_ivec</a>).
+          <a s=84>beal_klein_mat_vol</a> <v>Y</v> <m c=5>*</m> real_of_int <v>d</v> = <m c=4>&amp;</m>1 <m c=8>/\</m>
+          <a s=85>beal_klein_model</a> <v>Y</v> (real_of_int <v>d</v>) (<a s=86>beal_klein_iform_cast</a> <v>A</v>)
+          <m c=14>==&gt;</m> real_of_int(<a s=29>beal_klein_iform_q</a> <v>A</v> <v>p</v>) =
+              real_of_int <v>d</v> <m c=5>*</m> <a s=87>beal_klein_phys_q</a> (<a s=88>beal_klein_mat_mulvec</a> <v>Y</v>
+                (<a s=89>beal_klein_ivec_cast</a> <v>p</v>)) <m c=8>/\</m>
+              real_of_int(<a s=36>beal_klein_iform_h</a> <v>A</v> <v>p</v>) =
+              real_of_int <v>d</v> <m c=5>*</m> <a s=90>beal_klein_phys_h</a> (<a s=88>beal_klein_mat_mulvec</a> <v>Y</v>
+                (<a s=89>beal_klein_ivec_cast</a> <v>p</v>)) <m c=8>/\</m>
+              real_of_int(<a s=37>beal_klein_iform_t9</a> <v>A</v> <v>p</v>) =
+              <m c=4>&amp;</m>9 <m c=5>*</m> real_of_int <v>d</v> <m c=7>pow</m> 2 <m c=5>*</m> <a s=91>beal_klein_phys_t</a>
+                (<a s=88>beal_klein_mat_mulvec</a> <v>Y</v> (<a s=89>beal_klein_ivec_cast</a> <v>p</v>))`</t>,
+  <m c=23>ASSUME_TAC</m> <a s=94>BEAL_KLEIN_PHYS_EVAL</a> <m c=17>THEN</m>
+  <m c=18>REPEAT</m> <m c=24>GEN_TAC</m> <m c=17>THEN</m> <m c=19>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=25>FIRST_X_ASSUM</m>(<m c=26>MP_TAC</m> <m c=27>o</m> <m c=28>SPECL</m>
+   [<t>`Y:<a s=105>beal_klein_mat</a>`</t>; <t>`real_of_int d`</t>; <t>`<a s=86>beal_klein_iform_cast</a> A`</t>;
+    <t>`<a s=89>beal_klein_ivec_cast</a> p`</t>]) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<a s=106>BEAL_KLEIN_ISMAP_CAST_Q</a>; <a s=107>BEAL_KLEIN_ISMAP_CAST_H</a>;
+                  <a s=108>BEAL_KLEIN_ISMAP_CAST_T9</a>] <m c=17>THEN</m>
+  <m c=29>ANTS_TAC</m> <m c=30>THENL</m>
+   [<m c=31>ASM_SMT_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=33>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=15>REWRITE_TAC</m>[<a href="#L130">th</a>]) <m c=17>THEN</m>
+  <m c=34>UNDISCH_TAC</m> <t>`<a s=84>beal_klein_mat_vol</a> Y <m c=5>*</m> real_of_int d = <m c=4>&amp;</m>1`</t> <m c=17>THEN</m>
+  <m c=21>CONV_TAC</m> <m c=35>REAL_RING</m>);;
+
+<c>(* The weight bound. The real inequality first (the three cases of the lower *)</c>
+<c>(* bound).                                                                   *)</c>
+
+<k>let</k> <d s=123>BEAL_KLEIN_BOX_WEIGHT_LEMMA</d> = <m c=11>prove</m>
+ (<t>`<m c=12>!</m><v>d</v> <v>s</v> <v>q</v> <v>h</v> <v>t</v>:<m c=36>real</m>.
+      <m c=4>&amp;</m>0 <m c=10>&lt;=</m> <v>d</v> <m c=8>/\</m> <m c=4>&amp;</m>0 <m c=10>&lt;=</m> <v>s</v> <m c=8>/\</m>
+      (<v>s</v> <m c=7>pow</m> 2 <m c=10>&lt;=</m> <m c=4>&amp;</m>18 <m c=5>*</m> <m c=6>abs</m> <v>q</v> <m c=37>\/</m> <v>s</v> <m c=7>pow</m> 3 <m c=10>&lt;=</m> <m c=4>&amp;</m>10 <m c=5>*</m> <m c=6>abs</m> <v>h</v> <m c=37>\/</m>
+       <v>s</v> <m c=7>pow</m> 7 <m c=10>&lt;=</m> <m c=4>&amp;</m>100 <m c=5>*</m> <m c=6>abs</m> <v>t</v>)
+      <m c=14>==&gt;</m> (<v>d</v> <m c=5>*</m> <v>s</v>) <m c=7>pow</m> 42 <m c=10>&lt;=</m>
+          max ((<m c=4>&amp;</m>18 <m c=5>*</m> <v>d</v> <m c=5>*</m> <m c=6>abs</m>(<v>d</v> <m c=5>*</m> <v>q</v>)) <m c=7>pow</m> 21)
+              (max ((<m c=4>&amp;</m>10 <m c=5>*</m> <v>d</v> <m c=7>pow</m> 2 <m c=5>*</m> <m c=6>abs</m>(<v>d</v> <m c=5>*</m> <v>h</v>)) <m c=7>pow</m> 14)
+                   ((<m c=4>&amp;</m>12 <m c=5>*</m> <v>d</v> <m c=7>pow</m> 5 <m c=5>*</m> <m c=6>abs</m>(<m c=4>&amp;</m>9 <m c=5>*</m> <v>d</v> <m c=7>pow</m> 2 <m c=5>*</m> <v>t</v>)) <m c=7>pow</m> 6))`</t>,
+  <m c=18>REPEAT</m> <m c=24>GEN_TAC</m> <m c=17>THEN</m>
+  <m c=33>DISCH_THEN</m>(<m c=38>CONJUNCTS_THEN2</m> <m c=23>ASSUME_TAC</m>
+   (<m c=38>CONJUNCTS_THEN2</m> <m c=23>ASSUME_TAC</m> <m c=26>MP_TAC</m>)) <m c=17>THEN</m>
+  <m c=39>SUBGOAL_THEN</m> <t>`<m c=6>abs</m> d = d`</t> <m c=23>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=20>ASM_REWRITE_TAC</m>[<m c=40>REAL_ABS_REFL</m>]; <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=41>ASM_SIMP_TAC</m>[<m c=42>REAL_ABS_MUL</m>; <m c=43>REAL_ABS_NUM</m>; <m c=44>REAL_ABS_POW</m>; <m c=45>REAL_LE_MAX</m>] <m c=17>THEN</m>
+  <m c=19>STRIP_TAC</m> <m c=30>THENL</m>
+   [<m c=46>DISJ1_TAC</m> <m c=17>THEN</m>
+    <m c=47>GEN_REWRITE_TAC</m> (<m c=48>LAND_CONV</m> <m c=27>o</m> <m c=49>RAND_CONV</m>) [<m c=50>ARITH_RULE</m> <t>`42 = 2 <m c=5>*</m> 21`</t>] <m c=17>THEN</m>
+    <m c=15>REWRITE_TAC</m>[<m c=51>GSYM</m> <m c=52>REAL_POW_POW</m>] <m c=17>THEN</m> <m c=53>MATCH_MP_TAC</m> <m c=54>REAL_POW_LE2</m> <m c=17>THEN</m>
+    <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=53>MATCH_MP_TAC</m> <m c=56>REAL_POW_LE</m> <m c=17>THEN</m> <m c=41>ASM_SIMP_TAC</m>[<m c=57>REAL_LE_MUL</m>]; <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=26>MP_TAC</m>(<m c=28>SPECL</m> [<t>`d <m c=7>pow</m> 2`</t>; <t>`s <m c=7>pow</m> 2`</t>; <t>`<m c=4>&amp;</m>18 <m c=5>*</m> <m c=6>abs</m> q`</t>] <m c=58>REAL_LE_LMUL</m>) <m c=17>THEN</m>
+    <m c=41>ASM_SIMP_TAC</m>[<m c=59>REAL_LE_POW_2</m>] <m c=17>THEN</m> <m c=60>REAL_ARITH_TAC</m>;
+    <m c=61>DISJ2_TAC</m> <m c=17>THEN</m> <m c=46>DISJ1_TAC</m> <m c=17>THEN</m>
+    <m c=47>GEN_REWRITE_TAC</m> (<m c=48>LAND_CONV</m> <m c=27>o</m> <m c=49>RAND_CONV</m>) [<m c=50>ARITH_RULE</m> <t>`42 = 3 <m c=5>*</m> 14`</t>] <m c=17>THEN</m>
+    <m c=15>REWRITE_TAC</m>[<m c=51>GSYM</m> <m c=52>REAL_POW_POW</m>] <m c=17>THEN</m> <m c=53>MATCH_MP_TAC</m> <m c=54>REAL_POW_LE2</m> <m c=17>THEN</m>
+    <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=53>MATCH_MP_TAC</m> <m c=56>REAL_POW_LE</m> <m c=17>THEN</m> <m c=41>ASM_SIMP_TAC</m>[<m c=57>REAL_LE_MUL</m>]; <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=26>MP_TAC</m>(<m c=28>SPECL</m> [<t>`d <m c=7>pow</m> 3`</t>; <t>`s <m c=7>pow</m> 3`</t>; <t>`<m c=4>&amp;</m>10 <m c=5>*</m> <m c=6>abs</m> h`</t>] <m c=58>REAL_LE_LMUL</m>) <m c=17>THEN</m>
+    <m c=41>ASM_SIMP_TAC</m>[<m c=56>REAL_POW_LE</m>] <m c=17>THEN</m> <m c=60>REAL_ARITH_TAC</m>;
+    <m c=61>DISJ2_TAC</m> <m c=17>THEN</m> <m c=61>DISJ2_TAC</m> <m c=17>THEN</m>
+    <m c=47>GEN_REWRITE_TAC</m> (<m c=48>LAND_CONV</m> <m c=27>o</m> <m c=49>RAND_CONV</m>) [<m c=50>ARITH_RULE</m> <t>`42 = 7 <m c=5>*</m> 6`</t>] <m c=17>THEN</m>
+    <m c=15>REWRITE_TAC</m>[<m c=51>GSYM</m> <m c=52>REAL_POW_POW</m>] <m c=17>THEN</m> <m c=53>MATCH_MP_TAC</m> <m c=54>REAL_POW_LE2</m> <m c=17>THEN</m>
+    <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=53>MATCH_MP_TAC</m> <m c=56>REAL_POW_LE</m> <m c=17>THEN</m> <m c=41>ASM_SIMP_TAC</m>[<m c=57>REAL_LE_MUL</m>]; <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=26>MP_TAC</m>(<m c=28>SPECL</m> [<t>`d <m c=7>pow</m> 7`</t>; <t>`s <m c=7>pow</m> 7`</t>; <t>`<m c=4>&amp;</m>100 <m c=5>*</m> <m c=6>abs</m> t`</t>] <m c=58>REAL_LE_LMUL</m>) <m c=17>THEN</m>
+    <m c=31>ASM_SMT_TAC</m>[<m c=56>REAL_POW_LE</m>; <m c=57>REAL_LE_MUL</m>]]);;
+
+<k>let</k> <d s=178>BEAL_KLEIN_BOX_WEIGHT_BOUND</d> = <m c=11>prove</m>
+ (<t>`<m c=12>!</m><v>Y</v> (<v>A</v>:<a s=11>beal_klein_iform</a>) (<v>g</v>:<m c=3>int</m>) (<v>d</v>:<m c=3>int</m>) (<v>p</v>:<a s=14>beal_klein_ivec</a>).
+          <a s=84>beal_klein_mat_vol</a> <v>Y</v> <m c=5>*</m> real_of_int <v>d</v> = <m c=4>&amp;</m>1 <m c=8>/\</m>
+          <a s=85>beal_klein_model</a> <v>Y</v> (real_of_int <v>d</v>) (<a s=86>beal_klein_iform_cast</a> <v>A</v>) <m c=8>/\</m>
+          <m c=4>&amp;</m>0 <m c=10>&lt;=</m> real_of_int <v>d</v>
+          <m c=14>==&gt;</m> (real_of_int <v>d</v> <m c=5>*</m> <a s=179>beal_klein_vec_sq</a> (<a s=88>beal_klein_mat_mulvec</a> <v>Y</v>
+            (<a s=89>beal_klein_ivec_cast</a> <v>p</v>))) <m c=7>pow</m> 42 <m c=10>&lt;=</m>
+              real_of_int(<a s=10>beal_klein_box_weight</a> (<v>A</v>,<v>g</v>,<v>d</v>) <v>p</v>)`</t>,
+  <m c=41>ASM_SIMP_TAC</m>[<a s=180>BEAL_KLEIN_PHYS_LOWER</a>; <a s=83>BEAL_KLEIN_BOX_EVAL</a>;
+    <a s=5>beal_klein_box_weight</a>; <m c=62>int_max_th</m>; <m c=63>int_pow_th</m>; <m c=64>int_mul_th</m>; <m c=65>int_abs_th</m>;
+    <m c=66>int_of_num_th</m>; <a s=123>BEAL_KLEIN_BOX_WEIGHT_LEMMA</a>; <a s=191>BEAL_KLEIN_VEC_SQ_NONNEG</a>]);;
+
+<c>(* Combine the bounds for a single coordinate; s and t are weight bounds for *)</c>
+<c>(* the other columns.                                                        *)</c>
+
+<k>let</k> <d s=192>BEAL_KLEIN_BOX_COORDINATE</d> = <m c=11>prove</m>
+ (<t>`<m c=12>!</m><v>Y</v> (<v>d</v>:<m c=36>real</m>) (<v>m</v>:<m c=36>real</m>) (<v>x1</v>:<a s=193>beal_klein_vec</a>) (<v>x2</v>:<a s=193>beal_klein_vec</a>) (<v>s</v>:<m c=3>int</m>)
+   (<v>t</v>:<m c=3>int</m>) (<v>k</v>:<m c=3>int</m>).
+        <a s=84>beal_klein_mat_vol</a> <v>Y</v> <m c=5>*</m> <v>d</v> = <m c=4>&amp;</m>1 <m c=8>/\</m> <v>m</v> <m c=10>&lt;=</m> <m c=4>&amp;</m>78 <m c=7>pow</m> 2 <m c=8>/\</m>
+        (<v>d</v> <m c=5>*</m> <a s=179>beal_klein_vec_sq</a> <v>x1</v>) <m c=7>pow</m> 42 <m c=10>&lt;=</m> real_of_int <v>s</v> <m c=8>/\</m>
+        (<v>d</v> <m c=5>*</m> <a s=179>beal_klein_vec_sq</a> <v>x2</v>) <m c=7>pow</m> 42 <m c=10>&lt;=</m> real_of_int <v>t</v> <m c=8>/\</m>
+        (<m c=4>&amp;</m>78 <m c=7>pow</m> 2) <m c=7>pow</m> 42 <m c=5>*</m> (<v>s</v> <m c=5>*</m> <v>t</v>) <m c=10>&lt;=</m> (<m c=4>&amp;</m>108 <m c=5>*</m> <m c=4>&amp;</m>100 <m c=7>pow</m> 2) <m c=7>pow</m> 42 <m c=8>/\</m>
+        <a s=194>beal_klein_mat_det</a> <v>Y</v> <m c=7>pow</m> 2 <m c=5>*</m> real_of_int <v>k</v> <m c=7>pow</m> 2 <m c=10>&lt;=</m> <v>m</v> <m c=5>*</m>
+          (<a s=179>beal_klein_vec_sq</a> <v>x1</v> <m c=5>*</m> <a s=179>beal_klein_vec_sq</a> <v>x2</v>)
+        <m c=14>==&gt;</m> <m c=6>abs</m> <v>k</v> <m c=10>&lt;=</m> <m c=4>&amp;</m>100`</t>,
+  <m c=18>REPEAT</m> <m c=24>GEN_TAC</m> <m c=17>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<m c=67>int_le</m>; <m c=64>int_mul_th</m>; <m c=63>int_pow_th</m>; <m c=66>int_of_num_th</m>; <m c=65>int_abs_th</m>] <m c=17>THEN</m>
+  <m c=19>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=26>MP_TAC</m>(<m c=68>SPEC</m> <t>`x1:<a s=193>beal_klein_vec</a>`</t> <a s=191>BEAL_KLEIN_VEC_SQ_NONNEG</a>) <m c=17>THEN</m>
+  <m c=26>MP_TAC</m>(<m c=68>SPEC</m> <t>`x2:<a s=193>beal_klein_vec</a>`</t> <a s=191>BEAL_KLEIN_VEC_SQ_NONNEG</a>) <m c=17>THEN</m>
+  <m c=69>ABBREV_TAC</m> <t>`b = <a s=179>beal_klein_vec_sq</a> x2`</t> <m c=17>THEN</m>
+  <m c=69>ABBREV_TAC</m> <t>`a = <a s=179>beal_klein_vec_sq</a> x1`</t> <m c=17>THEN</m>
+  <m c=18>REPEAT</m> <m c=70>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=39>SUBGOAL_THEN</m> <t>`d <m c=7>pow</m> 2 <m c=5>*</m> <a s=194>beal_klein_mat_det</a> Y <m c=7>pow</m> 2 = <m c=4>&amp;</m>108`</t> <m c=23>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=26>MP_TAC</m> <a s=203>BEAL_KLEIN_DELTA_SQ</a> <m c=17>THEN</m>
+    <m c=26>MP_TAC</m>(<m c=68>SPEC</m> <t>`Y:<a s=105>beal_klein_mat</a>`</t> <a s=204>BEAL_KLEIN_MAT_VOL_MUL_DELTA</a>) <m c=17>THEN</m>
+    <m c=34>UNDISCH_TAC</m> <t>`<a s=84>beal_klein_mat_vol</a> Y <m c=5>*</m> d = <m c=4>&amp;</m>1`</t> <m c=17>THEN</m>
+    <m c=21>CONV_TAC</m> <m c=35>REAL_RING</m>;
+    <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=39>SUBGOAL_THEN</m>
+   <t>`<m c=4>&amp;</m>108 <m c=5>*</m> real_of_int k <m c=7>pow</m> 2 <m c=10>&lt;=</m> <m c=4>&amp;</m>78 <m c=7>pow</m> 2 <m c=5>*</m> ((d <m c=5>*</m> a) <m c=5>*</m> (d <m c=5>*</m> b))`</t>
+  <m c=23>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=71>TRANS_TAC</m> <m c=72>REAL_LE_TRANS</m> <t>`d <m c=7>pow</m> 2 <m c=5>*</m> (m <m c=5>*</m> (a <m c=5>*</m> b))`</t> <m c=17>THEN</m> <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=25>FIRST_X_ASSUM</m>(<m c=73>SUBST1_TAC</m> <m c=27>o</m> <m c=74>SYM</m>) <m c=17>THEN</m>
+      <m c=15>REWRITE_TAC</m>[<m c=51>GSYM</m> <m c=75>REAL_MUL_ASSOC</m>] <m c=17>THEN</m>
+      <m c=53>MATCH_MP_TAC</m> <m c=58>REAL_LE_LMUL</m> <m c=17>THEN</m> <m c=20>ASM_REWRITE_TAC</m>[<m c=59>REAL_LE_POW_2</m>];
+      <m c=15>REWRITE_TAC</m>[<m c=76>REAL_ARITH</m>
+       <t>`<m c=4>&amp;</m>78 <m c=7>pow</m> 2 <m c=5>*</m> (d <m c=5>*</m> a) <m c=5>*</m> d <m c=5>*</m> b = d <m c=7>pow</m> 2 <m c=5>*</m> (<m c=4>&amp;</m>78 <m c=7>pow</m> 2 <m c=5>*</m> (a <m c=5>*</m> b))`</t>] <m c=17>THEN</m>
+      <m c=31>ASM_SMT_TAC</m>[<m c=59>REAL_LE_POW_2</m>; <m c=77>REAL_LE_RMUL</m>; <m c=57>REAL_LE_MUL</m>]];
+    <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=39>SUBGOAL_THEN</m>
+   <t>`(<m c=4>&amp;</m>108 <m c=5>*</m> real_of_int k <m c=7>pow</m> 2) <m c=7>pow</m> 42 <m c=10>&lt;=</m> (<m c=4>&amp;</m>108 <m c=5>*</m> <m c=4>&amp;</m>100 <m c=7>pow</m> 2) <m c=7>pow</m> 42`</t>
+  <m c=23>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=53>MATCH_MP_TAC</m> <m c=72>REAL_LE_TRANS</m> <m c=17>THEN</m>
+    <m c=78>EXISTS_TAC</m> <t>`(<m c=4>&amp;</m>78 <m c=7>pow</m> 2 <m c=5>*</m> ((d <m c=5>*</m> a) <m c=5>*</m> (d <m c=5>*</m> b))) <m c=7>pow</m> 42`</t> <m c=17>THEN</m> <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=31>ASM_SMT_TAC</m>[<m c=54>REAL_POW_LE2</m>; <m c=59>REAL_LE_POW_2</m>];
+      <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=25>FIRST_X_ASSUM</m>(<m c=53>MATCH_MP_TAC</m> <m c=27>o</m> <m c=79>MATCH_MP</m> (<m c=76>REAL_ARITH</m>
+     <t>`x <m c=10>&lt;=</m> c <m c=14>==&gt;</m> y <m c=10>&lt;=</m> x <m c=14>==&gt;</m> y <m c=10>&lt;=</m> c`</t>)) <m c=17>THEN</m>
+    <m c=47>GEN_REWRITE_TAC</m> <m c=48>LAND_CONV</m> [<m c=80>REAL_POW_MUL</m>] <m c=17>THEN</m>
+    <m c=53>MATCH_MP_TAC</m> <m c=58>REAL_LE_LMUL</m> <m c=17>THEN</m>
+    <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=53>MATCH_MP_TAC</m> <m c=56>REAL_POW_LE</m> <m c=17>THEN</m> <m c=21>CONV_TAC</m> <m c=81>REAL_RAT_REDUCE_CONV</m>;
+      <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=47>GEN_REWRITE_TAC</m> <m c=48>LAND_CONV</m> [<m c=80>REAL_POW_MUL</m>] <m c=17>THEN</m>
+    <m c=53>MATCH_MP_TAC</m> <m c=82>REAL_LE_MUL2</m> <m c=17>THEN</m> <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+    <m c=55>CONJ_TAC</m> <m c=17>THEN</m>
+    <m c=47>GEN_REWRITE_TAC</m> (<m c=49>RAND_CONV</m> <m c=27>o</m> <m c=49>RAND_CONV</m>) [<m c=50>ARITH_RULE</m> <t>`42 = 21 <m c=5>*</m> 2`</t>] <m c=17>THEN</m>
+    <m c=15>REWRITE_TAC</m>[<m c=51>GSYM</m> <m c=52>REAL_POW_POW</m>; <m c=59>REAL_LE_POW_2</m>];
+    <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=39>SUBGOAL_THEN</m> <t>`<m c=4>&amp;</m>108 <m c=5>*</m> real_of_int k <m c=7>pow</m> 2 <m c=10>&lt;=</m> <m c=4>&amp;</m>108 <m c=5>*</m> <m c=4>&amp;</m>100 <m c=7>pow</m> 2`</t> <m c=26>MP_TAC</m> <m c=30>THENL</m>
+   [<m c=53>MATCH_MP_TAC</m> <m c=83>REAL_POW_LE2_REV</m> <m c=17>THEN</m> <m c=78>EXISTS_TAC</m> <t>`42`</t> <m c=17>THEN</m>
+    <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=21>CONV_TAC</m> <m c=84>NUM_REDUCE_CONV</m> <m c=17>THEN</m>
+    <m c=21>CONV_TAC</m> <m c=81>REAL_RAT_REDUCE_CONV</m>;
+    <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<m c=76>REAL_ARITH</m> <t>`<m c=4>&amp;</m>108 <m c=5>*</m> x <m c=10>&lt;=</m> <m c=4>&amp;</m>108 <m c=5>*</m> y &lt;=&gt; x <m c=10>&lt;=</m> y`</t>;
+    <m c=51>GSYM</m> <m c=85>REAL_LE_SQUARE_ABS</m>; <m c=43>REAL_ABS_NUM</m>]);;
+
+<c>(* Closing a box.                                                            *)</c>
+
+<k>let</k> <d s=239>BEAL_KLEIN_BOX_EXCLUDE</d> = <m c=11>prove</m>
+ (<t>`<m c=12>!</m><v>u</v> <v>v</v> <v>z</v> <v>L</v> (<v>A</v>:<a s=11>beal_klein_iform</a>) (<v>g</v>:<m c=3>int</m>) (<v>d</v>:<m c=3>int</m>) <v>Y</v>.
+          <a s=240>beal_klein_solution</a> <v>u</v> <v>v</v> <v>z</v> <m c=8>/\</m> <a s=241>beal_klein_ready</a> <v>L</v> <m c=8>/\</m> <a s=242>beal_klein_lifted</a>
+            <v>u</v> <v>v</v> <v>z</v> (<m c=86>FST</m> <v>L</v>) <m c=8>/\</m>
+          <m c=13>MEM</m> (<v>A</v>,<v>g</v>,<v>d</v>) <a s=60>beal_klein_boxes</a> <m c=8>/\</m>
+          <a s=245>beal_klein_mat_cols</a> <v>Y</v> (<a s=246>beal_klein_gamma</a> <v>L</v>) <m c=8>/\</m> <a s=247>beal_klein_blocked</a> <v>Y</v> 2
+            <m c=8>/\</m> <a s=247>beal_klein_blocked</a> <v>Y</v> 3 <m c=8>/\</m>
+          <a s=84>beal_klein_mat_vol</a> <v>Y</v> <m c=5>*</m> real_of_int <v>d</v> = <m c=4>&amp;</m>1 <m c=8>/\</m>
+          <a s=85>beal_klein_model</a> <v>Y</v> (real_of_int <v>g</v>) (<a s=86>beal_klein_iform_cast</a> <v>A</v>)
+          <m c=14>==&gt;</m> <m c=87>F</m>`</t>,
+  <m c=18>REPEAT</m> <m c=24>GEN_TAC</m> <m c=17>THEN</m> <m c=19>STRIP_TAC</m> <m c=17>THEN</m>
+  <c>(* The check of the box: g = d &gt; 0 and the three products of weights.     *)</c>
+  <m c=88>FIRST_ASSUM</m>(<m c=26>MP_TAC</m> <m c=27>o</m> <m c=79>MATCH_MP</m> <a s=53>BEAL_KLEIN_BOX_ALL_OK</a>) <m c=17>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<a s=38>beal_klein_box_ok</a>] <m c=17>THEN</m>
+  <m c=33>DISCH_THEN</m>(<m c=38>CONJUNCTS_THEN2</m>
+   (<m c=38>CONJUNCTS_THEN2</m> <m c=26>MP_TAC</m> <m c=23>ASSUME_TAC</m>) <m c=89>STRIP_ASSUME_TAC</m>) <m c=17>THEN</m>
+  <m c=33>DISCH_THEN</m> <m c=90>SUBST_ALL_TAC</m> <m c=17>THEN</m>
+  <m c=39>SUBGOAL_THEN</m> <t>`<m c=91>?</m><v>ya</v> <v>yb</v> <v>yc</v>. (Y:<a s=105>beal_klein_mat</a>) = (<v>ya</v>,<v>yb</v>,<v>yc</v>)`</t>
+   (<m c=92>REPEAT_TCL</m> <m c=93>CHOOSE_THEN</m> <m c=90>SUBST_ALL_TAC</m>) <m c=30>THENL</m>
+   [<m c=94>MAP_EVERY</m> <m c=78>EXISTS_TAC</m>
+     [<t>`<m c=86>FST</m>(Y:<a s=105>beal_klein_mat</a>)`</t>; <t>`<m c=86>FST</m>(<m c=95>SND</m>(Y:<a s=105>beal_klein_mat</a>))`</t>;
+      <t>`<m c=95>SND</m>(<m c=95>SND</m>(Y:<a s=105>beal_klein_mat</a>))`</t>] <m c=17>THEN</m>
+    <m c=15>REWRITE_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <c>(* Integral coordinates (x,y,w) of the lift, by saturation.               *)</c>
+  <m c=26>MP_TAC</m>(<m c=28>SPECL</m> [<t>`L:<a s=105>beal_klein_mat</a>`</t>; <t>`(ya,yb,yc):<a s=105>beal_klein_mat</a>`</t>; <t>`d:<m c=3>int</m>`</t>]
+    <a s=266>BEAL_KLEIN_GEO_COORDS</a>) <m c=17>THEN</m>
+  <m c=29>ANTS_TAC</m> <m c=30>THENL</m> [<m c=20>ASM_REWRITE_TAC</m>[]; <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=33>DISCH_THEN</m>(<m c=96>X_CHOOSE_THEN</m> <t>`p:<a s=14>beal_klein_ivec</a>`</t> <m c=26>MP_TAC</m>) <m c=17>THEN</m>
+  <m c=39>SUBGOAL_THEN</m> <t>`<m c=91>?</m><v>x</v> <v>y</v> <v>w</v>. (p:<a s=14>beal_klein_ivec</a>) = (<v>x</v>,<v>y</v>,<v>w</v>)`</t>
+   (<m c=92>REPEAT_TCL</m> <m c=93>CHOOSE_THEN</m> <m c=90>SUBST_ALL_TAC</m>) <m c=30>THENL</m>
+   [<m c=94>MAP_EVERY</m> <m c=78>EXISTS_TAC</m>
+     [<t>`<m c=86>FST</m>(p:<a s=14>beal_klein_ivec</a>)`</t>; <t>`<m c=86>FST</m>(<m c=95>SND</m>(p:<a s=14>beal_klein_ivec</a>))`</t>;
+      <t>`<m c=95>SND</m>(<m c=95>SND</m>(p:<a s=14>beal_klein_ivec</a>))`</t>] <m c=17>THEN</m>
+    <m c=15>REWRITE_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=97>PURE_REWRITE_TAC</m>[<a s=271>beal_klein_ivec_cast</a>] <m c=17>THEN</m> <m c=19>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=39>SUBGOAL_THEN</m> <t>`<m c=4>&amp;</m>0 <m c=10>&lt;=</m> real_of_int d`</t> <m c=23>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=41>ASM_SIMP_TAC</m>[<m c=51>GSYM</m> <m c=66>int_of_num_th</m>; <m c=51>GSYM</m> <m c=67>int_le</m>; <m c=98>INT_LT_IMP_LE</m>];
+    <m c=32>ALL_TAC</m>] <m c=17>THEN</m>
+  <c>(* The weights bound the three columns.                                   *)</c>
+  <m c=26>MP_TAC</m> <a s=178>BEAL_KLEIN_BOX_WEIGHT_BOUND</a> <m c=17>THEN</m>
+  <m c=33>DISCH_THEN</m>(<m c=26>MP_TAC</m> <m c=27>o</m> <m c=28>SPECL</m>
+   [<t>`(ya,yb,yc):<a s=105>beal_klein_mat</a>`</t>; <t>`A:<a s=11>beal_klein_iform</a>`</t>; <t>`d:<m c=3>int</m>`</t>; <t>`d:<m c=3>int</m>`</t>]) <m c=17>THEN</m>
+  <m c=33>DISCH_THEN</m>(<k>fun</k> th -&gt;
+    <m c=26>MP_TAC</m>(<m c=68>SPEC</m> <t>`(<m c=4>&amp;</m>1,<m c=4>&amp;</m>0,<m c=4>&amp;</m>0):<a s=14>beal_klein_ivec</a>`</t> <a href="#L299">th</a>) <m c=17>THEN</m>
+    <m c=26>MP_TAC</m>(<m c=68>SPEC</m> <t>`(<m c=4>&amp;</m>0,<m c=4>&amp;</m>1,<m c=4>&amp;</m>0):<a s=14>beal_klein_ivec</a>`</t> <a href="#L299">th</a>) <m c=17>THEN</m>
+    <m c=26>MP_TAC</m>(<m c=68>SPEC</m> <t>`(<m c=4>&amp;</m>0,<m c=4>&amp;</m>0,<m c=4>&amp;</m>1):<a s=14>beal_klein_ivec</a>`</t> <a href="#L299">th</a>)) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<a s=271>beal_klein_ivec_cast</a>; <m c=66>int_of_num_th</m>;
+                  <a s=274>BEAL_KLEIN_MAT_MULVEC_E1</a>; <a s=275>BEAL_KLEIN_MAT_MULVEC_E2</a>;
+                  <a s=276>BEAL_KLEIN_MAT_MULVEC_E3</a>] <m c=17>THEN</m>
+  <m c=18>REPEAT</m> <m c=70>DISCH_TAC</m> <m c=17>THEN</m>
+  <c>(* Hadamard for the coordinates.                                          *)</c>
+  <m c=26>MP_TAC</m>(<m c=28>SPECL</m>
+   [<t>`ya:<a s=193>beal_klein_vec</a>`</t>; <t>`yb:<a s=193>beal_klein_vec</a>`</t>; <t>`yc:<a s=193>beal_klein_vec</a>`</t>;
+    <t>`real_of_int x`</t>; <t>`real_of_int y`</t>; <t>`real_of_int w`</t>]
+   <a s=277>BEAL_KLEIN_MAT_COORD_BOUND</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=19>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=34>UNDISCH_TAC</m> <t>`<a s=242>beal_klein_lifted</a> u v z (<m c=86>FST</m>(L:<a s=105>beal_klein_mat</a>))`</t> <m c=17>THEN</m>
+  <m c=15>REWRITE_TAC</m>[<a s=278>beal_klein_lifted</a>; <a s=279>beal_klein_phys_invs</a>; <m c=99>PAIR_EQ</m>] <m c=17>THEN</m>
+  <m c=19>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=26>MP_TAC</m>(<m c=28>SPECL</m>
+   [<t>`(ya,yb,yc):<a s=105>beal_klein_mat</a>`</t>; <t>`A:<a s=11>beal_klein_iform</a>`</t>; <t>`d:<m c=3>int</m>`</t>;
+    <t>`(x,y,w):<a s=14>beal_klein_ivec</a>`</t>]
+   <a s=83>BEAL_KLEIN_BOX_EVAL</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<a s=271>beal_klein_ivec_cast</a>; <m c=100>REAL_MUL_RZERO</m>] <m c=17>THEN</m> <m c=19>STRIP_TAC</m> <m c=17>THEN</m>
+  <c>(* The point is in the search region of the box.                          *)</c>
+  <m c=53>MATCH_MP_TAC</m>(<m c=28>SPECL</m> [<t>`u:<m c=3>int</m>`</t>; <t>`v:<m c=3>int</m>`</t>; <t>`z:<m c=3>int</m>`</t>; <t>`x:<m c=3>int</m>`</t>; <t>`y:<m c=3>int</m>`</t>; <t>`w:<m c=3>int</m>`</t>]
+   (<m c=79>MATCH_MP</m> <a s=284>BEAL_KLEIN_SIEVE_BOXGOAL</a>
+             (<m c=101>ASSUME</m> <t>`<m c=13>MEM</m> ((A:<a s=11>beal_klein_iform</a>),(d:<m c=3>int</m>),d)
+                          <a s=60>beal_klein_boxes</a>`</t>))) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=18>REPEAT</m> <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=41>ASM_SIMP_TAC</m>[<a s=192>BEAL_KLEIN_BOX_COORDINATE</a>];
+    <m c=41>ASM_SIMP_TAC</m>[<a s=192>BEAL_KLEIN_BOX_COORDINATE</a>];
+    <m c=41>ASM_SIMP_TAC</m>[<a s=192>BEAL_KLEIN_BOX_COORDINATE</a>];
+    <m c=20>ASM_REWRITE_TAC</m>[<m c=102>int_eq</m>; <m c=66>int_of_num_th</m>];
+    <m c=20>ASM_REWRITE_TAC</m>[<m c=102>int_eq</m>; <m c=64>int_mul_th</m>; <m c=63>int_pow_th</m>] <m c=17>THEN</m> <m c=60>REAL_ARITH_TAC</m>;
+    <m c=20>ASM_REWRITE_TAC</m>[<m c=102>int_eq</m>; <m c=64>int_mul_th</m>; <m c=63>int_pow_th</m>; <m c=66>int_of_num_th</m>] <m c=17>THEN</m>
+    <m c=60>REAL_ARITH_TAC</m>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[571,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[574,"beal_klein_definitions.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2892,"../../hol-light/lists.ml.html"],[596,"beal_klein_params.ml.html"],[2912,"../../hol-light/simp.ml.html"],[595,"beal_klein_map.ml.html"],[594,"beal_klein_linear.ml.html"],[607,"beal_klein_theory.ml.html"],[597,"beal_klein_physical.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2872,"../../hol-light/equal.ml.html"],[598,"beal_klein_physical_bounds.ml.html"],[601,"beal_klein_real_geometry.ml.html"],[592,"beal_klein_lattice.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[582,"beal_klein_geometry_saturation.ml.html"],[602,"beal_klein_sieve.ml.html"],[2874,"../../hol-light/fusion.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,38132,3598],[1,1757,225],[2,39841,3823],[3,67,0],[2,5776,631],[2,27952,2870],[4,150,27],[5,575,19],[3,68,8],[6,71,144],[7,31,592],[2,44642,6279],[6,68,142],[7,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[7,130,572],[8,146,271],[2,29792,6077],[2,44741,6169],[9,68,376],[10,447,126],[7,142,573],[1,1776,259],[2,39860,6152],[2,44753,6170],[6,446,120],[7,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[9,79,379],[11,1149,233],[6,541,128],[6,564,130],[3,74,1],[3,75,9],[2,4771,6041],[12,98,68],[7,78,565],[8,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[7,75,564],[8,274,273],[2,29920,6079],[2,44686,6161],[13,44818,2800],[3,92,2],[2,6709,747],[14,907,115],[2,4917,6043],[12,244,70],[2,37139,6121],[15,78,162],[16,93,17],[2,4832,6042],[12,159,69],[2,7614,820],[17,666,55],[16,92,7],[2,37138,3463],[15,77,14],[2,5936,640],[14,134,8],[2,5985,648],[14,183,16],[2,6490,721],[14,688,89],[2,7623,824],[17,675,59],[18,45,1],[19,57,3],[19,52,2],[2,6152,678],[14,350,46],[7,1828,452],[2,46439,4760],[3,107,3],[20,54,28],[20,151,45],[6,605,136],[20,96,35],[6,168,85],[6,596,134],[20,66,30],[20,99,36],[2,6051,664],[14,249,32],[21,83,1],[2,6320,697],[14,518,65],[2,6500,723],[14,698,91],[2,6248,690],[14,446,58],[2,98,109],[22,28,7],[2,4936,577],[12,263,32],[6,61,139],[18,143,12],[18,153,14],[18,158,15],[2,6564,732],[14,762,100],[2,5936,641],[14,134,9],[2,27784,2842],[23,1875,62],[2,5979,646],[14,177,14],[2,6441,711],[14,639,79],[2,6260,692],[14,458,60],[2,43648,4282],[24,503,36],[3,137,4],[1,1694,266],[2,39778,6278],[2,5046,6045],[12,373,72],[2,6422,707],[14,620,75],[2,6507,724],[14,705,92],[2,41628,4009],[25,443,97],[2,7686,841],[17,738,76],[2,41790,4044],[25,605,132],[2,40215,3860],[26,164,23],[2,41819,4047],[25,634,135],[2,41718,4030],[25,533,118],[2,6346,700],[14,544,68],[2,7610,818],[17,662,53],[2,4409,521],[27,145,23],[2,4403,520],[27,139,22],[7,2159,492],[2,46770,4800],[2,4637,541],[27,373,43],[2,42330,4132],[25,1145,220],[2,6384,705],[14,582,73],[2,42265,4124],[25,1080,212],[2,6340,699],[14,538,67],[2,41807,4045],[25,622,133],[1,1724,218],[2,39808,3816],[2,41824,4048],[25,639,136],[2,42394,4145],[25,1209,233],[2,41286,3925],[2,43711,4287],[24,566,41],[25,101,13],[2,6352,701],[14,550,69],[3,175,5],[6,119,76],[28,433,38],[7,159,28],[2,44770,4336],[7,175,32],[2,44786,4340],[7,132,22],[2,44743,4330],[7,144,24],[2,44755,4332],[7,89,14],[2,44700,4322],[29,56,0],[3,190,6],[6,60,138],[6,156,83],[7,74,9],[2,44685,4317],[2,4922,576],[12,249,31],[2,7696,844],[17,748,79],[2,6234,689],[14,432,57],[30,32,1],[30,86,8],[2,6405,706],[14,603,74],[1,1723,215],[2,39807,3813],[2,6206,685],[14,404,53],[2,4330,505],[27,66,7],[1,1721,210],[2,39805,3808],[31,536,31],[31,690,33],[2,41007,3909],[2,41161,3911],[2,43702,4286],[24,557,40],[2,41829,4049],[25,644,137],[2,6276,696],[14,474,64],[2,5702,629],[5,501,17],[2,41982,4076],[25,797,164],[2,43570,4272],[24,425,26],[2,42147,4106],[25,962,194],[2,42429,4150],[25,1244,238],[2,33477,3362],[32,1478,40],[2,42380,4142],[25,1195,230],[3,255,7],[6,81,69],[20,191,51],[20,178,49],[2,27870,6065],[4,68,70],[20,170,48],[20,196,52],[20,203,53],[2,5099,6046],[12,426,73],[2,6075,670],[14,273,38],[2,6473,717],[14,671,85],[2,6209,686],[14,407,54],[2,4999,6044],[12,326,71],[2,6020,657],[14,218,25],[2,6447,713],[14,645,81],[2,5994,651],[14,192,19],[2,27873,6066],[4,71,71],[33,245,12],[2,6444,712],[14,642,80],[2,7612,819],[17,664,54],[6,595,65],[7,438,159],[2,45049,4467],[19,150,21],[19,154,22],[19,158,23],[29,87,3],[20,177,22],[20,124,14],[2,27875,2859],[4,73,16],[2,40137,3847],[26,86,10],[34,186,9],[2,1492,279],[35,541,57],[7,51,7],[2,44662,4315]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7,8,9],[12,13],[15,16,17,18],[19,20,21,22,23,24],[25,26,27,28],[30,31,32,33,34,35],[40,41],[42,43,44,45,46,47],[48,49,50,51,52],[54,55],[56,57],[58,59],[61,62],[63,64],[66,67],[68,69],[70,71],[72,73],[74,75],[79,80],[81,82],[92,93],[95,96],[97,98],[99,100],[101,102],[103,104],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[124,125],[126,127],[128,129],[130,131],[132,133],[134,135],[136,137],[138,139],[140,141],[142,143],[144,145],[146,147],[148,149],[150,151],[152,153],[154,155],[156,157],[158,159],[160,161],[162,163],[164,165],[166,167],[168,169],[170,171],[172,173,174,175],[176,177],[181,182],[183,184],[185,186],[187,188],[189,190],[195,196],[197,198],[199,200],[201,202],[205,206],[207,208],[209,210],[211,212],[213,214],[215,216,217,218,219,220],[221,222],[223,224],[225,226],[227,228],[229,230],[231,232],[233,234],[235,236],[237,238],[243,244],[248,249],[250,251],[252,253],[254,255],[256,257],[258,259],[260,261],[262,263],[264,265],[267,268],[269,270],[272,273],[280,281],[282,283],[285,286],[287,288]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_pressure_sector_diagonal.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_pressure_sector_diagonal.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_pressure_sector_diagonal.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (9)</summary><ul class="outline"><li class="k-theorem"><a href="#L44" title="RH_GRADED_COST_DIAG">RH_GRADED_COST_DIAG</a></li>
+<li class="k-theorem"><a href="#L117" title="RH_GRADED_DIAGONAL_COST_PURE">RH_GRADED_DIAGONAL_COST_PURE</a></li>
+<li class="k-theorem"><a href="#L137" title="RH_GRADED_DIAGONAL_SCORE_ITERATE">RH_GRADED_DIAGONAL_SCORE_ITERATE</a></li>
+<li class="k-theorem"><a href="#L147" title="RH_GRADED_DIAGONAL_REINDEX_MAP">RH_GRADED_DIAGONAL_REINDEX_MAP</a></li>
+<li class="k-theorem"><a href="#L178" title="RH_GRADED_DIAGONAL_WORD_CODES_FINITE">RH_GRADED_DIAGONAL_WORD_CODES_FINITE</a></li>
+<li class="k-theorem"><a href="#L189" title="RH_GRADED_DIAGONAL_CODE_LETTER">RH_GRADED_DIAGONAL_CODE_LETTER</a></li>
+<li class="k-theorem"><a href="#L203" title="RH_GRADED_DIAGONAL_U_PURE">RH_GRADED_DIAGONAL_U_PURE</a></li>
+<li class="k-theorem"><a href="#L244" title="RH_GRADED_DIAGONAL_U_COST">RH_GRADED_DIAGONAL_U_COST</a></li>
+<li class="k-theorem"><a href="#L351" title="RH_GRADED_PRESSURE_DIAGONAL">RH_GRADED_PRESSURE_DIAGONAL</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="rh_pressure_sector_defs.ml.html">RH/rh_pressure_sector_defs.ml</a></li><li><a href="rh_pressure_sector_presentation.ml.html">RH/rh_pressure_sector_presentation.ml</a></li><li><a href="rh_pressure_sector_rate.ml.html">RH/rh_pressure_sector_rate.ml</a></li><li><a href="rh_pressure_sector_axes.ml.html">RH/rh_pressure_sector_axes.ml</a></li><li><a href="../Tensor/rh_price_view_api.ml.html">Tensor/rh_price_view_api.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="rh_pressure_sector_proof.ml.html">RH/rh_pressure_sector_proof.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="499"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Diagonal transformations. To pay for a diagonal transformation of the     *)</c>
+<c>(* degree legs that need not be integral, take a tensor product with a pure  *)</c>
+<c>(* factor on a second set of degree legs and select the diagonal; on those   *)</c>
+<c>(* legs there is a layout at each fixed total, so the pure factor is priced  *)</c>
+<c>(* by its most expensive entry.                                              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (RH/rh_pressure_sector_defs.ml, Tensor/rh_price_view_api.ml,     *)</c>
+<c>(* RH/rh_pressure_sector_transform.ml).                                      *)</c>
+<c>(*  - A plane price is the predicate rh_plane_price k v P on the value       *)</c>
+<c>(*    function P (the field k:A ring, the absolute value v); the cost of TT  *)</c>
+<c>(*    on the view V is rh_price_cost k P V TT, a real option, with the order *)</c>
+<c>(*    rh_bot_le and the sum rh_bot_add.                                      *)</c>
+<c>(*  - RH_GRADED_COST_DIAG (the cost on V of the product of TT and U o f is   *)</c>
+<c>(*    at most the sum of the costs of TT on V and of U on W): f maps the     *)</c>
+<c>(*    carrier of V into that of W with rh_view_le (rh_view_comap             *)</c>
+<c>(*    (rh_view_carrier V) W f) V and rh_view_separates W; the tensors take   *)</c>
+<c>(*    values in the carrier of k.                                            *)</c>
+<c>(*  - RH_GRADED_PRESSURE_DIAGONAL is the diagonal law of rh_graded_laws      *)</c>
+<c>(*    (RH/rh_pressure_sector_law.ml) with the hypothesis rh_plane_price k v  *)</c>
+<c>(*    P: r is an additive bijection from the degree set of b to that of a,   *)</c>
+<c>(*    the function u o rh_graded_decode a is pure on the degree view of a,   *)</c>
+<c>(*    the degree relations of b and a correspond under r                     *)</c>
+<c>(*    (rh_graded_deg_rel), and log (v (u (r e))) is taken where u (r e) is   *)</c>
+<c>(*    not ring_0 k.                                                          *)</c>
+<c>(*  - Internal: RH_GRADED_DIAGONAL_COST_PURE (a pure tensor on the view of a *)</c>
+<c>(*    layout costs at most r0 when log (v (TT x)) &lt;= r0 at its nonzero       *)</c>
+<c>(*    entries), _REINDEX_MAP (the reindexing of sector indices along r),     *)</c>
+<c>(*    _U_PURE and _U_COST (the pure factor on words and its cost bound).     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Overload priority: prioritize_real (stated in the preamble).              *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_pressure_sector_defs.ml.html"><g>"RH/rh_pressure_sector_defs.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_sector_presentation.ml.html"><g>"RH/rh_pressure_sector_presentation.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_sector_rate.ml.html"><g>"RH/rh_pressure_sector_rate.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_sector_axes.ml.html"><g>"RH/rh_pressure_sector_axes.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/rh_price_view_api.ml.html"><g>"Tensor/rh_price_view_api.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>RH_GRADED_COST_DIAG</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) <v>v</v> <v>P</v> (<v>V</v>:(<m c=5>real</m>^2)<a s=15>view</a>) (<v>W</v>:(<m c=5>real</m>^2)<a s=15>view</a>) <v>f</v> <v>TT</v> <v>U</v>.
+        <a s=16>rh_plane_price</a> <v>k</v> <v>v</v> <v>P</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> (<a s=21>rh_view_carrier</a> <v>V</v>) <m c=6>/\</m> <m c=7>FINITE</m> (<a s=21>rh_view_carrier</a> <v>W</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=21>rh_view_carrier</a> <v>V</v> <m c=9>==&gt;</m> <v>f</v> <v>x</v> <m c=8>IN</m> <a s=21>rh_view_carrier</a> <v>W</v>) <m c=6>/\</m>
+        <a s=26>rh_view_le</a> (<a s=27>rh_view_comap</a> (<a s=21>rh_view_carrier</a> <v>V</v>) <v>W</v> <v>f</v>) <v>V</v> <m c=6>/\</m>
+        <a s=28>rh_view_separates</a> <v>W</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=21>rh_view_carrier</a> <v>V</v> <m c=9>==&gt;</m> <v>TT</v> <v>x</v> <m c=8>IN</m> <a s=29>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>y</v>. <v>y</v> <m c=8>IN</m> <a s=21>rh_view_carrier</a> <v>W</v> <m c=9>==&gt;</m> <v>U</v> <v>y</v> <m c=8>IN</m> <a s=29>ring_carrier</a> <v>k</v>)
+        <m c=9>==&gt;</m> <a s=30>rh_bot_le</a>
+              (<a s=31>rh_price_cost</a> <v>k</v> <v>P</v> <v>V</v> (\<v>x</v>. <a s=32>ring_mul</a> <v>k</v> (<v>TT</v> <v>x</v>) (<v>U</v> (<v>f</v> <v>x</v>))))
+              (<a s=33>rh_bot_add</a> (<a s=31>rh_price_cost</a> <v>k</v> <v>P</v> <v>V</v> <v>TT</v>) (<a s=31>rh_price_cost</a> <v>k</v> <v>P</v> <v>W</v> <v>U</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=11>GEN_TAC</m> <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=44>rh_flex_price</a> (k:A <a s=12>ring</a>) v (P:<a s=45>plane_price</a>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=17>ASM_SMT_TAC</m>[<a s=52>rh_plane_price</a>; <a s=53>rh_price</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=21>rh_view_carrier</a> (<a s=56>rh_view_prod</a> (V:(<m c=5>real</m>^2)<a s=15>view</a>) (W:(<m c=5>real</m>^2)<a s=15>view</a>))
+        <m c=9>==&gt;</m> <a s=57>ixfst</a> <v>z</v> <m c=8>IN</m> <a s=21>rh_view_carrier</a> V <m c=6>/\</m> <a s=58>ixsnd</a> <v>z</v> <m c=8>IN</m> <a s=21>rh_view_carrier</a> W <m c=6>/\</m>
+            <a s=59>ixpair</a> (<a s=57>ixfst</a> <v>z</v>) (<a s=58>ixsnd</a> <v>z</v>) = <v>z</v>`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=19>REWRITE_TAC</m>[<a s=62>RH_VIEW_REL_PROD</a>] <m c=12>THEN</m> <m c=20>MESON_TAC</m>[<a s=65>TR_BASIC_IXPROD_FST_SND</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=21>rh_view_carrier</a> (<a s=56>rh_view_prod</a> (V:(<m c=5>real</m>^2)<a s=15>view</a>) (W:(<m c=5>real</m>^2)<a s=15>view</a>))
+        <m c=9>==&gt;</m> <a s=66>tr_tensor_tmul</a> (k:A <a s=12>ring</a>) TT U <v>z</v> <m c=8>IN</m> <a s=29>ring_carrier</a> k`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=67>tr_tensor_tmul</a>; <a s=68>RING_MUL</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=22>GSYM</m> <a s=73>RH_PRICE_COST_TMUL</a>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<a s=31>rh_price_cost</a> (k:A <a s=12>ring</a>) P (V:(<m c=5>real</m>^2)<a s=15>view</a>) (\<v>x</v>. <a s=32>ring_mul</a> k (TT <v>x</v>) (U (f <v>x</v>))) =
+    <a s=31>rh_price_cost</a> k P V
+      (<a s=74>rh_view_push</a> k (<a s=21>rh_view_carrier</a> (<a s=56>rh_view_prod</a> V (W:(<m c=5>real</m>^2)<a s=15>view</a>))) <a s=57>ixfst</a>
+         (\<v>z</v>. <a s=32>ring_mul</a> k (<a s=66>tr_tensor_tmul</a> k TT U <v>z</v>)
+                (if f (<a s=57>ixfst</a> <v>z</v>) = <a s=58>ixsnd</a> <v>z</v> then <a s=75>ring_1</a> k else <a s=76>ring_0</a> k)))`</t>
+  <m c=23>SUBST1_TAC</m> <m c=16>THENL</m>
+   [<m c=24>MATCH_MP_TAC</m> <a s=81>RH_PRICE_VIEW_API_COST_CONGR</a> <m c=12>THEN</m>
+    <m c=25>X_GEN_TAC</m> <t>`x:<a s=84>idx</a>`</t> <m c=12>THEN</m> <m c=26>DISCH_TAC</m> <m c=12>THEN</m> <m c=19>REWRITE_TAC</m>[<a s=87>rh_view_push</a>] <m c=12>THEN</m>
+    <m c=27>TRANS_TAC</m> <m c=28>EQ_TRANS</m> <t>`<a s=92>ring_sum</a> (k:A <a s=12>ring</a>) {z | z <m c=8>IN</m> <a s=21>rh_view_carrier</a> (<a s=56>rh_view_prod</a> (V:(<m c=5>real</m>^2)<a s=15>view</a>)
+      (W:(<m c=5>real</m>^2)<a s=15>view</a>)) <m c=6>/\</m> <a s=57>ixfst</a> z = x} (\<v>z</v>. if <v>z</v> = <a s=59>ixpair</a> x ((f:<a s=84>idx</a>-&gt;<a s=84>idx</a>) x) then <a s=32>ring_mul</a> k
+      ((TT:<a s=84>idx</a>-&gt;A) x) ((U:<a s=84>idx</a>-&gt;A) (f x)) else <a s=76>ring_0</a> k)`</t> <m c=12>THEN</m>
+    <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=21>ASM_SIMP_TAC</m>[<a s=95>RING_SUM_DELTA</a>; <m c=30>IN_ELIM_THM</m>; <a s=98>TR_BASIC_IXPAIR</a>; <a s=62>RH_VIEW_REL_PROD</a>;
+        <a s=99>TR_BASIC_IXPAIR_IN_IXPROD</a>; <a s=68>RING_MUL</a>];
+      <m c=24>MATCH_MP_TAC</m> <a s=100>RING_SUM_EQ</a> <m c=12>THEN</m> <m c=25>X_GEN_TAC</m> <t>`z:<a s=84>idx</a>`</t> <m c=12>THEN</m>
+      <m c=19>REWRITE_TAC</m>[<m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+      <m c=31>FIRST_X_ASSUM</m>(<m c=32>SUBST_ALL_TAC</m> <m c=33>o</m> <m c=34>SYM</m>) <m c=12>THEN</m>
+      <m c=35>FIRST_ASSUM</m>(<m c=36>MP_TAC</m> <m c=33>o</m> <m c=37>SPEC</m> <t>`z:<a s=84>idx</a>`</t> <m c=33>o</m> <m c=38>check</m> (<k>let</k> tm = <t>`<a s=59>ixpair</a>`</t> <k>in</k> <k>fun</k> th -&gt;
+        <m c=39>can</m> (<m c=40>find_term</m> ((=) <a href="#L91">tm</a>)) (<m c=41>concl</m> <a href="#L91">th</a>) &amp;&amp; <m c=42>is_forall</m> (<m c=41>concl</m> <a href="#L91">th</a>))) <m c=12>THEN</m>
+      <m c=43>ANTS_TAC</m> <m c=16>THENL</m> [<m c=21>ASM_SIMP_TAC</m>[]; <m c=13>STRIP_TAC</m>] <m c=12>THEN</m>
+      <m c=19>REWRITE_TAC</m>[<a s=67>tr_tensor_tmul</a>] <m c=12>THEN</m>
+      <m c=17>ASM_SMT_TAC</m>[<a s=127>RING_MUL_RID</a>; <a s=68>RING_MUL</a>; <a s=98>TR_BASIC_IXPAIR</a>; <a s=128>RING_MUL_RZERO</a>]];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=27>TRANS_TAC</m> <a s=129>RH_BOT_LE_TRANS</a> <t>`<a s=31>rh_price_cost</a> (k:A <a s=12>ring</a>) P (<a s=56>rh_view_prod</a> (V:(<m c=5>real</m>^2)<a s=15>view</a>)
+    (W:(<m c=5>real</m>^2)<a s=15>view</a>)) (\<v>z</v>. <a s=32>ring_mul</a> k (<a s=66>tr_tensor_tmul</a> k TT U <v>z</v>) (if (f:<a s=84>idx</a>-&gt;<a s=84>idx</a>) (<a s=57>ixfst</a> <v>z</v>) = <a s=58>ixsnd</a> <v>z</v>
+    then <a s=75>ring_1</a> k else <a s=76>ring_0</a> k))`</t> <m c=12>THEN</m>
+  <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=130>RH_PRICE_COST_PUSH</a>; <a s=68>RING_MUL</a>; <a s=131>RING_0</a>; <a s=132>RING_1</a>; <a s=133>rh_view_le</a>; <a s=134>RH_VIEW_REL_COMAP</a>;
+      <a s=62>RH_VIEW_REL_PROD</a>; <a s=135>TR_BASIC_FINITE_IXPROD</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=44>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`v:A-&gt;<m c=5>real</m>`</t>; <t>`P:<a s=45>plane_price</a>`</t>;
+                 <t>`{}:A-&gt;<m c=45>bool</m>`</t>; <t>`<a s=56>rh_view_prod</a> (V:(<m c=5>real</m>^2)<a s=15>view</a>) (W:(<m c=5>real</m>^2)<a s=15>view</a>)`</t>;
+                 <t>`<a s=66>tr_tensor_tmul</a> (k:A <a s=12>ring</a>) TT U`</t>;
+                 <t>`\<v>z</v>. if (f:<a s=84>idx</a>-&gt;<a s=84>idx</a>) (<a s=57>ixfst</a> <v>z</v>) = <a s=58>ixsnd</a> <v>z</v> then <a s=75>ring_1</a> (k:A <a s=12>ring</a>)
+                      else <a s=76>ring_0</a> k`</t>] <a s=140>RH_PRICE_COST_MUL</a>) <m c=12>THEN</m>
+  <m c=19>REWRITE_TAC</m>[<m c=46>NOT_IN_EMPTY</m>] <m c=12>THEN</m> <m c=47>DISCH_THEN</m> <m c=24>MATCH_MP_TAC</m> <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=62>RH_VIEW_REL_PROD</a>; <a s=135>TR_BASIC_FINITE_IXPROD</a>] <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=44>ISPECL</m> [<t>`<a s=145>subring_generated</a> (k:A <a s=12>ring</a>) {}`</t>;
+                 <t>`<a s=56>rh_view_prod</a> (V:(<m c=5>real</m>^2)<a s=15>view</a>) (W:(<m c=5>real</m>^2)<a s=15>view</a>)`</t>; <t>`W:(<m c=5>real</m>^2)<a s=15>view</a>`</t>;
+                 <t>`\<v>z</v>. (f:<a s=84>idx</a>-&gt;<a s=84>idx</a>) (<a s=57>ixfst</a> <v>z</v>)`</t>; <t>`\<v>z</v>:<a s=84>idx</a>. <a s=58>ixsnd</a> <v>z</v>`</t>] <a s=146>RH_VIEW_PURE_EQ</a>) <m c=12>THEN</m>
+  <m c=19>REWRITE_TAC</m>[<a s=147>SUBRING_GENERATED</a>] <m c=12>THEN</m> <m c=17>ASM_SMT_TAC</m>[<a s=133>rh_view_le</a>; <a s=134>RH_VIEW_REL_COMAP</a>;
+    <a s=62>RH_VIEW_REL_PROD</a>]);;
+
+<k>let</k> <d s=148>RH_GRADED_DIAGONAL_COST_PURE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) <v>v</v> (<v>P</v>:<a s=45>plane_price</a>) <v>L</v> <v>TT</v> <v>r0</v>.
+        <a s=44>rh_flex_price</a> <v>k</v> <v>v</v> <v>P</v> <m c=6>/\</m> <m c=7>FINITE</m> (<a s=149>tr_tensor_layout_fmt</a> <v>L</v>) <m c=6>/\</m>
+        <a s=150>rh_view_pure</a> <v>k</v> (<a s=151>tr_tensor_layout_view</a> <v>L</v>) <v>TT</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=149>tr_tensor_layout_fmt</a> <v>L</v> <m c=9>==&gt;</m> <v>TT</v> <v>x</v> <m c=8>IN</m> <a s=29>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=149>tr_tensor_layout_fmt</a> <v>L</v> <m c=6>/\</m> <m c=48>~</m>(<v>TT</v> <v>x</v> = <a s=76>ring_0</a> <v>k</v>)
+             <m c=9>==&gt;</m> <a s=154>log</a> (<v>v</v> (<v>TT</v> <v>x</v>)) <m c=49>&lt;=</m> <v>r0</v>)
+        <m c=9>==&gt;</m> <a s=30>rh_bot_le</a> (<a s=31>rh_price_cost</a> <v>k</v> <v>P</v> (<a s=151>tr_tensor_layout_view</a> <v>L</v>) <v>TT</v>) (SOME <v>r0</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=160>RH_PRICE_COST_VIEW</a>] <m c=12>THEN</m>
+  <m c=50>ASM_CASES_TAC</m> <t>`<a s=149>tr_tensor_layout_fmt</a> (L:(<m c=5>real</m>^2)<a s=163>layout</a>) = {}`</t> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=164>rh_flex_price</a>; <a s=165>RH_BOT_LE</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=51>ISPEC</m> <t>`<m c=52>IMAGE</m> (\<v>x</v>. (v:A-&gt;<m c=5>real</m>) ((TT:<a s=84>idx</a>-&gt;A) <v>x</v>)) (<a s=149>tr_tensor_layout_fmt</a> (L:(<m c=5>real</m>^2)<a s=163>layout</a>))`</t>
+               <m c=53>SUP_FINITE</m>) <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=54>FINITE_IMAGE</m>; <m c=55>IMAGE_EQ_EMPTY</m>; <m c=56>FORALL_IN_IMAGE</m>; <m c=57>IN_IMAGE</m>] <m c=12>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<a s=180>RH_FLEX_PRICE_VAL_PURE</a>; <a s=181>TR_TENSOR_LAYOUT_PURE_VIEW_IFF</a>; <a s=164>rh_flex_price</a>;
+    <a s=182>NONARCHIMEDEAN_IMP_ABSOLUTE_VALUE</a>; <a s=183>rh_log_bot</a>; <a s=165>RH_BOT_LE</a>; <a s=184>ABSOLUTE_VALUE_POS</a>;
+      <a s=185>ABSOLUTE_VALUE_0</a>]);;
+
+<k>let</k> <d s=186>RH_GRADED_DIAGONAL_SCORE_ITERATE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>a</v>:(A)<a s=187>rh_graded</a>).
+        <a s=188>rh_graded</a> <v>k</v> <v>a</v>
+        <m c=9>==&gt;</m> <m c=4>!</m><v>s</v>:K-&gt;<m c=45>bool</m>. <m c=7>FINITE</m> <v>s</v>
+            <m c=9>==&gt;</m> <m c=4>!</m><v>f</v>. (<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> <v>s</v> <m c=9>==&gt;</m> <v>f</v> <v>i</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>a</v>)
+                    <m c=9>==&gt;</m> <m c=58>iterate</m> <a s=192>rh_graded_deg_add</a> <v>s</v> <v>f</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>a</v> <m c=6>/\</m>
+                        <a s=193>rh_graded_score</a> <v>a</v> (<m c=58>iterate</m> <a s=192>rh_graded_deg_add</a> <v>s</v> <v>f</v>) =
+                        <m c=59>sum</m> <v>s</v> (\<v>i</v>. <a s=193>rh_graded_score</a> <v>a</v> (<v>f</v> <v>i</v>))`</t>,
+  <m c=60>MATCH_ACCEPT_TAC</m> <a s=198>RH_GRADED_TRANSFORM_SCORE_ITERATE</a>);;
+
+<k>let</k> <d s=199>RH_GRADED_DIAGONAL_REINDEX_MAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) <v>a</v> <v>b</v> <v>r</v> <v>n</v> <v>e</v>.
+     <a s=188>rh_graded</a> <v>k</v> <v>a</v> <m c=6>/\</m> <a s=188>rh_graded</a> <v>k</v> <v>b</v> <m c=6>/\</m> <a s=200>rh_graded_l</a> <v>b</v> = <a s=200>rh_graded_l</a> <v>a</v> <m c=6>/\</m>
+     <m c=61>BIJ</m> <v>r</v> (<a s=189>rh_graded_degrees</a> <v>b</v>) (<a s=189>rh_graded_degrees</a> <v>a</v>) <m c=6>/\</m>
+     (<m c=4>!</m><v>d</v> <v>d'</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m> <v>d'</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+             <m c=9>==&gt;</m> <v>r</v> (<a s=192>rh_graded_deg_add</a> <v>d</v> <v>d'</v>) = <a s=192>rh_graded_deg_add</a> (<v>r</v> <v>d</v>) (<v>r</v> <v>d'</v>)) <m c=6>/\</m>
+     <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+     <m c=9>==&gt;</m> <m c=62>?</m><v>E</v>. <m c=61>BIJ</m> <v>E</v> (<a s=205>rh_graded_indices</a> (<a s=200>rh_graded_l</a> <v>b</v>) (<a s=206>rh_graded_x</a> <v>b</v>) (<a s=207>rh_graded_i</a> <v>b</v>) <v>n</v> <v>e</v>)
+                   (<a s=205>rh_graded_indices</a> (<a s=200>rh_graded_l</a> <v>a</v>) (<a s=206>rh_graded_x</a> <v>a</v>) (<a s=207>rh_graded_i</a> <v>a</v>) <v>n</v>
+                                      (<v>r</v> <v>e</v>)) <m c=6>/\</m>
+             <m c=4>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=205>rh_graded_indices</a> (<a s=200>rh_graded_l</a> <v>b</v>) (<a s=206>rh_graded_x</a> <v>b</v>) (<a s=207>rh_graded_i</a> <v>b</v>) <v>n</v> <v>e</v>
+                 <m c=9>==&gt;</m> <a s=57>ixfst</a> (<v>E</v> <v>z</v>) = <a s=57>ixfst</a> <v>z</v> <m c=6>/\</m>
+                     <m c=4>!</m><v>i</v>. <v>i</v> <m c=63>&lt;</m> <v>n</v>
+                         <m c=9>==&gt;</m> <a s=214>rh_graded_decode</a> <v>a</v> (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> <v>n</v>} (<a s=58>ixsnd</a> (<v>E</v> <v>z</v>)) <v>i</v>) =
+                             <v>r</v> (<a s=214>rh_graded_decode</a> <v>b</v> (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> <v>n</v>} (<a s=58>ixsnd</a> <v>z</v>) <v>i</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=11>GEN_TAC</m> <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=64>SPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`b:(A)<a s=187>rh_graded</a>`</t>; <t>`a:(A)<a s=187>rh_graded</a>`</t>; <t>`\<v>l</v>:<a s=84>idx</a>. <v>l</v>`</t>;
+                <t>`r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)`</t>; <t>`n:<m c=65>num</m>`</t>;
+                <t>`e:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)`</t>] <a s=220>RH_GRADED_PRES_REINDEX_MAP</a>) <m c=12>THEN</m>
+  <m c=66>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=43>ANTS_TAC</m> <m c=16>THENL</m>
+   [<m c=19>REWRITE_TAC</m>[<m c=67>BIJ</m>; <m c=68>INJ</m>; <m c=69>SURJ</m>] <m c=12>THEN</m> <m c=20>MESON_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <m c=70>MONO_EXISTS</m> <m c=12>THEN</m> <m c=25>X_GEN_TAC</m> <t>`E:<a s=84>idx</a>-&gt;<a s=84>idx</a>`</t> <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=71>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> (<m c=72>LABEL_TAC</m> <g>"E"</g>)) <m c=12>THEN</m> <m c=66>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=25>X_GEN_TAC</m> <t>`z:<a s=84>idx</a>`</t> <m c=12>THEN</m> <m c=26>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=73>REMOVE_THEN</m> <g>"E"</g> (<m c=36>MP_TAC</m> <m c=33>o</m> <m c=37>SPEC</m> <t>`z:<a s=84>idx</a>`</t>) <m c=12>THEN</m> <m c=66>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=13>STRIP_TAC</m> <m c=12>THEN</m> <m c=21>ASM_SIMP_TAC</m>[] <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m>(<m c=44>ISPECL</m> [<t>`{j:<m c=65>num</m> | j <m c=63>&lt;</m> n}`</t>; <t>`\<v>j</v>:<m c=65>num</m>. <a s=200>rh_graded_l</a> (a:(A)<a s=187>rh_graded</a>)`</t>;
+                       <t>`\<v>j</v>:<m c=65>num</m>. <a s=200>rh_graded_l</a> (a:(A)<a s=187>rh_graded</a>)`</t>] <a s=237>TR_BASIC_IXPI_EXT</a>) <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=74>FINITE_NUMSEG_LT</m>; <m c=30>IN_ELIM_THM</m>; <m c=22>GSYM</m> <a s=240>ixpow</a>] <m c=12>THEN</m>
+  <m c=75>ASM_MESON_TAC</m>[<a s=243>rh_graded_indices</a>; <a s=65>TR_BASIC_IXPROD_FST_SND</a>]);;
+
+<k>let</k> <d s=244>RH_GRADED_DIAGONAL_WORD_CODES_FINITE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>b</v>:(A)<a s=187>rh_graded</a>) <v>n</v> <v>e</v>.
+        <m c=7>FINITE</m> (<a s=206>rh_graded_x</a> <v>b</v>) <m c=6>/\</m> <m c=7>FINITE</m> (<a s=207>rh_graded_i</a> <v>b</v>) <m c=6>/\</m>
+        <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+        <m c=9>==&gt;</m> <m c=7>FINITE</m> (<a s=245>rh_graded_word_codes</a> (<a s=206>rh_graded_x</a> <v>b</v>) (<a s=207>rh_graded_i</a> <v>b</v>) <v>n</v> <v>e</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m> <m c=19>REWRITE_TAC</m>[<a s=246>rh_graded_word_codes</a>] <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <m c=54>FINITE_IMAGE</m> <m c=12>THEN</m> <m c=24>MATCH_MP_TAC</m> <a s=247>RH_GRADED_WORD_FINITE_DEG</a> <m c=12>THEN</m>
+  <m c=76>UNDISCH_TAC</m> <t>`e <m c=8>IN</m> <a s=189>rh_graded_degrees</a> (b:(A)<a s=187>rh_graded</a>)`</t> <m c=12>THEN</m>
+  <m c=19>REWRITE_TAC</m>[<a s=250>rh_graded_degrees</a>; <a s=251>rh_graded_degs</a>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<m c=77>FINITE_SUBSET</m>]);;
+
+<k>let</k> <d s=254>RH_GRADED_DIAGONAL_CODE_LETTER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>b</v>:(A)<a s=187>rh_graded</a>) <v>n</v> <v>e</v> <v>c</v>.
+        <m c=7>FINITE</m> (<a s=206>rh_graded_x</a> <v>b</v>) <m c=6>/\</m> <m c=7>FINITE</m> (<a s=207>rh_graded_i</a> <v>b</v>) <m c=6>/\</m>
+        <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m>
+        <v>c</v> <m c=8>IN</m> <a s=245>rh_graded_word_codes</a> (<a s=206>rh_graded_x</a> <v>b</v>) (<a s=207>rh_graded_i</a> <v>b</v>) <v>n</v> <v>e</v>
+        <m c=9>==&gt;</m> <m c=62>?</m><v>w</v>. <v>w</v> <m c=8>IN</m> <a s=255>rh_graded_word</a> <a s=192>rh_graded_deg_add</a> <v>n</v> <v>e</v> <m c=6>/\</m>
+                (<m c=4>!</m><v>i</v>. <v>i</v> <m c=63>&lt;</m> <v>n</v>
+                     <m c=9>==&gt;</m> <a s=215>ixapp</a> {j | j <m c=63>&lt;</m> <v>n</v>} <v>c</v> <v>i</v> = <a s=256>rh_graded_code</a> <v>b</v> (<v>w</v> <v>i</v>) <m c=6>/\</m>
+                         <a s=214>rh_graded_decode</a> <v>b</v> (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> <v>n</v>} <v>c</v> <v>i</v>) = <v>w</v> <v>i</v> <m c=6>/\</m>
+                         <v>w</v> <v>i</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>)`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=246>rh_graded_word_codes</a>; <m c=57>IN_IMAGE</m>; <a s=250>rh_graded_degrees</a>; <a s=257>RH_GRADED_WORD_LETTER_LEMMA</a>;
+    <a s=258>rh_graded_word_code</a>; <a s=259>TR_BASIC_IXAPP_IXFUN</a>; <m c=74>FINITE_NUMSEG_LT</m>; <a s=260>rh_graded_code</a>;
+    <a s=261>RH_GRADED_PRES_DECODE_CODE</a>]);;
+
+<k>let</k> <d s=262>RH_GRADED_DIAGONAL_U_PURE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) <v>a</v> <v>b</v> <v>r</v> <v>u</v> <v>n</v> <v>e</v>.
+     <a s=188>rh_graded</a> <v>k</v> <v>a</v> <m c=6>/\</m> <a s=188>rh_graded</a> <v>k</v> <v>b</v> <m c=6>/\</m>
+     (<m c=4>!</m><v>d</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=9>==&gt;</m> <v>r</v> <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>a</v>) <m c=6>/\</m>
+     <a s=150>rh_view_pure</a> <v>k</v> (<a s=263>rh_graded_degree_view</a> <v>a</v>) (\<v>c</v>. <v>u</v> (<a s=214>rh_graded_decode</a> <v>a</v> <v>c</v>)) <m c=6>/\</m>
+     (<m c=4>!</m><v>s</v> <v>d</v> <v>d'</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m> <v>d'</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+               <m c=9>==&gt;</m> (<a s=264>rh_graded_deg_rel</a> <v>b</v> <v>s</v> <v>d</v> <v>d'</v> &lt;=&gt;
+                    <a s=264>rh_graded_deg_rel</a> <v>a</v> <v>s</v> (<v>r</v> <v>d</v>) (<v>r</v> <v>d'</v>))) <m c=6>/\</m>
+     <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+     <m c=9>==&gt;</m> <a s=150>rh_view_pure</a> <v>k</v> (<a s=151>tr_tensor_layout_view</a> (<a s=265>rh_graded_word_layout</a> <v>b</v> <v>n</v> <v>e</v>))
+           (\<v>c</v>. <a s=266>ring_product</a> <v>k</v> {i | i <m c=63>&lt;</m> <v>n</v>}
+                  (\<v>i</v>. <v>u</v> (<v>r</v> (<a s=214>rh_graded_decode</a> <v>b</v> (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> <v>n</v>} <v>c</v> <v>i</v>)))))`</t>,
+  <m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=78>IMP_RES_THEN</m> <m c=79>STRIP_ASSUME_TAC</m> <a s=271>RH_GRADED_FINITE</a> <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=272>RH_GRADED_VIEW_WORD_LAYOUT</a>] <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=273>RH_VIEW_PURE_PROD</a> <m c=12>THEN</m> <m c=19>REWRITE_TAC</m>[<m c=74>FINITE_NUMSEG_LT</m>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <m c=25>X_GEN_TAC</m> <t>`i:<m c=65>num</m>`</t> <m c=12>THEN</m> <m c=26>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=274>RH_VIEW_PURE_CONGR</a> <m c=12>THEN</m>
+  <m c=80>EXISTS_TAC</m>
+   <t>`\<v>c</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A)
+          (<a s=214>rh_graded_decode</a> (a:(A)<a s=187>rh_graded</a>)
+            (<a s=256>rh_graded_code</a> a
+              ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>))
+                 (<a s=214>rh_graded_decode</a> (b:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a> {j:<m c=65>num</m> | j <m c=63>&lt;</m> n} <v>c</v> i)))))`</t> <m c=12>THEN</m>
+  <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=36>MP_TAC</m>(<m c=44>ISPECL</m>
+     [<t>`k:A <a s=12>ring</a>`</t>; <t>`<a s=263>rh_graded_degree_view</a> (a:(A)<a s=187>rh_graded</a>)`</t>;
+      <t>`<a s=27>rh_view_comap</a> (<a s=245>rh_graded_word_codes</a> (<a s=206>rh_graded_x</a> (b:(A)<a s=187>rh_graded</a>))
+                                           (<a s=207>rh_graded_i</a> b) n e)
+                     (<a s=277>rh_view_pow</a> (<a s=263>rh_graded_degree_view</a> b) n) (\<v>c</v>. <v>c</v>)`</t>;
+      <t>`\<v>c</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) (<a s=214>rh_graded_decode</a> (a:(A)<a s=187>rh_graded</a>) <v>c</v>)`</t>;
+      <t>`\<v>c</v>. <a s=256>rh_graded_code</a> (a:(A)<a s=187>rh_graded</a>)
+             ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>))
+                (<a s=214>rh_graded_decode</a> (b:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a> {j:<m c=65>num</m> | j <m c=63>&lt;</m> n} <v>c</v> i)))`</t>]
+     <a s=278>RH_VIEW_PURE_PULL</a>) <m c=12>THEN</m>
+    <m c=19>REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=47>DISCH_THEN</m> <m c=24>MATCH_MP_TAC</m> <m c=12>THEN</m> <m c=66>ASM_REWRITE_TAC</m>[<a s=133>rh_view_le</a>; <a s=134>RH_VIEW_REL_COMAP</a>;
+      <a s=279>RH_VIEW_REL_POW</a>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=254>RH_GRADED_DIAGONAL_CODE_LETTER</a>; <a s=280>RH_GRADED_DEGREE_VIEW_REL</a>];
+    <m c=19>REWRITE_TAC</m>[<a s=134>RH_VIEW_REL_COMAP</a>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=254>RH_GRADED_DIAGONAL_CODE_LETTER</a>; <a s=261>RH_GRADED_PRES_DECODE_CODE</a>]]);;
+
+<k>let</k> <d s=281>RH_GRADED_DIAGONAL_U_COST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) <v>v</v> <v>P</v> <v>a</v> <v>b</v> <v>r</v> <v>u</v> <v>eta_r</v> <v>n</v> <v>e</v>.
+     <a s=16>rh_plane_price</a> <v>k</v> <v>v</v> <v>P</v> <m c=6>/\</m> <a s=188>rh_graded</a> <v>k</v> <v>a</v> <m c=6>/\</m> <a s=188>rh_graded</a> <v>k</v> <v>b</v> <m c=6>/\</m>
+     (<m c=4>!</m><v>d</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=9>==&gt;</m> <v>r</v> <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>a</v>) <m c=6>/\</m>
+     (<m c=4>!</m><v>d</v> <v>d'</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m> <v>d'</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+             <m c=9>==&gt;</m> <v>r</v> (<a s=192>rh_graded_deg_add</a> <v>d</v> <v>d'</v>) = <a s=192>rh_graded_deg_add</a> (<v>r</v> <v>d</v>) (<v>r</v> <v>d'</v>)) <m c=6>/\</m>
+     <a s=150>rh_view_pure</a> <v>k</v> (<a s=263>rh_graded_degree_view</a> <v>a</v>) (\<v>c</v>. <v>u</v> (<a s=214>rh_graded_decode</a> <v>a</v> <v>c</v>)) <m c=6>/\</m>
+     (<m c=4>!</m><v>s</v> <v>d</v> <v>d'</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m> <v>d'</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+               <m c=9>==&gt;</m> (<a s=264>rh_graded_deg_rel</a> <v>b</v> <v>s</v> <v>d</v> <v>d'</v> &lt;=&gt;
+                    <a s=264>rh_graded_deg_rel</a> <v>a</v> <v>s</v> (<v>r</v> <v>d</v>) (<v>r</v> <v>d'</v>))) <m c=6>/\</m>
+     (<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m> <m c=48>~</m>(<v>u</v> (<v>r</v> <v>e</v>) = <a s=76>ring_0</a> <v>k</v>)
+          <m c=9>==&gt;</m> <a s=193>rh_graded_score</a> <v>b</v> <v>e</v> <m c=81>+</m> <a s=154>log</a> (<v>v</v> (<v>u</v> (<v>r</v> <v>e</v>))) <m c=49>&lt;=</m>
+              <a s=193>rh_graded_score</a> <v>a</v> (<v>r</v> <v>e</v>) <m c=81>+</m> <v>eta_r</v>) <m c=6>/\</m>
+     <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+     <m c=9>==&gt;</m> <a s=30>rh_bot_le</a>
+           (<a s=31>rh_price_cost</a> <v>k</v> <v>P</v> (<a s=151>tr_tensor_layout_view</a> (<a s=265>rh_graded_word_layout</a> <v>b</v> <v>n</v> <v>e</v>))
+              (\<v>c</v>. <a s=266>ring_product</a> <v>k</v> {i | i <m c=63>&lt;</m> <v>n</v>}
+                     (\<v>i</v>. <v>u</v> (<v>r</v> (<a s=214>rh_graded_decode</a> <v>b</v> (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> <v>n</v>} <v>c</v> <v>i</v>))))))
+           (SOME (<a s=193>rh_graded_score</a> <v>a</v> (<v>r</v> <v>e</v>) <m c=81>+</m> <m c=82>&amp;</m><v>n</v> <m c=83>*</m> <v>eta_r</v> <m c=84>-</m> <a s=193>rh_graded_score</a> <v>b</v> <v>e</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=78>IMP_RES_THEN</m> <m c=79>STRIP_ASSUME_TAC</m> <a s=271>RH_GRADED_FINITE</a> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=44>rh_flex_price</a> (k:A <a s=12>ring</a>) v (P:<a s=45>plane_price</a>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=17>ASM_SMT_TAC</m>[<a s=52>rh_plane_price</a>; <a s=53>rh_price</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=305>field</a> (k:A <a s=12>ring</a>) <m c=6>/\</m> <a s=306>absolute_value</a> k v`</t> <m c=79>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=164>rh_flex_price</a>; <a s=182>NONARCHIMEDEAN_IMP_ABSOLUTE_VALUE</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>d</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> (a:(A)<a s=187>rh_graded</a>)
+        <m c=9>==&gt;</m> (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) <v>d</v> <m c=8>IN</m> <a s=29>ring_carrier</a> (k:A <a s=12>ring</a>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=36>MP_TAC</m>(<m c=44>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`<a s=263>rh_graded_degree_view</a> (a:(A)<a s=187>rh_graded</a>)`</t>;
+                   <t>`\<v>c</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) (<a s=214>rh_graded_decode</a> (a:(A)<a s=187>rh_graded</a>) <v>c</v>)`</t>;
+                   <t>`<a s=256>rh_graded_code</a> (a:(A)<a s=187>rh_graded</a>) d`</t>]
+           <a s=307>RH_VIEW_PURE_IN_CARRIER_LEMMA</a>) <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=280>RH_GRADED_DEGREE_VIEW_REL</a>; <m c=85>FUN_IN_IMAGE</m>; <a s=261>RH_GRADED_PRES_DECODE_CODE</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=148>RH_GRADED_DIAGONAL_COST_PURE</a> <m c=12>THEN</m> <m c=80>EXISTS_TAC</m> <t>`v:A-&gt;<m c=5>real</m>`</t> <m c=12>THEN</m>
+  <m c=10>REPEAT</m> <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=66>ASM_REWRITE_TAC</m>[];
+    <m c=21>ASM_SIMP_TAC</m>[<a s=310>RH_GRADED_WORD_LAYOUT_FMT</a>; <a s=244>RH_GRADED_DIAGONAL_WORD_CODES_FINITE</a>];
+    <m c=17>ASM_SMT_TAC</m>[<a s=262>RH_GRADED_DIAGONAL_U_PURE</a>];
+    <m c=19>REWRITE_TAC</m>[<a s=311>RING_PRODUCT</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=25>X_GEN_TAC</m> <t>`c:<a s=84>idx</a>`</t> <m c=12>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<a s=310>RH_GRADED_WORD_LAYOUT_FMT</a>] <m c=12>THEN</m>
+  <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=86>SPEC_ALL</m> <a s=254>RH_GRADED_DIAGONAL_CODE_LETTER</a>) <m c=12>THEN</m>
+  <m c=66>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=87>X_CHOOSE_THEN</m> <t>`w:<m c=65>num</m>-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)`</t> <m c=79>STRIP_ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<a s=266>ring_product</a> (k:A <a s=12>ring</a>) {i | i <m c=63>&lt;</m> n}
+      (\<v>i</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A)
+             ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>))
+                (<a s=214>rh_graded_decode</a> (b:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> n} c <v>i</v>)))) =
+    <a s=266>ring_product</a> k {i | i <m c=63>&lt;</m> n} (\<v>i</v>. u (r ((w:<m c=65>num</m>-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) <v>i</v>)))`</t>
+  <m c=32>SUBST_ALL_TAC</m> <m c=16>THENL</m>
+   [<m c=24>MATCH_MP_TAC</m> <a s=316>RING_PRODUCT_EQ</a> <m c=12>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<m c=30>IN_ELIM_THM</m>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>i</v>. <v>i</v> <m c=63>&lt;</m> n
+        <m c=9>==&gt;</m> (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A)
+              ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>))
+                 ((w:<m c=65>num</m>-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) <v>i</v>)) <m c=8>IN</m> <a s=29>ring_carrier</a> (k:A <a s=12>ring</a>) <m c=6>/\</m>
+            <m c=48>~</m>(u (r (w <v>i</v>)) = <a s=76>ring_0</a> k)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=317>RING_PRODUCT_ZERO</a>; <m c=74>FINITE_NUMSEG_LT</m>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=44>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`v:A-&gt;<m c=5>real</m>`</t>;
+                 <t>`\<v>i</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A)
+                        ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>))
+                           ((w:<m c=65>num</m>-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) <v>i</v>))`</t>;
+                 <t>`{i:<m c=65>num</m> | i <m c=63>&lt;</m> n}`</t>] <a s=318>ABSOLUTE_VALUE_RING_PRODUCT</a>) <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=319>FIELD_NONTRIVIAL</a>; <m c=74>FINITE_NUMSEG_LT</m>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m> <m c=23>SUBST1_TAC</m> <m c=12>THEN</m>
+  <m c=88>W</m>(<m c=36>MP_TAC</m> <m c=33>o</m> <m c=89>PART_MATCH</m> (<m c=90>lhand</m> <m c=33>o</m> <m c=91>rand</m>) <a s=328>LOG_PRODUCT</a> <m c=33>o</m> <m c=90>lhand</m> <m c=33>o</m> snd) <m c=12>THEN</m>
+  <m c=43>ANTS_TAC</m> <m c=16>THENL</m>
+   [<m c=19>REWRITE_TAC</m>[<m c=74>FINITE_NUMSEG_LT</m>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=17>ASM_SMT_TAC</m>[<a s=329>ABSOLUTE_VALUE_POS_LT</a>];
+    <m c=47>DISCH_THEN</m> <m c=23>SUBST1_TAC</m>] <m c=12>THEN</m>
+  <m c=27>TRANS_TAC</m> <m c=92>REAL_LE_TRANS</m> <t>`<m c=59>sum</m> {i:<m c=65>num</m> | i <m c=63>&lt;</m> n} (\<v>i</v>. <a s=193>rh_graded_score</a> (a:(A)<a s=187>rh_graded</a>)
+    ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) ((w:<m c=65>num</m>-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) <v>i</v>)) <m c=81>+</m> eta_r <m c=84>-</m>
+    <a s=193>rh_graded_score</a> (b:(A)<a s=187>rh_graded</a>) (w <v>i</v>))`</t> <m c=12>THEN</m>
+  <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=24>MATCH_MP_TAC</m> <m c=93>SUM_LE</m> <m c=12>THEN</m> <m c=19>REWRITE_TAC</m>[<m c=74>FINITE_NUMSEG_LT</m>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=94>SIMP_TAC</m>[<m c=95>SUM_ADD</m>; <m c=96>SUM_SUB</m>; <m c=97>SUM_CONST</m>; <m c=74>FINITE_NUMSEG_LT</m>; <m c=98>CARD_NUMSEG_LT</m>] <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=99>INST_TYPE</m> [<t>`:<m c=65>num</m>`</t>,<t>`:K`</t>] (<m c=44>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`b:(A)<a s=187>rh_graded</a>`</t>] <a s=186>RH_GRADED_DIAGONAL_SCORE_ITERATE</a>)) <m c=12>THEN</m>
+  <m c=66>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=36>MP_TAC</m> <m c=33>o</m> <m c=37>SPEC</m> <t>`{i:<m c=65>num</m> | i <m c=63>&lt;</m> n}`</t>) <m c=12>THEN</m> <m c=19>REWRITE_TAC</m>[<m c=74>FINITE_NUMSEG_LT</m>] <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=36>MP_TAC</m> <m c=33>o</m> <m c=37>SPEC</m> <t>`w:<m c=65>num</m>-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)`</t>) <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=99>INST_TYPE</m> [<t>`:<m c=65>num</m>`</t>,<t>`:K`</t>] (<m c=86>SPEC_ALL</m> <a s=186>RH_GRADED_DIAGONAL_SCORE_ITERATE</a>)) <m c=12>THEN</m>
+  <m c=66>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=36>MP_TAC</m> <m c=33>o</m> <m c=37>SPEC</m> <t>`{i:<m c=65>num</m> | i <m c=63>&lt;</m> n}`</t>) <m c=12>THEN</m> <m c=19>REWRITE_TAC</m>[<m c=74>FINITE_NUMSEG_LT</m>] <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=36>MP_TAC</m> <m c=33>o</m> <m c=37>SPEC</m> <t>`\<v>i</v>. (r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>))
+                                  ((w:<m c=65>num</m>-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) <v>i</v>)`</t>) <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=44>ISPECL</m> [<t>`<a s=206>rh_graded_x</a> (b:(A)<a s=187>rh_graded</a>)`</t>; <t>`<a s=207>rh_graded_i</a> (b:(A)<a s=187>rh_graded</a>)`</t>;
+                 <t>`<a s=206>rh_graded_x</a> (a:(A)<a s=187>rh_graded</a>)`</t>; <t>`<a s=207>rh_graded_i</a> (a:(A)<a s=187>rh_graded</a>)`</t>;
+                 <t>`r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)`</t>]
+         <a s=346>RH_GRADED_ADD_HOM_ITERATE</a>) <m c=12>THEN</m>
+  <m c=66>ASM_REWRITE_TAC</m>[<m c=22>GSYM</m> <a s=250>rh_graded_degrees</a>] <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=36>MP_TAC</m> <m c=33>o</m> <m c=64>SPECL</m> [<t>`{i:<m c=65>num</m> | i <m c=63>&lt;</m> n}`</t>; <t>`w:<m c=65>num</m>-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)`</t>] <m c=33>o</m>
+             <m c=100>CONJUNCT2</m>) <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=74>FINITE_NUMSEG_LT</m>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <m c=76>UNDISCH_TAC</m> <t>`w <m c=8>IN</m> <a s=255>rh_graded_word</a> <a s=192>rh_graded_deg_add</a> n (e:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>))`</t> <m c=12>THEN</m>
+  <m c=19>REWRITE_TAC</m>[<a s=349>rh_graded_word</a>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=17>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=350>RH_GRADED_PRESSURE_DIAGONAL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) <v>v</v> <v>P</v> <v>a</v> <v>b</v> <v>r</v> <v>u</v> <v>eta_r</v>.
+       <a s=16>rh_plane_price</a> <v>k</v> <v>v</v> <v>P</v> <m c=6>/\</m>
+       <a s=188>rh_graded</a> <v>k</v> <v>a</v> <m c=6>/\</m> <a s=188>rh_graded</a> <v>k</v> <v>b</v> <m c=6>/\</m> <a s=200>rh_graded_l</a> <v>b</v> = <a s=200>rh_graded_l</a> <v>a</v> <m c=6>/\</m>
+       <m c=61>BIJ</m> <v>r</v> (<a s=189>rh_graded_degrees</a> <v>b</v>) (<a s=189>rh_graded_degrees</a> <v>a</v>) <m c=6>/\</m>
+       (<m c=4>!</m><v>d</v> <v>e</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m> <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+              <m c=9>==&gt;</m> <v>r</v> (<a s=192>rh_graded_deg_add</a> <v>d</v> <v>e</v>) = <a s=192>rh_graded_deg_add</a> (<v>r</v> <v>d</v>) (<v>r</v> <v>e</v>)) <m c=6>/\</m>
+       <a s=150>rh_view_pure</a> <v>k</v> (<a s=263>rh_graded_degree_view</a> <v>a</v>)
+         (\<v>c</v>. <v>u</v> (<a s=214>rh_graded_decode</a> <v>a</v> <v>c</v>)) <m c=6>/\</m>
+       (<m c=4>!</m><v>s</v> <v>d</v> <v>e</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m> <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+                <m c=9>==&gt;</m> (<a s=264>rh_graded_deg_rel</a> <v>b</v> <v>s</v> <v>d</v> <v>e</v> &lt;=&gt;
+                     <a s=264>rh_graded_deg_rel</a> <v>a</v> <v>s</v> (<v>r</v> <v>d</v>) (<v>r</v> <v>e</v>))) <m c=6>/\</m>
+       <a s=26>rh_view_le</a> (<a s=351>rh_view_center</a> (<a s=352>rh_graded_label</a> <v>b</v>))
+                  (<a s=351>rh_view_center</a> (<a s=352>rh_graded_label</a> <v>a</v>)) <m c=6>/\</m>
+       (<m c=4>!</m><v>l</v> <v>e</v>. <v>l</v> <m c=8>IN</m> <a s=200>rh_graded_l</a> <v>b</v> <m c=6>/\</m> <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v>
+              <m c=9>==&gt;</m> <a s=353>rh_graded_coeff</a> <v>b</v> <v>l</v> <v>e</v> =
+                  <a s=32>ring_mul</a> <v>k</v> (<a s=353>rh_graded_coeff</a> <v>a</v> <v>l</v> (<v>r</v> <v>e</v>)) (<v>u</v> (<v>r</v> <v>e</v>))) <m c=6>/\</m>
+       (<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> <v>b</v> <m c=6>/\</m> <m c=48>~</m>(<v>u</v> (<v>r</v> <v>e</v>) = <a s=76>ring_0</a> <v>k</v>)
+            <m c=9>==&gt;</m> <a s=193>rh_graded_score</a> <v>b</v> <v>e</v> <m c=81>+</m> <a s=154>log</a> (<v>v</v> (<v>u</v> (<v>r</v> <v>e</v>))) <m c=49>&lt;=</m>
+                <a s=193>rh_graded_score</a> <v>a</v> (<v>r</v> <v>e</v>) <m c=81>+</m> <v>eta_r</v>)
+       <m c=9>==&gt;</m> <a s=354>lib_ereal_le</a> (<a s=355>rh_graded_pressure</a> <v>k</v> <v>b</v> <v>P</v>)
+             (<a s=356>lib_ereal_add</a> (<a s=355>rh_graded_pressure</a> <v>k</v> <v>a</v> <v>P</v>) (lib_ereal <v>eta_r</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=11>GEN_TAC</m> <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=200>rh_graded_l</a> (b:(A)<a s=187>rh_graded</a>) <m c=9>==&gt;</m> <v>x</v> <m c=8>IN</m> <a s=200>rh_graded_l</a> (a:(A)<a s=187>rh_graded</a>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=66>ASM_REWRITE_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>n</v> <v>e</v>. <v>e</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> (b:(A)<a s=187>rh_graded</a>)
+          <m c=9>==&gt;</m> <m c=62>?</m><v>E</v>. <m c=61>BIJ</m> <v>E</v> (<a s=205>rh_graded_indices</a> (<a s=200>rh_graded_l</a> (b:(A)<a s=187>rh_graded</a>)) (<a s=206>rh_graded_x</a> b) (<a s=207>rh_graded_i</a> b) <v>n</v> <v>e</v>) (<a s=205>rh_graded_indices</a> (<a s=200>rh_graded_l</a> (a:(A)<a s=187>rh_graded</a>)) (<a s=206>rh_graded_x</a> a) (<a s=207>rh_graded_i</a> a) <v>n</v> ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) <v>e</v>)) <m c=6>/\</m>
+                  <m c=4>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=205>rh_graded_indices</a> (<a s=200>rh_graded_l</a> (b:(A)<a s=187>rh_graded</a>)) (<a s=206>rh_graded_x</a> b) (<a s=207>rh_graded_i</a> b) <v>n</v> <v>e</v>
+                      <m c=9>==&gt;</m> <a s=57>ixfst</a> (<v>E</v> <v>z</v>) = <a s=57>ixfst</a> <v>z</v> <m c=6>/\</m>
+                          <m c=4>!</m><v>i</v>. <v>i</v> <m c=63>&lt;</m> <v>n</v>
+                              <m c=9>==&gt;</m> <a s=214>rh_graded_decode</a> a (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> <v>n</v>} (<a s=58>ixsnd</a> (<v>E</v> <v>z</v>)) <v>i</v>) =
+                                  (r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) (<a s=214>rh_graded_decode</a> b (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> <v>n</v>} (<a s=58>ixsnd</a> <v>z</v>) <v>i</v>))`</t>
+  (<m c=72>LABEL_TAC</m> <g>"E"</g>) <m c=16>THENL</m>
+   [<m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<a s=199>RH_GRADED_DIAGONAL_REINDEX_MAP</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=101>UNDISCH_THEN</m> <t>`<a s=200>rh_graded_l</a> (b:(A)<a s=187>rh_graded</a>) = <a s=200>rh_graded_l</a> (a:(A)<a s=187>rh_graded</a>)`</t> (<m c=102>K</m> <m c=18>ALL_TAC</m>) <m c=12>THEN</m>
+  <m c=78>IMP_RES_THEN</m> <m c=79>STRIP_ASSUME_TAC</m> <a s=271>RH_GRADED_FINITE</a> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=44>rh_flex_price</a> (k:A <a s=12>ring</a>) v (P:<a s=45>plane_price</a>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=17>ASM_SMT_TAC</m>[<a s=52>rh_plane_price</a>; <a s=53>rh_price</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>d</v>. <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> (b:(A)<a s=187>rh_graded</a>)
+        <m c=9>==&gt;</m> (r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) <v>d</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> (a:(A)<a s=187>rh_graded</a>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=17>ASM_SMT_TAC</m>[<m c=67>BIJ</m>; <m c=68>INJ</m>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`(<m c=4>!</m><v>l</v> <v>dd</v>. <v>l</v> <m c=8>IN</m> <a s=200>rh_graded_l</a> (a:(A)<a s=187>rh_graded</a>) <m c=6>/\</m> <v>dd</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> a
+            <m c=9>==&gt;</m> <a s=353>rh_graded_coeff</a> a <v>l</v> <v>dd</v> <m c=8>IN</m> <a s=29>ring_carrier</a> (k:A <a s=12>ring</a>)) <m c=6>/\</m>
+    (<m c=4>!</m><v>dd</v>. <v>dd</v> <m c=8>IN</m> <a s=189>rh_graded_degrees</a> a <m c=9>==&gt;</m> (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) <v>dd</v> <m c=8>IN</m> <a s=29>ring_carrier</a> k)`</t>
+  <m c=79>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=17>ASM_SMT_TAC</m>[<a s=250>rh_graded_degrees</a>; <a s=361>rh_graded</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=10>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=36>MP_TAC</m>(<m c=44>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`<a s=263>rh_graded_degree_view</a> (a:(A)<a s=187>rh_graded</a>)`</t>;
+                   <t>`\<v>c</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) (<a s=214>rh_graded_decode</a> (a:(A)<a s=187>rh_graded</a>) <v>c</v>)`</t>;
+                   <t>`<a s=256>rh_graded_code</a> (a:(A)<a s=187>rh_graded</a>) dd`</t>]
+           <a s=307>RH_VIEW_PURE_IN_CARRIER_LEMMA</a>) <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=280>RH_GRADED_DEGREE_VIEW_REL</a>; <m c=85>FUN_IN_IMAGE</m>; <a s=261>RH_GRADED_PRES_DECODE_CODE</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=362>RH_GRADED_PRESSURE_LE</a> <m c=12>THEN</m>
+  <m c=103>MAP_EVERY</m> <m c=25>X_GEN_TAC</m> [<t>`n:<m c=65>num</m>`</t>; <t>`e:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)`</t>] <m c=12>THEN</m> <m c=13>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=365>RH_GRADED_EREAL_LE_ADD</a> <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=366>RH_GRADED_LE_PRESSURE</a> <m c=12>THEN</m>
+  <m c=103>MAP_EVERY</m> <m c=80>EXISTS_TAC</m> [<t>`v:A-&gt;<m c=5>real</m>`</t>; <t>`n:<m c=65>num</m>`</t>; <t>`(r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) e`</t>] <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>z</v> <v>i</v>. <v>z</v> <m c=8>IN</m> <a s=205>rh_graded_indices</a> (<a s=200>rh_graded_l</a> (b:(A)<a s=187>rh_graded</a>)) (<a s=206>rh_graded_x</a> b) (<a s=207>rh_graded_i</a> b) n e <m c=6>/\</m> <v>i</v> <m c=63>&lt;</m> n
+          <m c=9>==&gt;</m> <a s=214>rh_graded_decode</a> (b:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a> {j | j <m c=63>&lt;</m> n} (<a s=58>ixsnd</a> <v>z</v>) <v>i</v>) <m c=8>IN</m>
+              <a s=189>rh_graded_degrees</a> b <m c=6>/\</m>
+              <a s=215>ixapp</a> {j | j <m c=63>&lt;</m> n} (<a s=57>ixfst</a> <v>z</v>) <v>i</v> <m c=8>IN</m> <a s=200>rh_graded_l</a> b <m c=6>/\</m>
+              <a s=215>ixapp</a> {j | j <m c=63>&lt;</m> n} (<a s=57>ixfst</a> <v>z</v>) <v>i</v> <m c=8>IN</m> <a s=200>rh_graded_l</a> (a:(A)<a s=187>rh_graded</a>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=367>RH_GRADED_PRES_INDICES_LETTER</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=73>REMOVE_THEN</m> <g>"E"</g> (<m c=36>MP_TAC</m> <m c=33>o</m> <m c=64>SPECL</m> [<t>`n:<m c=65>num</m>`</t>; <t>`e:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)`</t>]) <m c=12>THEN</m>
+  <m c=66>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=87>X_CHOOSE_THEN</m> <t>`E:<a s=84>idx</a>-&gt;<a s=84>idx</a>`</t> <m c=79>STRIP_ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<a s=30>rh_bot_le</a> (<a s=368>rh_graded_cost</a> (k:A <a s=12>ring</a>) (b:(A)<a s=187>rh_graded</a>) P n e)
+      (<a s=33>rh_bot_add</a> (<a s=368>rh_graded_cost</a> k (a:(A)<a s=187>rh_graded</a>) P n ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) e))
+         (SOME (<a s=193>rh_graded_score</a> a (r e) <m c=81>+</m> <m c=82>&amp;</m>n <m c=83>*</m> eta_r <m c=84>-</m> <a s=193>rh_graded_score</a> b e)))`</t>
+  <m c=36>MP_TAC</m> <m c=16>THENL</m>
+   [<m c=18>ALL_TAC</m>;
+    <m c=21>ASM_SIMP_TAC</m>[<a s=369>RH_GRADED_COST_EQ</a>] <m c=12>THEN</m>
+    <m c=104>STRUCT_CASES_TAC</m>(<m c=51>ISPEC</m> <t>`<a s=368>rh_graded_cost</a> (k:A <a s=12>ring</a>) (a:(A)<a s=187>rh_graded</a>) P n ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) e)`</t>
+                           (<m c=105>cases</m> <g>"option"</g>)) <m c=12>THEN</m>
+    <m c=19>REWRITE_TAC</m>[<a s=374>RH_BOT_ADD</a>; <a s=165>RH_BOT_LE</a>] <m c=12>THEN</m> <m c=106>REAL_ARITH_TAC</m>] <m c=12>THEN</m>
+  <m c=19>REWRITE_TAC</m>[<a s=379>rh_graded_cost</a>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<a s=31>rh_price_cost</a> (k:A <a s=12>ring</a>) P (<a s=380>rh_graded_sector_view</a> (b:(A)<a s=187>rh_graded</a>) n e) (<a s=381>rh_graded_sector</a> k b n e) =
+    <a s=31>rh_price_cost</a> k P (<a s=380>rh_graded_sector_view</a> (b:(A)<a s=187>rh_graded</a>) n e) (\<v>z</v>. <a s=32>ring_mul</a> (k:A <a s=12>ring</a>) (<a s=381>rh_graded_sector</a> k (a:(A)<a s=187>rh_graded</a>) n ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) e) ((E:<a s=84>idx</a>-&gt;<a s=84>idx</a>) <v>z</v>))
+        (<a s=266>ring_product</a> k {i:<m c=65>num</m> | i <m c=63>&lt;</m> n}
+          (\<v>i</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) (<a s=214>rh_graded_decode</a> (b:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a> {j:<m c=65>num</m> | j <m c=63>&lt;</m> n} (<a s=58>ixsnd</a> <v>z</v>) <v>i</v>))))))`</t>
+  <m c=23>SUBST1_TAC</m> <m c=16>THENL</m>
+   [<m c=24>MATCH_MP_TAC</m> <a s=81>RH_PRICE_VIEW_API_COST_CONGR</a> <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=382>RH_GRADED_SECTOR_VIEW_CARRIER</a>] <m c=12>THEN</m>
+    <m c=25>X_GEN_TAC</m> <t>`z:<a s=84>idx</a>`</t> <m c=12>THEN</m> <m c=26>DISCH_TAC</m> <m c=12>THEN</m> <m c=19>REWRITE_TAC</m>[<a s=383>rh_graded_sector</a>] <m c=12>THEN</m>
+    <m c=27>TRANS_TAC</m> <m c=28>EQ_TRANS</m> <t>`<a s=266>ring_product</a> (k:A <a s=12>ring</a>) {i:<m c=65>num</m> | i <m c=63>&lt;</m> n} (\<v>i</v>. <a s=32>ring_mul</a> k (<a s=353>rh_graded_coeff</a>
+      (a:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a> {j:<m c=65>num</m> | j <m c=63>&lt;</m> n} (<a s=57>ixfst</a> z) <v>i</v>)
+      ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) (<a s=214>rh_graded_decode</a> (b:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a>
+      {j:<m c=65>num</m> | j <m c=63>&lt;</m> n} (<a s=58>ixsnd</a> z) <v>i</v>)))) ((u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) (r (<a s=214>rh_graded_decode</a> b (<a s=215>ixapp</a>
+      {j:<m c=65>num</m> | j <m c=63>&lt;</m> n} (<a s=58>ixsnd</a> z) <v>i</v>)))))`</t> <m c=12>THEN</m>
+    <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=17>ASM_SMT_TAC</m>[<a s=316>RING_PRODUCT_EQ</a>];
+      <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=88>W</m>(<m c=36>MP_TAC</m> <m c=33>o</m> <m c=89>PART_MATCH</m> (<m c=90>lhand</m> <m c=33>o</m> <m c=91>rand</m>) <a s=384>RING_PRODUCT_MUL</a> <m c=33>o</m> <m c=90>lhand</m> <m c=33>o</m> snd) <m c=12>THEN</m>
+    <m c=43>ANTS_TAC</m> <m c=16>THENL</m>
+     [<m c=19>REWRITE_TAC</m>[<m c=74>FINITE_NUMSEG_LT</m>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=17>ASM_SMT_TAC</m>[];
+      <m c=47>DISCH_THEN</m> <m c=23>SUBST1_TAC</m>] <m c=12>THEN</m>
+    <m c=107>AP_THM_TAC</m> <m c=12>THEN</m> <m c=108>AP_TERM_TAC</m> <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=316>RING_PRODUCT_EQ</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<a s=26>rh_view_le</a> (<a s=27>rh_view_comap</a> (<a s=21>rh_view_carrier</a> (<a s=380>rh_graded_sector_view</a> (b:(A)<a s=187>rh_graded</a>) n e)) (<a s=151>tr_tensor_layout_view</a> (<a s=265>rh_graded_word_layout</a> (b:(A)<a s=187>rh_graded</a>) n e)) <a s=58>ixsnd</a>) (<a s=380>rh_graded_sector_view</a> (b:(A)<a s=187>rh_graded</a>) n e)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=133>rh_view_le</a>; <a s=134>RH_VIEW_REL_COMAP</a>; <a s=389>RH_GRADED_SECTOR_VIEW_EQ</a>;
+     <a s=62>RH_VIEW_REL_PROD</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=129>RH_BOT_LE_TRANS</a> <m c=12>THEN</m>
+  <m c=80>EXISTS_TAC</m>
+   <t>`<a s=33>rh_bot_add</a> (<a s=31>rh_price_cost</a> (k:A <a s=12>ring</a>) P (<a s=380>rh_graded_sector_view</a> (b:(A)<a s=187>rh_graded</a>) n e) (\<v>z</v>. <a s=381>rh_graded_sector</a> (k:A <a s=12>ring</a>) (a:(A)<a s=187>rh_graded</a>) n ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) e) ((E:<a s=84>idx</a>-&gt;<a s=84>idx</a>) <v>z</v>)))
+               (<a s=31>rh_price_cost</a> k P (<a s=151>tr_tensor_layout_view</a> (<a s=265>rh_graded_word_layout</a> (b:(A)<a s=187>rh_graded</a>) n e)) (\<v>c</v>. <a s=266>ring_product</a> (k:A <a s=12>ring</a>) {i:<m c=65>num</m> | i <m c=63>&lt;</m> n} (\<v>i</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) (<a s=214>rh_graded_decode</a> (b:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a> {j:<m c=65>num</m> | j <m c=63>&lt;</m> n} <v>c</v> <v>i</v>))))))`</t> <m c=12>THEN</m>
+  <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=36>MP_TAC</m>(<m c=44>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`v:A-&gt;<m c=5>real</m>`</t>; <t>`P:<a s=45>plane_price</a>`</t>;
+                   <t>`<a s=380>rh_graded_sector_view</a> (b:(A)<a s=187>rh_graded</a>) n e`</t>; <t>`<a s=151>tr_tensor_layout_view</a> (<a s=265>rh_graded_word_layout</a> (b:(A)<a s=187>rh_graded</a>) n e)`</t>; <t>`<a s=58>ixsnd</a>`</t>; <t>`(\<v>z</v>. <a s=381>rh_graded_sector</a> (k:A <a s=12>ring</a>) (a:(A)<a s=187>rh_graded</a>) n ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) e) ((E:<a s=84>idx</a>-&gt;<a s=84>idx</a>) <v>z</v>))`</t>; <t>`(\<v>c</v>. <a s=266>ring_product</a> (k:A <a s=12>ring</a>) {i:<m c=65>num</m> | i <m c=63>&lt;</m> n} (\<v>i</v>. (u:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;A) ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) (<a s=214>rh_graded_decode</a> (b:(A)<a s=187>rh_graded</a>) (<a s=215>ixapp</a> {j:<m c=65>num</m> | j <m c=63>&lt;</m> n} <v>c</v> <v>i</v>)))))`</t>]
+           <a s=7>RH_GRADED_COST_DIAG</a>) <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=390>RH_GRADED_SECTOR_VIEW_FINITE</a>; <a s=391>TR_TENSOR_LAYOUT_REL_VIEW</a>; <a s=310>RH_GRADED_WORD_LAYOUT_FMT</a>;
+      <a s=244>RH_GRADED_DIAGONAL_WORD_CODES_FINITE</a>; <a s=382>RH_GRADED_SECTOR_VIEW_CARRIER</a>; <a s=243>rh_graded_indices</a>;
+      <a s=65>TR_BASIC_IXPROD_FST_SND</a>; <a s=392>TR_TENSOR_LAYOUT_SEPARATES_VIEW</a>; <a s=383>rh_graded_sector</a>; <a s=311>RING_PRODUCT</a>];
+    <m c=24>MATCH_MP_TAC</m> <a s=393>RH_BOT_LE_ADD2</a> <m c=12>THEN</m> <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=18>ALL_TAC</m>;
+      <m c=24>MATCH_MP_TAC</m> <a s=281>RH_GRADED_DIAGONAL_U_COST</a> <m c=12>THEN</m>
+      <m c=80>EXISTS_TAC</m> <t>`v:A-&gt;<m c=5>real</m>`</t> <m c=12>THEN</m>
+      <m c=66>ASM_REWRITE_TAC</m>[]]] <m c=12>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=44>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`v:A-&gt;<m c=5>real</m>`</t>; <t>`P:<a s=45>plane_price</a>`</t>;
+                 <t>`<a s=380>rh_graded_sector_view</a> (a:(A)<a s=187>rh_graded</a>) n ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) e)`</t>; <t>`<a s=205>rh_graded_indices</a> (<a s=200>rh_graded_l</a> (b:(A)<a s=187>rh_graded</a>)) (<a s=206>rh_graded_x</a> b) (<a s=207>rh_graded_i</a> b) n e`</t>; <t>`E:<a s=84>idx</a>-&gt;<a s=84>idx</a>`</t>;
+                 <t>`<a s=381>rh_graded_sector</a> (k:A <a s=12>ring</a>) (a:(A)<a s=187>rh_graded</a>) n ((r:(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)-&gt;(<a s=84>idx</a>-&gt;<m c=65>num</m>)#(<a s=84>idx</a>-&gt;<m c=65>num</m>)) e)`</t>]
+         <a s=394>RH_PRICE_COST_COMAP_EQUIV</a>) <m c=12>THEN</m>
+  <m c=43>ANTS_TAC</m> <m c=16>THENL</m>
+   [<m c=21>ASM_SIMP_TAC</m>[<a s=382>RH_GRADED_SECTOR_VIEW_CARRIER</a>; <a s=383>rh_graded_sector</a>; <a s=311>RING_PRODUCT</a>] <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=390>RH_GRADED_SECTOR_VIEW_FINITE</a>; <a s=382>RH_GRADED_SECTOR_VIEW_CARRIER</a>];
+    <m c=47>DISCH_THEN</m>(<m c=23>SUBST1_TAC</m> <m c=33>o</m> <m c=34>SYM</m>)] <m c=12>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=395>RH_PRICE_COST_MONO</a> <m c=12>THEN</m> <m c=80>EXISTS_TAC</m> <t>`v:A-&gt;<m c=5>real</m>`</t> <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=390>RH_GRADED_SECTOR_VIEW_FINITE</a>; <a s=382>RH_GRADED_SECTOR_VIEW_CARRIER</a>; <a s=383>rh_graded_sector</a>;
+    <a s=311>RING_PRODUCT</a>] <m c=12>THEN</m> <m c=29>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=19>REWRITE_TAC</m>[<a s=134>RH_VIEW_REL_COMAP</a>; <m c=109>EXTENSION</m>; <m c=30>IN_ELIM_THM</m>] <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=382>RH_GRADED_SECTOR_VIEW_CARRIER</a>; <m c=67>BIJ</m>; <m c=68>INJ</m>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<a s=133>rh_view_le</a>; <a s=134>RH_VIEW_REL_COMAP</a>; <m c=67>BIJ</m>; <m c=68>INJ</m>; <a s=398>RH_GRADED_PRES_SECTOR_VIEW_REL</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2029,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2340,"../Tensor/rh_price_view_cost.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2540,"../Tensor/tr_tensor_layout.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2338,"../Tensor/rh_price_view_api.ml.html"],[2342,"../Tensor/rh_price_view_expansion.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2343,"../Tensor/rh_price_view_pure.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2868,"../../hol-light/class.ml.html"],[2299,"../Tensor/rh_price_basic.ml.html"],[2609,"../../hol-light/ANT/dedekind_absolute.ml.html"],[2028,"rh_pressure_sector_defs.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2040,"rh_pressure_sector_word.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2034,"rh_pressure_sector_presentation.ml.html"],[2024,"rh_pressure_sector_axes.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2288,"../Tensor/lib_ereal.ml.html"],[2025,"rh_pressure_sector_basic.ml.html"],[2037,"rh_pressure_sector_rate.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[2339,"../Tensor/rh_price_view_basic.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,44,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[3,1694,266],[0,39778,6278],[8,62,76],[9,389,87],[0,4771,6041],[6,98,68],[0,47602,6205],[10,134,696],[8,66,55],[0,47507,6189],[10,39,680],[0,4832,6042],[6,159,69],[8,169,61],[8,323,69],[8,165,60],[7,45,2851],[9,92,72],[11,30,2],[7,65,2856],[9,100,74],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,6490,721],[5,688,89],[0,6507,724],[5,705,92],[9,335,84],[9,380,90],[0,6051,664],[5,249,32],[0,5936,641],[5,134,9],[0,27784,2842],[12,1875,62],[9,388,46],[9,361,44],[0,5979,646],[5,177,14],[8,369,71],[13,100,111],[13,103,112],[13,97,110],[0,7614,820],[14,666,55],[8,374,45],[0,11269,1108],[15,981,71],[13,123,13],[16,465,81],[16,464,45],[7,114,15],[0,7686,841],[14,738,76],[0,4637,541],[17,373,43],[18,367,25],[19,60,14],[7,53,2853],[7,49,2852],[0,6206,685],[5,404,53],[0,6384,705],[5,582,73],[18,99,2],[0,6274,694],[5,472,62],[13,80,129],[0,6234,689],[5,432,57],[19,59,0],[0,6405,706],[5,603,74],[20,33,4],[0,7761,850],[7,859,2863],[0,6340,699],[5,538,67],[7,1159,150],[0,47531,4875],[10,63,4],[13,108,10],[13,119,12],[7,1148,149],[0,6500,723],[5,698,91],[0,6209,686],[5,407,54],[0,98,109],[21,28,7],[0,4330,505],[17,66,7],[0,6075,670],[5,273,38],[0,6248,690],[5,446,58],[0,4922,576],[6,249,31],[0,165,122],[21,95,20],[0,163,121],[21,93,19],[0,1908,324],[22,259,27],[0,1443,274],[23,492,52],[0,1979,339],[22,330,42],[0,6564,732],[5,762,100],[7,174,25],[7,315,47],[9,135,10],[18,127,6],[7,92,10],[7,96,11],[8,168,19],[8,327,41],[13,149,18],[0,4967,581],[6,294,36],[0,1065,6264],[23,114,75],[18,270,17],[0,47642,4900],[10,174,29],[0,6441,711],[5,639,79],[7,3411,2875],[24,245,14],[7,3513,383],[4,117,1],[16,91,63],[8,430,74],[8,439,75],[0,5102,6047],[6,429,74],[25,954,780],[26,75,564],[27,274,273],[0,29920,6079],[0,44686,6161],[28,44818,2800],[18,213,13],[0,9082,952],[29,165,18],[16,87,87],[9,334,43],[9,119,7],[0,4959,580],[6,286,35],[0,47613,6207],[10,145,698],[0,52377,5486],[10,4909,615],[0,48975,5131],[10,1507,260],[0,48493,5062],[10,1025,191],[0,47721,4916],[10,253,45],[0,47693,4910],[10,225,39],[30,337,20],[24,271,15],[31,115,2],[9,271,33],[31,141,4],[31,158,7],[4,137,2],[32,62,76],[32,104,56],[32,139,61],[0,53185,6244],[33,337,345],[34,65,23],[32,83,51],[0,54918,6250],[33,2070,351],[0,6376,704],[5,574,72],[32,296,33],[4,147,3],[32,89,53],[0,47626,6210],[10,158,701],[0,4999,6044],[6,326,71],[32,166,67],[32,71,47],[32,77,49],[26,78,565],[27,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[32,147,63],[13,166,115],[0,4936,577],[6,263,32],[0,29258,6269],[35,62,38],[36,236,8],[0,7623,824],[14,675,59],[0,47625,4897],[10,157,26],[0,47615,4895],[10,147,24],[0,47620,4896],[10,152,25],[20,366,63],[0,8094,909],[0,6422,707],[5,620,75],[0,6046,663],[5,244,31],[0,6093,673],[5,291,41],[13,206,30],[0,51064,5352],[10,3596,481],[13,275,41],[0,11267,1107],[15,979,70],[32,165,23],[4,178,4],[32,161,66],[32,160,22],[34,237,19],[0,6260,692],[5,458,60],[32,138,17],[32,95,10],[0,48886,5120],[10,1418,249],[4,189,5],[34,53,20],[32,143,62],[32,214,29],[32,150,20],[13,176,24],[32,142,18],[32,207,28],[4,203,6],[32,343,70],[32,116,57],[37,49,19],[7,1852,2864],[0,6465,716],[5,663,84],[0,6473,717],[5,671,85],[32,170,24],[37,205,14],[24,133,7],[24,70,2],[0,6276,696],[5,474,64],[8,413,73],[24,168,10],[8,415,50],[32,359,38],[4,244,7],[26,105,570],[27,49,270],[0,29695,6076],[0,44716,6167],[38,2659,1253],[39,52,34],[26,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[26,130,572],[27,146,271],[0,29792,6077],[0,44741,6169],[40,68,376],[41,447,126],[26,122,571],[27,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[38,2662,1254],[7,5587,2882],[31,101,48],[24,65,1],[0,48525,5068],[10,1057,197],[37,197,13],[7,1882,186],[0,4950,579],[6,277,34],[0,6444,712],[5,642,80],[7,2103,205],[7,2082,203],[31,938,40],[7,5605,587],[0,96,108],[21,26,6],[0,5648,627],[42,447,15],[0,4286,498],[17,22,0],[0,1361,263],[23,410,41],[25,1065,159],[31,152,6],[3,1723,215],[0,39807,3813],[0,55012,5776],[33,2164,225],[0,7680,838],[14,732,73],[0,54965,5768],[33,2117,217],[0,55008,5775],[33,2160,224],[0,55069,5784],[33,2221,233],[0,51060,5351],[10,3592,480],[0,1510,282],[23,559,60],[36,43,2],[0,4809,559],[6,136,14],[34,52,0],[4,351,8],[8,308,68],[32,68,46],[32,86,52],[43,54,76],[32,447,75],[43,70,80],[0,6495,722],[5,693,90],[0,92,106],[21,22,4],[32,103,12],[44,155,14],[0,5994,651],[5,192,19],[45,135,8],[45,87,5],[32,250,31],[32,429,72],[45,60,3],[0,6485,719],[5,683,87],[0,36329,3435],[46,1425,59],[9,152,14],[0,41286,3925],[0,43711,4287],[47,566,41],[48,101,13],[32,428,42],[32,392,71],[32,332,68],[32,410,41],[32,331,34],[7,2091,204],[0,6198,683],[5,396,51],[0,6194,682],[5,392,50],[37,263,15],[45,29,0],[8,442,53],[49,405,56],[9,170,18],[18,189,11],[18,119,5],[0,47513,4872],[10,45,1],[36,187,6]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[17,18],[19,20],[22,23],[24,25],[34,35],[36,37],[38,39],[40,41],[42,43],[46,47],[48,49],[50,51],[54,55],[60,61],[63,64],[69,70],[71,72],[77,78],[79,80],[82,83],[85,86],[88,89],[90,91],[93,94],[96,97],[101,102],[103,104],[105,106],[107,108],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[123,124],[125,126],[136,137],[138,139],[141,142],[143,144],[152,153],[155,156,157,158,159],[161,162],[166,167],[168,169],[170,171],[172,173],[174,175],[176,177],[178,179],[190,191],[194,195],[196,197],[201,202],[203,204],[208,209,210,211,212,213],[216,217],[218,219],[221,222],[223,224],[225,226],[227,228],[229,230],[231,232],[233,234],[235,236],[238,239],[241,242],[248,249],[252,253],[267,268],[269,270],[275,276],[282,283,284,285,286,287],[288,289,290,291],[292,293,294,295,296,297],[298,299,300,301,302,303,304],[308,309],[312,313],[314,315],[320,321],[322,323],[324,325],[326,327],[330,331],[332,333],[334,335],[336,337],[338,339],[340,341],[342,343],[344,345],[347,348],[357,358],[359,360],[363,364],[370,371],[372,373],[375,376,377,378],[385,386],[387,388],[396,397]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

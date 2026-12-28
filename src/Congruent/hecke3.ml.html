@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Congruent/hecke3.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Congruent/hecke3.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Congruent/hecke3.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (18)</summary><ul class="outline"><li class="k-theorem"><a href="#L80" title="HK32_EULER_QSERIES">HK32_EULER_QSERIES</a></li>
+<li class="k-theorem"><a href="#L92" title="HK32_EULER_QCOEFFICIENT_PARTIAL">HK32_EULER_QCOEFFICIENT_PARTIAL</a></li>
+<li class="k-theorem"><a href="#L130" title="HK32_EULER_QCOEFFICIENT">HK32_EULER_QCOEFFICIENT</a></li>
+<li class="k-theorem"><a href="#L183" title="HK32_TYZ_FORM_QCOEFFICIENT">HK32_TYZ_FORM_QCOEFFICIENT</a></li>
+<li class="k-theorem"><a href="#L228" title="TYZ_FORM_QCOEFFICIENT_SMALL">TYZ_FORM_QCOEFFICIENT_SMALL</a></li>
+<li class="k-theorem"><a href="#L247" title="HK32_INDEX_PRIME_POWER">HK32_INDEX_PRIME_POWER</a></li>
+<li class="k-theorem"><a href="#L268" title="HK32_INDEX_32">HK32_INDEX_32</a></li>
+<li class="k-theorem"><a href="#L278" title="HK32_STURM_32">HK32_STURM_32</a></li>
+<li class="k-theorem"><a href="#L292" title="HK32_QCOEFFICIENT_HECKE_PRIME">HK32_QCOEFFICIENT_HECKE_PRIME</a></li>
+<li class="k-theorem"><a href="#L308" title="HK32_HECKE_3_CUSP">HK32_HECKE_3_CUSP</a></li>
+<li class="k-theorem"><a href="#L314" title="HK32_HECKE_3_QCOEFFICIENT">HK32_HECKE_3_QCOEFFICIENT</a></li>
+<li class="k-theorem"><a href="#L332" title="TYZ_FORM_HECKE_ZERO">TYZ_FORM_HECKE_ZERO</a></li>
+<li class="k-theorem"><a href="#L355" title="TYZ_FORM_HECKE_3">TYZ_FORM_HECKE_3</a></li>
+<li class="k-theorem"><a href="#L379" title="HK32_EICHLER_INTEGRAL_HECKE_QSERIES">HK32_EICHLER_INTEGRAL_HECKE_QSERIES</a></li>
+<li class="k-theorem"><a href="#L436" title="HK32_TYZ_FORM_QSERIES">HK32_TYZ_FORM_QSERIES</a></li>
+<li class="k-theorem"><a href="#L444" title="TYZ_EICHLER_HECKE_3">TYZ_EICHLER_HECKE_3</a></li>
+<li class="k-theorem"><a href="#L473" title="HK32_LATTICE_CURVE_POINT_VSUM">HK32_LATTICE_CURVE_POINT_VSUM</a></li>
+<li class="k-theorem"><a href="#L488" title="X032_HECKE_3">X032_HECKE_3</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="uniformization.ml.html">Congruent/uniformization.ml</a></li><li><a href="../Modular/hecke_level.ml.html">Modular/hecke_level.ml</a></li><li><a href="../Modular/congruence_forms.ml.html">Modular/congruence_forms.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="comparison.ml.html">Congruent/comparison.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="503"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The Hecke operator T_3 on the newform of level 32, and the Hecke          *)</c>
+<c>(* correspondence T_3 on the modular parametrization of the curve            *)</c>
+<c>(* A: y^2 = x^3 + 4 x.                                                       *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Let F = tyz_form = eta(4 z)^2 eta(8 z)^2 = sum a(n) q^n, q = exp(2 pi i   *)</c>
+<c>(* z), be the newform of weight 2 and level 32 (Congruent/newform32.ml),     *)</c>
+<c>(* u = tyz_eichler = - sum a(n) q^n / n the negative of its Eichler          *)</c>
+<c>(* integral, and x032_point the modular parametrization of A by X_0(32)      *)</c>
+<c>(* (Congruent/modparam.ml), which is the Weierstrass parametrization of A    *)</c>
+<c>(* composed with u (Congruent/uniformization.ml). The curve A has complex    *)</c>
+<c>(* multiplication by Z[i], in which 3 is inert: this is the reason why       *)</c>
+<c>(* a(3) = 0 and why F, an eigenform, is annihilated by T_3. Here this is     *)</c>
+<c>(* proved by a computation. The results:                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   TYZ_FORM_QCOEFFICIENT_SMALL: a(1) = 1, a(9) = -3, a(21) = 0.            *)</c>
+<c>(*   TYZ_FORM_HECKE_ZERO: T_3 F = 0 on the upper half-plane, where T_3 is    *)</c>
+<c>(*     hecke_operator_level 32 3 (&amp;2) of Modular/hecke_level.ml.             *)</c>
+<c>(*   TYZ_FORM_HECKE_3: a(3 m) = -3 a(m / 3) if 3 divides m, and a(3 m) = 0   *)</c>
+<c>(*     otherwise.                                                            *)</c>
+<c>(*   TYZ_EICHLER_HECKE_3: for z in the upper half-plane,                     *)</c>
+<c>(*     u(3 z) + u(z / 3) + u((z + 1) / 3) + u((z + 2) / 3) = 0.              *)</c>
+<c>(*   X032_HECKE_3: the four points x032_point(3 z), x032_point(z / 3),       *)</c>
+<c>(*     x032_point((z + 1) / 3), x032_point((z + 2) / 3) of A add up to the   *)</c>
+<c>(*     neutral element of A.                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Method. F = q P(q^4)^2 P(q^8)^2 with Euler's function P, the product of   *)</c>
+<c>(* the 1 - q^n (NF32_TYZ_FORM_NOME). P differs from its n-th partial product *)</c>
+<c>(* by O(q^(n + 1)) (EULER_FUNCTION_PARTIAL_PRODUCT_BOUND of Modular/eta.ml), *)</c>
+<c>(* so the coefficients of P up to q^n are those of the partial product       *)</c>
+<c>(* (HK32_EULER_QCOEFFICIENT_PARTIAL); up to q^5 they are 1, -1, -1, 0, 0, 1. *)</c>
+<c>(* Cauchy products express a(4 n + 1) by the coefficients of P up to the     *)</c>
+<c>(* index n (HK32_TYZ_FORM_QCOEFFICIENT): the series of P(x)^2 P(x^2)^2       *)</c>
+<c>(* begins with 1 - 2 x - 3 x^2 + 6 x^3 + 2 x^4 + 0 x^5.                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The function T_3 F is a cusp form of weight 2 on Gamma_0(32) with the     *)</c>
+<c>(* coefficients b(m) = a(3 m) + 3 a(m / 3), the second term only if 3        *)</c>
+<c>(* divides m (HK32_HECKE_3_QCOEFFICIENT; HK32_QCOEFFICIENT_HECKE_PRIME for   *)</c>
+<c>(* any form on Gamma_0(n) and any prime not dividing n). The index of        *)</c>
+<c>(* Gamma_0(32) in the modular group is 48 (HK32_INDEX_PRIME_POWER: the index *)</c>
+<c>(* of Gamma_0(p^k) is p^(k - 1) (p + 1)), so by Sturm's bound a modular form *)</c>
+<c>(* of weight 2 on Gamma_0(32) is zero if its coefficients of index m &lt;= 8    *)</c>
+<c>(* are (HK32_STURM_32, from MODULAR_FORMS_CONGRUENCE_SUBGROUP_0_STURM of     *)</c>
+<c>(* Modular/congruence_forms.ml). As a(n) = 0 unless n = 1 (mod 4), the only  *)</c>
+<c>(* b(m) with m &lt;= 8 that are not sums of such zeros are                      *)</c>
+<c>(* b(3) = a(9) + 3 a(1) = 0 and b(7) = a(21) = 0. So T_3 F = 0 and all b(m)  *)</c>
+<c>(* vanish.                                                                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* For any function f with a q-expansion sum c(n) q^n and any p &gt; 0, the sum *)</c>
+<c>(* of the Eichler integral of f at p z and at the points (z + b) / p, b &lt; p, *)</c>
+<c>(* is the sum over n &gt;= 1 of (c(p n) + p c(n / p)) q^n / n, the second term  *)</c>
+<c>(* only if p divides n (HK32_EICHLER_INTEGRAL_HECKE_QSERIES): the Eichler    *)</c>
+<c>(* integral turns the Hecke correspondence into the Hecke operator of weight *)</c>
+<c>(* 2. For F and p = 3 the coefficients are the b(n) / n = 0. Finally the     *)</c>
+<c>(* Weierstrass parametrization is a homomorphism from the complex numbers    *)</c>
+<c>(* onto the group of A (LATTICE_CURVE_EPIMORPHISM of                         *)</c>
+<c>(* Elliptic/ecweierstrass.ml; HK32_LATTICE_CURVE_POINT_VSUM for finite       *)</c>
+<c>(* sums), so the sum of the four points is the point with the parameter 0.   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Sources: J. Sturm, "On the congruence of modular forms"; F. Diamond and   *)</c>
+<c>(* J. Shurman, "A First Course in Modular Forms" (the operators T_p on       *)</c>
+<c>(* q-expansions, section 5.3); A. W. Knapp, "Elliptic Curves" (Hecke         *)</c>
+<c>(* operators and the Eichler-Shimura theory of the modular parametrization); *)</c>
+<c>(* Y. Martin and K. Ono, "Eta-quotients and elliptic curves" (the eta        *)</c>
+<c>(* quotient of conductor 32).                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="uniformization.ml.html"><g>"Congruent/uniformization.ml"</g></a>;;
+<a s=0>needs</a> <a href="../Modular/hecke_level.ml.html"><g>"Modular/hecke_level.ml"</g></a>;;
+<a s=0>needs</a> <a href="../Modular/congruence_forms.ml.html"><g>"Modular/congruence_forms.ml"</g></a>;;
+
+<m c=0>prioritize_num</m>();;
+<m c=1>prioritize_real</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Euler's function in the nome: its expansion, and its coefficients up to   *)</c>
+<c>(* the index n, which are those of the n-th partial product.                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=5>HK32_EULER_QSERIES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <m c=4>&amp;</m>0 <m c=5>&lt;</m> <a s=20>Im</a> <v>z</v>
+       <m c=6>==&gt;</m> ((\<v>n</v>. <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) <v>n</v> <m c=7>*</m>
+                 <a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v> <m c=8>pow</m> <v>n</v>) <a s=38>sums</a>
+            <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) (<a s=39>from</a> 0)`</t>,
+  <m c=9>X_CHOOSE_THEN</m> <t>`a:<m c=10>num</m>-&gt;<m c=11>real</m>`</t> <m c=12>STRIP_ASSUME_TAC</m>
+    <a s=48>EULER_FUNCTION_INTEGER_SERIES</a> <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=15>ISPECL</m>
+   [<t>`<m c=4>&amp;</m>1`</t>; <t>`\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)`</t>; <t>`\<v>n</v>. <a s=55>Cx</a>((a:<m c=10>num</m>-&gt;<m c=11>real</m>) <v>n</v>)`</t>;
+    <t>`<m c=4>&amp;</m>0`</t>] <a s=56>QSERIES_QCOEFFICIENT</a>) <m c=13>THEN</m>
+  <m c=16>ASM_SMT_TAC</m>[<a s=59>NORM_NOME_LT_1</a>]);;
+
+<k>let</k> <d s=60>HK32_EULER_QCOEFFICIENT_PARTIAL</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>n</v> (<v>a</v>:<m c=10>num</m>-&gt;<a s=61>complex</a>).
+        (<m c=3>!</m><v>z</v>. <m c=4>&amp;</m>0 <m c=5>&lt;</m> <a s=20>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=7>*</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v> <m c=8>pow</m> <v>k</v>) <a s=38>sums</a>
+                  <a s=62>cproduct</a> (1<m c=17>..</m><v>n</v>) (\<v>k</v>. <a s=55>Cx</a>(<m c=4>&amp;</m>1) <m c=18>-</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v> <m c=8>pow</m> <v>k</v>)) (<a s=39>from</a> 0))
+        <m c=6>==&gt;</m> <m c=3>!</m><v>m</v>. <v>m</v> <m c=19>&lt;=</m> <v>n</v>
+                <m c=6>==&gt;</m> <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) <v>m</v> =
+                    <v>a</v> <v>m</v>`</t>,
+  <m c=20>REPEAT</m> <m c=21>GEN_TAC</m> <m c=13>THEN</m> <m c=22>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=15>ISPECL</m>
+   [<t>`<m c=4>&amp;</m>1`</t>;
+    <t>`\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>) <m c=18>-</m>
+         <a s=62>cproduct</a> (1<m c=17>..</m>n) (\<v>k</v>. <a s=55>Cx</a>(<m c=4>&amp;</m>1) <m c=18>-</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v> <m c=8>pow</m> <v>k</v>)`</t>;
+    <t>`\<v>k</v>. <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) <v>k</v> <m c=18>-</m>
+         (a:<m c=10>num</m>-&gt;<a s=61>complex</a>) <v>k</v>`</t>;
+    <t>`<m c=4>&amp;</m>0`</t>; <t>`n <m c=23>+</m> 1`</t>] <a s=89>QSERIES_BOUNDED_DIV_NOME_POW</a>) <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=25>REAL_LT_01</m>; <m c=26>ARITH_RULE</m> <t>`m <m c=5>&lt;</m> n <m c=23>+</m> 1 &lt;=&gt; m <m c=19>&lt;=</m> n`</t>;
+              <a s=96>COMPLEX_SUB_0</a>] <m c=13>THEN</m>
+  <m c=27>DISCH_THEN</m> <m c=28>MATCH_MP_TAC</m> <m c=13>THEN</m> <m c=29>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=31>ASM_SIMP_TAC</m>[<a s=107>COMPLEX_SUB_RDISTRIB</a>; <a s=108>SERIES_SUB</a>; <a s=5>HK32_EULER_QSERIES</a>];
+    <m c=32>EXISTS_TAC</m> <t>`<m c=4>&amp;</m>2 <m c=7>*</m> <a s=111>exp</a>(<m c=4>&amp;</m>1)`</t> <m c=13>THEN</m>
+    <m c=14>MP_TAC</m>(<m c=33>BETA_RULE</m>(<m c=15>ISPECL</m>
+     [<t>`<m c=4>&amp;</m>1`</t>;
+      <t>`\<v>q</v>. <a s=114>norm</a>((<a s=24>euler_function</a> <v>q</v> <m c=18>-</m>
+                 <a s=62>cproduct</a> (1<m c=17>..</m>n) (\<v>k</v>. <a s=55>Cx</a>(<m c=4>&amp;</m>1) <m c=18>-</m> <v>q</v> <m c=8>pow</m> <v>k</v>)) <m c=34>/</m>
+                <v>q</v> <m c=8>pow</m> (n <m c=23>+</m> 1)) <m c=19>&lt;=</m> <m c=4>&amp;</m>2 <m c=7>*</m> <a s=111>exp</a>(<m c=4>&amp;</m>1)`</t>]
+     <a s=118>EVENTUALLY_AT_IM_POSINFINITY_NOME</a>)) <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<m c=25>REAL_LT_01</m>] <m c=13>THEN</m> <m c=27>DISCH_THEN</m> <m c=35>SUBST1_TAC</m> <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<a s=121>EVENTUALLY_AT</a>] <m c=13>THEN</m> <m c=32>EXISTS_TAC</m> <t>`<m c=4>&amp;</m>1 <m c=34>/</m> <m c=4>&amp;</m>2`</t> <m c=13>THEN</m>
+    <m c=16>ASM_SMT_TAC</m>[<m c=36>dist</m>; <a s=125>COMPLEX_SUB_RZERO</a>; <a s=126>COMPLEX_NORM_DIV</a>; <a s=127>COMPLEX_NORM_POW</a>;
+      <m c=37>REAL_LE_LDIV_EQ</m>; <m c=38>REAL_POW_LT</m>; <a s=132>EULER_FUNCTION_PARTIAL_PRODUCT_BOUND</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The coefficients of Euler's function up to q^5: the product of the        *)</c>
+<c>(* 1 - q^k, k &lt;= 5, is 1 - q - q^2 + q^5 + q^6 + q^7 - q^8 - q^9 - q^10 +    *)</c>
+<c>(* q^13 + q^14 - q^15.                                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=133>HK32_EULER_QCOEFFICIENT</d> = <m c=2>prove</m>
+ (<t>`<a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) 0 = <a s=55>Cx</a>(<m c=4>&amp;</m>1) <m c=39>/\</m>
+   <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) 1 = <m c=40>--</m><a s=55>Cx</a>(<m c=4>&amp;</m>1) <m c=39>/\</m>
+   <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) 2 = <m c=40>--</m><a s=55>Cx</a>(<m c=4>&amp;</m>1) <m c=39>/\</m>
+   <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) 3 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+   <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) 4 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+   <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) 5 = <a s=55>Cx</a>(<m c=4>&amp;</m>1)`</t>,
+  <k>let</k> lemma = <m c=2>prove</m>
+   (<t>`<m c=3>!</m><v>f</v>. <a s=62>cproduct</a> (1<m c=17>..</m>5) <v>f</v> = <v>f</v> 1 <m c=7>*</m> <v>f</v> 2 <m c=7>*</m> <v>f</v> 3 <m c=7>*</m> <v>f</v> 4 <m c=7>*</m> <v>f</v> 5`</t>,
+    <m c=21>GEN_TAC</m> <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<m c=41>num_CONV</m> <t>`5`</t>; <m c=41>num_CONV</m> <t>`4`</t>; <m c=41>num_CONV</m> <t>`3`</t>; <m c=41>num_CONV</m> <t>`2`</t>;
+                <m c=41>num_CONV</m> <t>`1`</t>; <a s=141>CPRODUCT_CLAUSES_NUMSEG</a>] <m c=13>THEN</m>
+    <m c=42>CONV_TAC</m> <m c=43>NUM_REDUCE_CONV</m> <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<a s=146>COMPLEX_MUL_ASSOC</a>; <a s=147>COMPLEX_MUL_LID</a>]) <k>in</k>
+  <m c=14>MP_TAC</m>(<m c=15>ISPECL</m>
+   [<t>`5`</t>;
+    <t>`\<v>k</v>. (if <v>k</v> = 0 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=18>-</m>
+         (if <v>k</v> = 1 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=18>-</m>
+         (if <v>k</v> = 2 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=23>+</m>
+         (if <v>k</v> = 5 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=23>+</m>
+         (if <v>k</v> = 6 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=23>+</m>
+         (if <v>k</v> = 7 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=18>-</m>
+         (if <v>k</v> = 8 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=18>-</m>
+         (if <v>k</v> = 9 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=18>-</m>
+         (if <v>k</v> = 10 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=23>+</m>
+         (if <v>k</v> = 13 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=23>+</m>
+         (if <v>k</v> = 14 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=18>-</m>
+         (if <v>k</v> = 15 then <a s=55>Cx</a>(<m c=4>&amp;</m>1) else <a s=55>Cx</a>(<m c=4>&amp;</m>0))`</t>]
+   <a s=60>HK32_EULER_QCOEFFICIENT_PARTIAL</a>) <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a href="#L137">lemma</a>] <m c=13>THEN</m> <m c=44>ANTS_TAC</m> <m c=30>THENL</m>
+   [<m c=45>X_GEN_TAC</m> <t>`z:<a s=61>complex</a>`</t> <m c=13>THEN</m> <m c=22>DISCH_TAC</m> <m c=13>THEN</m>
+    <m c=28>MATCH_MP_TAC</m>(<m c=46>MESON</m>[]
+     <t>`<m c=3>!</m><v>l'</v>. <v>l'</v> = l <m c=39>/\</m> ((f:<m c=10>num</m>-&gt;<a s=61>complex</a>) <a s=38>sums</a> <v>l'</v>) s <m c=6>==&gt;</m> (f <a s=38>sums</a> l) s`</t>) <m c=13>THEN</m>
+    <m c=32>EXISTS_TAC</m>
+     <t>`<a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 0 <m c=18>-</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 1 <m c=18>-</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 2 <m c=23>+</m>
+      <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 5 <m c=23>+</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 6 <m c=23>+</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 7 <m c=18>-</m>
+      <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 8 <m c=18>-</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 9 <m c=18>-</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 10 <m c=23>+</m>
+      <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 13 <m c=23>+</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 14 <m c=18>-</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) z <m c=8>pow</m> 15`</t> <m c=13>THEN</m>
+    <m c=29>CONJ_TAC</m> <m c=30>THENL</m> [<m c=42>CONV_TAC</m> <a s=154>COMPLEX_RING</a>; <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<a s=157>COMPLEX_ADD_RDISTRIB</a>; <a s=107>COMPLEX_SUB_RDISTRIB</a>] <m c=13>THEN</m>
+    <m c=20>REPEAT</m>((<m c=28>MATCH_MP_TAC</m> <a s=158>SERIES_ADD</a> <m c=48>ORELSE</m> <m c=28>MATCH_MP_TAC</m> <a s=108>SERIES_SUB</a>) <m c=13>THEN</m>
+           <m c=29>CONJ_TAC</m>) <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<a s=161>QSERIES_NOME_POW</a>];
+    <m c=27>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=49>SIMP_TAC</m>[<a href="#L173">th</a>; <m c=50>ARITH</m>]) <m c=13>THEN</m>
+    <m c=42>CONV_TAC</m> <a s=154>COMPLEX_RING</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The coefficients of the newform: with e(n) those of Euler's function P,   *)</c>
+<c>(* a(4 n + 1) is the coefficient of x^n in P(x)^2 P(x^2)^2, written as a     *)</c>
+<c>(* Cauchy product of Cauchy products. (The other coefficients vanish:        *)</c>
+<c>(* TYZ_FORM_QCOEFFICIENT_MOD4.)                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=166>HK32_TYZ_FORM_QCOEFFICIENT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>e</v>. (<m c=3>!</m><v>z</v>. <m c=4>&amp;</m>0 <m c=5>&lt;</m> <a s=20>Im</a> <v>z</v>
+            <m c=6>==&gt;</m> ((\<v>n</v>. <v>e</v> <v>n</v> <m c=7>*</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v> <m c=8>pow</m> <v>n</v>) <a s=38>sums</a>
+                 <a s=24>euler_function</a>(<a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v>)) (<a s=39>from</a> 0))
+       <m c=6>==&gt;</m> <m c=3>!</m><v>n</v>. <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> (4 <m c=7>*</m> <v>n</v> <m c=23>+</m> 1) =
+               <a s=168>vsum</a> (0<m c=17>..</m><v>n</v>)
+                (\<v>i</v>. <a s=168>vsum</a> (0<m c=17>..</m><v>i</v>) (\<v>j</v>. <v>e</v> <v>j</v> <m c=7>*</m> <v>e</v> (<v>i</v> <m c=18>-</m> <v>j</v>)) <m c=7>*</m>
+                     <a s=168>vsum</a> (0<m c=17>..</m><v>n</v> <m c=18>-</m> <v>i</v>)
+                      (\<v>j</v>. (if 2 <m c=51>divides</m> <v>j</v> then <v>e</v> (<v>j</v> DIV 2) else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=7>*</m>
+                           (if 2 <m c=51>divides</m> <v>n</v> <m c=18>-</m> <v>i</v> <m c=18>-</m> <v>j</v>
+                            then <v>e</v> ((<v>n</v> <m c=18>-</m> <v>i</v> <m c=18>-</m> <v>j</v>) DIV 2)
+                            else <a s=55>Cx</a>(<m c=4>&amp;</m>0))))`</t>,
+  <m c=21>GEN_TAC</m> <m c=13>THEN</m> <m c=27>DISCH_THEN</m>(<k>fun</k> th0 -&gt;
+    <k>let</k> th1 = <m c=52>MATCH_MP</m> <a s=175>QSERIES_MUL</a> (<m c=53>CONJ</m> <m c=25>REAL_LT_01</m> (<m c=53>CONJ</m> <a href="#L195">th0</a> <a href="#L195">th0</a>))
+    <k>and</k> th2 = <m c=54>REWRITE_RULE</m>[<m c=55>real_div</m>; <m c=56>REAL_MUL_LZERO</m>]
+     (<m c=52>MATCH_MP</m> <a s=184>QSERIES_NUM_DILATION</a> (<m c=53>CONJ</m> (<m c=26>ARITH_RULE</m> <t>`<m c=57>~</m>(2 = 0)`</t>) <a href="#L195">th0</a>)) <k>in</k>
+    <k>let</k> th3 = <m c=52>MATCH_MP</m> <a s=175>QSERIES_MUL</a> (<m c=53>CONJ</m> <m c=25>REAL_LT_01</m> (<m c=53>CONJ</m> <a href="#L197">th2</a> <a href="#L197">th2</a>)) <k>in</k>
+    <k>let</k> th4 = <m c=52>MATCH_MP</m> <a s=175>QSERIES_MUL</a> (<m c=53>CONJ</m> <m c=25>REAL_LT_01</m> (<m c=53>CONJ</m> <a href="#L196">th1</a> <a href="#L199">th3</a>)) <k>in</k>
+    <m c=14>MP_TAC</m>(<m c=54>REWRITE_RULE</m>[<m c=55>real_div</m>; <m c=56>REAL_MUL_LZERO</m>]
+     (<m c=52>MATCH_MP</m> <a s=184>QSERIES_NUM_DILATION</a>
+       (<m c=53>CONJ</m> (<m c=26>ARITH_RULE</m> <t>`<m c=57>~</m>(4 = 0)`</t>) <a href="#L200">th4</a>)))) <m c=13>THEN</m>
+  <m c=22>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m>
+   <t>`<a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> =
+    \<v>n</v>. if <v>n</v> = 0 then <a s=55>Cx</a>(<m c=4>&amp;</m>0)
+        else (\<v>n</v>. if 4 <m c=51>divides</m> <v>n</v>
+                  then <a s=168>vsum</a> (0<m c=17>..</m><v>n</v> DIV 4)
+                        (\<v>i</v>. <a s=168>vsum</a> (0<m c=17>..</m><v>i</v>) (\<v>j</v>. e <v>j</v> <m c=7>*</m> e (<v>i</v> <m c=18>-</m> <v>j</v>)) <m c=7>*</m>
+                             <a s=168>vsum</a> (0<m c=17>..</m><v>n</v> DIV 4 <m c=18>-</m> <v>i</v>)
+                              (\<v>j</v>. (if 2 <m c=51>divides</m> <v>j</v> then e (<v>j</v> DIV 2)
+                                    else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=7>*</m>
+                                   (if 2 <m c=51>divides</m> <v>n</v> DIV 4 <m c=18>-</m> <v>i</v> <m c=18>-</m> <v>j</v>
+                                    then e ((<v>n</v> DIV 4 <m c=18>-</m> <v>i</v> <m c=18>-</m> <v>j</v>) DIV 2)
+                                    else <a s=55>Cx</a>(<m c=4>&amp;</m>0))))
+                  else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) (<v>n</v> <m c=18>-</m> 1)`</t>
+  <m c=35>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=28>MATCH_MP_TAC</m> <a s=189>QCOEFFICIENT_UNIQUE</a> <m c=13>THEN</m> <m c=32>EXISTS_TAC</m> <t>`<m c=4>&amp;</m>0`</t> <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<m c=25>REAL_LT_01</m>] <m c=13>THEN</m> <m c=45>X_GEN_TAC</m> <t>`z:<a s=61>complex</a>`</t> <m c=13>THEN</m> <m c=22>DISCH_TAC</m> <m c=13>THEN</m>
+    <m c=31>ASM_SIMP_TAC</m>[<a s=190>NF32_TYZ_FORM_NOME</a>] <m c=13>THEN</m>
+    <m c=28>MATCH_MP_TAC</m> <a s=191>NF32_QSERIES_NOME_MUL</a> <m c=13>THEN</m>
+    <m c=59>FIRST_X_ASSUM</m>(<m c=14>MP_TAC</m> <m c=60>o</m> <m c=61>SPEC</m> <t>`z:<a s=61>complex</a>`</t>) <m c=13>THEN</m>
+    <m c=62>ASM_REWRITE_TAC</m>[<a s=154>COMPLEX_RING</a> <t>`<a s=55>Cx</a>(<m c=4>&amp;</m>2) <m c=7>*</m> <a s=55>Cx</a>(<m c=4>&amp;</m>4) <m c=7>*</m> z = <a s=55>Cx</a>(<m c=4>&amp;</m>8) <m c=7>*</m> z`</t>];
+    <m c=31>ASM_SIMP_TAC</m>[<m c=63>ADD_EQ_0</m>; <m c=64>ARITH_EQ</m>; <m c=65>ADD_SUB</m>; <m c=66>DIV_MULT</m>; <a s=208>DIVIDES_RMUL</a>;
+      <a s=209>DIVIDES_REFL</a>]]);;
+
+<k>let</k> <d s=210>TYZ_FORM_QCOEFFICIENT_SMALL</d> = <m c=2>prove</m>
+ (<t>`<a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 1 = <a s=55>Cx</a>(<m c=4>&amp;</m>1) <m c=39>/\</m>
+   <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 9 = <m c=40>--</m><a s=55>Cx</a>(<m c=4>&amp;</m>3) <m c=39>/\</m>
+   <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 21 = <a s=55>Cx</a>(<m c=4>&amp;</m>0)`</t>,
+  <m c=14>MP_TAC</m>(<m c=52>MATCH_MP</m> <a s=166>HK32_TYZ_FORM_QCOEFFICIENT</a> <a s=5>HK32_EULER_QSERIES</a>) <m c=13>THEN</m>
+  <m c=27>DISCH_THEN</m>(<k>fun</k> th -&gt;
+    <m c=14>MP_TAC</m>(<m c=61>SPEC</m> <t>`0`</t> <a href="#L233">th</a>) <m c=13>THEN</m> <m c=14>MP_TAC</m>(<m c=61>SPEC</m> <t>`2`</t> <a href="#L233">th</a>) <m c=13>THEN</m> <m c=14>MP_TAC</m>(<m c=61>SPEC</m> <t>`5`</t> <a href="#L233">th</a>)) <m c=13>THEN</m>
+  <m c=42>CONV_TAC</m> <m c=43>NUM_REDUCE_CONV</m> <m c=13>THEN</m> <m c=20>REPEAT</m>(<m c=27>DISCH_THEN</m> <m c=35>SUBST1_TAC</m>) <m c=13>THEN</m>
+  <m c=42>CONV_TAC</m>(<m c=67>TOP_DEPTH_CONV</m>
+   (<a s=213>EXPAND_VSUM_CONV</a> <m c=68>ORELSEC</m> <m c=69>BETA_CONV</m> <m c=68>ORELSEC</m> <m c=70>NUM_RED_CONV</m> <m c=68>ORELSEC</m>
+    <a s=220>DIVIDES_CONV</a>)) <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=133>HK32_EULER_QCOEFFICIENT</a>] <m c=13>THEN</m>
+  <m c=42>CONV_TAC</m> <a s=154>COMPLEX_RING</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The index of Gamma_0(p^k) in the modular group is p^(k - 1) (p + 1); the  *)</c>
+<c>(* index of Gamma_0(32) is 48.                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=221>HK32_INDEX_PRIME_POWER</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>p</v> <v>k</v>. <m c=71>prime</m> <v>p</v> <m c=39>/\</m> <m c=57>~</m>(<v>k</v> = 0)
+         <m c=6>==&gt;</m> <a s=224>group_cosets</a> <a s=225>modular_group</a> (<a s=226>congruence_subgroup_0</a> (<v>p</v> <m c=72>EXP</m> <v>k</v>))
+             <m c=73>HAS_SIZE</m> (<v>p</v> <m c=72>EXP</m> (<v>k</v> <m c=18>-</m> 1) <m c=7>*</m> (<v>p</v> <m c=23>+</m> 1))`</t>,
+  <m c=20>REPEAT</m> <m c=74>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=75>FIRST_ASSUM</m>(<m c=76>ASSUME_TAC</m> <m c=60>o</m> <m c=52>MATCH_MP</m> <a s=237>PRIME_IMP_NZ</a>) <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=61>SPEC</m> <t>`p <m c=72>EXP</m> k`</t> <a s=238>INDEX_MODULAR_CONGRUENCE_SUBGROUP_0</a>) <m c=13>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[<m c=77>EXP_EQ_0</m>; <m c=78>HAS_SIZE</m>] <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m> <t>`{q | <m c=71>prime</m> q <m c=39>/\</m> q <m c=51>divides</m> p <m c=72>EXP</m> k} = {p}`</t> <m c=35>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=16>ASM_SMT_TAC</m>[<a s=243>PRIME_DIVEXP</a>;
+     <a s=244>DIVIDES_PRIME_PRIME</a>; <a s=245>DIVIDES_REXP</a>];
+    <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=246>PRODUCT_SING</a>] <m c=13>THEN</m> <m c=74>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[<m c=79>GSYM</m> <m c=80>REAL_OF_NUM_EQ</m>] <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m> <t>`k = <m c=81>SUC</m>(k <m c=18>-</m> 1)`</t> (<k>fun</k> th -&gt; <m c=82>GEN_REWRITE_TAC</m>
+   (<m c=83>LAND_CONV</m> <m c=60>o</m> <m c=83>LAND_CONV</m> <m c=60>o</m> <m c=84>RAND_CONV</m> <m c=60>o</m> <m c=84>RAND_CONV</m>) [<a href="#L261">th</a>])
+  <m c=30>THENL</m> [<m c=85>ASM_ARITH_TAC</m>; <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=86>EXP</m>; <m c=79>GSYM</m> <m c=87>REAL_OF_NUM_MUL</m>; <m c=79>GSYM</m> <m c=88>REAL_OF_NUM_ADD</m>] <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m> <t>`<m c=57>~</m>(<m c=4>&amp;</m>p = <m c=4>&amp;</m>0)`</t> <m c=14>MP_TAC</m> <m c=30>THENL</m>
+   [<m c=62>ASM_REWRITE_TAC</m>[<m c=80>REAL_OF_NUM_EQ</m>]; <m c=42>CONV_TAC</m> <m c=89>REAL_FIELD</m>]);;
+
+<k>let</k> <d s=269>HK32_INDEX_32</d> = <m c=2>prove</m>
+ (<t>`<a s=224>group_cosets</a> <a s=225>modular_group</a> (<a s=226>congruence_subgroup_0</a> 32) <m c=73>HAS_SIZE</m> 48`</t>,
+  <m c=14>MP_TAC</m>(<m c=90>SPECL</m> [<t>`2`</t>; <t>`5`</t>] <a s=221>HK32_INDEX_PRIME_POWER</a>) <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=272>PRIME_2</a>] <m c=13>THEN</m> <m c=42>CONV_TAC</m> <m c=43>NUM_REDUCE_CONV</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Sturm's bound in weight 2 and level 32: a modular form whose coefficients *)</c>
+<c>(* of index m &lt;= 8 = 2 * 48 / 12 vanish is zero.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=273>HK32_STURM_32</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v>. <v>f</v> <m c=91>IN</m> <a s=276>modular_forms</a> (<m c=4>&amp;</m>2) (<a s=226>congruence_subgroup_0</a> 32) <m c=39>/\</m>
+       (<m c=3>!</m><v>m</v>. <v>m</v> <m c=19>&lt;=</m> 8 <m c=6>==&gt;</m> <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <v>f</v> <v>m</v> = <a s=55>Cx</a>(<m c=4>&amp;</m>0))
+       <m c=6>==&gt;</m> <m c=3>!</m><v>z</v>. <v>z</v> <m c=91>IN</m> <a s=277>upper_halfplane</a> <m c=6>==&gt;</m> <v>f</v> <v>z</v> = <a s=55>Cx</a>(<m c=4>&amp;</m>0)`</t>,
+  <m c=16>ASM_SMT_TAC</m>[<a s=278>MODULAR_FORMS_CONGRUENCE_SUBGROUP_0_STURM</a>; <m c=78>HAS_SIZE</m>;
+    <a s=269>HK32_INDEX_32</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The coefficients of T_p f for a form f on Gamma_0(n) and a prime p not    *)</c>
+<c>(* dividing n: the diamond operator of p is the identity on such forms. For  *)</c>
+<c>(* F and p = 3: T_3 F is a cusp form of weight 2 on Gamma_0(32) with the     *)</c>
+<c>(* coefficients a(3 m) + 3 a(m / 3), the second term only if 3 divides m.    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=279>HK32_QCOEFFICIENT_HECKE_PRIME</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>n</v> <v>p</v> <v>k</v> <v>f</v> <v>l</v>.
+        <m c=71>prime</m> <v>p</v> <m c=39>/\</m> <m c=92>coprime</m>(<v>p</v>,<v>n</v>) <m c=39>/\</m>
+        <v>f</v> <m c=91>IN</m> <a s=276>modular_forms</a> <v>k</v> (<a s=226>congruence_subgroup_0</a> <v>n</v>)
+        <m c=6>==&gt;</m> <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (<a s=284>hecke_operator_level</a> <v>n</v> <v>p</v> <v>k</v> <v>f</v>) <v>l</v> =
+            <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <v>f</v> (<v>p</v> <m c=7>*</m> <v>l</v>) <m c=23>+</m>
+            (if <v>p</v> <m c=51>divides</m> <v>l</v>
+             then <a s=285>complex_zpow</a> (<a s=55>Cx</a>(<m c=4>&amp;</m><v>p</v>)) (<v>k</v> <m c=18>-</m> <m c=4>&amp;</m>1) <m c=7>*</m>
+                  <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <v>f</v> (<v>l</v> DIV <v>p</v>)
+             else <a s=55>Cx</a>(<m c=4>&amp;</m>0))`</t>,
+  <m c=20>REPEAT</m> <m c=74>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=93>SPEC_ALL</m> <a s=288>QCOEFFICIENT_HECKE_OPERATOR_LEVEL_PRIME</a>) <m c=13>THEN</m>
+  <m c=16>ASM_SMT_TAC</m>[<a s=289>MODULAR_FORMS_CONGRUENCE_SUBGROUPS_SUBSET</a>;
+    <a s=290>QCOEFFICIENT_EQ_ON_UPPER_HALFPLANE</a>; <a s=291>DIAMOND_OPERATOR_CONGRUENCE_SUBGROUP_0</a>;
+    <a s=292>IN_MODULAR_FORMS</a>]);;
+
+<k>let</k> <d s=293>HK32_HECKE_3_CUSP</d> = <m c=2>prove</m>
+ (<t>`<a s=284>hecke_operator_level</a> 32 3 (<m c=4>&amp;</m>2) <a s=167>tyz_form</a> <m c=91>IN</m>
+   <a s=294>cusp_forms</a> (<m c=4>&amp;</m>2) (<a s=226>congruence_subgroup_0</a> 32)`</t>,
+  <m c=28>MATCH_MP_TAC</m> <a s=295>HECKE_OPERATOR_LEVEL_CUSP_FORMS_CONGRUENCE_SUBGROUP_0</a> <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=296>TYZ_FORM_CUSP</a>; <m c=64>ARITH_EQ</m>]);;
+
+<k>let</k> <d s=297>HK32_HECKE_3_QCOEFFICIENT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>m</v>. <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (<a s=284>hecke_operator_level</a> 32 3 (<m c=4>&amp;</m>2) <a s=167>tyz_form</a>) <v>m</v> =
+       <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> (3 <m c=7>*</m> <v>m</v>) <m c=23>+</m>
+       (if 3 <m c=51>divides</m> <v>m</v>
+        then <a s=55>Cx</a>(<m c=4>&amp;</m>3) <m c=7>*</m> <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> (<v>m</v> DIV 3)
+        else <a s=55>Cx</a>(<m c=4>&amp;</m>0))`</t>,
+  <m c=21>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=15>ISPECL</m> [<t>`32`</t>; <t>`3`</t>; <t>`<m c=4>&amp;</m>2:<m c=94>int</m>`</t>; <t>`<a s=167>tyz_form</a>`</t>; <t>`m:<m c=10>num</m>`</t>]
+    <a s=279>HK32_QCOEFFICIENT_HECKE_PRIME</a>) <m c=13>THEN</m>
+  <m c=49>SIMP_TAC</m>[<a s=296>TYZ_FORM_CUSP</a>; <a s=300>CUSP_FORMS_IMP_MODULAR_FORMS</a>;
+           <a s=301>PRIME_CONV</a> <t>`<m c=71>prime</m> 3`</t>; <a s=302>COPRIME_CONV</a> <t>`<m c=92>coprime</m>(3,32)`</t>] <m c=13>THEN</m>
+  <m c=42>CONV_TAC</m> <m c=95>INT_REDUCE_CONV</m> <m c=13>THEN</m> <m c=24>REWRITE_TAC</m>[<a s=305>COMPLEX_ZPOW_1</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* T_3 F = 0, by Sturm's bound: the coefficients of index m &lt;= 8 vanish.     *)</c>
+<c>(* Hence the relation between the coefficients of F.                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=306>TYZ_FORM_HECKE_ZERO</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <v>z</v> <m c=91>IN</m> <a s=277>upper_halfplane</a>
+       <m c=6>==&gt;</m> <a s=284>hecke_operator_level</a> 32 3 (<m c=4>&amp;</m>2) <a s=167>tyz_form</a> <v>z</v> = <a s=55>Cx</a>(<m c=4>&amp;</m>0)`</t>,
+  <k>let</k> lemma = <m c=2>prove</m>
+   (<t>`<a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 0 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+     <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 2 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+     <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 3 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+     <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 6 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+     <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 12 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+     <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 15 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+     <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 18 = <a s=55>Cx</a>(<m c=4>&amp;</m>0) <m c=39>/\</m>
+     <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> 24 = <a s=55>Cx</a>(<m c=4>&amp;</m>0)`</t>,
+    <m c=20>REPEAT</m> <m c=29>CONJ_TAC</m> <m c=13>THEN</m> <m c=28>MATCH_MP_TAC</m> <a s=307>TYZ_FORM_QCOEFFICIENT_MOD4</a> <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<m c=96>CONG</m>] <m c=13>THEN</m> <m c=42>CONV_TAC</m> <m c=43>NUM_REDUCE_CONV</m>) <k>in</k>
+  <m c=28>MATCH_MP_TAC</m> <a s=273>HK32_STURM_32</a> <m c=13>THEN</m>
+  <m c=49>SIMP_TAC</m>[<m c=97>ETA_AX</m>; <a s=293>HK32_HECKE_3_CUSP</a>; <a s=300>CUSP_FORMS_IMP_MODULAR_FORMS</a>;
+    <m c=26>ARITH_RULE</m> <t>`m <m c=19>&lt;=</m> 8 &lt;=&gt; m <m c=5>&lt;</m> 9`</t>] <m c=13>THEN</m>
+  <m c=42>CONV_TAC</m> <m c=98>EXPAND_CASES_CONV</m> <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=297>HK32_HECKE_3_QCOEFFICIENT</a>] <m c=13>THEN</m>
+  <m c=42>CONV_TAC</m>(<m c=99>DEPTH_CONV</m>(<a s=220>DIVIDES_CONV</a> <m c=68>ORELSEC</m> <m c=70>NUM_RED_CONV</m>)) <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=210>TYZ_FORM_QCOEFFICIENT_SMALL</a>; <a href="#L335">lemma</a>] <m c=13>THEN</m>
+  <m c=42>CONV_TAC</m> <a s=154>COMPLEX_RING</a>);;
+
+<k>let</k> <d s=316>TYZ_FORM_HECKE_3</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>m</v>. <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> (3 <m c=7>*</m> <v>m</v>) =
+       if 3 <m c=51>divides</m> <v>m</v>
+       then <m c=40>--</m>(<a s=55>Cx</a>(<m c=4>&amp;</m>3) <m c=7>*</m> <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> (<v>m</v> DIV 3))
+       else <a s=55>Cx</a>(<m c=4>&amp;</m>0)`</t>,
+  <m c=21>GEN_TAC</m> <m c=13>THEN</m> <m c=14>MP_TAC</m>(<m c=61>SPEC</m> <t>`m:<m c=10>num</m>`</t> <a s=297>HK32_HECKE_3_QCOEFFICIENT</a>) <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m>
+   <t>`<a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (<a s=284>hecke_operator_level</a> 32 3 (<m c=4>&amp;</m>2) <a s=167>tyz_form</a>) =
+    <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) (\<v>z</v>. <a s=55>Cx</a>(<m c=4>&amp;</m>0))`</t>
+  <m c=35>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=28>MATCH_MP_TAC</m> <a s=290>QCOEFFICIENT_EQ_ON_UPPER_HALFPLANE</a> <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<a s=306>TYZ_FORM_HECKE_ZERO</a>];
+    <m c=49>SIMP_TAC</m>[<a s=317>QCOEFFICIENT_CONST</a>; <m c=25>REAL_LT_01</m>; <m c=100>COND_ID</m>] <m c=13>THEN</m>
+    <m c=101>COND_CASES_TAC</m> <m c=13>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=42>CONV_TAC</m> <a s=154>COMPLEX_RING</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The Eichler integral and the Hecke correspondence: if f is the sum of     *)</c>
+<c>(* the c(n) q^n, then the sum of the Eichler integral of f at p z and at the *)</c>
+<c>(* points (z + b) / p, b &lt; p, is the sum of the                              *)</c>
+<c>(* (c(p n) + p c(n / p)) q^n / n, n &gt;= 1, the second term only if p divides  *)</c>
+<c>(* n: the Eichler integral of the series that the Hecke operator T_p of      *)</c>
+<c>(* weight 2 makes of the series of f.                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=322>HK32_EICHLER_INTEGRAL_HECKE_QSERIES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> (<v>a</v>:<m c=10>num</m>-&gt;<a s=61>complex</a>) <v>p</v>.
+        <m c=57>~</m>(<v>p</v> = 0) <m c=39>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=4>&amp;</m>0 <m c=5>&lt;</m> <a s=20>Im</a> <v>z</v> <m c=6>==&gt;</m> ((\<v>n</v>. <v>a</v> <v>n</v> <m c=7>*</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v> <m c=8>pow</m> <v>n</v>) <a s=38>sums</a> <v>f</v> <v>z</v>) (<a s=39>from</a> 0))
+        <m c=6>==&gt;</m> <m c=3>!</m><v>z</v>. <m c=4>&amp;</m>0 <m c=5>&lt;</m> <a s=20>Im</a> <v>z</v>
+                <m c=6>==&gt;</m> ((\<v>n</v>. (if <v>n</v> = 0 then <a s=55>Cx</a>(<m c=4>&amp;</m>0)
+                           else (<v>a</v>(<v>p</v> <m c=7>*</m> <v>n</v>) <m c=23>+</m>
+                                 (if <v>p</v> <m c=51>divides</m> <v>n</v> then <a s=55>Cx</a>(<m c=4>&amp;</m><v>p</v>) <m c=7>*</m> <v>a</v>(<v>n</v> DIV <v>p</v>)
+                                  else <a s=55>Cx</a>(<m c=4>&amp;</m>0))) <m c=34>/</m> <a s=55>Cx</a>(<m c=4>&amp;</m><v>n</v>)) <m c=7>*</m>
+                          <a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v> <m c=8>pow</m> <v>n</v>) <a s=38>sums</a>
+                     (<a s=323>eichler_integral</a> <v>f</v> (<a s=55>Cx</a>(<m c=4>&amp;</m><v>p</v>) <m c=7>*</m> <v>z</v>) <m c=23>+</m>
+                      <a s=168>vsum</a> {b | b <m c=5>&lt;</m> <v>p</v>}
+                           (\<v>b</v>. <a s=323>eichler_integral</a> <v>f</v>
+                                  ((<v>z</v> <m c=23>+</m> <a s=55>Cx</a>(<m c=4>&amp;</m><v>b</v>)) <m c=34>/</m> <a s=55>Cx</a>(<m c=4>&amp;</m><v>p</v>)))))
+                    (<a s=39>from</a> 0)`</t>,
+  <m c=20>REPEAT</m> <m c=21>GEN_TAC</m> <m c=13>THEN</m> <m c=74>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=75>FIRST_ASSUM</m>(<m c=76>ASSUME_TAC</m> <m c=60>o</m> <m c=52>MATCH_MP</m> <a s=324>EICHLER_INTEGRAL_QSERIES</a>) <m c=13>THEN</m>
+  <m c=45>X_GEN_TAC</m> <t>`z:<a s=61>complex</a>`</t> <m c=13>THEN</m> <m c=22>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=15>ISPECL</m>
+   [<t>`1`</t>; <t>`p:<m c=10>num</m>`</t>; <t>`<a s=323>eichler_integral</a> f`</t>;
+    <t>`\<v>n</v>. if <v>n</v> = 0 then <a s=55>Cx</a>(<m c=4>&amp;</m>0) else (a:<m c=10>num</m>-&gt;<a s=61>complex</a>) <v>n</v> <m c=34>/</m> <a s=55>Cx</a>(<m c=4>&amp;</m><v>n</v>)`</t>;
+    <t>`z:<a s=61>complex</a>`</t>] <a s=325>QSERIES_HECKE_ROW</a>) <m c=13>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[<m c=64>ARITH_EQ</m>; <a s=326>IN_UPPER_HALFPLANE</a>; <m c=102>MULT_CLAUSES</m>;
+                  <a s=147>COMPLEX_MUL_LID</a>] <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=15>ISPECL</m>
+   [<t>`<m c=4>&amp;</m>1`</t>; <t>`<a s=323>eichler_integral</a> f`</t>;
+    <t>`\<v>n</v>. if <v>n</v> = 0 then <a s=55>Cx</a>(<m c=4>&amp;</m>0) else (a:<m c=10>num</m>-&gt;<a s=61>complex</a>) <v>n</v> <m c=34>/</m> <a s=55>Cx</a>(<m c=4>&amp;</m><v>n</v>)`</t>;
+    <t>`<m c=4>&amp;</m>0`</t>; <t>`p:<m c=10>num</m>`</t>] <a s=184>QSERIES_NUM_DILATION</a>) <m c=13>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[<m c=55>real_div</m>; <m c=56>REAL_MUL_LZERO</m>] <m c=13>THEN</m>
+  <m c=27>DISCH_THEN</m>(<m c=14>MP_TAC</m> <m c=60>o</m> <m c=61>SPEC</m> <t>`z:<a s=61>complex</a>`</t>) <m c=13>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[<m c=103>IMP_IMP</m>] <m c=13>THEN</m>
+  <m c=27>DISCH_THEN</m>(<m c=14>MP_TAC</m> <m c=60>o</m> <m c=52>MATCH_MP</m> <a s=158>SERIES_ADD</a>) <m c=13>THEN</m>
+  <m c=28>MATCH_MP_TAC</m> <m c=104>EQ_IMP</m> <m c=13>THEN</m> <m c=105>AP_THM_TAC</m> <m c=13>THEN</m> <m c=105>AP_THM_TAC</m> <m c=13>THEN</m> <m c=106>AP_TERM_TAC</m> <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=107>FUN_EQ_THM</m>] <m c=13>THEN</m> <m c=45>X_GEN_TAC</m> <t>`n:<m c=10>num</m>`</t> <m c=13>THEN</m>
+  <m c=108>ASM_CASES_TAC</m> <t>`n = 0`</t> <m c=30>THENL</m>
+   [<m c=62>ASM_REWRITE_TAC</m>[<m c=102>MULT_CLAUSES</m>; <a s=341>DIVIDES_0</a>; <m c=109>DIV_0</m>] <m c=13>THEN</m>
+    <m c=42>CONV_TAC</m> <a s=154>COMPLEX_RING</a>;
+    <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m> <t>`<m c=57>~</m>(<a s=55>Cx</a>(<m c=4>&amp;</m>p) = <a s=55>Cx</a>(<m c=4>&amp;</m>0))`</t> <m c=14>MP_TAC</m> <m c=30>THENL</m>
+   [<m c=62>ASM_REWRITE_TAC</m>[<a s=344>CX_INJ</a>; <m c=80>REAL_OF_NUM_EQ</m>]; <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[<m c=110>MULT_EQ_0</m>] <m c=13>THEN</m>
+  <m c=108>ASM_CASES_TAC</m> <t>`p <m c=51>divides</m> n`</t> <m c=13>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[] <m c=30>THENL</m>
+   [<m c=59>FIRST_X_ASSUM</m>(<m c=9>X_CHOOSE_THEN</m> <t>`k:<m c=10>num</m>`</t> <m c=111>SUBST_ALL_TAC</m> <m c=60>o</m>
+      <m c=112>GEN_REWRITE_RULE</m> <m c=113>I</m> [<m c=114>divides</m>]) <m c=13>THEN</m>
+    <m c=115>RULE_ASSUM_TAC</m>(<m c=54>REWRITE_RULE</m>[<m c=110>MULT_EQ_0</m>; <m c=116>DE_MORGAN_THM</m>]) <m c=13>THEN</m>
+    <m c=31>ASM_SIMP_TAC</m>[<m c=66>DIV_MULT</m>; <m c=79>GSYM</m> <m c=87>REAL_OF_NUM_MUL</m>; <a s=359>CX_MUL</a>] <m c=13>THEN</m>
+    <m c=58>SUBGOAL_THEN</m> <t>`<m c=57>~</m>(<a s=55>Cx</a>(<m c=4>&amp;</m>k) = <a s=55>Cx</a>(<m c=4>&amp;</m>0))`</t> <m c=14>MP_TAC</m> <m c=30>THENL</m>
+     [<m c=62>ASM_REWRITE_TAC</m>[<a s=344>CX_INJ</a>; <m c=80>REAL_OF_NUM_EQ</m>]; <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+    <m c=42>CONV_TAC</m> <a s=360>COMPLEX_FIELD</a>;
+    <m c=24>REWRITE_TAC</m>[<m c=79>GSYM</m> <m c=87>REAL_OF_NUM_MUL</m>; <a s=359>CX_MUL</a>] <m c=13>THEN</m>
+    <m c=58>SUBGOAL_THEN</m> <t>`<m c=57>~</m>(<a s=55>Cx</a>(<m c=4>&amp;</m>n) = <a s=55>Cx</a>(<m c=4>&amp;</m>0))`</t> <m c=14>MP_TAC</m> <m c=30>THENL</m>
+     [<m c=62>ASM_REWRITE_TAC</m>[<a s=344>CX_INJ</a>; <m c=80>REAL_OF_NUM_EQ</m>]; <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+    <m c=42>CONV_TAC</m> <a s=360>COMPLEX_FIELD</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The Hecke relation at 3 for the uniformizing parameter.                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=361>HK32_TYZ_FORM_QSERIES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <m c=4>&amp;</m>0 <m c=5>&lt;</m> <a s=20>Im</a> <v>z</v>
+       <m c=6>==&gt;</m> ((\<v>n</v>. <a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a> <v>n</v> <m c=7>*</m> <a s=25>nome</a> (<m c=4>&amp;</m>1) <v>z</v> <m c=8>pow</m> <v>n</v>) <a s=38>sums</a>
+            <a s=167>tyz_form</a> <v>z</v>) (<a s=39>from</a> 0)`</t>,
+  <m c=9>X_CHOOSE_THEN</m> <t>`a:<m c=10>num</m>-&gt;<m c=11>real</m>`</t> <m c=12>STRIP_ASSUME_TAC</m> <a s=362>TYZ_FORM_QSERIES</a> <m c=13>THEN</m>
+  <m c=28>MATCH_MP_TAC</m> <a s=56>QSERIES_QCOEFFICIENT</a> <m c=13>THEN</m>
+  <m c=32>EXISTS_TAC</m> <t>`\<v>n</v>. <a s=55>Cx</a>((a:<m c=10>num</m>-&gt;<m c=11>real</m>) <v>n</v>)`</t> <m c=13>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[<m c=25>REAL_LT_01</m>]);;
+
+<k>let</k> <d s=363>TYZ_EICHLER_HECKE_3</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <v>z</v> <m c=91>IN</m> <a s=277>upper_halfplane</a>
+       <m c=6>==&gt;</m> <a s=364>tyz_eichler</a>(<a s=55>Cx</a>(<m c=4>&amp;</m>3) <m c=7>*</m> <v>z</v>) <m c=23>+</m>
+           <a s=168>vsum</a> (0<m c=17>..</m>2) (\<v>i</v>. <a s=364>tyz_eichler</a>((<v>z</v> <m c=23>+</m> <a s=55>Cx</a>(<m c=4>&amp;</m><v>i</v>)) <m c=34>/</m> <a s=55>Cx</a>(<m c=4>&amp;</m>3))) = <a s=55>Cx</a>(<m c=4>&amp;</m>0)`</t>,
+  <m c=24>REWRITE_TAC</m>[<a s=326>IN_UPPER_HALFPLANE</a>] <m c=13>THEN</m> <m c=45>X_GEN_TAC</m> <t>`z:<a s=61>complex</a>`</t> <m c=13>THEN</m>
+  <m c=22>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=15>ISPECL</m> [<t>`<a s=167>tyz_form</a>`</t>; <t>`<a s=23>qcoefficient</a> (<m c=4>&amp;</m>1) <a s=167>tyz_form</a>`</t>; <t>`3`</t>]
+    <a s=322>HK32_EICHLER_INTEGRAL_HECKE_QSERIES</a>) <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=64>ARITH_EQ</m>; <a s=361>HK32_TYZ_FORM_QSERIES</a>] <m c=13>THEN</m>
+  <m c=27>DISCH_THEN</m>(<m c=14>MP_TAC</m> <m c=60>o</m> <m c=61>SPEC</m> <t>`z:<a s=61>complex</a>`</t>) <m c=13>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[<a s=316>TYZ_FORM_HECKE_3</a>; <m c=46>MESON</m>[<a s=365>COMPLEX_ADD_LINV</a>;
+    <a s=366>COMPLEX_ADD_LID</a>] <t>`(if p then <m c=40>--</m>x else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) <m c=23>+</m> (if p then x else <a s=55>Cx</a>(<m c=4>&amp;</m>0)) =
+    <a s=55>Cx</a>(<m c=4>&amp;</m>0)`</t>; <a s=367>complex_div</a>; <a s=368>COMPLEX_MUL_LZERO</a>; <m c=100>COND_ID</m>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=79>GSYM</m> <a s=369>COMPLEX_VEC_0</a>] <m c=13>THEN</m>
+  <m c=27>DISCH_THEN</m>(<m c=14>MP_TAC</m> <m c=60>o</m> <m c=61>SPEC</m> <t>`<a s=370>vec</a> 0:<a s=61>complex</a>`</t> <m c=60>o</m>
+    <m c=52>MATCH_MP</m>(<m c=54>REWRITE_RULE</m>[<m c=117>IMP_CONJ</m>] <a s=373>SERIES_UNIQUE</a>)) <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=374>SERIES_0</a>; <a s=369>COMPLEX_VEC_0</a>] <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m> <t>`{b | b <m c=5>&lt;</m> 3} = 0<m c=17>..</m>2`</t> <m c=35>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=24>REWRITE_TAC</m>[<m c=118>NUMSEG_LT</m>; <m c=64>ARITH_EQ</m>] <m c=13>THEN</m> <m c=42>CONV_TAC</m> <m c=43>NUM_REDUCE_CONV</m>;
+    <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=377>tyz_eichler</a>; <a s=378>VSUM_NEG</a>; <m c=79>GSYM</m> <a s=379>COMPLEX_NEG_ADD</a>] <m c=13>THEN</m>
+  <m c=27>DISCH_THEN</m> <m c=35>SUBST1_TAC</m> <m c=13>THEN</m> <m c=24>REWRITE_TAC</m>[<a s=380>COMPLEX_NEG_0</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The Weierstrass parametrization of the curve of a lattice takes finite    *)</c>
+<c>(* sums of parameters to sums of points. Hence the Hecke relation at 3 for   *)</c>
+<c>(* the modular parametrization of A.                                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=381>HK32_LATTICE_CURVE_POINT_VSUM</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>w1</v>:<a s=61>complex</a>) (<v>w2</v>:<a s=61>complex</a>) (<v>s</v>:K-&gt;<m c=119>bool</m>) (<v>f</v>:K-&gt;<a s=61>complex</a>).
+        <a s=384>lattice_basis</a> <v>w1</v> <v>w2</v> <m c=39>/\</m> <m c=120>FINITE</m> <v>s</v>
+        <m c=6>==&gt;</m> <a s=387>lattice_curve_point</a> <v>w1</v> <v>w2</v> (<a s=168>vsum</a> <v>s</v> <v>f</v>) =
+            <a s=388>group_sum</a> (<a s=389>ec_group</a>(<a s=390>lattice_curve</a> <v>w1</v> <v>w2</v>)) <v>s</v>
+                      (\<v>i</v>. <a s=387>lattice_curve_point</a> <v>w1</v> <v>w2</v> (<v>f</v> <v>i</v>))`</t>,
+  <m c=20>REPEAT</m> <m c=74>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=14>MP_TAC</m>(<m c=15>ISPECL</m>
+   [<t>`<a s=391>ring_additive_group</a> <a s=392>complex_ring</a>`</t>; <t>`<a s=389>ec_group</a>(<a s=390>lattice_curve</a> w1 w2)`</t>;
+    <t>`<a s=387>lattice_curve_point</a> w1 w2`</t>; <t>`s:K-&gt;<m c=119>bool</m>`</t>; <t>`f:K-&gt;<a s=61>complex</a>`</t>]
+   <a s=393>GROUP_SUM_HOMOMORPHIC_IMAGE</a>) <m c=13>THEN</m>
+  <m c=31>ASM_SIMP_TAC</m>[<a s=394>GROUP_SUM_RING_ADDITIVE_GROUP</a>; <a s=395>COMPLEX_RING_SUM</a>;
+    <m c=121>FINITE_RESTRICT</m>; <a s=398>RING_ADDITIVE_GROUP</a>; <a s=399>COMPLEX_RING_CLAUSES</a>; <m c=122>IN_UNIV</m>; <m c=123>o_DEF</m>;
+    <a s=404>GROUP_EPIMORPHISM_IMP_HOMOMORPHISM</a>; <a s=405>LATTICE_CURVE_EPIMORPHISM</a>]);;
+
+<k>let</k> <d s=406>X032_HECKE_3</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <v>z</v> <m c=91>IN</m> <a s=277>upper_halfplane</a>
+       <m c=6>==&gt;</m> <a s=407>ec_add</a> <a s=408>curve_a32</a> (<a s=409>x032_point</a>(<a s=55>Cx</a>(<m c=4>&amp;</m>3) <m c=7>*</m> <v>z</v>))
+             (<a s=388>group_sum</a> (<a s=389>ec_group</a> <a s=408>curve_a32</a>) (0<m c=17>..</m>2)
+                (\<v>i</v>. <a s=409>x032_point</a>((<v>z</v> <m c=23>+</m> <a s=55>Cx</a>(<m c=4>&amp;</m><v>i</v>)) <m c=34>/</m> <a s=55>Cx</a>(<m c=4>&amp;</m>3)))) = NONE`</t>,
+  <m c=45>X_GEN_TAC</m> <t>`z:<a s=61>complex</a>`</t> <m c=13>THEN</m> <m c=22>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m>
+   <t>`<a s=55>Cx</a>(<m c=4>&amp;</m>3) <m c=7>*</m> z <m c=91>IN</m> <a s=277>upper_halfplane</a> <m c=39>/\</m>
+    <m c=3>!</m><v>i</v>. (z <m c=23>+</m> <a s=55>Cx</a>(<m c=4>&amp;</m><v>i</v>)) <m c=34>/</m> <a s=55>Cx</a>(<m c=4>&amp;</m>3) <m c=91>IN</m> <a s=277>upper_halfplane</a>`</t>
+  <m c=12>STRIP_ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=16>ASM_SMT_TAC</m>[<a s=326>IN_UPPER_HALFPLANE</a>; <a s=410>IM_MUL_CX</a>; <a s=411>IM_DIV_CX</a>; <a s=412>IM_ADD</a>; <a s=413>IM_CX</a>];
+    <m c=47>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=31>ASM_SIMP_TAC</m>[<a s=414>X032_UNIFORMIZATION</a>] <m c=13>THEN</m>
+  <m c=16>ASM_SMT_TAC</m>[<a s=381>HK32_LATTICE_CURVE_POINT_VSUM</a>; <a s=415>A32_LATTICE</a>; <m c=124>FINITE_NUMSEG</m>;
+    <a s=418>LATTICE_CURVE_POINT_ADD</a>; <a s=363>TYZ_EICHLER_HECKE_3</a>; <a s=419>ECW_POINT_EQ_NONE</a>;
+    <a s=420>PERIOD_LATTICE_0</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[1063,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2811,"../../hol-light/Multivariate/periodic_holomorphic.ml.html"],[2815,"../../hol-light/Multivariate/qseries.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2900,"../../hol-light/nums.ml.html"],[1516,"../Modular/eta.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2906,"../../hol-light/real.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[2896,"../../hol-light/meson.ml.html"],[1089,"newform32.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[1553,"../Modular/modular_group.ml.html"],[1507,"../Library/sl2z.ml.html"],[2911,"../../hol-light/sets.ml.html"],[1509,"../Modular/congruence.ml.html"],[2777,"../../hol-light/Library/products.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[1552,"../Modular/modular_forms.ml.html"],[1510,"../Modular/congruence_forms.ml.html"],[1534,"../Modular/hecke_level.ml.html"],[2774,"../../hol-light/Library/pocklington.ml.html"],[2868,"../../hol-light/class.ml.html"],[1514,"../Modular/eichler_integral.ml.html"],[1532,"../Modular/hecke.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[1105,"uniformization.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1582,"../Modular/weierstrass.ml.html"],[1137,"../Elliptic/ecweierstrass.ml.html"],[1127,"../Elliptic/ecgroup.ml.html"],[2780,"../../hol-light/Library/ring_groups.ml.html"],[2792,"../../hol-light/Multivariate/complex_ring.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[1088,"modparam.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,38132,3598],[1,1757,225],[2,39841,3823],[3,80,0],[2,6709,747],[4,907,115],[2,4917,6043],[5,244,70],[6,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[6,78,565],[7,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[8,48,372],[2,4832,6042],[5,159,69],[9,693,116],[10,1856,67],[9,186,115],[6,130,572],[7,146,271],[2,29792,6077],[2,44741,6169],[8,68,376],[11,447,126],[6,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[8,79,379],[12,1149,233],[13,21779,2551],[14,846,200],[2,6444,712],[4,642,80],[2,29258,6269],[15,62,38],[1,1694,266],[2,39778,6278],[2,6473,717],[4,671,85],[16,176,2],[2,5936,640],[4,134,8],[2,6248,690],[4,446,58],[2,4967,581],[5,294,36],[8,58,374],[9,714,48],[2,27784,2842],[17,1875,62],[9,302,27],[3,92,1],[8,12,385],[8,1942,383],[2,52867,6240],[18,19,341],[6,122,571],[7,842,281],[1,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[19,2662,1254],[6,75,564],[7,274,273],[2,29920,6079],[2,44686,6161],[20,44818,2800],[2,5985,648],[4,183,16],[2,6320,697],[4,518,65],[2,6234,689],[4,432,57],[6,105,570],[7,49,270],[2,29695,6076],[2,44716,6167],[19,2659,1253],[21,52,34],[9,2067,103],[2,7614,820],[22,666,55],[2,41376,3947],[23,191,35],[6,2159,492],[2,46770,4800],[8,296,57],[2,6441,711],[4,639,79],[2,6384,705],[4,582,73],[2,6340,699],[4,538,67],[2,5936,641],[4,134,9],[2,7686,841],[22,738,76],[8,380,78],[13,21860,1835],[2,6276,696],[4,474,64],[24,451,777],[2,4635,540],[25,371,42],[19,411,1243],[1,1783,261],[2,39867,6154],[8,76,378],[9,369,35],[2,6206,685],[4,404,53],[13,2986,391],[1,54,1],[2,38138,3599],[19,415,90],[8,332,66],[8,1031,180],[8,1011,178],[2,42102,4097],[23,917,185],[2,41813,4046],[23,628,134],[16,84,0],[3,130,2],[2,4771,6041],[5,98,68],[6,95,569],[2,44706,6166],[19,2656,1252],[2,33498,3366],[26,1499,44],[8,2018,318],[2,6152,678],[4,350,46],[2,33477,3362],[26,1478,40],[8,180,29],[8,184,30],[2,6564,732],[4,762,100],[2,6274,694],[4,472,62],[2,11275,1109],[27,987,72],[8,758,146],[2,5979,646],[4,177,14],[8,216,37],[13,21855,1834],[2,5969,643],[4,167,11],[9,905,61],[2,7680,838],[22,732,73],[2,32195,3339],[26,196,17],[3,183,3],[28,86,21],[19,1229,1245],[6,1184,580],[6,2121,585],[2,45795,6177],[2,46732,6182],[2,5702,629],[29,501,17],[9,1038,70],[2,4776,557],[5,103,12],[2,7592,811],[22,644,46],[1,1782,232],[2,39866,3830],[2,40141,3848],[30,90,11],[9,2167,107],[2,5102,6047],[5,429,74],[2,6507,724],[4,705,92],[9,697,47],[28,409,10],[28,366,8],[2,6500,723],[4,698,91],[2,98,109],[31,28,7],[2,4922,576],[5,249,31],[2,7623,824],[22,675,59],[7,81,8],[2,29727,3031],[2,32160,3337],[26,161,15],[7,861,135],[2,30507,3158],[7,1167,178],[2,30813,3201],[32,55,10],[32,23,3],[3,228,4],[2,4481,532],[25,217,34],[19,1801,249],[2,4371,513],[25,107,15],[2,4310,502],[25,46,4],[2,33472,3361],[26,1473,39],[32,2298,281],[3,247,5],[6,2621,590],[2,47232,6187],[33,7575,1564],[34,108,81],[35,79,39],[7,219,272],[2,29865,6078],[2,49587,6216],[36,2119,707],[2,6490,721],[4,688,89],[2,6075,670],[4,273,38],[2,6051,664],[4,249,32],[32,741,135],[37,119,5],[7,222,35],[2,29868,3058],[2,49586,5190],[36,2118,319],[32,719,131],[32,754,138],[32,157,32],[38,748,109],[2,4637,541],[25,373,43],[1,1726,221],[2,39810,3819],[2,29265,6074],[15,69,36],[2,7610,818],[22,662,53],[2,4409,521],[25,145,23],[2,4403,520],[25,139,22],[6,2192,494],[2,46803,4802],[7,218,34],[2,29864,3057],[1,1726,224],[2,39810,3822],[1,1726,223],[2,39810,3821],[2,43790,4293],[39,645,47],[3,268,6],[2,4936,577],[5,263,32],[32,612,111],[3,278,7],[2,47507,6189],[36,39,680],[40,239,90],[34,182,82],[41,125,4],[3,292,8],[6,1220,582],[6,2131,587],[2,45831,6179],[2,46742,6184],[42,86,17],[8,2168,384],[2,4950,579],[5,277,34],[42,535,16],[41,94,1],[40,798,66],[41,205,11],[40,255,19],[3,308,9],[40,248,91],[42,396,11],[28,618,20],[3,314,10],[6,31,592],[2,44642,6279],[40,290,23],[43,2616,227],[32,2318,282],[6,1828,452],[2,46439,4760],[8,2184,338],[3,332,11],[28,500,16],[6,2440,504],[2,47051,4812],[2,8933,934],[44,16,0],[2,33510,3367],[26,1511,45],[2,4479,530],[25,215,32],[3,355,12],[9,931,64],[2,9264,981],[44,347,47],[2,9322,990],[44,405,56],[3,379,13],[45,29,4],[45,37,1],[46,407,18],[34,184,17],[7,157,23],[2,29803,3046],[47,95,15],[2,7823,861],[47,129,21],[2,7857,867],[2,6198,683],[4,396,51],[2,6194,682],[4,392,50],[2,8952,937],[44,35,3],[2,9082,952],[44,165,18],[32,11,0],[7,1160,176],[2,30806,3199],[8,481,97],[7,188,29],[2,29834,3052],[2,6209,686],[4,407,54],[2,7588,809],[22,640,44],[2,90,105],[31,20,3],[6,2456,508],[2,47067,4816],[2,6078,671],[4,276,39],[2,9102,954],[44,185,20],[8,504,102],[8,867,160],[3,436,14],[28,431,11],[3,444,15],[48,218,28],[8,172,27],[8,168,26],[8,75,8],[8,232,41],[8,412,85],[19,87,1241],[47,91,14],[2,7819,860],[13,21808,1827],[13,21851,1833],[2,53048,5580],[18,200,29],[48,217,10],[19,1310,184],[8,248,45],[8,252,46],[3,473,16],[2,1065,6264],[49,114,75],[50,213,130],[2,47602,6205],[36,134,696],[51,119,27],[33,1190,1540],[52,156,82],[51,114,26],[53,44,47],[54,19,21],[33,3582,351],[53,72,4],[54,88,12],[2,48905,5121],[36,1437,250],[53,47,1],[54,21,1],[2,47646,4901],[36,178,30],[2,9438,1000],[55,18,0],[33,4107,414],[51,493,25],[3,488,17],[52,67,73],[56,67,24],[56,70,25],[8,622,126],[8,631,128],[8,560,114],[8,552,112],[48,401,19],[48,188,9],[2,52869,5552],[18,21,1],[51,403,22],[51,188,14],[50,253,20]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7],[8,9],[10,11,12,13],[14,15,16,17,18,19],[21,22],[26,27,28,29,30,31],[32,33,34,35,36,37],[40,41],[42,43],[44,45],[46,47],[49,50],[51,52],[53,54],[57,58],[63,64],[65,66,67,68,69,70,71],[72,73,74,75,76],[77,78],[79,80],[81,82],[83,84,85,86,87,88],[90,91],[92,93],[94,95],[97,98],[99,100],[101,102],[103,104],[105,106],[109,110],[112,113],[115,116,117],[119,120],[122,123,124],[128,129],[130,131],[134,135],[136,137,138],[139,140],[142,143],[144,145],[148,149],[150,151],[152,153],[155,156],[159,160],[162,163],[164,165],[169,170,171,172],[173,174],[176,177],[178,179],[180,181],[182,183],[185,186],[187,188],[192,193],[194,195],[196,197],[198,199],[200,201],[202,203],[204,205],[206,207],[211,212],[214,215],[216,217],[218,219],[222,223],[227,228],[229,230],[231,232],[233,234],[235,236],[239,240],[241,242],[247,248],[249,250],[251,252],[253,254],[255,256],[257,258],[259,260],[261,262],[263,264],[265,266],[267,268],[270,271],[274,275],[280,281,282,283],[286,287],[298,299],[303,304],[308,309],[310,311],[312,313],[314,315],[318,319],[320,321],[327,328],[329,330],[331,332],[333,334],[335,336],[337,338],[339,340],[342,343],[345,346],[347,348],[349,350],[351,352],[353,354],[355,356],[357,358],[371,372],[375,376],[382,383],[385,386],[396,397],[400,401],[402,403],[416,417]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

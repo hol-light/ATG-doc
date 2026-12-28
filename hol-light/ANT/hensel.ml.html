@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HOL Light: ANT/hensel.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">HOL Light: ANT/hensel.ml</span> <a class="upstream" href="https://github.com/jrh13/hol-light/blob/c5a0d88b2d138039a37a7656c879bacaaab98c5c/ANT/hensel.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (20)</summary><ul class="outline"><li class="k-theorem"><a href="#L67" title="RING_UNIT_QUOTIENT_RING_IDEAL_POW">RING_UNIT_QUOTIENT_RING_IDEAL_POW</a></li>
+<li class="k-theorem"><a href="#L87" title="HENSEL_NEWTON_STEP">HENSEL_NEWTON_STEP</a></li>
+<li class="k-theorem"><a href="#L183" title="HENSEL_LEMMA">HENSEL_LEMMA</a></li>
+<li class="k-theorem"><a href="#L270" title="HENSEL_NEWTON_STEP_SIMPLE">HENSEL_NEWTON_STEP_SIMPLE</a></li>
+<li class="k-theorem"><a href="#L295" title="HENSEL_LEMMA_POW">HENSEL_LEMMA_POW</a></li>
+<li class="k-theorem"><a href="#L321" title="HENSEL_LEMMA_UNIQUE">HENSEL_LEMMA_UNIQUE</a></li>
+<li class="k-theorem"><a href="#L413" title="HENSEL_LEMMA_SIMPLE">HENSEL_LEMMA_SIMPLE</a></li>
+<li class="k-theorem"><a href="#L445" title="HENSEL_LEMMA_NEWTON">HENSEL_LEMMA_NEWTON</a></li>
+<li class="k-theorem"><a href="#L468" title="HENSEL_ROOT_UNIQUE">HENSEL_ROOT_UNIQUE</a></li>
+<li class="k-theorem"><a href="#L494" title="HENSEL_ROOT_UNIQUE_JACOBSON">HENSEL_ROOT_UNIQUE_JACOBSON</a></li>
+<li class="k-theorem"><a href="#L539" title="HENSEL_ROOT_UNIQUE_DOMAIN">HENSEL_ROOT_UNIQUE_DOMAIN</a></li>
+<li class="k-theorem"><a href="#L569" title="POLY_EVAL_DERIV_VAR_POW_SUB_CONST">POLY_EVAL_DERIV_VAR_POW_SUB_CONST</a></li>
+<li class="k-theorem"><a href="#L599" title="POWER_RESIDUE_MODULO_IDEAL_POW">POWER_RESIDUE_MODULO_IDEAL_POW</a></li>
+<li class="k-theorem"><a href="#L646" title="INTEGER_RING_IDEAL_POW_SING">INTEGER_RING_IDEAL_POW_SING</a></li>
+<li class="k-theorem"><a href="#L652" title="RING_UNIT_QUOTIENT_INTEGER_RING">RING_UNIT_QUOTIENT_INTEGER_RING</a></li>
+<li class="k-theorem"><a href="#L662" title="HENSEL_LEMMA_INTEGER">HENSEL_LEMMA_INTEGER</a></li>
+<li class="k-theorem"><a href="#L682" title="INT_POWER_RESIDUE_MODULO_POWER">INT_POWER_RESIDUE_MODULO_POWER</a></li>
+<li class="k-theorem"><a href="#L703" title="COEFF_POLY_MUL_IN_IDEAL_POW">COEFF_POLY_MUL_IN_IDEAL_POW</a></li>
+<li class="k-theorem"><a href="#L722" title="HENSEL_FACTORIZATION_STEP">HENSEL_FACTORIZATION_STEP</a></li>
+<li class="k-theorem"><a href="#L884" title="HENSEL_LEMMA_FACTORIZATION">HENSEL_LEMMA_FACTORIZATION</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="../Library/ringtheory.ml.html">Library/ringtheory.ml</a></li><li><a href="ideal_arith.ml.html">ANT/ideal_arith.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="ideal_euler.ml.html">HOL Light: ANT/ideal_euler.ml</a></li><li><a href="make.ml.html">HOL Light: ANT/make.ml</a></li><li><a href="../Algebra/ring_completion.ml.html">HOL Light: Algebra/ring_completion.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="1040"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Hensel lemma at finite level: lifting roots and factorizations of         *)</c>
+<c>(* polynomials modulo the powers of an ideal.                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Let m be an ideal of a ring r, f a polynomial over r and f1 = poly_deriv  *)</c>
+<c>(* r f its formal derivative. That x is a unit modulo m is written ring_unit *)</c>
+<c>(* (quotient_ring r m) (ring_coset r m x), equivalently x y - 1 IN m for     *)</c>
+<c>(* some y; for m maximal it means that x is not in m, and it only depends on *)</c>
+<c>(* the radical of m (RING_UNIT_QUOTIENT_RING_COSET,                          *)</c>
+<c>(* RING_UNIT_QUOTIENT_RING_MAXIMAL, RING_UNIT_QUOTIENT_RING_RADICAL of       *)</c>
+<c>(* Library/ringtheory.ml), so a unit modulo m is a unit modulo every m^n     *)</c>
+<c>(* with n &gt;= 1 (RING_UNIT_QUOTIENT_RING_IDEAL_POW).                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Main results. Simple roots lift: if f(a) IN m and f1(a) is a unit modulo  *)</c>
+<c>(* m, then for every k some b = a mod m has f(b) IN m^k, and b is unique     *)</c>
+<c>(* modulo m^k among such elements (HENSEL_LEMMA_SIMPLE; with f(a) IN m^j     *)</c>
+<c>(* also b = a mod m^j: HENSEL_LEMMA_POW; uniqueness: HENSEL_LEMMA_UNIQUE); a *)</c>
+<c>(* Newton step doubles the precision (HENSEL_NEWTON_STEP_SIMPLE: f(a) IN m^k *)</c>
+<c>(* gives b = a mod m^k with f(b) IN m^(2k)). Newton form: if f(a) = f1(a)^2  *)</c>
+<c>(* s with s IN m, then for every k some b = a + f1(a) t with t IN m has f(b) *)</c>
+<c>(* = f1(a)^2 s1 with s1 IN m^k (HENSEL_LEMMA_NEWTON). Both forms come from   *)</c>
+<c>(* one general lemma, for f(a) = d^2 s with s IN m^j and f1(a) = d u with u  *)</c>
+<c>(* a unit modulo m (HENSEL_LEMMA, from the step HENSEL_NEWTON_STEP). Roots   *)</c>
+<c>(* congruent modulo m are equal when the powers of m meet in 0               *)</c>
+<c>(* (HENSEL_ROOT_UNIQUE). Power residues: if n and a are units modulo m, then *)</c>
+<c>(* a is an n-th power modulo m^k (k &gt;= 1) iff it is one modulo m             *)</c>
+<c>(* (POWER_RESIDUE_MODULO_IDEAL_POW). Factorizations lift: if f = g h mod m   *)</c>
+<c>(* coefficientwise, the leading coefficient of g is a unit and s g + t h = 1 *)</c>
+<c>(* mod m, then for every k there are G = g and H = h mod m, with G - g of    *)</c>
+<c>(* degree below deg g, such that f = G H mod m^k                             *)</c>
+<c>(* (HENSEL_LEMMA_FACTORIZATION, from the step HENSEL_FACTORIZATION_STEP).    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Roots congruent modulo the Jacobson radical are also equal when f1(a) is  *)</c>
+<c>(* a unit (HENSEL_ROOT_UNIQUE_JACOBSON), and roots congruent modulo m when r *)</c>
+<c>(* is an integral domain and f1(a) is not in m (HENSEL_ROOT_UNIQUE_DOMAIN).  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The integer case, with congruences modulo the powers of an integer n:     *)</c>
+<c>(* HENSEL_LEMMA_INTEGER; power residues modulo n^k                           *)</c>
+<c>(* (INT_POWER_RESIDUE_MODULO_POWER, for d = 2 and n odd the squares modulo   *)</c>
+<c>(* the powers of n; an integer form proved from the Hensel lemma, the num    *)</c>
+<c>(* form is QUADRATIC_RESIDUE_MODULO_ODD_POWER of Library/primitive.ml). The  *)</c>
+<c>(* squares modulo 2^k are INT_QUADRATIC_RESIDUE_MODULO_POWER_2 of            *)</c>
+<c>(* Library/primitive.ml.                                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Auxiliary results: the values of X^n - c and of its derivative            *)</c>
+<c>(* (POLY_EVAL_DERIV_VAR_POW_SUB_CONST); integer_ring bridges                 *)</c>
+<c>(* (INTEGER_RING_IDEAL_POW_SING, RING_UNIT_QUOTIENT_INTEGER_RING); products  *)</c>
+<c>(* of polynomials with coefficients in powers of an ideal                    *)</c>
+<c>(* (COEFF_POLY_MUL_IN_IDEAL_POW).                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Uses: Library/ringtheory.ml (poly_eval, poly_deriv, quotient rings,       *)</c>
+<c>(* integer_ring; units modulo an ideal: RING_UNIT_QUOTIENT_RING_COSET,       *)</c>
+<c>(* RING_UNIT_QUOTIENT_RING_COSET_MUL, RING_UNIT_QUOTIENT_RING_COSET_POW,     *)</c>
+<c>(* RING_UNIT_QUOTIENT_RING_RADICAL; POLY_EVAL_TAYLOR,                        *)</c>
+<c>(* POLY_EVAL_SUB_IN_IDEAL, INTEGER_RING_SUB, RING_IDEAL_POLY_COEFF,          *)</c>
+<c>(* POLY_DIVISION_COEFF_IDEAL) and ANT/ideal_arith.ml (ideal_pow).            *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="../Library/ringtheory.ml.html"><g>"Library/ringtheory.ml"</g></a>;;
+<a s=0>needs</a> <a href="ideal_arith.ml.html"><g>"ANT/ideal_arith.ml"</g></a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A unit modulo an ideal j (x y - 1 IN j for some y) is a unit modulo every *)</c>
+<c>(* positive power of j.                                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=1>RING_UNIT_QUOTIENT_RING_IDEAL_POW</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>j</v> <v>n</v> <v>x</v>:A.
+        <a s=6>ring_ideal</a> <v>r</v> <v>j</v> <m c=2>/\</m> <m c=3>~</m>(<v>n</v> = 0) <m c=2>/\</m> <v>x</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v>
+        <m c=5>==&gt;</m> (<a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> (<a s=18>ideal_pow</a> <v>r</v> <v>j</v> <v>n</v>))
+                       (<a s=19>ring_coset</a> <v>r</v> (<a s=18>ideal_pow</a> <v>r</v> <v>j</v> <v>n</v>) <v>x</v>) &lt;=&gt;
+             <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>j</v>) (<a s=19>ring_coset</a> <v>r</v> <v>j</v> <v>x</v>))`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`<a s=18>ideal_pow</a> r j n:A-&gt;<m c=11>bool</m>`</t>; <t>`x:A`</t>]
+    <a s=33>RING_UNIT_QUOTIENT_RING_RADICAL</a>) <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`j:A-&gt;<m c=11>bool</m>`</t>; <t>`x:A`</t>]
+    <a s=33>RING_UNIT_QUOTIENT_RING_RADICAL</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>; <a s=37>RADICAL_IDEAL_POW</a>] <m c=8>THEN</m>
+  <m c=13>MESON_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The Newton step. If f(b) = d^2 s with s IN m^i and f1(b) = d u with u a   *)</c>
+<c>(* unit modulo m, then b1 = b + d t with t IN m^i has f(b1) = d^2 s1 with s1 *)</c>
+<c>(* IN m^(2i) and f1(b1) = d u1 with u1 = u mod m^i.                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=40>HENSEL_NEWTON_STEP</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> (<v>b</v>:A) <v>d</v> <v>u</v> <v>s</v> <v>i</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>d</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>u</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+        <v>s</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>i</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> = <a s=45>ring_mul</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> <v>d</v> 2) <v>s</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>b</v> = <a s=45>ring_mul</a> <v>r</v> <v>d</v> <v>u</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>) (<a s=19>ring_coset</a> <v>r</v> <v>m</v> <v>u</v>)
+        <m c=5>==&gt;</m> <m c=15>?</m><v>t</v> <v>u'</v> <v>s'</v>.
+                <v>t</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>i</v> <m c=2>/\</m> <v>u'</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+                <a s=50>ring_sub</a> <v>r</v> <v>u'</v> <v>u</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>i</v> <m c=2>/\</m>
+                <v>s'</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> (2 <m c=16>*</m> <v>i</v>) <m c=2>/\</m>
+                <a s=44>poly_eval</a> <v>r</v> <v>f</v> (<a s=57>ring_add</a> <v>r</v> <v>b</v> (<a s=45>ring_mul</a> <v>r</v> <v>d</v> <v>t</v>)) =
+                <a s=45>ring_mul</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> <v>d</v> 2) <v>s'</v> <m c=2>/\</m>
+                <a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) (<a s=57>ring_add</a> <v>r</v> <v>b</v> (<a s=45>ring_mul</a> <v>r</v> <v>d</v> <v>t</v>)) =
+                <a s=45>ring_mul</a> <v>r</v> <v>d</v> <v>u'</v>`</t>,
+  <m c=6>REPEAT</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(m:A-&gt;<m c=11>bool</m>) <m c=19>SUBSET</m> <a s=13>ring_carrier</a> r`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>]; <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(s:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_MESON_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>; <m c=24>SUBSET</m>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<m c=15>?</m><v>v</v>:A. <v>v</v> <m c=4>IN</m> <a s=13>ring_carrier</a> r <m c=2>/\</m>
+          <a s=50>ring_sub</a> r (<a s=45>ring_mul</a> r u <v>v</v>) (<a s=75>ring_1</a> r) <m c=4>IN</m> <a s=18>ideal_pow</a> r m i`</t>
+  <m c=25>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=26>ASM_CASES_TAC</m> <t>`i = 0`</t> <m c=21>THENL</m>
+     [<m c=27>EXISTS_TAC</m> <t>`<a s=75>ring_1</a> r:A`</t> <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<a s=82>IDEAL_POW_0</a>; <a s=83>RING_SUB</a>; <a s=84>RING_MUL</a>; <a s=85>RING_1</a>];
+      <m c=23>ASM_MESON_TAC</m>[<a s=86>RING_UNIT_QUOTIENT_RING_COSET</a>;
+                    <a s=1>RING_UNIT_QUOTIENT_RING_IDEAL_POW</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>]];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=87>ring_neg</a> r (<a s=45>ring_mul</a> r s v) <m c=4>IN</m> <a s=18>ideal_pow</a> r m i <m c=2>/\</m>
+    <a s=87>ring_neg</a> r (<a s=45>ring_mul</a> r s v:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t>
+  <m c=25>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<a s=88>RING_NEG</a>; <a s=84>RING_MUL</a>] <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=89>IN_RING_IDEAL_NEG</a>; <a s=90>IN_RING_IDEAL_RMUL</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=28>ABBREV_TAC</m> <t>`t0 = <a s=87>ring_neg</a> r (<a s=45>ring_mul</a> r s v):A`</t> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`b:A`</t>; <t>`<a s=45>ring_mul</a> r d t0:A`</t>]
+    <a s=95>POLY_EVAL_TAYLOR</a>) <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`<a s=47>poly_deriv</a> r f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`b:A`</t>;
+                 <t>`<a s=45>ring_mul</a> r d t0:A`</t>] <a s=95>POLY_EVAL_TAYLOR</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=96>POLY_DERIV_IN_CARRIER</a>; <a s=84>RING_MUL</a>] <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m>(<m c=31>X_CHOOSE_THEN</m> <t>`g':A`</t> <m c=25>STRIP_ASSUME_TAC</m>) <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m>(<m c=31>X_CHOOSE_THEN</m> <t>`g:A`</t> <m c=25>STRIP_ASSUME_TAC</m>) <m c=8>THEN</m>
+  <m c=28>ABBREV_TAC</m> <t>`c = <a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r (<a s=47>poly_deriv</a> r f)) (b:A)`</t> <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(c:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=32>EXPAND_TAC</m> <g>"c"</g> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=105>POLY_EVAL</a>]; <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=34>MAP_EVERY</m> <m c=27>EXISTS_TAC</m>
+   [<t>`t0:A`</t>;
+    <t>`<a s=57>ring_add</a> r u (<a s=57>ring_add</a> r (<a s=45>ring_mul</a> r c t0)
+                     (<a s=45>ring_mul</a> r (<a s=45>ring_mul</a> r d (<a s=45>ring_mul</a> r t0 t0)) g')):A`</t>;
+    <t>`<a s=57>ring_add</a> r
+      (<a s=87>ring_neg</a> r (<a s=45>ring_mul</a> r s (<a s=50>ring_sub</a> r (<a s=45>ring_mul</a> r u v) (<a s=75>ring_1</a> r))))
+      (<a s=45>ring_mul</a> r (<a s=45>ring_mul</a> r t0 t0) g):A`</t>] <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=6>REPEAT</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+   [<a s=112>RING_CARRIER_TAC</a>;
+    <m c=18>SUBGOAL_THEN</m>
+     <t>`<a s=50>ring_sub</a> r
+       (<a s=57>ring_add</a> r u (<a s=57>ring_add</a> r (<a s=45>ring_mul</a> r c t0)
+                       (<a s=45>ring_mul</a> r (<a s=45>ring_mul</a> r d (<a s=45>ring_mul</a> r t0 t0)) g')))
+       u:A =
+      <a s=57>ring_add</a> r (<a s=45>ring_mul</a> r c t0)
+                 (<a s=45>ring_mul</a> r (<a s=45>ring_mul</a> r d (<a s=45>ring_mul</a> r t0 t0)) g')`</t>
+    <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+     [<m c=38>W</m>(<k>fun</k> (_,w) -&gt; <m c=9>MP_TAC</m>(<a s=117>RING_RULE</a> <a href="#L154">w</a>)) <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[<a s=84>RING_MUL</a>];
+      <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <a s=120>IN_RING_IDEAL_ADD</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+    <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=12>ASM_SIMP_TAC</m>[<a s=121>IN_RING_IDEAL_LMUL</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>];
+      <m c=39>MATCH_MP_TAC</m> <a s=90>IN_RING_IDEAL_RMUL</a> <m c=8>THEN</m>
+      <m c=35>ASM_REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+      <m c=39>MATCH_MP_TAC</m> <a s=121>IN_RING_IDEAL_LMUL</a> <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>; <a s=90>IN_RING_IDEAL_RMUL</a>]];
+    <m c=33>REWRITE_TAC</m>[<m c=40>ARITH_RULE</m> <t>`2 <m c=16>*</m> i = i <m c=41>+</m> i`</t>] <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <a s=120>IN_RING_IDEAL_ADD</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+    <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=39>MATCH_MP_TAC</m> <a s=89>IN_RING_IDEAL_NEG</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+      <m c=39>MATCH_MP_TAC</m> <a s=130>RING_MUL_IN_IDEAL_POW</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[];
+      <m c=39>MATCH_MP_TAC</m> <a s=90>IN_RING_IDEAL_RMUL</a> <m c=8>THEN</m>
+      <m c=35>ASM_REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+      <m c=39>MATCH_MP_TAC</m> <a s=130>RING_MUL_IN_IDEAL_POW</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[]];
+    <m c=42>UNDISCH_TAC</m> <t>`<a s=87>ring_neg</a> r (<a s=45>ring_mul</a> r s v):A = t0`</t> <m c=8>THEN</m>
+    <m c=38>W</m>(<k>fun</k> (_,w) -&gt; <m c=9>MP_TAC</m>(<a s=117>RING_RULE</a> <a href="#L172">w</a>)) <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[<a s=84>RING_MUL</a>];
+    <m c=38>W</m>(<k>fun</k> (_,w) -&gt; <m c=9>MP_TAC</m>(<a s=117>RING_RULE</a> <a href="#L173">w</a>)) <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[<a s=84>RING_MUL</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The general lifting lemma. If f(a) = d^2 s with s IN m^j (j &gt;= 1) and     *)</c>
+<c>(* f1(a) = d u with u a unit modulo m, then for every k some b = a + d t     *)</c>
+<c>(* with t IN m^j has f(b) = d^2 s1 with s1 IN m^k. With d = 1 this is the    *)</c>
+<c>(* usual form (f1(a) a unit modulo m), with u = 1 the Newton form (f(a) IN   *)</c>
+<c>(* f1(a)^2 m).                                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=133>HENSEL_LEMMA</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> (<v>a</v>:A) <v>d</v> <v>u</v> <v>s</v> <v>j</v> <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>a</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>d</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>u</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+        <m c=3>~</m>(<v>j</v> = 0) <m c=2>/\</m> <v>s</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>j</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>a</v> = <a s=45>ring_mul</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> <v>d</v> 2) <v>s</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v> = <a s=45>ring_mul</a> <v>r</v> <v>d</v> <v>u</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>) (<a s=19>ring_coset</a> <v>r</v> <v>m</v> <v>u</v>)
+        <m c=5>==&gt;</m> <m c=15>?</m><v>t</v> <v>s'</v>. <v>t</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>j</v> <m c=2>/\</m> <v>s'</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v> <m c=2>/\</m>
+                   <a s=44>poly_eval</a> <v>r</v> <v>f</v> (<a s=57>ring_add</a> <v>r</v> <v>a</v> (<a s=45>ring_mul</a> <v>r</v> <v>d</v> <v>t</v>)) =
+                   <a s=45>ring_mul</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> <v>d</v> 2) <v>s'</v>`</t>,
+  <m c=6>REPEAT</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(m:A-&gt;<m c=11>bool</m>) <m c=19>SUBSET</m> <a s=13>ring_carrier</a> r`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>]; <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>n</v>. <m c=15>?</m><v>t</v> <v>u'</v> <v>s'</v>.
+        <v>t</v> <m c=4>IN</m> <a s=18>ideal_pow</a> r m j <m c=2>/\</m> <v>u'</v> <m c=4>IN</m> <a s=13>ring_carrier</a> r <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> r m) (<a s=19>ring_coset</a> r m <v>u'</v>) <m c=2>/\</m>
+        <v>s'</v> <m c=4>IN</m> <a s=18>ideal_pow</a> r m (j <m c=41>+</m> <v>n</v>) <m c=2>/\</m>
+        <a s=44>poly_eval</a> r f (<a s=57>ring_add</a> r a (<a s=45>ring_mul</a> r d <v>t</v>)) =
+        <a s=45>ring_mul</a> r (<a s=46>ring_pow</a> r d 2) <v>s'</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (<a s=57>ring_add</a> r a (<a s=45>ring_mul</a> r d <v>t</v>)) =
+        <a s=45>ring_mul</a> r d (<v>u'</v>:A)`</t>
+  <m c=9>MP_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ALL_TAC</m>;
+    <m c=30>DISCH_THEN</m>(<m c=9>MP_TAC</m> <m c=43>o</m> <m c=44>SPEC</m> <t>`k:<m c=29>num</m>`</t>) <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<m c=45>LEFT_IMP_EXISTS_THM</m>] <m c=8>THEN</m>
+    <m c=34>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`t:A`</t>; <t>`u':A`</t>; <t>`s':A`</t>] <m c=8>THEN</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+    <m c=34>MAP_EVERY</m> <m c=27>EXISTS_TAC</m> [<t>`t:A`</t>; <t>`s':A`</t>] <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`k:<m c=29>num</m>`</t>; <t>`j <m c=41>+</m> k:<m c=29>num</m>`</t>]
+      <a s=142>IDEAL_POW_ANTIMONO</a>) <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[<m c=47>LE_ADDR</m>; <m c=24>SUBSET</m>] <m c=8>THEN</m> <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[]] <m c=8>THEN</m>
+  <m c=48>INDUCT_TAC</m> <m c=21>THENL</m>
+   [<m c=34>MAP_EVERY</m> <m c=27>EXISTS_TAC</m> [<t>`<a s=147>ring_0</a> r:A`</t>; <t>`u:A`</t>; <t>`s:A`</t>] <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<m c=49>ADD_CLAUSES</m>; <a s=150>RING_MUL_RZERO</a>; <a s=151>RING_ADD_RZERO</a>;
+                 <a s=152>IN_RING_IDEAL_0</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=50>FIRST_X_ASSUM</m>(<m c=31>X_CHOOSE_THEN</m> <t>`t:A`</t> (<m c=31>X_CHOOSE_THEN</m> <t>`v:A`</t>
+    (<m c=31>X_CHOOSE_THEN</m> <t>`w:A`</t> <m c=25>STRIP_ASSUME_TAC</m>))) <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(t:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_MESON_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>; <m c=24>SUBSET</m>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>;
+                 <t>`<a s=57>ring_add</a> r a (<a s=45>ring_mul</a> r d t):A`</t>; <t>`d:A`</t>; <t>`v:A`</t>; <t>`w:A`</t>;
+                 <t>`j <m c=41>+</m> n:<m c=29>num</m>`</t>] <a s=40>HENSEL_NEWTON_STEP</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=155>RING_ADD</a>; <a s=84>RING_MUL</a>] <m c=8>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<m c=45>LEFT_IMP_EXISTS_THM</m>] <m c=8>THEN</m>
+  <m c=34>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`t':A`</t>; <t>`v':A`</t>; <t>`w':A`</t>] <m c=8>THEN</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=34>MAP_EVERY</m> <m c=27>EXISTS_TAC</m> [<t>`<a s=57>ring_add</a> r t t':A`</t>; <t>`v':A`</t>; <t>`w':A`</t>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(t':A) <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_MESON_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>; <m c=24>SUBSET</m>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=57>ring_add</a> r a (<a s=45>ring_mul</a> r d (<a s=57>ring_add</a> r t t')):A =
+    <a s=57>ring_add</a> r (<a s=57>ring_add</a> r a (<a s=45>ring_mul</a> r d t)) (<a s=45>ring_mul</a> r d t')`</t>
+  <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+   [<m c=38>W</m>(<k>fun</k> (_,w) -&gt; <m c=9>MP_TAC</m>(<a s=117>RING_RULE</a> <a href="#L240">w</a>)) <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[]; <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=6>REPEAT</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=39>MATCH_MP_TAC</m> <a s=120>IN_RING_IDEAL_ADD</a> <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`j:<m c=29>num</m>`</t>; <t>`j <m c=41>+</m> n:<m c=29>num</m>`</t>]
+      <a s=142>IDEAL_POW_ANTIMONO</a>) <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[<m c=51>LE_ADD</m>; <m c=24>SUBSET</m>] <m c=8>THEN</m> <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[];
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`v':A`</t>; <t>`v:A`</t>]
+      <a s=158>RING_UNIT_QUOTIENT_RING_COSET_EQ</a>) <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`1`</t>; <t>`j <m c=41>+</m> n:<m c=29>num</m>`</t>]
+      <a s=142>IDEAL_POW_ANTIMONO</a>) <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=159>IDEAL_POW_1</a>] <m c=8>THEN</m> <m c=52>ANTS_TAC</m> <m c=21>THENL</m>
+     [<m c=53>ASM_ARITH_TAC</m>;
+      <m c=33>REWRITE_TAC</m>[<m c=24>SUBSET</m>] <m c=8>THEN</m> <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[]];
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`j <m c=41>+</m> <m c=54>SUC</m> n`</t>; <t>`2 <m c=16>*</m> (j <m c=41>+</m> n)`</t>]
+      <a s=142>IDEAL_POW_ANTIMONO</a>) <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=52>ANTS_TAC</m> <m c=21>THENL</m>
+     [<m c=53>ASM_ARITH_TAC</m>;
+      <m c=33>REWRITE_TAC</m>[<m c=24>SUBSET</m>] <m c=8>THEN</m> <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+      <m c=35>ASM_REWRITE_TAC</m>[]]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The usual forms: f(a) IN m^k and f1(a) a unit modulo m. The Newton step   *)</c>
+<c>(* doubles the precision; a root modulo m^j lifts to roots modulo all m^k,   *)</c>
+<c>(* congruent to it modulo m^j, and the lift is unique modulo m^k. The Newton *)</c>
+<c>(* form; roots in rings where the powers of m meet in 0.                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=166>HENSEL_NEWTON_STEP_SIMPLE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> (<v>a</v>:A) <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>a</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>a</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>)
+                  (<a s=19>ring_coset</a> <v>r</v> <v>m</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v>))
+        <m c=5>==&gt;</m> <m c=15>?</m><v>b</v>. <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>a</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v> <m c=2>/\</m>
+                <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> (2 <m c=16>*</m> <v>k</v>)`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m>
+   [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`a:A`</t>; <t>`<a s=75>ring_1</a> r:A`</t>;
+    <t>`<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (a:A)`</t>; <t>`<a s=44>poly_eval</a> r f (a:A)`</t>; <t>`k:<m c=29>num</m>`</t>]
+   <a s=40>HENSEL_NEWTON_STEP</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=85>RING_1</a>; <a s=105>POLY_EVAL</a>; <a s=167>RING_POW_ONE</a>; <a s=168>RING_MUL_LID</a>] <m c=8>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<m c=45>LEFT_IMP_EXISTS_THM</m>] <m c=8>THEN</m>
+  <m c=34>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`t:A`</t>; <t>`u:A`</t>; <t>`s:A`</t>] <m c=8>THEN</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=27>EXISTS_TAC</m> <t>`<a s=57>ring_add</a> r a (<a s=45>ring_mul</a> r (<a s=75>ring_1</a> r) t):A`</t> <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(t:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r <m c=2>/\</m> (s:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t>
+  <m c=25>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_MESON_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>; <m c=24>SUBSET</m>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=168>RING_MUL_LID</a>; <a s=155>RING_ADD</a>; <a s=85>RING_1</a>;
+               <a s=117>RING_RULE</a> <t>`<a s=50>ring_sub</a> r (<a s=57>ring_add</a> r a t) a:A = t`</t>]);;
+
+<k>let</k> <d s=169>HENSEL_LEMMA_POW</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> (<v>a</v>:A) <v>j</v> <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>a</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <m c=3>~</m>(<v>j</v> = 0) <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>a</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>j</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>)
+                  (<a s=19>ring_coset</a> <v>r</v> <v>m</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v>))
+        <m c=5>==&gt;</m> <m c=15>?</m><v>b</v>. <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>a</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>j</v> <m c=2>/\</m>
+                <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m>
+   [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`a:A`</t>; <t>`<a s=75>ring_1</a> r:A`</t>;
+    <t>`<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (a:A)`</t>; <t>`<a s=44>poly_eval</a> r f (a:A)`</t>;
+    <t>`j:<m c=29>num</m>`</t>; <t>`k:<m c=29>num</m>`</t>] <a s=133>HENSEL_LEMMA</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=85>RING_1</a>; <a s=105>POLY_EVAL</a>; <a s=167>RING_POW_ONE</a>; <a s=168>RING_MUL_LID</a>] <m c=8>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<m c=45>LEFT_IMP_EXISTS_THM</m>] <m c=8>THEN</m>
+  <m c=34>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`t:A`</t>; <t>`s:A`</t>] <m c=8>THEN</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=27>EXISTS_TAC</m> <t>`<a s=57>ring_add</a> r a (<a s=45>ring_mul</a> r (<a s=75>ring_1</a> r) t):A`</t> <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(t:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r <m c=2>/\</m> (s:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t>
+  <m c=25>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_MESON_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>; <m c=24>SUBSET</m>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=168>RING_MUL_LID</a>; <a s=155>RING_ADD</a>; <a s=85>RING_1</a>;
+               <a s=117>RING_RULE</a> <t>`<a s=50>ring_sub</a> r (<a s=57>ring_add</a> r a t) a:A = t`</t>]);;
+
+<k>let</k> <d s=170>HENSEL_LEMMA_UNIQUE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> (<v>b</v>:A) <v>c</v> <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>c</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>)
+                  (<a s=19>ring_coset</a> <v>r</v> <v>m</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>b</v>)) <m c=2>/\</m>
+        <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>c</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>c</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>
+        <m c=5>==&gt;</m> <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>c</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(m:A-&gt;<m c=11>bool</m>) <m c=19>SUBSET</m> <a s=13>ring_carrier</a> r`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>]; <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>;
+                 <t>`<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (b:A)`</t>]
+    <a s=86>RING_UNIT_QUOTIENT_RING_COSET</a>) <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[<a s=105>POLY_EVAL</a>] <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m>(<m c=31>X_CHOOSE_THEN</m> <t>`u:A`</t> <m c=25>STRIP_ASSUME_TAC</m>) <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=1>!</m><v>i</v>. <v>i</v> <m c=55>&lt;=</m> k <m c=5>==&gt;</m> <a s=50>ring_sub</a> r c (b:A) <m c=4>IN</m> <a s=18>ideal_pow</a> r m <v>i</v>`</t>
+  <m c=9>MP_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ALL_TAC</m>;
+    <m c=30>DISCH_THEN</m>(<m c=9>MP_TAC</m> <m c=43>o</m> <m c=44>SPEC</m> <t>`k:<m c=29>num</m>`</t>) <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<m c=56>LE_REFL</m>] <m c=8>THEN</m>
+    <m c=57>DISCH_TAC</m> <m c=8>THEN</m>
+    <m c=18>SUBGOAL_THEN</m> <t>`<a s=50>ring_sub</a> r b c = <a s=87>ring_neg</a> r (<a s=50>ring_sub</a> r c b):A`</t>
+    <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+     [<m c=38>W</m>(<k>fun</k> (_,w) -&gt; <m c=9>MP_TAC</m>(<a s=117>RING_RULE</a> <a href="#L346">w</a>)) <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[];
+      <m c=12>ASM_SIMP_TAC</m>[<a s=89>IN_RING_IDEAL_NEG</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>]]] <m c=8>THEN</m>
+  <m c=48>INDUCT_TAC</m> <m c=21>THENL</m> [<m c=12>ASM_SIMP_TAC</m>[<a s=82>IDEAL_POW_0</a>; <a s=83>RING_SUB</a>]; <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=57>DISCH_TAC</m> <m c=8>THEN</m> <m c=50>FIRST_X_ASSUM</m>(<m c=9>MP_TAC</m> <m c=43>o</m> <m c=58>check</m> (<m c=59>is_imp</m> <m c=43>o</m> <m c=60>concl</m>)) <m c=8>THEN</m>
+  <m c=52>ANTS_TAC</m> <m c=21>THENL</m> [<m c=53>ASM_ARITH_TAC</m>; <m c=57>DISCH_TAC</m>] <m c=8>THEN</m>
+  <m c=26>ASM_CASES_TAC</m> <t>`i = 0`</t> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<m c=61>GSYM</m> <m c=62>ONE</m>; <a s=159>IDEAL_POW_1</a>] <m c=8>THEN</m>
+    <m c=18>SUBGOAL_THEN</m> <t>`<a s=50>ring_sub</a> r c b = <a s=87>ring_neg</a> r (<a s=50>ring_sub</a> r b c):A`</t>
+    <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+     [<m c=38>W</m>(<k>fun</k> (_,w) -&gt; <m c=9>MP_TAC</m>(<a s=117>RING_RULE</a> <a href="#L355">w</a>)) <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[];
+      <m c=12>ASM_SIMP_TAC</m>[<a s=89>IN_RING_IDEAL_NEG</a>]];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`b:A`</t>; <t>`<a s=50>ring_sub</a> r c b:A`</t>]
+    <a s=95>POLY_EVAL_TAYLOR</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=83>RING_SUB</a>;
+               <a s=117>RING_RULE</a> <t>`<a s=57>ring_add</a> r b (<a s=50>ring_sub</a> r c b):A = c`</t>] <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m>(<m c=31>X_CHOOSE_THEN</m> <t>`g:A`</t> <m c=25>STRIP_ASSUME_TAC</m>) <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=18>ideal_pow</a> r m k <m c=19>SUBSET</m> <a s=18>ideal_pow</a> r m (<m c=54>SUC</m> i) <m c=2>/\</m>
+    <a s=18>ideal_pow</a> r m (i <m c=41>+</m> i) <m c=19>SUBSET</m> <a s=18>ideal_pow</a> r (m:A-&gt;<m c=11>bool</m>) (<m c=54>SUC</m> i)`</t>
+  <m c=25>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=36>CONJ_TAC</m> <m c=8>THEN</m> <m c=39>MATCH_MP_TAC</m> <a s=142>IDEAL_POW_ANTIMONO</a> <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=53>ASM_ARITH_TAC</m>;
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=50>ring_sub</a> r (<a s=50>ring_sub</a> r (<a s=44>poly_eval</a> r f c) (<a s=44>poly_eval</a> r f b))
+     (<a s=45>ring_mul</a> r (<a s=45>ring_mul</a> r (<a s=50>ring_sub</a> r c b) (<a s=50>ring_sub</a> r c b)) (g:A)) <m c=4>IN</m>
+    <a s=18>ideal_pow</a> r m (<m c=54>SUC</m> i)`</t>
+  <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=39>MATCH_MP_TAC</m> <a s=190>IN_RING_IDEAL_SUB</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+    <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=39>MATCH_MP_TAC</m> <a s=190>IN_RING_IDEAL_SUB</a> <m c=8>THEN</m>
+      <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m> <m c=63>ASM</m> <m c=64>SET_TAC</m>[];
+      <m c=39>MATCH_MP_TAC</m> <a s=90>IN_RING_IDEAL_RMUL</a> <m c=8>THEN</m>
+      <m c=35>ASM_REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+      <m c=50>FIRST_X_ASSUM</m>(<m c=39>MATCH_MP_TAC</m> <m c=43>o</m> <m c=65>REWRITE_RULE</m>[<m c=24>SUBSET</m>] <m c=43>o</m>
+        <m c=58>check</m> (<k>fun</k> th -&gt;
+          <m c=66>rand</m>(<m c=60>concl</m> <a href="#L382">th</a>) = <t>`<a s=18>ideal_pow</a> r m (<m c=54>SUC</m> i):A-&gt;<m c=11>bool</m>`</t> &amp;&amp;
+          <m c=67>lhand</m>(<m c=60>concl</m> <a href="#L382">th</a>) = <t>`<a s=18>ideal_pow</a> r m (i <m c=41>+</m> i):A-&gt;<m c=11>bool</m>`</t>)) <m c=8>THEN</m>
+      <m c=39>MATCH_MP_TAC</m> <a s=130>RING_MUL_IN_IDEAL_POW</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[]];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=50>ring_sub</a> r c b:A =
+    <a s=50>ring_sub</a> r
+     (<a s=45>ring_mul</a> r u
+       (<a s=50>ring_sub</a> r (<a s=50>ring_sub</a> r (<a s=44>poly_eval</a> r f c) (<a s=44>poly_eval</a> r f b))
+         (<a s=45>ring_mul</a> r (<a s=45>ring_mul</a> r (<a s=50>ring_sub</a> r c b) (<a s=50>ring_sub</a> r c b)) g)))
+     (<a s=45>ring_mul</a> r
+       (<a s=50>ring_sub</a> r (<a s=45>ring_mul</a> r (<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) b) u)
+                   (<a s=75>ring_1</a> r))
+       (<a s=50>ring_sub</a> r c b))`</t>
+  <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+   [<m c=42>UNDISCH_TAC</m>
+     <t>`<a s=44>poly_eval</a> r f c =
+      <a s=57>ring_add</a> r
+       (<a s=57>ring_add</a> r (<a s=44>poly_eval</a> r f b)
+         (<a s=45>ring_mul</a> r (<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) b) (<a s=50>ring_sub</a> r c b)))
+       (<a s=45>ring_mul</a> r (<a s=45>ring_mul</a> r (<a s=50>ring_sub</a> r c b) (<a s=50>ring_sub</a> r c b)) (g:A))`</t> <m c=8>THEN</m>
+    <m c=38>W</m>(<k>fun</k> (_,w) -&gt; <m c=9>MP_TAC</m>(<a s=117>RING_RULE</a> <a href="#L404">w</a>)) <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[<a s=105>POLY_EVAL</a>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=190>IN_RING_IDEAL_SUB</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+  <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<a s=121>IN_RING_IDEAL_LMUL</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>];
+    <m c=33>REWRITE_TAC</m>[<m c=40>ARITH_RULE</m> <t>`<m c=54>SUC</m> i = 1 <m c=41>+</m> i`</t>] <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <a s=130>RING_MUL_IN_IDEAL_POW</a> <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=159>IDEAL_POW_1</a>]]);;
+
+<k>let</k> <d s=201>HENSEL_LEMMA_SIMPLE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> (<v>a</v>:A) <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>a</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>a</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>)
+                  (<a s=19>ring_coset</a> <v>r</v> <v>m</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v>))
+        <m c=5>==&gt;</m> (<m c=15>?</m><v>b</v>. <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>a</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m>
+                 <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>) <m c=2>/\</m>
+            (<m c=1>!</m><v>b</v> <v>c</v>. <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>c</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+                   <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>a</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m> <a s=50>ring_sub</a> <v>r</v> <v>c</v> <v>a</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m>
+                   <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v> <m c=2>/\</m>
+                   <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>c</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>
+                   <m c=5>==&gt;</m> <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>c</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>)`</t>,
+  <m c=6>REPEAT</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`a:A`</t>;
+                   <t>`1`</t>; <t>`k:<m c=29>num</m>`</t>] <a s=169>HENSEL_LEMMA_POW</a>) <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=159>IDEAL_POW_1</a>; <m c=68>ARITH_EQ</m>];
+    <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m> <m c=39>MATCH_MP_TAC</m> <a s=170>HENSEL_LEMMA_UNIQUE</a> <m c=8>THEN</m>
+    <m c=27>EXISTS_TAC</m> <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>;
+                     <t>`<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (b:A)`</t>;
+                     <t>`<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (a:A)`</t>]
+        <a s=158>RING_UNIT_QUOTIENT_RING_COSET_EQ</a>) <m c=8>THEN</m>
+      <m c=35>ASM_REWRITE_TAC</m>[<a s=105>POLY_EVAL</a>] <m c=8>THEN</m> <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+      <m c=39>MATCH_MP_TAC</m> <a s=204>POLY_EVAL_SUB_IN_IDEAL</a> <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<a s=96>POLY_DERIV_IN_CARRIER</a>];
+      <m c=18>SUBGOAL_THEN</m>
+       <t>`<a s=50>ring_sub</a> r b c = <a s=50>ring_sub</a> r (<a s=50>ring_sub</a> r b a) (<a s=50>ring_sub</a> r c a):A`</t>
+      <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+       [<m c=38>W</m>(<k>fun</k> (_,w) -&gt; <m c=9>MP_TAC</m>(<a s=117>RING_RULE</a> <a href="#L442">w</a>)) <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[];
+        <m c=12>ASM_SIMP_TAC</m>[<a s=190>IN_RING_IDEAL_SUB</a>]]]]);;
+
+<k>let</k> <d s=205>HENSEL_LEMMA_NEWTON</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> (<v>a</v>:A) <v>s</v> <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>a</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>s</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>a</v> =
+        <a s=45>ring_mul</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v>) 2) <v>s</v>
+        <m c=5>==&gt;</m> <m c=15>?</m><v>t</v> <v>s'</v>. <v>t</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m> <v>s'</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v> <m c=2>/\</m>
+                   <a s=44>poly_eval</a> <v>r</v> <v>f</v>
+                    (<a s=57>ring_add</a> <v>r</v> <v>a</v>
+                      (<a s=45>ring_mul</a> <v>r</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v>) <v>t</v>)) =
+                   <a s=45>ring_mul</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v>) 2)
+                              <v>s'</v>`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m>
+   [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`a:A`</t>;
+    <t>`<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (a:A)`</t>; <t>`<a s=75>ring_1</a> r:A`</t>; <t>`s:A`</t>;
+    <t>`1`</t>; <t>`k:<m c=29>num</m>`</t>] <a s=133>HENSEL_LEMMA</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=159>IDEAL_POW_1</a>; <m c=68>ARITH_EQ</m>; <a s=85>RING_1</a>; <a s=105>POLY_EVAL</a>; <a s=206>RING_MUL_RID</a>] <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=86>RING_UNIT_QUOTIENT_RING_COSET</a>; <a s=85>RING_1</a>] <m c=8>THEN</m>
+  <m c=27>EXISTS_TAC</m> <t>`<a s=75>ring_1</a> r:A`</t> <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=168>RING_MUL_LID</a>; <a s=85>RING_1</a>; <a s=207>RING_SUB_REFL</a>; <a s=152>IN_RING_IDEAL_0</a>]);;
+
+<k>let</k> <d s=208>HENSEL_ROOT_UNIQUE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> (<v>b</v>:A) <v>c</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m>
+        (<m c=1>!</m><v>x</v>. (<m c=1>!</m><v>k</v>. <v>x</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>) <m c=5>==&gt;</m> <v>x</v> = <a s=147>ring_0</a> <v>r</v>) <m c=2>/\</m>
+        <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>c</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>)
+                  (<a s=19>ring_coset</a> <v>r</v> <v>m</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>b</v>)) <m c=2>/\</m>
+        <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>c</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> = <a s=147>ring_0</a> <v>r</v> <m c=2>/\</m> <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>c</v> = <a s=147>ring_0</a> <v>r</v>
+        <m c=5>==&gt;</m> <v>b</v> = <v>c</v>`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`b:A`</t>; <t>`c:A`</t>] <a s=209>RING_SUB_EQ_0</a>) <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=30>DISCH_THEN</m>(<m c=37>SUBST1_TAC</m> <m c=43>o</m> <m c=69>SYM</m>) <m c=8>THEN</m>
+  <m c=50>FIRST_X_ASSUM</m>(<m c=39>MATCH_MP_TAC</m> <m c=43>o</m> <m c=58>check</m> (<m c=70>is_forall</m> <m c=43>o</m> <m c=60>concl</m>)) <m c=8>THEN</m>
+  <m c=46>X_GEN_TAC</m> <t>`k:<m c=29>num</m>`</t> <m c=8>THEN</m> <m c=39>MATCH_MP_TAC</m> <a s=170>HENSEL_LEMMA_UNIQUE</a> <m c=8>THEN</m>
+  <m c=27>EXISTS_TAC</m> <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t> <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=152>IN_RING_IDEAL_0</a>; <a s=36>RING_IDEAL_IDEAL_POW</a>]);;
+
+<c>(* Two more cases in which congruent roots are equal, by the Taylor          *)</c>
+<c>(* expansion 0 = f(a + h) = h (f1(a) + h g) for the difference h             *)</c>
+<c>(* (POLY_EVAL_SUB_TAYLOR). If h lies in the Jacobson radical and f1(a) is a  *)</c>
+<c>(* unit, the second factor is a unit, being one modulo the radical           *)</c>
+<c>(* (RING_UNIT_LIFT_JACOBSON_RADICAL). If r is an integral domain, h lies in  *)</c>
+<c>(* an ideal m and f1(a) is not in m, the second factor is not zero.          *)</c>
+
+<k>let</k> <d s=214>HENSEL_ROOT_UNIQUE_JACOBSON</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>f</v> <v>a</v> <v>b</v>:A.
+        <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>a</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>a</v> = <a s=147>ring_0</a> <v>r</v> <m c=2>/\</m> <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> = <a s=147>ring_0</a> <v>r</v> <m c=2>/\</m>
+        <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>a</v> <m c=4>IN</m> <a s=215>jacobson_radical</a> <v>r</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> <v>r</v> (<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v>)
+        <m c=5>==&gt;</m> <v>b</v> = <v>a</v>`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`a:A`</t>; <t>`b:A`</t>]
+    <a s=216>POLY_EVAL_SUB_TAYLOR</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=207>RING_SUB_REFL</a>; <a s=217>RING_0</a>] <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`b:A`</t>; <t>`a:A`</t>] <a s=209>RING_SUB_EQ_0</a>) <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=30>DISCH_THEN</m>(<m c=37>SUBST1_TAC</m> <m c=43>o</m> <m c=69>SYM</m>) <m c=8>THEN</m>
+  <m c=28>ABBREV_TAC</m> <t>`d = <a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (a:A)`</t> <m c=8>THEN</m>
+  <m c=28>ABBREV_TAC</m> <t>`h = <a s=50>ring_sub</a> r b a:A`</t> <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`(d:A) <m c=4>IN</m> <a s=13>ring_carrier</a> r <m c=2>/\</m> (h:A) <m c=4>IN</m> <a s=215>jacobson_radical</a> r <m c=2>/\</m>
+    h <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t>
+  <m c=25>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=34>MAP_EVERY</m> <m c=32>EXPAND_TAC</m> [<g>"d"</g>; <g>"h"</g>] <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=105>POLY_EVAL</a>; <a s=83>RING_SUB</a>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m>(<m c=31>X_CHOOSE_THEN</m> <t>`g:A`</t> (<m c=71>CONJUNCTS_THEN2</m> <m c=20>ASSUME_TAC</m>
+   (<m c=20>ASSUME_TAC</m> <m c=43>o</m> <m c=69>SYM</m>))) <m c=8>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=220>RING_MUL_RCANCEL</a> <m c=8>THEN</m> <m c=34>MAP_EVERY</m> <m c=27>EXISTS_TAC</m>
+   [<t>`r:A <a s=30>ring</a>`</t>; <t>`<a s=57>ring_add</a> r d (<a s=45>ring_mul</a> r h g):A`</t>] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=217>RING_0</a>; <a s=221>RING_MUL_LZERO</a>; <a s=155>RING_ADD</a>; <a s=84>RING_MUL</a>] <m c=8>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=222>RING_UNIT_IMP_REGULAR</a> <m c=8>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=223>RING_UNIT_LIFT_JACOBSON_RADICAL</a> <m c=8>THEN</m>
+  <m c=27>EXISTS_TAC</m> <t>`<a s=215>jacobson_radical</a> r:A-&gt;<m c=11>bool</m>`</t> <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=224>RING_IDEAL_JACOBSON_RADICAL</a>; <m c=72>SUBSET_REFL</m>; <a s=155>RING_ADD</a>;
+               <a s=84>RING_MUL</a>] <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`<a s=215>jacobson_radical</a> r:A-&gt;<m c=11>bool</m>`</t>;
+                 <t>`<a s=57>ring_add</a> r d (<a s=45>ring_mul</a> r h g):A`</t>; <t>`d:A`</t>]
+    <a s=158>RING_UNIT_QUOTIENT_RING_COSET_EQ</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=224>RING_IDEAL_JACOBSON_RADICAL</a>; <a s=155>RING_ADD</a>; <a s=84>RING_MUL</a>;
+               <a s=90>IN_RING_IDEAL_RMUL</a>;
+               <a s=117>RING_RULE</a> <t>`<a s=50>ring_sub</a> r (<a s=57>ring_add</a> r d x) d = x:A`</t>] <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m> <m c=37>SUBST1_TAC</m> <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=86>RING_UNIT_QUOTIENT_RING_COSET</a>; <a s=224>RING_IDEAL_JACOBSON_RADICAL</a>] <m c=8>THEN</m>
+  <m c=27>EXISTS_TAC</m> <t>`<a s=227>ring_inv</a> r d:A`</t> <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=228>RING_INV</a>; <a s=229>RING_MUL_RINV</a>; <a s=207>RING_SUB_REFL</a>; <a s=85>RING_1</a>;
+               <a s=152>IN_RING_IDEAL_0</a>; <a s=224>RING_IDEAL_JACOBSON_RADICAL</a>]);;
+
+<k>let</k> <d s=230>HENSEL_ROOT_UNIQUE_DOMAIN</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> <v>a</v> <v>b</v>:A.
+        <a s=231>integral_domain</a> <v>r</v> <m c=2>/\</m> <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m>
+        <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>a</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <v>b</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+        <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>a</v> = <a s=147>ring_0</a> <v>r</v> <m c=2>/\</m> <a s=44>poly_eval</a> <v>r</v> <v>f</v> <v>b</v> = <a s=147>ring_0</a> <v>r</v> <m c=2>/\</m>
+        <a s=50>ring_sub</a> <v>r</v> <v>b</v> <v>a</v> <m c=4>IN</m> <v>m</v> <m c=2>/\</m>
+        <m c=3>~</m>(<a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v> <v>f</v>) <v>a</v> <m c=4>IN</m> <v>m</v>)
+        <m c=5>==&gt;</m> <v>b</v> = <v>a</v>`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`a:A`</t>; <t>`b:A`</t>]
+    <a s=216>POLY_EVAL_SUB_TAYLOR</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=207>RING_SUB_REFL</a>; <a s=217>RING_0</a>] <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m>(<m c=31>X_CHOOSE_THEN</m> <t>`g:A`</t> (<m c=71>CONJUNCTS_THEN2</m> <m c=20>ASSUME_TAC</m>
+   (<m c=9>MP_TAC</m> <m c=43>o</m> <m c=69>SYM</m>))) <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<a s=50>ring_sub</a> r b a:A <m c=4>IN</m> <a s=13>ring_carrier</a> r`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<a s=83>RING_SUB</a>]; <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=232>INTEGRAL_DOMAIN_MUL_EQ_0</a>; <a s=155>RING_ADD</a>; <a s=84>RING_MUL</a>; <a s=105>POLY_EVAL</a>;
+               <a s=209>RING_SUB_EQ_0</a>] <m c=8>THEN</m>
+  <m c=7>STRIP_TAC</m> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m>
+   [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`<a s=45>ring_mul</a> r (<a s=50>ring_sub</a> r b a) g:A`</t>;
+    <t>`<a s=44>poly_eval</a> r (<a s=47>poly_deriv</a> r f) (a:A)`</t>] <a s=233>RING_IDEAL_ADD_IN_EQ</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=90>IN_RING_IDEAL_RMUL</a>; <a s=105>POLY_EVAL</a>; <a s=152>IN_RING_IDEAL_0</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Power residues: if n and a are units modulo m, then a is an n-th power    *)</c>
+<c>(* modulo m^k (k &gt;= 1) iff it is one modulo m.                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=234>POLY_EVAL_DERIV_VAR_POW_SUB_CONST</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>n</v> <v>c</v>:A.
+        <v>c</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v>
+        <m c=5>==&gt;</m> <a s=235>poly_sub</a> <v>r</v> (<m c=73>poly_pow</m> <v>r</v> (<a s=238>poly_var</a> <v>r</v> <m c=74>one</m>) <v>n</v>) (<a s=241>poly_const</a> <v>r</v> <v>c</v>) <m c=4>IN</m>
+            <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+            <m c=1>!</m><v>x</v>. <v>x</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v>
+                <m c=5>==&gt;</m> <a s=44>poly_eval</a> <v>r</v> (<a s=235>poly_sub</a> <v>r</v> (<m c=73>poly_pow</m> <v>r</v> (<a s=238>poly_var</a> <v>r</v> <m c=74>one</m>) <v>n</v>)
+                                            (<a s=241>poly_const</a> <v>r</v> <v>c</v>)) <v>x</v> =
+                    <a s=50>ring_sub</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> <v>x</v> <v>n</v>) <v>c</v> <m c=2>/\</m>
+                    <a s=44>poly_eval</a> <v>r</v> (<a s=47>poly_deriv</a> <v>r</v>
+                                  (<a s=235>poly_sub</a> <v>r</v> (<m c=73>poly_pow</m> <v>r</v> (<a s=238>poly_var</a> <v>r</v> <m c=74>one</m>) <v>n</v>)
+                                              (<a s=241>poly_const</a> <v>r</v> <v>c</v>))) <v>x</v> =
+                    <a s=45>ring_mul</a> <v>r</v> (<a s=242>ring_of_num</a> <v>r</v> <v>n</v>) (<a s=46>ring_pow</a> <v>r</v> <v>x</v> (<v>n</v> <m c=75>-</m> 1))`</t>,
+  <m c=6>REPEAT</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=57>DISCH_TAC</m> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<m c=61>GSYM</m> <a s=250>RING_POLYNOMIAL</a>] <m c=8>THEN</m>
+  <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<a s=251>RING_POLYNOMIAL_SUB</a>; <a s=252>RING_POLYNOMIAL_POW</a>;
+                 <a s=253>RING_POLYNOMIAL_VAR</a>; <a s=254>RING_POLYNOMIAL_CONST</a>];
+    <m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=57>DISCH_TAC</m>] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=251>RING_POLYNOMIAL_SUB</a>; <a s=252>RING_POLYNOMIAL_POW</a>; <a s=253>RING_POLYNOMIAL_VAR</a>;
+               <a s=254>RING_POLYNOMIAL_CONST</a>; <a s=255>POLY_EVAL_SUB</a>; <a s=256>POLY_EVAL_POW</a>;
+               <a s=257>POLY_EVAL_VAR</a>; <a s=258>POLY_EVAL_CONST</a>] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=259>POLY_DERIV_SUB</a>; <a s=260>RING_POLYNOMIAL_IMP_POWERSERIES</a>;
+               <a s=252>RING_POLYNOMIAL_POW</a>; <a s=253>RING_POLYNOMIAL_VAR</a>;
+               <a s=254>RING_POLYNOMIAL_CONST</a>; <a s=261>POLY_DERIV_VAR_POW</a>; <a s=262>POLY_DERIV_CONST</a>] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=255>POLY_EVAL_SUB</a>; <a s=263>RING_POLYNOMIAL_MUL</a>; <a s=254>RING_POLYNOMIAL_CONST</a>;
+               <a s=252>RING_POLYNOMIAL_POW</a>; <a s=253>RING_POLYNOMIAL_VAR</a>; <a s=264>RING_POLYNOMIAL_0</a>;
+               <a s=265>RING_OF_NUM</a>; <a s=266>POLY_EVAL_MUL</a>; <a s=258>POLY_EVAL_CONST</a>; <a s=256>POLY_EVAL_POW</a>;
+               <a s=257>POLY_EVAL_VAR</a>; <a s=267>POLY_EVAL_0</a>; <a s=268>RING_SUB_RZERO</a>; <a s=84>RING_MUL</a>;
+               <a s=269>RING_POW</a>]);;
+
+<k>let</k> <d s=270>POWER_RESIDUE_MODULO_IDEAL_POW</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>n</v> (<v>a</v>:A) <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <v>a</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>) (<a s=19>ring_coset</a> <v>r</v> <v>m</v> (<a s=242>ring_of_num</a> <v>r</v> <v>n</v>)) <m c=2>/\</m>
+        <a s=16>ring_unit</a> (<a s=17>quotient_ring</a> <v>r</v> <v>m</v>) (<a s=19>ring_coset</a> <v>r</v> <v>m</v> <v>a</v>)
+        <m c=5>==&gt;</m> ((<m c=15>?</m><v>x</v>. <v>x</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m>
+                  <a s=50>ring_sub</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> <v>x</v> <v>n</v>) <v>a</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>) &lt;=&gt;
+             <v>k</v> = 0 <m c=76>\/</m>
+             (<m c=15>?</m><v>x</v>. <v>x</v> <m c=4>IN</m> <a s=13>ring_carrier</a> <v>r</v> <m c=2>/\</m> <a s=50>ring_sub</a> <v>r</v> (<a s=46>ring_pow</a> <v>r</v> <v>x</v> <v>n</v>) <v>a</v> <m c=4>IN</m> <v>m</v>))`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m> <m c=26>ASM_CASES_TAC</m> <t>`k = 0`</t> <m c=21>THENL</m>
+   [<m c=35>ASM_REWRITE_TAC</m>[<a s=82>IDEAL_POW_0</a>] <m c=8>THEN</m> <m c=27>EXISTS_TAC</m> <t>`<a s=147>ring_0</a> r:A`</t> <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=83>RING_SUB</a>; <a s=269>RING_POW</a>; <a s=217>RING_0</a>];
+    <m c=35>ASM_REWRITE_TAC</m>[]] <m c=8>THEN</m>
+  <m c=77>EQ_TAC</m> <m c=8>THEN</m> <m c=30>DISCH_THEN</m>(<m c=31>X_CHOOSE_THEN</m> <t>`x:A`</t> <m c=25>STRIP_ASSUME_TAC</m>) <m c=21>THENL</m>
+   [<m c=27>EXISTS_TAC</m> <t>`x:A`</t> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`1`</t>; <t>`k:<m c=29>num</m>`</t>]
+      <a s=142>IDEAL_POW_ANTIMONO</a>) <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=159>IDEAL_POW_1</a>; <a s=68>RING_IDEAL_IMP_SUBSET</a>; <m c=78>LE_1</m>] <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<m c=24>SUBSET</m>] <m c=8>THEN</m> <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m>
+   [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>;
+    <t>`<a s=235>poly_sub</a> r (<m c=73>poly_pow</m> r (<a s=238>poly_var</a> r <m c=74>one</m>) n) (<a s=241>poly_const</a> r (a:A))`</t>;
+    <t>`x:A`</t>; <t>`k:<m c=29>num</m>`</t>] <a s=201>HENSEL_LEMMA_SIMPLE</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=234>POLY_EVAL_DERIV_VAR_POW_SUB_CONST</a>] <m c=8>THEN</m> <m c=52>ANTS_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ALL_TAC</m>;
+    <m c=30>DISCH_THEN</m>(<m c=31>X_CHOOSE_THEN</m> <t>`y:A`</t> <m c=25>STRIP_ASSUME_TAC</m> <m c=43>o</m> <m c=79>CONJUNCT1</m>) <m c=8>THEN</m>
+    <m c=27>EXISTS_TAC</m> <t>`y:A`</t> <m c=8>THEN</m>
+    <m c=42>UNDISCH_TAC</m>
+     <t>`<a s=44>poly_eval</a> r (<a s=235>poly_sub</a> r (<m c=73>poly_pow</m> r (<a s=238>poly_var</a> r <m c=74>one</m>) n)
+                             (<a s=241>poly_const</a> r a)) (y:A) <m c=4>IN</m> <a s=18>ideal_pow</a> r m k`</t> <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=234>POLY_EVAL_DERIV_VAR_POW_SUB_CONST</a>]] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=279>RING_UNIT_QUOTIENT_RING_COSET_MUL</a>; <a s=265>RING_OF_NUM</a>; <a s=269>RING_POW</a>;
+               <a s=280>RING_UNIT_QUOTIENT_RING_COSET_POW</a>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=16>ring_unit</a> (<a s=17>quotient_ring</a> r m) (<a s=19>ring_coset</a> r m (<a s=46>ring_pow</a> r (x:A) n))`</t>
+  <m c=9>MP_TAC</m> <m c=21>THENL</m>
+   [<m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`<a s=46>ring_pow</a> r x n:A`</t>; <t>`a:A`</t>]
+      <a s=158>RING_UNIT_QUOTIENT_RING_COSET_EQ</a>) <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=269>RING_POW</a>];
+    <m c=12>ASM_SIMP_TAC</m>[<a s=280>RING_UNIT_QUOTIENT_RING_COSET_POW</a>] <m c=8>THEN</m>
+    <m c=13>MESON_TAC</m>[<m c=40>ARITH_RULE</m> <t>`n = 0 <m c=5>==&gt;</m> n <m c=75>-</m> 1 = 0`</t>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The integer case: congruences modulo the powers of an integer n.          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=281>INTEGER_RING_IDEAL_POW_SING</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>n</v> <v>k</v>. <a s=18>ideal_pow</a> <a s=282>integer_ring</a> (<a s=283>ideal_generated</a> <a s=282>integer_ring</a> {<v>n</v>}) <v>k</v> =
+         {x | <v>n</v> <m c=80>pow</m> <v>k</v> <m c=81>divides</m> x}`</t>,
+  <m c=82>SIMP_TAC</m>[<a s=296>IDEAL_POW_PRINCIPAL</a>; <a s=297>INTEGER_RING</a>; <m c=83>IN_UNIV</m>; <a s=300>INTEGER_RING_POW</a>;
+           <a s=301>INTEGER_RING_IDEAL_GENERATED_SING</a>]);;
+
+<k>let</k> <d s=302>RING_UNIT_QUOTIENT_INTEGER_RING</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>n</v> <v>x</v>. <a s=16>ring_unit</a>
+          (<a s=17>quotient_ring</a> <a s=282>integer_ring</a> (<a s=283>ideal_generated</a> <a s=282>integer_ring</a> {<v>n</v>}))
+          (<a s=19>ring_coset</a> <a s=282>integer_ring</a> (<a s=283>ideal_generated</a> <a s=282>integer_ring</a> {<v>n</v>}) <v>x</v>) &lt;=&gt;
+         <m c=84>coprime</m>(<v>x</v>,<v>n</v>)`</t>,
+  <m c=82>SIMP_TAC</m>[<a s=86>RING_UNIT_QUOTIENT_RING_COSET</a>; <a s=307>RING_IDEAL_IDEAL_GENERATED</a>;
+           <a s=297>INTEGER_RING</a>; <m c=83>IN_UNIV</m>; <a s=301>INTEGER_RING_IDEAL_GENERATED_SING</a>;
+           <m c=85>IN_ELIM_THM</m>; <a s=310>INTEGER_RING_SUB</a>] <m c=8>THEN</m>
+  <m c=86>INTEGER_TAC</m>);;
+
+<k>let</k> <d s=315>HENSEL_LEMMA_INTEGER</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>f</v> (<v>n</v>:<m c=87>int</m>) <v>a</v> <v>k</v>.
+        <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <a s=282>integer_ring</a> (:<m c=14>1</m>)) <m c=2>/\</m>
+        (<a s=44>poly_eval</a> <a s=282>integer_ring</a> <v>f</v> <v>a</v> <m c=88>==</m> <m c=89>&amp;</m>0) (<m c=90>mod</m> <v>n</v>) <m c=2>/\</m>
+        <m c=84>coprime</m>(<a s=44>poly_eval</a> <a s=282>integer_ring</a> (<a s=47>poly_deriv</a> <a s=282>integer_ring</a> <v>f</v>) <v>a</v>,<v>n</v>)
+        <m c=5>==&gt;</m> (<m c=15>?</m><v>b</v>. (<v>b</v> <m c=88>==</m> <v>a</v>) (<m c=90>mod</m> <v>n</v>) <m c=2>/\</m>
+                 (<a s=44>poly_eval</a> <a s=282>integer_ring</a> <v>f</v> <v>b</v> <m c=88>==</m> <m c=89>&amp;</m>0) (<m c=90>mod</m> (<v>n</v> <m c=80>pow</m> <v>k</v>))) <m c=2>/\</m>
+            (<m c=1>!</m><v>b</v> <v>c</v>. (<v>b</v> <m c=88>==</m> <v>a</v>) (<m c=90>mod</m> <v>n</v>) <m c=2>/\</m> (<v>c</v> <m c=88>==</m> <v>a</v>) (<m c=90>mod</m> <v>n</v>) <m c=2>/\</m>
+                   (<a s=44>poly_eval</a> <a s=282>integer_ring</a> <v>f</v> <v>b</v> <m c=88>==</m> <m c=89>&amp;</m>0) (<m c=90>mod</m> (<v>n</v> <m c=80>pow</m> <v>k</v>)) <m c=2>/\</m>
+                   (<a s=44>poly_eval</a> <a s=282>integer_ring</a> <v>f</v> <v>c</v> <m c=88>==</m> <m c=89>&amp;</m>0) (<m c=90>mod</m> (<v>n</v> <m c=80>pow</m> <v>k</v>))
+                   <m c=5>==&gt;</m> (<v>b</v> <m c=88>==</m> <v>c</v>) (<m c=90>mod</m> (<v>n</v> <m c=80>pow</m> <v>k</v>)))`</t>,
+  <m c=6>REPEAT</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<m c=91>cong</m>; <m c=92>int_mod</m>; <m c=93>INT_SUB_RZERO</m>] <m c=8>THEN</m>
+  <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`<a s=282>integer_ring</a>`</t>; <t>`<a s=283>ideal_generated</a> <a s=282>integer_ring</a> {n:<m c=87>int</m>}`</t>;
+                 <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;<m c=87>int</m>`</t>; <t>`a:<m c=87>int</m>`</t>; <t>`k:<m c=29>num</m>`</t>] <a s=201>HENSEL_LEMMA_SIMPLE</a>) <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[<a s=307>RING_IDEAL_IDEAL_GENERATED</a>; <a s=302>RING_UNIT_QUOTIENT_INTEGER_RING</a>;
+                  <a s=281>INTEGER_RING_IDEAL_POW_SING</a>;
+                  <a s=301>INTEGER_RING_IDEAL_GENERATED_SING</a>;
+                  <a s=297>INTEGER_RING</a>; <m c=83>IN_UNIV</m>; <m c=85>IN_ELIM_THM</m>; <a s=310>INTEGER_RING_SUB</a>]);;
+
+<k>let</k> <d s=334>INT_POWER_RESIDUE_MODULO_POWER</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>n</v>:<m c=87>int</m> d a k.
+        <m c=84>coprime</m>(<m c=89>&amp;</m>d,<v>n</v>) <m c=2>/\</m> <m c=84>coprime</m>(<v>n</v>,a)
+        <m c=5>==&gt;</m> ((<m c=15>?</m><v>x</v>. (<v>x</v> <m c=80>pow</m> d <m c=88>==</m> a) (<m c=90>mod</m> (<v>n</v> <m c=80>pow</m> k))) &lt;=&gt;
+             k = 0 <m c=76>\/</m> <m c=15>?</m><v>x</v>. (<v>x</v> <m c=80>pow</m> d <m c=88>==</m> a) (<m c=90>mod</m> <v>n</v>))`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`<a s=282>integer_ring</a>`</t>; <t>`<a s=283>ideal_generated</a> <a s=282>integer_ring</a> {n:<m c=87>int</m>}`</t>;
+                 <t>`d:<m c=29>num</m>`</t>; <t>`a:<m c=87>int</m>`</t>; <t>`k:<m c=29>num</m>`</t>] <a s=270>POWER_RESIDUE_MODULO_IDEAL_POW</a>) <m c=8>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<a s=307>RING_IDEAL_IDEAL_GENERATED</a>; <a s=302>RING_UNIT_QUOTIENT_INTEGER_RING</a>;
+              <a s=281>INTEGER_RING_IDEAL_POW_SING</a>; <a s=301>INTEGER_RING_IDEAL_GENERATED_SING</a>;
+              <a s=297>INTEGER_RING</a>; <m c=83>IN_UNIV</m>; <m c=85>IN_ELIM_THM</m>; <a s=310>INTEGER_RING_SUB</a>;
+              <a s=335>INTEGER_RING_OF_NUM</a>; <a s=300>INTEGER_RING_POW</a>] <m c=8>THEN</m>
+  <m c=52>ANTS_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_MESON_TAC</m>[<m c=94>INTEGER_RULE</m> <t>`<m c=1>!</m><v>a</v> <v>b</v>:<m c=87>int</m>. <m c=84>coprime</m>(<v>a</v>,<v>b</v>) &lt;=&gt; <m c=84>coprime</m>(<v>b</v>,<v>a</v>)`</t>];
+    <m c=33>REWRITE_TAC</m>[<m c=91>cong</m>; <m c=92>int_mod</m>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Products of polynomials with coefficients in powers of an ideal: the      *)</c>
+<c>(* powers multiply coefficientwise.                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=340>COEFF_POLY_MUL_IN_IDEAL_POW</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> (<v>p</v>:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A) <v>q</v> <v>a</v> <v>b</v> <v>i</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m>
+        (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> <v>p</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>a</v>) <m c=2>/\</m>
+        (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> <v>q</v> <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>b</v>)
+        <m c=5>==&gt;</m> <a s=341>coeff</a> <v>i</v> (<a s=342>poly_mul</a> <v>r</v> <v>p</v> <v>q</v>) <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> (<v>a</v> <m c=41>+</m> <v>b</v>)`</t>,
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=343>COEFF_POLY_MUL</a>] <m c=8>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=344>IN_RING_IDEAL_SUM</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+  <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m> <m c=39>MATCH_MP_TAC</m> <a s=130>RING_MUL_IN_IDEAL_POW</a> <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Hensel lemma for factorizations. If f = g h mod m coefficientwise, the    *)</c>
+<c>(* leading coefficient of g is a unit and s g + t h = 1 mod m, then for      *)</c>
+<c>(* every k there are G = g, H = h mod m with G - g of degree &lt; deg g and     *)</c>
+<c>(* f = G H mod m^k. The step lifts a factorization modulo m^k to one modulo  *)</c>
+<c>(* m^(k+1), dividing t (f - G H) by g.                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=345>HENSEL_FACTORIZATION_STEP</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> <v>g</v> <v>s</v> <v>t</v> <v>G</v> <v>H</v> <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m> <m c=3>~</m>(<v>k</v> = 0) <m c=2>/\</m>
+        <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>g</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>s</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>t</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>G</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>H</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <a s=16>ring_unit</a> <v>r</v> (<a s=341>coeff</a> (<a s=346>poly_deg</a> <v>r</v> <v>g</v>) <v>g</v>) <m c=2>/\</m>
+        (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>))
+                       (<a s=57>ring_add</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>))
+                         (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>s</v> <v>G</v>)
+                         (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>t</v> <v>H</v>))
+                       (<a s=75>ring_1</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)))) <m c=4>IN</m> <v>m</v>) <m c=2>/\</m>
+        (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>G</v> <v>g</v>) <m c=4>IN</m> <v>m</v>) <m c=2>/\</m>
+        (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>f</v>
+                       (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>G</v> <v>H</v>)) <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>)
+        <m c=5>==&gt;</m> <m c=15>?</m><v>G'</v> <v>H'</v>.
+              <v>G'</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+              <v>H'</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+              (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>G'</v> <v>G</v>)
+                   <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>) <m c=2>/\</m>
+              (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>H'</v> <v>H</v>)
+                   <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> <v>m</v> <v>k</v>) <m c=2>/\</m>
+              (<m c=1>!</m><v>i</v>. <a s=346>poly_deg</a> <v>r</v> <v>g</v> <m c=55>&lt;=</m> <v>i</v> <m c=5>==&gt;</m> <a s=341>coeff</a> <v>i</v> <v>G'</v> = <a s=341>coeff</a> <v>i</v> <v>G</v>) <m c=2>/\</m>
+              (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>f</v>
+                             (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <v>G'</v> <v>H'</v>))
+                   <m c=4>IN</m> <a s=18>ideal_pow</a> <v>r</v> (<v>m</v>:A-&gt;<m c=11>bool</m>) (<v>k</v> <m c=41>+</m> 1))`</t>,
+  <m c=6>REPEAT</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) f (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G H)
+    <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> r (:<m c=14>1</m>)):((<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A)-&gt;<m c=11>bool</m>`</t>
+  <m c=20>ASSUME_TAC</m> <m c=21>THENL</m> [<m c=12>ASM_SIMP_TAC</m>[<a s=83>RING_SUB</a>; <a s=84>RING_MUL</a>]; <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=28>ABBREV_TAC</m>
+   <t>`w = <a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) f
+         (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G H):(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t> <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>p</v>:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A. <v>p</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+                    <m c=5>==&gt;</m> <m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> <v>p</v> <m c=4>IN</m> <a s=18>ideal_pow</a> r m 0`</t>
+  (<m c=95>LABEL_TAC</m> <g>"car"</g>) <m c=21>THENL</m>
+   [<m c=33>REWRITE_TAC</m>[<a s=82>IDEAL_POW_0</a>] <m c=8>THEN</m> <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <a s=349>COEFF_IN_CARRIER_ALT</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[<a s=250>RING_POLYNOMIAL</a>];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>p</v> <v>q</v>:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A a b i.
+        (<m c=1>!</m><v>j</v>. <a s=341>coeff</a> <v>j</v> <v>p</v> <m c=4>IN</m> <a s=18>ideal_pow</a> r m a) <m c=2>/\</m>
+        (<m c=1>!</m><v>j</v>. <a s=341>coeff</a> <v>j</v> <v>q</v> <m c=4>IN</m> <a s=18>ideal_pow</a> r m b)
+        <m c=5>==&gt;</m> <a s=341>coeff</a> i (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) <v>p</v> <v>q</v>) <m c=4>IN</m>
+            <a s=18>ideal_pow</a> r m (a <m c=41>+</m> b)`</t>
+  (<m c=95>LABEL_TAC</m> <g>"mul"</g>) <m c=21>THENL</m>
+   [<m c=33>REWRITE_TAC</m>[<a s=350>POLY_RING_CLAUSES</a>] <m c=8>THEN</m> <m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <a s=340>COEFF_POLY_MUL_IN_IDEAL_POW</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) t (w:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A)) <m c=4>IN</m>
+        <a s=18>ideal_pow</a> r m (0 <m c=41>+</m> k)`</t>
+  <m c=9>MP_TAC</m> <m c=21>THENL</m>
+   [<m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=96>USE_THEN</m> <g>"mul"</g> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[];
+    <m c=33>REWRITE_TAC</m>[<m c=49>ADD_CLAUSES</m>] <m c=8>THEN</m> <m c=57>DISCH_TAC</m>] <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`<a s=18>ideal_pow</a> r m k:A-&gt;<m c=11>bool</m>`</t>;
+                 <t>`<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) t w:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>;
+                 <t>`g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>] <a s=353>POLY_DIVISION_COEFF_IDEAL</a>) <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>; <a s=84>RING_MUL</a>] <m c=8>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<m c=45>LEFT_IMP_EXISTS_THM</m>] <m c=8>THEN</m>
+  <m c=34>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`q:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`dl:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>] <m c=8>THEN</m>
+  <m c=30>DISCH_THEN</m>(<m c=97>REPEAT_TCL</m> <m c=98>CONJUNCTS_THEN</m> <m c=20>ASSUME_TAC</m>) <m c=8>THEN</m>
+  <m c=34>MAP_EVERY</m> <m c=27>EXISTS_TAC</m>
+   [<t>`<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G dl:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>;
+    <t>`<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) H
+      (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) s w)
+                                   (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) q H))
+      :(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>] <m c=8>THEN</m>
+  <m c=12>ASM_SIMP_TAC</m>[<a s=155>RING_ADD</a>; <a s=84>RING_MUL</a>] <m c=8>THEN</m> <m c=6>REPEAT</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=12>ASM_SIMP_TAC</m>[<a s=117>RING_RULE</a>
+     <t>`<a s=50>ring_sub</a> R (<a s=57>ring_add</a> R G dl) G = dl:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>];
+    <m c=12>ASM_SIMP_TAC</m>[<a s=84>RING_MUL</a>; <a s=117>RING_RULE</a>
+     <t>`<a s=50>ring_sub</a> R (<a s=57>ring_add</a> R H (<a s=57>ring_add</a> R x y)) H =
+      <a s=57>ring_add</a> R x (y:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A)`</t>] <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<a s=350>POLY_RING_CLAUSES</a>; <a s=358>COEFF_POLY_ADD</a>] <m c=8>THEN</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <a s=120>IN_RING_IDEAL_ADD</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<a s=359>POLY_CLAUSES</a>] <m c=8>THEN</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=37>SUBST1_TAC</m>(<m c=40>ARITH_RULE</m> <t>`k = 0 <m c=41>+</m> k`</t>);
+      <m c=37>SUBST1_TAC</m>(<m c=40>ARITH_RULE</m> <t>`k = k <m c=41>+</m> 0`</t>)] <m c=8>THEN</m>
+    <m c=96>USE_THEN</m> <g>"mul"</g> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[];
+    <m c=46>X_GEN_TAC</m> <t>`i:<m c=29>num</m>`</t> <m c=8>THEN</m> <m c=57>DISCH_TAC</m> <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<a s=350>POLY_RING_CLAUSES</a>; <a s=358>COEFF_POLY_ADD</a>] <m c=8>THEN</m>
+    <m c=18>SUBGOAL_THEN</m> <t>`<a s=341>coeff</a> i (dl:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A) = <a s=147>ring_0</a> r`</t> <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+     [<m c=50>FIRST_X_ASSUM</m>(<m c=99>DISJ_CASES_TAC</m> <m c=43>o</m> <m c=58>check</m> (<m c=100>is_disj</m> <m c=43>o</m> <m c=60>concl</m>)) <m c=21>THENL</m>
+       [<m c=39>MATCH_MP_TAC</m> <a s=364>COEFF_ABOVE_DEG</a> <m c=8>THEN</m>
+        <m c=35>ASM_REWRITE_TAC</m>[<a s=250>RING_POLYNOMIAL</a>] <m c=8>THEN</m> <m c=53>ASM_ARITH_TAC</m>;
+        <m c=35>ASM_REWRITE_TAC</m>[<a s=350>POLY_RING_CLAUSES</a>; <a s=365>COEFF_POLY_0</a>]];
+      <m c=39>MATCH_MP_TAC</m> <a s=151>RING_ADD_RZERO</a> <m c=8>THEN</m> <m c=39>MATCH_MP_TAC</m> <a s=349>COEFF_IN_CARRIER_ALT</a> <m c=8>THEN</m>
+      <m c=35>ASM_REWRITE_TAC</m>[<a s=250>RING_POLYNOMIAL</a>]];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A)
+     (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G dl)
+       (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) H
+         (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) s w)
+                                      (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) q H)))) =
+    <a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+     (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+       (<a s=87>ring_neg</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+         (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+           (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+             (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+               (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) s G)
+               (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) t H))
+             (<a s=75>ring_1</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)))) w))
+       (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) q H)
+                 (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G g)))
+     (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) dl
+       (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) s w)
+                                    (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) q H)))`</t>
+  <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+   [<m c=39>MATCH_MP_TAC</m>(<m c=65>REWRITE_RULE</m>[<m c=101>IMP_IMP</m>] (<a s=117>RING_RULE</a>
+     <t>`<a s=50>ring_sub</a> R f (<a s=45>ring_mul</a> R G H) = w <m c=2>/\</m>
+      <a s=57>ring_add</a> R (<a s=45>ring_mul</a> R q g) dl = <a s=45>ring_mul</a> R t w
+      <m c=5>==&gt;</m> <a s=50>ring_sub</a> R f (<a s=45>ring_mul</a> R (<a s=57>ring_add</a> R G dl)
+            (<a s=57>ring_add</a> R H (<a s=57>ring_add</a> R (<a s=45>ring_mul</a> R s w) (<a s=45>ring_mul</a> R q H)))) =
+          <a s=50>ring_sub</a> R
+           (<a s=50>ring_sub</a> R
+             (<a s=87>ring_neg</a> R (<a s=45>ring_mul</a> R
+               (<a s=50>ring_sub</a> R (<a s=57>ring_add</a> R (<a s=45>ring_mul</a> R s G) (<a s=45>ring_mul</a> R t H))
+                           (<a s=75>ring_1</a> R)) w))
+             (<a s=45>ring_mul</a> R (<a s=45>ring_mul</a> R q H) (<a s=50>ring_sub</a> R G g)))
+           (<a s=45>ring_mul</a> R dl (<a s=57>ring_add</a> R (<a s=45>ring_mul</a> R s w)
+                                      (<a s=45>ring_mul</a> R q (H:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A))))`</t>)) <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<a s=350>POLY_RING_CLAUSES</a>; <a s=368>COEFF_POLY_SUB</a>; <a s=369>COEFF_POLY_NEG</a>] <m c=8>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<a s=359>POLY_CLAUSES</a>] <m c=8>THEN</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=190>IN_RING_IDEAL_SUB</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+  <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=39>MATCH_MP_TAC</m> <a s=190>IN_RING_IDEAL_SUB</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+    <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=39>MATCH_MP_TAC</m> <a s=89>IN_RING_IDEAL_NEG</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+      <m c=102>ONCE_REWRITE_TAC</m>[<m c=103>ADD_SYM</m>] <m c=8>THEN</m>
+      <m c=96>USE_THEN</m> <g>"mul"</g> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<a s=159>IDEAL_POW_1</a>];
+      <m c=96>USE_THEN</m> <g>"mul"</g> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<a s=159>IDEAL_POW_1</a>] <m c=8>THEN</m>
+      <m c=37>SUBST1_TAC</m>(<m c=40>ARITH_RULE</m> <t>`k = k <m c=41>+</m> 0`</t>) <m c=8>THEN</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m>
+      <m c=96>USE_THEN</m> <g>"mul"</g> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[]];
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`k <m c=41>+</m> 1:<m c=29>num</m>`</t>; <t>`k <m c=41>+</m> k:<m c=29>num</m>`</t>]
+      <a s=142>IDEAL_POW_ANTIMONO</a>) <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>] <m c=8>THEN</m>
+    <m c=52>ANTS_TAC</m> <m c=21>THENL</m> [<m c=53>ASM_ARITH_TAC</m>; <m c=33>REWRITE_TAC</m>[<m c=24>SUBSET</m>]] <m c=8>THEN</m>
+    <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+    <m c=96>USE_THEN</m> <g>"mul"</g> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<a s=350>POLY_RING_CLAUSES</a>; <a s=358>COEFF_POLY_ADD</a>] <m c=8>THEN</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <a s=120>IN_RING_IDEAL_ADD</a> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=36>RING_IDEAL_IDEAL_POW</a>] <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<a s=359>POLY_CLAUSES</a>] <m c=8>THEN</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=37>SUBST1_TAC</m>(<m c=40>ARITH_RULE</m> <t>`k = 0 <m c=41>+</m> k`</t>);
+      <m c=37>SUBST1_TAC</m>(<m c=40>ARITH_RULE</m> <t>`k = k <m c=41>+</m> 0`</t>)] <m c=8>THEN</m>
+    <m c=96>USE_THEN</m> <g>"mul"</g> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[]]);;
+
+<k>let</k> <d s=374>HENSEL_LEMMA_FACTORIZATION</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>r</v> <v>m</v> <v>f</v> <v>g</v> <v>h</v> <v>s</v> <v>t</v> <v>k</v>.
+        <a s=6>ring_ideal</a> <v>r</v> <v>m</v> <m c=2>/\</m>
+        <v>f</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>g</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>h</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>s</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <v>t</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+        <a s=16>ring_unit</a> <v>r</v> (<a s=341>coeff</a> (<a s=346>poly_deg</a> <v>r</v> <v>g</v>) <v>g</v>) <m c=2>/\</m>
+        (<m c=1>!</m><v>i</v>. <a s=50>ring_sub</a> <v>r</v> (<a s=341>coeff</a> <v>i</v> <v>f</v>) (<a s=341>coeff</a> <v>i</v> (<a s=342>poly_mul</a> <v>r</v> <v>g</v> <v>h</v>)) <m c=4>IN</m> <v>m</v>) <m c=2>/\</m>
+        (<m c=1>!</m><v>i</v>. <a s=50>ring_sub</a> <v>r</v> (<a s=341>coeff</a> <v>i</v> (<a s=375>poly_add</a> <v>r</v> (<a s=342>poly_mul</a> <v>r</v> <v>s</v> <v>g</v>)
+                                             (<a s=342>poly_mul</a> <v>r</v> <v>t</v> <v>h</v>)))
+                        (<a s=341>coeff</a> <v>i</v> (<a s=376>poly_1</a> <v>r</v>)) <m c=4>IN</m> <v>m</v>)
+        <m c=5>==&gt;</m> <m c=15>?</m><v>G</v> <v>H</v>. <v>G</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+                  <v>H</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> <v>r</v> (:<m c=14>1</m>)) <m c=2>/\</m>
+                  <a s=346>poly_deg</a> <v>r</v> <v>G</v> = <a s=346>poly_deg</a> <v>r</v> <v>g</v> <m c=2>/\</m>
+                  (<m c=1>!</m><v>i</v>. <a s=346>poly_deg</a> <v>r</v> <v>g</v> <m c=55>&lt;=</m> <v>i</v> <m c=5>==&gt;</m> <a s=341>coeff</a> <v>i</v> <v>G</v> = <a s=341>coeff</a> <v>i</v> <v>g</v>) <m c=2>/\</m>
+                  (<m c=1>!</m><v>i</v>. <a s=50>ring_sub</a> <v>r</v> (<a s=341>coeff</a> <v>i</v> <v>G</v>) (<a s=341>coeff</a> <v>i</v> <v>g</v>) <m c=4>IN</m> <v>m</v>) <m c=2>/\</m>
+                  (<m c=1>!</m><v>i</v>. <a s=50>ring_sub</a> <v>r</v> (<a s=341>coeff</a> <v>i</v> <v>H</v>) (<a s=341>coeff</a> <v>i</v> <v>h</v>) <m c=4>IN</m> <v>m</v>) <m c=2>/\</m>
+                  (<m c=1>!</m><v>i</v>. <a s=50>ring_sub</a> <v>r</v> (<a s=341>coeff</a> <v>i</v> <v>f</v>) (<a s=341>coeff</a> <v>i</v> (<a s=342>poly_mul</a> <v>r</v> <v>G</v> <v>H</v>)) <m c=4>IN</m>
+                       <a s=18>ideal_pow</a> <v>r</v> (<v>m</v>:A-&gt;<m c=11>bool</m>) <v>k</v>)`</t>,
+  <m c=6>REPEAT</m> <m c=17>GEN_TAC</m> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<m c=61>GSYM</m> <a s=368>COEFF_POLY_SUB</a>; <a s=359>POLY_CLAUSES</a>] <m c=8>THEN</m>
+  <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>] <a s=377>RING_IDEAL_POLY_COEFF</a>) <m c=8>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=30>DISCH_THEN</m>(<m c=95>LABEL_TAC</m> <g>"id"</g>) <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>n</v> <v>p</v>:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A i.
+        (<m c=1>!</m><v>j</v>. <a s=341>coeff</a> <v>j</v> <v>p</v> <m c=4>IN</m> <a s=18>ideal_pow</a> r m (<v>n</v> <m c=41>+</m> 1)) <m c=5>==&gt;</m> <a s=341>coeff</a> i <v>p</v> <m c=4>IN</m> m`</t>
+  (<m c=95>LABEL_TAC</m> <g>"low"</g>) <m c=21>THENL</m>
+   [<m c=6>REPEAT</m> <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`1`</t>; <t>`n <m c=41>+</m> 1:<m c=29>num</m>`</t>]
+      <a s=142>IDEAL_POW_ANTIMONO</a>) <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<a s=159>IDEAL_POW_1</a>; <a s=68>RING_IDEAL_IMP_SUBSET</a>] <m c=8>THEN</m>
+    <m c=52>ANTS_TAC</m> <m c=21>THENL</m> [<m c=104>ARITH_TAC</m>; <m c=33>REWRITE_TAC</m>[<m c=24>SUBSET</m>]] <m c=8>THEN</m>
+    <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[];
+    <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>n</v>. <m c=15>?</m><v>G</v> <v>H</v>:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A.
+              <v>G</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> r (:<m c=14>1</m>)) <m c=2>/\</m>
+              <v>H</v> <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> r (:<m c=14>1</m>)) <m c=2>/\</m>
+              (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) <v>G</v> g) <m c=4>IN</m> m) <m c=2>/\</m>
+              (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) <v>H</v> h) <m c=4>IN</m> m) <m c=2>/\</m>
+              (<m c=1>!</m><v>i</v>. <a s=346>poly_deg</a> r g <m c=55>&lt;=</m> <v>i</v> <m c=5>==&gt;</m> <a s=341>coeff</a> <v>i</v> <v>G</v> = <a s=341>coeff</a> <v>i</v> g) <m c=2>/\</m>
+              (<m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) f
+                             (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) <v>G</v> <v>H</v>)) <m c=4>IN</m>
+                   <a s=18>ideal_pow</a> r m (<v>n</v> <m c=41>+</m> 1))`</t>
+  <m c=9>MP_TAC</m> <m c=21>THENL</m>
+   [<m c=48>INDUCT_TAC</m> <m c=21>THENL</m>
+     [<m c=34>MAP_EVERY</m> <m c=27>EXISTS_TAC</m> [<t>`g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`h:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>] <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<m c=49>ADD_CLAUSES</m>; <a s=159>IDEAL_POW_1</a>; <a s=207>RING_SUB_REFL</a>] <m c=8>THEN</m>
+      <m c=33>REWRITE_TAC</m>[<a s=350>POLY_RING_CLAUSES</a>; <a s=365>COEFF_POLY_0</a>] <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<a s=152>IN_RING_IDEAL_0</a>];
+      <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+    <m c=50>FIRST_X_ASSUM</m>(<m c=31>X_CHOOSE_THEN</m> <t>`G:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>
+     (<m c=31>X_CHOOSE_THEN</m> <t>`H:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t> <m c=25>STRIP_ASSUME_TAC</m>)) <m c=8>THEN</m>
+    <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`f:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>;
+                   <t>`g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`s:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`t:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>;
+                   <t>`G:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`H:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`n <m c=41>+</m> 1:<m c=29>num</m>`</t>]
+      <a s=345>HENSEL_FACTORIZATION_STEP</a>) <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[<m c=105>ADD_EQ_0</m>; <m c=68>ARITH_EQ</m>] <m c=8>THEN</m> <m c=52>ANTS_TAC</m> <m c=21>THENL</m>
+     [<m c=18>SUBGOAL_THEN</m>
+       <t>`<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+         (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) s G)
+                                      (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) t H))
+         (<a s=75>ring_1</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))) <m c=4>IN</m>
+        {p | p <m c=4>IN</m> <a s=13>ring_carrier</a>(<a s=41>poly_ring</a> r (:<m c=14>1</m>)) <m c=2>/\</m>
+             <m c=1>!</m><v>i</v>. <a s=341>coeff</a> <v>i</v> p <m c=4>IN</m> (m:A-&gt;<m c=11>bool</m>)}`</t>
+      (<k>fun</k> th -&gt; <m c=9>MP_TAC</m> <a href="#L951">th</a> <m c=8>THEN</m> <m c=82>SIMP_TAC</m>[<m c=85>IN_ELIM_THM</m>]) <m c=8>THEN</m>
+      <m c=18>SUBGOAL_THEN</m>
+       <t>`<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+         (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) s G)
+                                      (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) t H))
+         (<a s=75>ring_1</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))) =
+        <a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+         (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+           (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) s g)
+                                        (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) t h))
+           (<a s=75>ring_1</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))))
+         (<a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>))
+           (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) s (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G g))
+           (<a s=45>ring_mul</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) t
+             (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) H (h:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A))))`</t>
+      <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+       [<m c=39>MATCH_MP_TAC</m>(<a s=117>RING_RULE</a>
+         <t>`<a s=50>ring_sub</a> R (<a s=57>ring_add</a> R (<a s=45>ring_mul</a> R s G) (<a s=45>ring_mul</a> R t H))
+                     (<a s=75>ring_1</a> R) =
+          <a s=57>ring_add</a> R
+           (<a s=50>ring_sub</a> R (<a s=57>ring_add</a> R (<a s=45>ring_mul</a> R s g) (<a s=45>ring_mul</a> R t h))
+                       (<a s=75>ring_1</a> R))
+           (<a s=57>ring_add</a> R (<a s=45>ring_mul</a> R s (<a s=50>ring_sub</a> R G g))
+                       (<a s=45>ring_mul</a> R t (<a s=50>ring_sub</a> R H (h:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A))))`</t>) <m c=8>THEN</m>
+        <m c=35>ASM_REWRITE_TAC</m>[];
+        <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+      <m c=39>MATCH_MP_TAC</m> <a s=120>IN_RING_IDEAL_ADD</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+       [<m c=33>REWRITE_TAC</m>[<m c=85>IN_ELIM_THM</m>] <m c=8>THEN</m>
+        <m c=12>ASM_SIMP_TAC</m>[<a s=83>RING_SUB</a>; <a s=155>RING_ADD</a>; <a s=84>RING_MUL</a>; <a s=85>RING_1</a>];
+        <m c=39>MATCH_MP_TAC</m> <a s=120>IN_RING_IDEAL_ADD</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+        <m c=36>CONJ_TAC</m> <m c=8>THEN</m> <m c=39>MATCH_MP_TAC</m> <a s=121>IN_RING_IDEAL_LMUL</a> <m c=8>THEN</m>
+        <m c=35>ASM_REWRITE_TAC</m>[<m c=85>IN_ELIM_THM</m>] <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[<a s=83>RING_SUB</a>]];
+      <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<m c=45>LEFT_IMP_EXISTS_THM</m>] <m c=8>THEN</m>
+    <m c=34>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`G':(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`H':(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>] <m c=8>THEN</m>
+    <m c=7>STRIP_TAC</m> <m c=8>THEN</m>
+    <m c=34>MAP_EVERY</m> <m c=27>EXISTS_TAC</m> [<t>`G':(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>; <t>`H':(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>] <m c=8>THEN</m>
+    <m c=12>ASM_SIMP_TAC</m>[<m c=40>ARITH_RULE</m> <t>`<m c=54>SUC</m> n <m c=41>+</m> 1 = (n <m c=41>+</m> 1) <m c=41>+</m> 1`</t>] <m c=8>THEN</m>
+    <m c=36>CONJ_TAC</m> <m c=8>THEN</m> <m c=46>X_GEN_TAC</m> <t>`i:<m c=29>num</m>`</t> <m c=21>THENL</m>
+     [<m c=18>SUBGOAL_THEN</m>
+       <t>`<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G' g =
+        <a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G' G)
+                 (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) G (g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A))`</t>
+      <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+       [<m c=39>MATCH_MP_TAC</m>(<a s=117>RING_RULE</a>
+         <t>`<a s=50>ring_sub</a> R G' g =
+          <a s=57>ring_add</a> R (<a s=50>ring_sub</a> R G' G) (<a s=50>ring_sub</a> R G (g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A))`</t>) <m c=8>THEN</m>
+        <m c=35>ASM_REWRITE_TAC</m>[];
+        <m c=22>ALL_TAC</m>];
+      <m c=18>SUBGOAL_THEN</m>
+       <t>`<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) H' h =
+        <a s=57>ring_add</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) H' H)
+                 (<a s=50>ring_sub</a> (<a s=41>poly_ring</a> r (:<m c=14>1</m>)) H (h:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A))`</t>
+      <m c=37>SUBST1_TAC</m> <m c=21>THENL</m>
+       [<m c=39>MATCH_MP_TAC</m>(<a s=117>RING_RULE</a>
+         <t>`<a s=50>ring_sub</a> R H' h =
+          <a s=57>ring_add</a> R (<a s=50>ring_sub</a> R H' H) (<a s=50>ring_sub</a> R H (h:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A))`</t>) <m c=8>THEN</m>
+        <m c=35>ASM_REWRITE_TAC</m>[];
+        <m c=22>ALL_TAC</m>]] <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<a s=350>POLY_RING_CLAUSES</a>; <a s=358>COEFF_POLY_ADD</a>] <m c=8>THEN</m>
+    <m c=33>REWRITE_TAC</m>[<a s=359>POLY_CLAUSES</a>] <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <a s=120>IN_RING_IDEAL_ADD</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+    <m c=96>USE_THEN</m> <g>"low"</g> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m> <m c=27>EXISTS_TAC</m> <t>`n:<m c=29>num</m>`</t> <m c=8>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[];
+    <m c=30>DISCH_THEN</m>(<m c=9>MP_TAC</m> <m c=43>o</m> <m c=44>SPEC</m> <t>`k:<m c=29>num</m>`</t>) <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <m c=106>MONO_EXISTS</m> <m c=8>THEN</m> <m c=46>X_GEN_TAC</m> <t>`G:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t> <m c=8>THEN</m>
+    <m c=39>MATCH_MP_TAC</m> <m c=106>MONO_EXISTS</m> <m c=8>THEN</m> <m c=46>X_GEN_TAC</m> <t>`H:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t> <m c=8>THEN</m>
+    <m c=7>STRIP_TAC</m> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=36>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=22>ALL_TAC</m>;
+      <m c=17>GEN_TAC</m> <m c=8>THEN</m>
+      <m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`m:A-&gt;<m c=11>bool</m>`</t>; <t>`k:<m c=29>num</m>`</t>; <t>`k <m c=41>+</m> 1:<m c=29>num</m>`</t>]
+        <a s=142>IDEAL_POW_ANTIMONO</a>) <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<a s=68>RING_IDEAL_IMP_SUBSET</a>] <m c=8>THEN</m>
+      <m c=52>ANTS_TAC</m> <m c=21>THENL</m> [<m c=104>ARITH_TAC</m>; <m c=33>REWRITE_TAC</m>[<m c=24>SUBSET</m>]] <m c=8>THEN</m>
+      <m c=30>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[]] <m c=8>THEN</m>
+    <m c=18>SUBGOAL_THEN</m> <t>`<a s=346>poly_deg</a> r (G:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A) <m c=55>&lt;=</m> <a s=346>poly_deg</a> r (g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A)`</t>
+    <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+     [<m c=12>ASM_SIMP_TAC</m>[<a s=384>POLY_DEG_LE_COEFF_EQ</a>; <a s=250>RING_POLYNOMIAL</a>] <m c=8>THEN</m>
+      <m c=46>X_GEN_TAC</m> <t>`d:<m c=29>num</m>`</t> <m c=8>THEN</m> <m c=33>REWRITE_TAC</m>[<m c=61>GSYM</m> <m c=107>NOT_LT</m>; <m c=108>CONTRAPOS_THM</m>] <m c=8>THEN</m>
+      <m c=57>DISCH_TAC</m> <m c=8>THEN</m> <m c=12>ASM_SIMP_TAC</m>[<m c=109>LT_IMP_LE</m>] <m c=8>THEN</m>
+      <m c=39>MATCH_MP_TAC</m> <a s=364>COEFF_ABOVE_DEG</a> <m c=8>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[<a s=250>RING_POLYNOMIAL</a>];
+      <m c=22>ALL_TAC</m>] <m c=8>THEN</m>
+    <m c=26>ASM_CASES_TAC</m> <t>`<a s=341>coeff</a> (<a s=346>poly_deg</a> r g) (g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A) = <a s=147>ring_0</a> r`</t> <m c=21>THENL</m>
+     [<m c=18>SUBGOAL_THEN</m> <t>`<a s=346>poly_deg</a> r (g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A) = 0`</t> <m c=9>MP_TAC</m> <m c=21>THENL</m>
+       [<m c=9>MP_TAC</m>(<m c=10>ISPECL</m> [<t>`r:A <a s=30>ring</a>`</t>; <t>`g:(<m c=14>1</m>-&gt;<m c=29>num</m>)-&gt;A`</t>] <a s=391>POLY_TOP_EQ_0</a>) <m c=8>THEN</m>
+        <m c=35>ASM_REWRITE_TAC</m>[<a s=250>RING_POLYNOMIAL</a>] <m c=8>THEN</m> <m c=30>DISCH_THEN</m> <m c=37>SUBST1_TAC</m> <m c=8>THEN</m>
+        <m c=33>REWRITE_TAC</m>[<a s=392>POLY_DEG_0</a>];
+        <m c=53>ASM_ARITH_TAC</m>];
+      <m c=39>MATCH_MP_TAC</m> <a s=393>POLY_DEG_EQ_FROM_LE</a> <m c=8>THEN</m>
+      <m c=12>ASM_SIMP_TAC</m>[<a s=250>RING_POLYNOMIAL</a>; <m c=56>LE_REFL</m>]]]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../hol_loader.ml.html"],[2630,""],[2881,"../hol_lib_inlined.ml.html"],[2915,"../tactics.ml.html"],[2862,"../bool.ml.html"],[2781,"../Library/ringtheory.ml.html"],[2911,"../sets.ml.html"],[2634,"ideal_arith.ml.html"],[2874,"../fusion.ml.html"],[2912,"../simp.ml.html"],[2896,"../meson.ml.html"],[2918,"../trivia.ml.html"],[2888,"../int.ml.html"],[2859,"../arith.ml.html"],[2789,"../Multivariate/complex_algebra.ml.html"],[2788,"../Multivariate/clifford.ml.html"],[2868,"../class.ml.html"],[2900,"../nums.ml.html"],[2891,"../lib.ml.html"],[2819,"../Multivariate/vectors.ml.html"],[2445,"../../src/Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2917,"../theorems.ml.html"],[2807,"../Multivariate/metric.ml.html"],[2860,"../basics.ml.html"],[2872,"../equal.ml.html"],[2864,"../calc_num.ml.html"],[2587,"../100/transcendence.ml.html"],[2908,"../realax.ml.html"],[1471,"../../src/FLT/zsigmondy.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,67,0],[2,6709,747],[3,907,115],[2,4917,6043],[4,244,70],[5,4065,2876],[2,4771,6041],[4,98,68],[2,5102,6047],[4,429,74],[2,47507,6189],[6,39,680],[5,45,2851],[2,4832,6042],[4,159,69],[5,2426,2869],[5,10871,2897],[7,932,131],[5,10238,2896],[2,5985,648],[3,183,16],[2,6490,721],[3,688,89],[2,5936,640],[3,134,8],[2,6248,690],[3,446,58],[2,4967,581],[4,294,36],[5,37,2976],[2,1065,6264],[8,114,75],[5,17344,1383],[2,7686,841],[9,738,76],[7,965,53],[7,1134,68],[2,11269,1108],[10,981,71],[1,87,1],[5,24780,2955],[2,9475,6266],[11,55,20],[5,30017,2964],[5,65,2856],[5,718,2862],[5,36307,2970],[2,4999,6044],[4,326,71],[5,69,2857],[12,130,572],[13,146,271],[2,29792,6077],[2,44741,6169],[14,68,376],[15,447,126],[5,61,2855],[2,6320,697],[3,518,65],[2,6507,724],[3,705,92],[2,47585,6201],[6,117,692],[2,6051,664],[3,249,32],[2,5936,641],[3,134,9],[5,4083,442],[2,5979,646],[3,177,14],[2,11267,1107],[10,979,70],[2,47584,4886],[6,116,15],[5,53,2853],[2,6473,717],[3,671,85],[2,9082,952],[16,165,18],[2,6276,696],[3,474,64],[7,935,48],[5,109,14],[5,114,15],[5,96,11],[5,17283,1378],[5,57,2854],[5,100,12],[5,4101,446],[5,4122,451],[2,7696,844],[9,748,79],[2,29258,6269],[17,62,38],[5,36567,2501],[5,36346,2486],[2,6441,711],[3,639,79],[2,6444,712],[3,642,80],[2,7714,845],[9,766,80],[2,7614,820],[9,666,55],[5,30019,2221],[2,5994,651],[3,192,19],[2,7623,824],[9,675,59],[2,6340,699],[3,538,67],[5,6166,637],[2,6206,685],[3,404,53],[2,96,108],[18,26,6],[5,9977,950],[2,6384,705],[3,582,73],[5,4105,447],[5,4117,450],[12,2159,492],[2,46770,4800],[12,105,570],[13,49,270],[2,29695,6076],[2,44716,6167],[19,2659,1253],[20,52,34],[7,987,56],[2,6260,692],[3,458,60],[1,183,2],[2,98,109],[18,28,7],[2,4922,576],[4,249,31],[21,333,54],[2,8061,900],[2,6274,694],[3,472,62],[7,1013,59],[13,514,83],[2,30160,3106],[2,29361,3010],[17,165,21],[5,49,2852],[13,60,4],[2,29706,3027],[5,315,47],[5,165,23],[5,4097,445],[2,6500,723],[3,698,91],[5,104,13],[13,509,82],[2,30155,3105],[5,17298,1379],[7,953,51],[2,6564,732],[3,762,100],[12,2192,494],[2,46803,4802],[2,29265,6074],[17,69,36],[1,270,3],[5,744,112],[5,169,24],[1,295,4],[1,321,5],[12,75,564],[13,274,273],[2,29920,6079],[2,44686,6161],[22,44818,2800],[13,334,57],[2,29980,3080],[2,6234,689],[3,432,57],[2,165,122],[18,95,20],[2,1976,337],[23,327,40],[2,1443,274],[8,492,52],[2,4637,541],[24,373,43],[13,125,17],[2,29771,3040],[5,4109,448],[2,6121,675],[3,319,43],[2,47802,4925],[6,334,54],[2,7592,811],[9,644,46],[2,1361,263],[8,410,41],[2,4286,498],[24,22,0],[1,413,6],[2,32160,3337],[25,161,15],[5,36634,2504],[1,445,7],[5,174,25],[5,348,51],[1,468,8],[5,360,54],[2,4330,505],[24,66,7],[2,1979,339],[23,330,42],[1,494,9],[5,17172,2918],[5,36582,2502],[5,92,10],[2,6422,707],[3,620,75],[5,2777,278],[5,309,46],[5,3212,336],[5,17250,1377],[5,17179,1375],[2,47870,4935],[6,402,64],[5,2439,2872],[5,2487,241],[5,2487,242],[1,539,10],[5,5579,2881],[5,5635,592],[5,10390,971],[1,569,11],[5,24214,2951],[26,5150,1052],[5,24894,2956],[5,24222,2953],[2,9478,6053],[11,58,19],[5,24198,2946],[5,504,2860],[12,122,571],[13,842,281],[27,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[19,2662,1254],[5,25058,1890],[5,24364,1830],[5,24916,1875],[5,24318,1824],[5,24309,1823],[5,30048,2227],[5,30062,2229],[5,30031,2224],[5,30036,2225],[5,36430,2496],[5,24190,1798],[5,36701,2508],[5,36389,2490],[5,24370,1831],[5,24335,1826],[5,512,77],[5,30055,2228],[5,30023,2222],[5,356,53],[5,721,107],[1,599,12],[2,5046,6045],[4,373,72],[2,6253,691],[3,451,59],[13,464,79],[2,30110,3102],[2,4797,558],[4,124,13],[5,17306,1380],[5,17319,1381],[1,646,13],[5,22868,2931],[5,4785,2880],[12,173,577],[27,1779,260],[2,39863,6153],[2,44784,6174],[14,79,379],[28,1149,233],[12,1184,580],[12,2121,585],[2,45795,6177],[2,46732,6182],[2,7680,838],[9,732,73],[7,1090,64],[5,22870,1644],[2,47646,4901],[6,178,30],[5,22883,1645],[5,23036,1667],[1,652,14],[12,1220,582],[12,2131,587],[2,45831,6179],[2,46742,6184],[5,4794,530],[2,47531,4875],[6,63,4],[5,22888,1646],[12,1226,381],[12,2047,476],[2,45837,4689],[2,46658,4784],[1,662,15],[12,31,592],[2,44642,6279],[12,1165,578],[2,45776,6175],[12,87,568],[27,397,242],[2,38481,6135],[2,44698,6165],[12,1201,581],[12,2124,586],[2,45812,6178],[2,46735,6183],[12,1164,373],[2,45775,4681],[12,1200,377],[2,45811,4685],[12,594,315],[2,45205,4623],[1,682,16],[5,22979,1661],[12,1333,382],[12,2071,477],[2,45944,4690],[2,46682,4785],[1,703,17],[5,28351,2961],[5,24217,2952],[5,28457,2105],[5,4143,454],[1,722,18],[5,28632,2962],[2,6046,663],[3,244,31],[5,28392,2094],[5,24978,1882],[2,6087,672],[3,285,40],[5,32259,2335],[2,6020,657],[3,218,25],[2,6431,708],[3,629,76],[5,28435,2102],[5,24999,1884],[2,6358,702],[3,556,70],[2,1987,345],[23,338,48],[5,28706,2131],[5,28417,2098],[21,95,15],[2,7823,861],[5,28440,2103],[5,28431,2101],[2,7618,822],[9,670,57],[13,67,5],[2,29713,3028],[1,884,19],[5,24211,2950],[5,24205,2948],[5,32244,2334],[12,2190,493],[2,46801,4801],[13,81,8],[2,29727,3031],[21,366,63],[2,8094,909],[5,28835,2143],[13,440,75],[2,30086,3098],[2,9110,957],[16,193,23],[13,447,76],[2,30093,3099],[5,31850,2328],[5,28649,2123],[5,28884,2149]];window.HOLDOC_SETS=[[2,3],[4,5],[7,8],[9,10],[11,12],[14,15],[20,21],[22,23],[24,25],[26,27],[28,29],[31,32],[34,35],[38,39],[42,43],[48,49],[51,52,53,54,55,56],[58,59],[60,61],[62,63],[64,65],[66,67],[69,70],[71,72],[73,74],[76,77],[78,79],[80,81],[91,92],[93,94],[97,98],[99,100],[101,102],[103,104],[106,107],[108,109],[110,111],[113,114],[115,116],[118,119],[122,123],[124,125,126,127,128,129],[131,132],[134,135],[136,137],[138,139],[140,141],[143,144],[145,146],[148,149],[153,154],[156,157],[160,161],[162,163],[164,165],[171,172,173,174,175],[176,177],[178,179],[180,181],[182,183],[184,185],[186,187],[188,189],[191,192],[193,194],[195,196],[197,198],[199,200],[202,203],[210,211],[212,213],[218,219],[225,226],[236,237],[239,240],[243,244,245,246,247,248,249],[271,272],[273,274],[275,276],[277,278],[284,285,286,287,288,289],[290,291,292,293],[294,295],[298,299],[303,304,305,306],[308,309],[311,312,313,314],[316,317],[318,319],[320,321,322,323],[324,325,326,327],[328,329],[330,331],[332,333],[336,337,338,339],[347,348],[351,352],[354,355],[356,357],[360,361],[362,363],[366,367],[370,371],[372,373],[378,379],[380,381],[382,383],[385,386],[387,388],[389,390]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

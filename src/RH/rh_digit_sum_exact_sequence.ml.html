@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_digit_sum_exact_sequence.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_digit_sum_exact_sequence.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_digit_sum_exact_sequence.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (13)</summary><ul class="outline"><li class="k-theorem"><a href="#L39" title="RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_SUM">RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_SUM</a></li>
+<li class="k-theorem"><a href="#L47" title="RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_IN">RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_IN</a></li>
+<li class="k-theorem"><a href="#L53" title="RH_DIGIT_SUM_EXACT_SEQUENCE_CARD">RH_DIGIT_SUM_EXACT_SEQUENCE_CARD</a></li>
+<li class="k-theorem"><a href="#L79" title="RH_DIGIT_SUM_EXACT_SEQUENCE_LIFT">RH_DIGIT_SUM_EXACT_SEQUENCE_LIFT</a></li>
+<li class="k-theorem"><a href="#L87" title="RH_DIGIT_SUM_EXACT_SEQUENCE_CARRY">RH_DIGIT_SUM_EXACT_SEQUENCE_CARRY</a></li>
+<li class="k-theorem"><a href="#L121" title="RH_DIGIT_SUM_EXACT_SEQUENCE_ABEL">RH_DIGIT_SUM_EXACT_SEQUENCE_ABEL</a></li>
+<li class="k-theorem"><a href="#L130" title="RH_DIGIT_SUM_EXACT_SEQUENCE_ZIP_IN">RH_DIGIT_SUM_EXACT_SEQUENCE_ZIP_IN</a></li>
+<li class="k-theorem"><a href="#L186" title="RH_DIGIT_SUM_EXACT_SEQUENCE_DECODE">RH_DIGIT_SUM_EXACT_SEQUENCE_DECODE</a></li>
+<li class="k-theorem"><a href="#L204" title="RH_DIGIT_SUM_EXACT_SEQUENCE_IN_IXPROD">RH_DIGIT_SUM_EXACT_SEQUENCE_IN_IXPROD</a></li>
+<li class="k-theorem"><a href="#L208" title="RH_DIGIT_SUM_EXACT_SEQUENCE_ZIP_LE">RH_DIGIT_SUM_EXACT_SEQUENCE_ZIP_LE</a></li>
+<li class="k-theorem"><a href="#L285" title="RH_DIGIT_SUM_EXACT_SEQUENCE_CARD_NZ">RH_DIGIT_SUM_EXACT_SEQUENCE_CARD_NZ</a></li>
+<li class="k-theorem"><a href="#L289" title="RH_DIGIT_SUM_EXACT_SEQUENCE_BASELINE_ADD">RH_DIGIT_SUM_EXACT_SEQUENCE_BASELINE_ADD</a></li>
+<li class="k-theorem"><a href="#L309" title="RH_DIGIT_SUM_EXISTS_CARRY_READ_COST_LE">RH_DIGIT_SUM_EXISTS_CARRY_READ_COST_LE</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="rh_read_finite_read.ml.html">RH/rh_read_finite_read.ml</a></li><li><a href="rh_label_centered_price.ml.html">RH/rh_label_centered_price.ml</a></li><li><a href="rh_read_cost_bounds.ml.html">RH/rh_read_cost_bounds.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="erh_digit_sum_successor.ml.html">RH/erh_digit_sum_successor.ml</a></li><li><a href="rh_digit_sum_successor.ml.html">RH/rh_digit_sum_successor.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="440"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Successive sharing along a short exact sequence A -&gt; B -&gt; C of finite     *)</c>
+<c>(* abelian groups. Sharing x + f y in B (y in an independent context) costs  *)</c>
+<c>(* at least sharing g x in C, then sharing u + y in A, where the carry u     *)</c>
+<c>(* depends only on the shares of the first read.                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   RH_DIGIT_SUM_EXISTS_CARRY_READ_COST_LE    the statement above           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (RH/rh_read_finite_read.ml, RH/rh_label_read.ml).                *)</c>
+<c>(*  - The groups A, B, C are abelian idx groups ga, gb, gc with FINITE       *)</c>
+<c>(*    carriers; the maps of the sequence are group homomorphisms             *)</c>
+<c>(*    f, g:idx-&gt;idx; f is injective on the carrier of ga, g is surjective    *)</c>
+<c>(*    as IMAGE g (carrier gb) = carrier gc, and exactness is: for b in the   *)</c>
+<c>(*    carrier of gb, g b is the identity iff b is f a for some a in the      *)</c>
+<c>(*    carrier of ga.                                                         *)</c>
+<c>(*  - The cold price is P, over a field k:A ring (rh_cold_price k P). The    *)</c>
+<c>(*    index set is a FINITE nonempty set J:I-&gt;bool with FINITE (s i) on J.   *)</c>
+<c>(*  - The views V and W have FINITE nonempty carriers; the signals are       *)</c>
+<c>(*    x, y:idx-&gt;idx with values in the carriers of gb and ga. The product    *)</c>
+<c>(*    of the views is rh_view_prod V W (labels ixpair codes, with the        *)</c>
+<c>(*    components ixfst and ixsnd); the signal g x is \e. g (x e); the first  *)</c>
+<c>(*    read is rh_view_read J gc V (\e. g (x e)) s, whose labels are          *)</c>
+<c>(*    rh_shares J gc (rh_view_carrier V) (\e. g (x e)).                      *)</c>
+<c>(*  - The carry is u:idx-&gt;idx with values in the carrier of ga on the        *)</c>
+<c>(*    shares (a conclusion).                                                 *)</c>
+<c>(*  - The lemmas RH_DIGIT_SUM_EXACT_SEQUENCE_... are internal.               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Overload priority: prioritize_real (stated in the preamble).              *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_read_finite_read.ml.html"><g>"RH/rh_read_finite_read.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_label_centered_price.ml.html"><g>"RH/rh_label_centered_price.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_read_cost_bounds.ml.html"><g>"RH/rh_read_cost_bounds.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_SUM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>G</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>H</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>f</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>k</v>:B-&gt;<m c=5>bool</m>) (<v>p</v>:B-&gt;<a s=12>idx</a>).
+        <a s=16>abelian_group</a> <v>G</v> <m c=6>/\</m> <a s=16>abelian_group</a> <v>H</v> <m c=6>/\</m> <a s=19>group_homomorphism</a> (<v>G</v>,<v>H</v>) <v>f</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>k</v> <m c=6>/\</m> (<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> <v>k</v> <m c=9>==&gt;</m> <v>p</v> <v>i</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>G</v>)
+        <m c=9>==&gt;</m> <v>f</v> (<a s=27>group_sum</a> <v>G</v> <v>k</v> <v>p</v>) = <a s=27>group_sum</a> <v>H</v> <v>k</v> (\<v>i</v>. <v>f</v> (<v>p</v> <v>i</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=36>GROUP_SUM_HOMOMORPHIC_IMAGE</a>; <m c=14>FINITE_RESTRICT</m>; <m c=15>o_DEF</m>]);;
+
+<k>let</k> <d s=41>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_IN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>G</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>H</v>:<a s=12>idx</a> <a s=13>group</a>) <v>f</v>.
+        <a s=19>group_homomorphism</a> (<v>G</v>,<v>H</v>) <v>f</v>
+        <m c=9>==&gt;</m> <m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>G</v> <m c=9>==&gt;</m> <v>f</v> <v>x</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>H</v>`</t>,
+  <m c=16>SIMP_TAC</m>[<a s=44>group_homomorphism</a>; <m c=17>SUBSET</m>; <m c=18>FORALL_IN_IMAGE</m>]);;
+
+<k>let</k> <d s=49>RH_DIGIT_SUM_EXACT_SEQUENCE_CARD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ga</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gb</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gc</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>f</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>g</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>).
+        <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>ga</v>) <m c=6>/\</m> <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>gb</v>) <m c=6>/\</m>
+        <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>gc</v>) <m c=6>/\</m>
+        <a s=19>group_homomorphism</a> (<v>ga</v>,<v>gb</v>) <v>f</v> <m c=6>/\</m> <a s=19>group_homomorphism</a> (<v>gb</v>,<v>gc</v>) <v>g</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v> <v>a'</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>a'</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>f</v> <v>a'</v>
+                <m c=9>==&gt;</m> <v>a</v> = <v>a'</v>) <m c=6>/\</m>
+        <m c=19>IMAGE</m> <v>g</v> (<a s=26>group_carrier</a> <v>gb</v>) = <a s=26>group_carrier</a> <v>gc</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>
+             <m c=9>==&gt;</m> (<v>g</v> <v>b</v> = <a s=52>group_id</a> <v>gc</v> &lt;=&gt;
+                  <m c=20>?</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>b</v>))
+        <m c=9>==&gt;</m> <m c=21>CARD</m> (<a s=26>group_carrier</a> <v>gb</v>) =
+            <m c=21>CARD</m> (<a s=26>group_carrier</a> <v>ga</v>) <m c=22>*</m> <m c=21>CARD</m> (<a s=26>group_carrier</a> <v>gc</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=24>ISPECL</m> [<t>`gb:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`gc:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`g:<a s=12>idx</a>-&gt;<a s=12>idx</a>`</t>]
+    <a s=67>CARD_EQ_GROUP_IMAGE_KERNEL</a>) <m c=12>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[<a s=70>group_image</a>] <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<a s=73>group_kernel</a> (gb,gc) (g:<a s=12>idx</a>-&gt;<a s=12>idx</a>) =
+                <m c=19>IMAGE</m> (f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=26>group_carrier</a> (ga:<a s=12>idx</a> <a s=13>group</a>))`</t>
+  <m c=27>SUBST1_TAC</m> <m c=28>THENL</m>
+   [<m c=29>REWRITE_TAC</m>[<a s=80>group_kernel</a>; <m c=30>EXTENSION</m>; <m c=31>IN_ELIM_THM</m>; <m c=32>IN_IMAGE</m>] <m c=12>THEN</m>
+    <m c=33>ASM_MESON_TAC</m>[<a s=41>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_IN</a>];
+    <m c=34>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=35>ASM_SMT_TAC</m>[<a s=93>mul_c</a>; <m c=36>CROSS</m>; <a s=96>CARD_EQ_CARD</a>; <m c=37>FINITE_CROSS</m>; <m c=38>FINITE_IMAGE</m>; <m c=39>CARD_CROSS</m>;
+    <m c=40>CARD_IMAGE_INJ</m>]);;
+
+<k>let</k> <d s=105>RH_DIGIT_SUM_EXACT_SEQUENCE_LIFT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>gb</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gc</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>g</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>).
+        <m c=19>IMAGE</m> <v>g</v> (<a s=26>group_carrier</a> <v>gb</v>) = <a s=26>group_carrier</a> <v>gc</v>
+        <m c=9>==&gt;</m> <m c=20>?</m><v>lf</v>. <m c=4>!</m><v>c</v>. <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gc</v>
+                       <m c=9>==&gt;</m> <v>lf</v> <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v> <m c=6>/\</m> <v>g</v> (<v>lf</v> <v>c</v>) = <v>c</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=29>REWRITE_TAC</m>[<m c=41>GSYM</m> <m c=42>SKOLEM_THM</m>] <m c=12>THEN</m>
+  <m c=35>ASM_SMT_TAC</m>[<m c=32>IN_IMAGE</m>]);;
+
+<k>let</k> <d s=110>RH_DIGIT_SUM_EXACT_SEQUENCE_CARRY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ga</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gb</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gc</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>f</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>g</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>)
+    <v>lf</v> (<v>J</v>:I-&gt;<m c=5>bool</m>) <v>E</v> (<v>x</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>z</v>.
+        <a s=16>abelian_group</a> <v>gb</v> <m c=6>/\</m> <a s=16>abelian_group</a> <v>gc</v> <m c=6>/\</m>
+        <a s=19>group_homomorphism</a> (<v>gb</v>,<v>gc</v>) <v>g</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>
+             <m c=9>==&gt;</m> (<v>g</v> <v>b</v> = <a s=52>group_id</a> <v>gc</v> &lt;=&gt;
+                  <m c=20>?</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>b</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>c</v>. <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gc</v>
+             <m c=9>==&gt;</m> <v>lf</v> <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v> <m c=6>/\</m> <v>g</v> (<v>lf</v> <v>c</v>) = <v>c</v>) <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m> (<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <v>E</v> <m c=9>==&gt;</m> <v>x</v> <v>e</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>) <m c=6>/\</m>
+        <v>z</v> <m c=8>IN</m> <a s=111>rh_shares</a> <v>J</v> <v>gc</v> <v>E</v> (\<v>e</v>. <v>g</v> (<v>x</v> <v>e</v>))
+        <m c=9>==&gt;</m> <m c=20>?</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m>
+                <v>f</v> <v>a</v> = <a s=112>group_div</a> <v>gb</v> (<v>x</v> (<a s=113>rh_shares_base</a> <v>z</v>))
+                        (<a s=27>group_sum</a> <v>gb</v> <v>J</v> (\<v>i</v>. <v>lf</v> (<a s=114>rh_shares_part</a> <v>J</v> <v>z</v> <v>i</v>)))`</t>,
+  <m c=10>REPEAT</m> <m c=43>GEN_TAC</m> <m c=12>THEN</m> <m c=44>ASM_CASES_TAC</m> <t>`<m c=7>FINITE</m> (J:I-&gt;<m c=5>bool</m>)`</t> <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=119>RH_SHARES_IN</a>] <m c=12>THEN</m>
+  <m c=45>REPLICATE_TAC</m> 3 (<m c=46>DISCH_THEN</m>(<m c=47>CONJUNCTS_THEN2</m> <m c=48>ASSUME_TAC</m> <m c=23>MP_TAC</m>)) <m c=12>THEN</m>
+  <m c=46>DISCH_THEN</m>(<m c=47>CONJUNCTS_THEN2</m> (<m c=49>LABEL_TAC</m> <g>"ex"</g>)
+    (<m c=50>MAP_EVERY</m> <m c=48>ASSUME_TAC</m> <m c=51>o</m> <m c=52>butlast</m> <m c=51>o</m> <m c=53>CONJUNCTS</m>)) <m c=12>THEN</m>
+  <m c=54>REMOVE_THEN</m> <g>"ex"</g> (<m c=23>MP_TAC</m> <m c=51>o</m> <m c=55>SPEC</m>
+   <t>`<a s=112>group_div</a> gb ((x:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=113>rh_shares_base</a> z))
+      (<a s=27>group_sum</a> gb (J:I-&gt;<m c=5>bool</m>) (\<v>i</v>. lf (<a s=114>rh_shares_part</a> J z <v>i</v>)))`</t>) <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=142>GROUP_DIV</a>; <a s=143>GROUP_SUM</a>] <m c=12>THEN</m> <m c=46>DISCH_THEN</m>(<m c=27>SUBST1_TAC</m> <m c=51>o</m> <m c=56>SYM</m>) <m c=12>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=24>ISPECL</m> [<t>`gb:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`gc:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`g:<a s=12>idx</a>-&gt;<a s=12>idx</a>`</t>]
+    <a s=146>GROUP_HOMOMORPHISM_DIV</a>) <m c=12>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=46>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=13>ASM_SIMP_TAC</m>[<a href="#L113">th</a>; <a s=143>GROUP_SUM</a>]) <m c=12>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=24>ISPECL</m> [<t>`gb:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`gc:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`g:<a s=12>idx</a>-&gt;<a s=12>idx</a>`</t>; <t>`J:I-&gt;<m c=5>bool</m>`</t>;
+                 <t>`\<v>i</v>:I. (lf:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=114>rh_shares_part</a> J z <v>i</v>)`</t>]
+    <a s=7>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_SUM</a>) <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[] <m c=12>THEN</m> <m c=46>DISCH_THEN</m> <m c=27>SUBST1_TAC</m> <m c=12>THEN</m>
+  <m c=57>MATCH_MP_TAC</m> <a s=149>GROUP_DIV_REFL</a> <m c=12>THEN</m>
+  <m c=33>ASM_MESON_TAC</m>[<a s=41>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_IN</a>]);;
+
+<k>let</k> <d s=150>RH_DIGIT_SUM_EXACT_SEQUENCE_ABEL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>G</v>:<a s=12>idx</a> <a s=13>group</a>) <v>s</v> <v>x</v> <v>y</v>.
+        <a s=16>abelian_group</a> <v>G</v> <m c=6>/\</m> <v>s</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>G</v> <m c=6>/\</m> <v>x</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>G</v> <m c=6>/\</m>
+        <v>y</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>G</v>
+        <m c=9>==&gt;</m> <a s=151>group_mul</a> <v>G</v> <v>s</v> (<a s=151>group_mul</a> <v>G</v> (<a s=112>group_div</a> <v>G</v> <v>x</v> <v>s</v>) <v>y</v>) =
+            <a s=151>group_mul</a> <v>G</v> <v>x</v> <v>y</v>`</t>,
+  <m c=35>ASM_SMT_TAC</m>[<a s=152>group_div</a>; <a s=153>ABELIAN_GROUP_MUL_AC</a>; <a s=154>GROUP_INV</a>; <a s=155>GROUP_MUL</a>;
+    <a s=156>GROUP_MUL_RINV</a>; <a s=157>GROUP_MUL_LID</a>]);;
+
+<k>let</k> <d s=158>RH_DIGIT_SUM_EXACT_SEQUENCE_ZIP_IN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ga</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gb</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gc</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>f</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>g</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>)
+    <v>lf</v> (<v>u</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>J</v>:I-&gt;<m c=5>bool</m>) <v>Ew</v> <v>Fw</v> (<v>x</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>y</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>a</v>.
+        <a s=16>abelian_group</a> <v>ga</v> <m c=6>/\</m> <a s=16>abelian_group</a> <v>gb</v> <m c=6>/\</m> <a s=16>abelian_group</a> <v>gc</v> <m c=6>/\</m>
+        <a s=19>group_homomorphism</a> (<v>ga</v>,<v>gb</v>) <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>c</v>. <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gc</v>
+             <m c=9>==&gt;</m> <v>lf</v> <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v> <m c=6>/\</m> <v>g</v> (<v>lf</v> <v>c</v>) = <v>c</v>) <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <v>Ew</v> <m c=9>==&gt;</m> <v>x</v> <v>e</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <v>Fw</v> <m c=9>==&gt;</m> <v>y</v> <v>e</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=111>rh_shares</a> <v>J</v> <v>gc</v> <v>Ew</v> (\<v>e</v>. <v>g</v> (<v>x</v> <v>e</v>))
+             <m c=9>==&gt;</m> <v>u</v> <v>z</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m>
+                 <v>f</v> (<v>u</v> <v>z</v>) = <a s=112>group_div</a> <v>gb</v> (<v>x</v> (<a s=113>rh_shares_base</a> <v>z</v>))
+                             (<a s=27>group_sum</a> <v>gb</v> <v>J</v>
+                                (\<v>i</v>. <v>lf</v> (<a s=114>rh_shares_part</a> <v>J</v> <v>z</v> <v>i</v>)))) <m c=6>/\</m>
+        <v>a</v> <m c=8>IN</m> <a s=111>rh_shares</a> <v>J</v> <v>ga</v> (<a s=159>ixprod</a> (<a s=111>rh_shares</a> <v>J</v> <v>gc</v> <v>Ew</v> (\<v>e</v>. <v>g</v> (<v>x</v> <v>e</v>))) <v>Fw</v>)
+               (\<v>ab</v>. <a s=151>group_mul</a> <v>ga</v> (<v>u</v> (<a s=160>ixfst</a> <v>ab</v>)) (<v>y</v> (<a s=161>ixsnd</a> <v>ab</v>)))
+        <m c=9>==&gt;</m> <a s=162>ixpair</a> (<a s=162>ixpair</a> (<a s=113>rh_shares_base</a> (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> <v>a</v>)))
+                           (<a s=161>ixsnd</a> (<a s=113>rh_shares_base</a> <v>a</v>)))
+                   (<a s=163>ixfun</a> <v>J</v> (\<v>i</v>. <a s=151>group_mul</a> <v>gb</v>
+                                   (<v>lf</v> (<a s=114>rh_shares_part</a> <v>J</v>
+                                          (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> <v>a</v>)) <v>i</v>))
+                                   (<v>f</v> (<a s=114>rh_shares_part</a> <v>J</v> <v>a</v> <v>i</v>))))
+            <m c=8>IN</m> <a s=111>rh_shares</a> <v>J</v> <v>gb</v> (<a s=159>ixprod</a> <v>Ew</v> <v>Fw</v>)
+                 (\<v>ab</v>. <a s=151>group_mul</a> <v>gb</v> (<v>x</v> (<a s=160>ixfst</a> <v>ab</v>)) (<v>f</v> (<v>y</v> (<a s=161>ixsnd</a> <v>ab</v>))))`</t>,
+  <m c=10>REPEAT</m> <m c=43>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=45>REPLICATE_TAC</m> 8 (<m c=46>DISCH_THEN</m>(<m c=47>CONJUNCTS_THEN2</m> <m c=48>ASSUME_TAC</m> <m c=23>MP_TAC</m>)) <m c=12>THEN</m>
+  <m c=46>DISCH_THEN</m>(<m c=47>CONJUNCTS_THEN2</m> (<m c=49>LABEL_TAC</m> <g>"u"</g>) <m c=23>MP_TAC</m>) <m c=12>THEN</m>
+  <m c=58>GEN_REWRITE_TAC</m> <m c=59>LAND_CONV</m>
+   [<m c=60>MATCH_MP</m> <a s=119>RH_SHARES_IN</a> (<m c=61>ASSUME</m> <t>`<m c=7>FINITE</m> (J:I-&gt;<m c=5>bool</m>)`</t>)] <m c=12>THEN</m>
+  <m c=46>DISCH_THEN</m>(<m c=47>CONJUNCTS_THEN2</m> <m c=23>MP_TAC</m>
+   (<m c=47>CONJUNCTS_THEN2</m> <m c=48>ASSUME_TAC</m> (<m c=48>ASSUME_TAC</m> <m c=51>o</m> <m c=62>CONJUNCT1</m>))) <m c=12>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=174>TR_BASIC_IN_IXPROD</a>] <m c=12>THEN</m>
+  <m c=46>DISCH_THEN</m>(<m c=63>X_CHOOSE_THEN</m> <t>`zc:<a s=12>idx</a>`</t> (<m c=63>X_CHOOSE_THEN</m> <t>`w:<a s=12>idx</a>`</t>
+   (<m c=47>CONJUNCTS_THEN2</m> <m c=48>ASSUME_TAC</m> (<m c=47>CONJUNCTS_THEN2</m> <m c=48>ASSUME_TAC</m> <m c=64>SUBST_ALL_TAC</m>)))) <m c=12>THEN</m>
+  <m c=65>RULE_ASSUM_TAC</m>(<m c=66>REWRITE_RULE</m>[<a s=183>TR_BASIC_IXPAIR</a>]) <m c=12>THEN</m>
+  <m c=54>REMOVE_THEN</m> <g>"u"</g> (<m c=23>MP_TAC</m> <m c=51>o</m> <m c=55>SPEC</m> <t>`zc:<a s=12>idx</a>`</t>) <m c=12>THEN</m>
+  <m c=67>FIRST_ASSUM</m>(<m c=23>MP_TAC</m> <m c=51>o</m> <m c=68>GEN_REWRITE_RULE</m> <m c=69>I</m>
+   [<m c=60>MATCH_MP</m> <a s=119>RH_SHARES_IN</a> (<m c=61>ASSUME</m> <t>`<m c=7>FINITE</m> (J:I-&gt;<m c=5>bool</m>)`</t>)]) <m c=12>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=46>DISCH_THEN</m>(<m c=47>CONJUNCTS_THEN2</m> <m c=48>ASSUME_TAC</m>
+   (<m c=47>CONJUNCTS_THEN2</m> <m c=48>ASSUME_TAC</m> (<m c=48>ASSUME_TAC</m> <m c=51>o</m> <m c=62>CONJUNCT1</m>))) <m c=12>THEN</m>
+  <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=29>REWRITE_TAC</m>[<a s=183>TR_BASIC_IXPAIR</a>; <a s=190>rh_shares</a>; <m c=31>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <m c=50>MAP_EVERY</m> <m c=70>EXISTS_TAC</m>
+   [<t>`<a s=162>ixpair</a> (<a s=113>rh_shares_base</a> zc) w`</t>;
+    <t>`\<v>i</v>:I. <a s=151>group_mul</a> gb ((lf:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=114>rh_shares_part</a> J zc <v>i</v>))
+                        ((f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=114>rh_shares_part</a> J a <v>i</v>))`</t>] <m c=12>THEN</m>
+  <m c=67>FIRST_ASSUM</m>(<m c=48>ASSUME_TAC</m> <m c=51>o</m> <m c=60>MATCH_MP</m> <a s=41>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_IN</a>) <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=193>TR_BASIC_IXPAIR_IN_IXPROD</a>; <a s=183>TR_BASIC_IXPAIR</a>; <a s=155>GROUP_MUL</a>; <a s=194>ABELIAN_GROUP_SUM_MUL</a>;
+    <m c=14>FINITE_RESTRICT</m>] <m c=12>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=24>ISPECL</m> [<t>`ga:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`gb:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`f:<a s=12>idx</a>-&gt;<a s=12>idx</a>`</t>; <t>`J:I-&gt;<m c=5>bool</m>`</t>;
+                 <t>`<a s=114>rh_shares_part</a> (J:I-&gt;<m c=5>bool</m>) a`</t>]
+    <a s=7>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_SUM</a>) <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[] <m c=12>THEN</m> <m c=46>DISCH_THEN</m>(<m c=27>SUBST1_TAC</m> <m c=51>o</m> <m c=56>SYM</m>) <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=195>GROUP_HOMOMORPHISM_MUL</a>; <a s=150>RH_DIGIT_SUM_EXACT_SEQUENCE_ABEL</a>; <a s=143>GROUP_SUM</a>]);;
+
+<k>let</k> <d s=196>RH_DIGIT_SUM_EXACT_SEQUENCE_DECODE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ga</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gb</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gc</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>f</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>g</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>)
+    <v>lf</v> <v>pa</v> <v>pb</v> <v>qa</v> <v>qb</v>.
+        <a s=19>group_homomorphism</a> (<v>ga</v>,<v>gb</v>) <v>f</v> <m c=6>/\</m> <a s=19>group_homomorphism</a> (<v>gb</v>,<v>gc</v>) <v>g</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v> <v>a'</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>a'</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>f</v> <v>a'</v>
+                <m c=9>==&gt;</m> <v>a</v> = <v>a'</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>
+             <m c=9>==&gt;</m> (<v>g</v> <v>b</v> = <a s=52>group_id</a> <v>gc</v> &lt;=&gt;
+                  <m c=20>?</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>b</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>c</v>. <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gc</v>
+             <m c=9>==&gt;</m> <v>lf</v> <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v> <m c=6>/\</m> <v>g</v> (<v>lf</v> <v>c</v>) = <v>c</v>) <m c=6>/\</m>
+        <v>pa</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gc</v> <m c=6>/\</m> <v>pb</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gc</v> <m c=6>/\</m>
+        <v>qa</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>qb</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m>
+        <a s=151>group_mul</a> <v>gb</v> (<v>lf</v> <v>pa</v>) (<v>f</v> <v>qa</v>) = <a s=151>group_mul</a> <v>gb</v> (<v>lf</v> <v>pb</v>) (<v>f</v> <v>qb</v>)
+        <m c=9>==&gt;</m> <v>pa</v> = <v>pb</v> <m c=6>/\</m> <v>qa</v> = <v>qb</v>`</t>,
+  <m c=35>ASM_SMT_TAC</m>[<a s=41>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_IN</a>; <a s=195>GROUP_HOMOMORPHISM_MUL</a>;
+    <a s=197>GROUP_MUL_RID</a>; <a s=198>GROUP_MUL_LCANCEL</a>]);;
+
+<k>let</k> <d s=199>RH_DIGIT_SUM_EXACT_SEQUENCE_IN_IXPROD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>X</v> <v>Y</v> <v>a</v>. <v>a</v> <m c=8>IN</m> <a s=159>ixprod</a> <v>X</v> <v>Y</v> <m c=9>==&gt;</m> <a s=160>ixfst</a> <v>a</v> <m c=8>IN</m> <v>X</v> <m c=6>/\</m> <a s=161>ixsnd</a> <v>a</v> <m c=8>IN</m> <v>Y</v>`</t>,
+  <m c=71>MATCH_ACCEPT_TAC</m> <a s=202>RH_LABEL_READ_EQUIV_IXPROD_IN</a>);;
+
+<k>let</k> <d s=203>RH_DIGIT_SUM_EXACT_SEQUENCE_ZIP_LE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ga</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gb</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gc</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>f</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>g</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>)
+    <v>lf</v> (<v>u</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>J</v>:I-&gt;<m c=5>bool</m>) (<v>s</v>:I-&gt;<m c=72>real</m>^2-&gt;<m c=5>bool</m>) (<v>V</v>:(<m c=72>real</m>^2)<a s=206>view</a>)
+    (<v>W</v>:(<m c=72>real</m>^2)<a s=206>view</a>) (<v>x</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>y</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>).
+        <a s=19>group_homomorphism</a> (<v>ga</v>,<v>gb</v>) <v>f</v> <m c=6>/\</m> <a s=19>group_homomorphism</a> (<v>gb</v>,<v>gc</v>) <v>g</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v> <v>a'</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>a'</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>f</v> <v>a'</v>
+                <m c=9>==&gt;</m> <v>a</v> = <v>a'</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>
+             <m c=9>==&gt;</m> (<v>g</v> <v>b</v> = <a s=52>group_id</a> <v>gc</v> &lt;=&gt;
+                  <m c=20>?</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>b</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>c</v>. <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gc</v>
+             <m c=9>==&gt;</m> <v>lf</v> <v>c</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v> <m c=6>/\</m> <v>g</v> (<v>lf</v> <v>c</v>) = <v>c</v>) <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m> (<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> <v>J</v> <m c=9>==&gt;</m> <m c=7>FINITE</m> (<v>s</v> <v>i</v>))
+        <m c=9>==&gt;</m> <a s=207>rh_view_le</a>
+              (<a s=208>rh_view_read</a> <v>J</v> <v>ga</v>
+                 (<a s=209>rh_view_prod</a> (<a s=208>rh_view_read</a> <v>J</v> <v>gc</v> <v>V</v> (\<v>e</v>. <v>g</v> (<v>x</v> <v>e</v>)) <v>s</v>) <v>W</v>)
+                 (\<v>ab</v>. <a s=151>group_mul</a> <v>ga</v> (<v>u</v> (<a s=160>ixfst</a> <v>ab</v>)) (<v>y</v> (<a s=161>ixsnd</a> <v>ab</v>))) <v>s</v>)
+              (<a s=210>rh_view_comap</a>
+                 (<a s=111>rh_shares</a> <v>J</v> <v>ga</v>
+                    (<a s=159>ixprod</a> (<a s=111>rh_shares</a> <v>J</v> <v>gc</v> (<a s=211>rh_view_carrier</a> <v>V</v>)
+                                       (\<v>e</v>. <v>g</v> (<v>x</v> <v>e</v>)))
+                            (<a s=211>rh_view_carrier</a> <v>W</v>))
+                    (\<v>ab</v>. <a s=151>group_mul</a> <v>ga</v> (<v>u</v> (<a s=160>ixfst</a> <v>ab</v>)) (<v>y</v> (<a s=161>ixsnd</a> <v>ab</v>))))
+                 (<a s=208>rh_view_read</a> <v>J</v> <v>gb</v> (<a s=209>rh_view_prod</a> <v>V</v> <v>W</v>)
+                    (\<v>ab</v>. <a s=151>group_mul</a> <v>gb</v> (<v>x</v> (<a s=160>ixfst</a> <v>ab</v>)) (<v>f</v> (<v>y</v> (<a s=161>ixsnd</a> <v>ab</v>)))) <v>s</v>)
+                 (\<v>a</v>. <a s=162>ixpair</a> (<a s=162>ixpair</a> (<a s=113>rh_shares_base</a> (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> <v>a</v>)))
+                                     (<a s=161>ixsnd</a> (<a s=113>rh_shares_base</a> <v>a</v>)))
+                             (<a s=163>ixfun</a> <v>J</v> (\<v>i</v>. <a s=151>group_mul</a> <v>gb</v>
+                                     (<v>lf</v> (<a s=114>rh_shares_part</a> <v>J</v>
+                                            (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> <v>a</v>)) <v>i</v>))
+                                     (<v>f</v> (<a s=114>rh_shares_part</a> <v>J</v> <v>a</v> <v>i</v>))))))`</t>,
+  <m c=10>REPEAT</m> <m c=43>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=212>rh_view_le</a>; <a s=213>RH_VIEW_REL_COMAP</a>] <m c=12>THEN</m>
+  <m c=50>MAP_EVERY</m> <m c=73>X_GEN_TAC</m> [<t>`t:<m c=72>real</m>^2`</t>; <t>`a:<a s=12>idx</a>`</t>; <t>`b:<a s=12>idx</a>`</t>] <m c=12>THEN</m>
+  <m c=16>SIMP_TAC</m>[<a s=216>RH_VIEW_REL_READ</a>; <a s=217>RH_VIEW_REL_PROD</a>; <m c=61>ASSUME</m> <t>`<m c=7>FINITE</m> (J:I-&gt;<m c=5>bool</m>)`</t>;
+           <m c=61>ASSUME</m> <t>`<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> J <m c=9>==&gt;</m> <m c=7>FINITE</m> ((s:I-&gt;<m c=72>real</m>^2-&gt;<m c=5>bool</m>) <v>i</v>)`</t>] <m c=12>THEN</m>
+  <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=65>RULE_ASSUM_TAC</m>(<k>fun</k> th -&gt; <k>if</k> <m c=74>concl</m> <a href="#L245">th</a> = <t>`<m c=7>FINITE</m> (J:I-&gt;<m c=5>bool</m>)`</t> <k>then</k> <a href="#L245">th</a> <k>else</k>
+    <m c=75>SIMP_RULE</m>[<m c=61>ASSUME</m> <t>`<m c=7>FINITE</m> (J:I-&gt;<m c=5>bool</m>)`</t>;
+     <a s=222>RH_READ_FINITE_BASE_PAIR</a>; <a s=223>RH_READ_FRESH_PART_PAIR</a>;
+     <a s=183>TR_BASIC_IXPAIR</a>] <a href="#L245">th</a>) <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=111>rh_shares</a> (J:I-&gt;<m c=5>bool</m>) ga
+              (<a s=159>ixprod</a> (<a s=111>rh_shares</a> J gc (<a s=211>rh_view_carrier</a> (V:(<m c=72>real</m>^2)<a s=206>view</a>))
+                         (\<v>e</v>. (g:<a s=12>idx</a>-&gt;<a s=12>idx</a>) ((x:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>e</v>)))
+                      (<a s=211>rh_view_carrier</a> (W:(<m c=72>real</m>^2)<a s=206>view</a>)))
+              (\<v>ab</v>. <a s=151>group_mul</a> ga ((u:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=160>ixfst</a> <v>ab</v>))
+                                 ((y:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=161>ixsnd</a> <v>ab</v>)))
+        <m c=9>==&gt;</m> <a s=113>rh_shares_base</a> <v>z</v> <m c=8>IN</m>
+              <a s=159>ixprod</a> (<a s=111>rh_shares</a> J gc (<a s=211>rh_view_carrier</a> V) (\<v>e</v>. g (x <v>e</v>)))
+                     (<a s=211>rh_view_carrier</a> W) <m c=6>/\</m>
+            <a s=160>ixfst</a> (<a s=113>rh_shares_base</a> <v>z</v>) <m c=8>IN</m>
+              <a s=111>rh_shares</a> J gc (<a s=211>rh_view_carrier</a> V) (\<v>e</v>. g (x <v>e</v>)) <m c=6>/\</m>
+            <a s=161>ixsnd</a> (<a s=113>rh_shares_base</a> <v>z</v>) <m c=8>IN</m> <a s=211>rh_view_carrier</a> W <m c=6>/\</m>
+            (<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> J <m c=9>==&gt;</m> <a s=114>rh_shares_part</a> J <v>z</v> <v>i</v> <m c=8>IN</m> <a s=26>group_carrier</a> ga) <m c=6>/\</m>
+            (<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> J <m c=9>==&gt;</m> <a s=114>rh_shares_part</a> J (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> <v>z</v>)) <v>i</v>
+                              <m c=8>IN</m> <a s=26>group_carrier</a> gc)`</t>
+  (<m c=49>LABEL_TAC</m> <g>"sh"</g>) <m c=28>THENL</m>
+   [<m c=35>ASM_SMT_TAC</m>[<a s=119>RH_SHARES_IN</a>; <a s=199>RH_DIGIT_SUM_EXACT_SEQUENCE_IN_IXPROD</a>];
+    <m c=34>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=54>REMOVE_THEN</m> <g>"sh"</g> (<k>fun</k> th -&gt;
+    <m c=50>MAP_EVERY</m> (<k>fun</k> t -&gt; <m c=23>MP_TAC</m>(<m c=55>SPEC</m> <a href="#L269">t</a> <a href="#L268">th</a>)) [<t>`a:<a s=12>idx</a>`</t>; <t>`b:<a s=12>idx</a>`</t>]) <m c=12>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=10>REPEAT</m> <m c=76>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> (J:I-&gt;<m c=5>bool</m>) <m c=6>/\</m>
+        <a s=151>group_mul</a> gb ((lf:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=114>rh_shares_part</a> J (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> a)) <v>i</v>))
+                     ((f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=114>rh_shares_part</a> J a <v>i</v>)) =
+        <a s=151>group_mul</a> gb (lf (<a s=114>rh_shares_part</a> J (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> b)) <v>i</v>))
+                     (f (<a s=114>rh_shares_part</a> J b <v>i</v>))
+        <m c=9>==&gt;</m> <a s=114>rh_shares_part</a> J (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> a)) <v>i</v> =
+            <a s=114>rh_shares_part</a> J (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> b)) <v>i</v> <m c=6>/\</m>
+            <a s=114>rh_shares_part</a> J a <v>i</v> = <a s=114>rh_shares_part</a> J b <v>i</v>`</t>
+  <m c=48>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=35>ASM_SMT_TAC</m>[<a s=196>RH_DIGIT_SUM_EXACT_SEQUENCE_DECODE</a>];
+    <m c=34>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=35>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=226>RH_DIGIT_SUM_EXACT_SEQUENCE_CARD_NZ</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>G</v>:<a s=12>idx</a> <a s=13>group</a>). <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>G</v>) <m c=9>==&gt;</m> <m c=77>~</m>(<m c=78>&amp;</m>(<m c=21>CARD</m> (<a s=26>group_carrier</a> <v>G</v>)) = <m c=78>&amp;</m>0)`</t>,
+  <m c=16>SIMP_TAC</m>[<m c=79>REAL_OF_NUM_EQ</m>; <m c=80>CARD_EQ_0</m>] <m c=12>THEN</m> <m c=81>MESON_TAC</m>[<a s=239>GROUP_ID</a>; <m c=82>NOT_IN_EMPTY</m>]);;
+
+<k>let</k> <d s=242>RH_DIGIT_SUM_EXACT_SEQUENCE_BASELINE_ADD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=243>ring</a>) <v>P</v> (<v>ga</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gb</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gc</v>:<a s=12>idx</a> <a s=13>group</a>)
+    (<v>f</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>g</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>J</v>:I-&gt;<m c=5>bool</m>) (<v>s</v>:I-&gt;<m c=72>real</m>^2-&gt;<m c=5>bool</m>).
+        <a s=244>rh_cold_price</a> <v>k</v> <v>P</v> <m c=6>/\</m>
+        <a s=16>abelian_group</a> <v>ga</v> <m c=6>/\</m> <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>ga</v>) <m c=6>/\</m>
+        <a s=16>abelian_group</a> <v>gb</v> <m c=6>/\</m> <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>gb</v>) <m c=6>/\</m>
+        <a s=16>abelian_group</a> <v>gc</v> <m c=6>/\</m> <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>gc</v>) <m c=6>/\</m>
+        <a s=19>group_homomorphism</a> (<v>ga</v>,<v>gb</v>) <v>f</v> <m c=6>/\</m> <a s=19>group_homomorphism</a> (<v>gb</v>,<v>gc</v>) <v>g</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v> <v>a'</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>a'</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>f</v> <v>a'</v>
+                <m c=9>==&gt;</m> <v>a</v> = <v>a'</v>) <m c=6>/\</m>
+        <m c=19>IMAGE</m> <v>g</v> (<a s=26>group_carrier</a> <v>gb</v>) = <a s=26>group_carrier</a> <v>gc</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>
+             <m c=9>==&gt;</m> (<v>g</v> <v>b</v> = <a s=52>group_id</a> <v>gc</v> &lt;=&gt;
+                  <m c=20>?</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>b</v>)) <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m> <m c=77>~</m>(<v>J</v> = {}) <m c=6>/\</m> (<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> <v>J</v> <m c=9>==&gt;</m> <m c=7>FINITE</m> (<v>s</v> <v>i</v>))
+        <m c=9>==&gt;</m> <a s=245>rh_price_baseline</a> <v>k</v> <v>P</v> <v>J</v> <v>gb</v> <v>s</v> =
+            <a s=245>rh_price_baseline</a> <v>k</v> <v>P</v> <v>J</v> <v>ga</v> <v>s</v> <m c=83>+</m> <a s=245>rh_price_baseline</a> <v>k</v> <v>P</v> <v>J</v> <v>gc</v> <v>s</v>`</t>,
+  <m c=35>ASM_SMT_TAC</m>[<a s=252>RH_COLD_PRICE_BASELINE_EQ</a>; <a s=49>RH_DIGIT_SUM_EXACT_SEQUENCE_CARD</a>; <m c=84>REAL_OF_NUM_MUL</m>;
+    <a s=255>LIB_RLOG_MUL</a>; <a s=226>RH_DIGIT_SUM_EXACT_SEQUENCE_CARD_NZ</a>]);;
+
+<k>let</k> <d s=256>RH_DIGIT_SUM_EXISTS_CARRY_READ_COST_LE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=243>ring</a>) <v>P</v> (<v>ga</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gb</v>:<a s=12>idx</a> <a s=13>group</a>) (<v>gc</v>:<a s=12>idx</a> <a s=13>group</a>)
+    (<v>f</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>g</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>V</v>:(<m c=72>real</m>^2)<a s=206>view</a>) (<v>W</v>:(<m c=72>real</m>^2)<a s=206>view</a>)
+    (<v>x</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>y</v>:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>J</v>:I-&gt;<m c=5>bool</m>) (<v>s</v>:I-&gt;<m c=72>real</m>^2-&gt;<m c=5>bool</m>).
+        <a s=244>rh_cold_price</a> <v>k</v> <v>P</v> <m c=6>/\</m>
+        <a s=16>abelian_group</a> <v>ga</v> <m c=6>/\</m> <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>ga</v>) <m c=6>/\</m>
+        <a s=16>abelian_group</a> <v>gb</v> <m c=6>/\</m> <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>gb</v>) <m c=6>/\</m>
+        <a s=16>abelian_group</a> <v>gc</v> <m c=6>/\</m> <m c=7>FINITE</m> (<a s=26>group_carrier</a> <v>gc</v>) <m c=6>/\</m>
+        <a s=19>group_homomorphism</a> (<v>ga</v>,<v>gb</v>) <v>f</v> <m c=6>/\</m> <a s=19>group_homomorphism</a> (<v>gb</v>,<v>gc</v>) <v>g</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v> <v>a'</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>a'</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>f</v> <v>a'</v>
+                <m c=9>==&gt;</m> <v>a</v> = <v>a'</v>) <m c=6>/\</m>
+        <m c=19>IMAGE</m> <v>g</v> (<a s=26>group_carrier</a> <v>gb</v>) = <a s=26>group_carrier</a> <v>gc</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>
+             <m c=9>==&gt;</m> (<v>g</v> <v>b</v> = <a s=52>group_id</a> <v>gc</v> &lt;=&gt;
+                  <m c=20>?</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v> <m c=6>/\</m> <v>f</v> <v>a</v> = <v>b</v>)) <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m> <m c=77>~</m>(<v>J</v> = {}) <m c=6>/\</m> (<m c=4>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> <v>J</v> <m c=9>==&gt;</m> <m c=7>FINITE</m> (<v>s</v> <v>i</v>)) <m c=6>/\</m>
+        <m c=7>FINITE</m> (<a s=211>rh_view_carrier</a> <v>V</v>) <m c=6>/\</m> <m c=77>~</m>(<a s=211>rh_view_carrier</a> <v>V</v> = {}) <m c=6>/\</m>
+        <m c=7>FINITE</m> (<a s=211>rh_view_carrier</a> <v>W</v>) <m c=6>/\</m> <m c=77>~</m>(<a s=211>rh_view_carrier</a> <v>W</v> = {}) <m c=6>/\</m>
+        (<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <a s=211>rh_view_carrier</a> <v>V</v> <m c=9>==&gt;</m> <v>x</v> <v>e</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>gb</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <a s=211>rh_view_carrier</a> <v>W</v> <m c=9>==&gt;</m> <v>y</v> <v>e</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v>)
+        <m c=9>==&gt;</m> <m c=20>?</m><v>u</v>. (<m c=4>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=111>rh_shares</a> <v>J</v> <v>gc</v> (<a s=211>rh_view_carrier</a> <v>V</v>) (\<v>e</v>. <v>g</v> (<v>x</v> <v>e</v>))
+                     <m c=9>==&gt;</m> <v>u</v> <v>z</v> <m c=8>IN</m> <a s=26>group_carrier</a> <v>ga</v>) <m c=6>/\</m>
+                <a s=257>rh_cold_price_read_cost</a> <v>k</v> <v>P</v> <v>gc</v> <v>V</v> (\<v>e</v>. <v>g</v> (<v>x</v> <v>e</v>))
+                  (<a s=258>rh_profile_mask</a> <v>J</v> <v>s</v>) <m c=83>+</m>
+                <a s=257>rh_cold_price_read_cost</a> <v>k</v> <v>P</v> <v>ga</v>
+                  (<a s=209>rh_view_prod</a> (<a s=208>rh_view_read</a> <v>J</v> <v>gc</v> <v>V</v> (\<v>e</v>. <v>g</v> (<v>x</v> <v>e</v>)) <v>s</v>) <v>W</v>)
+                  (\<v>ab</v>. <a s=151>group_mul</a> <v>ga</v> (<v>u</v> (<a s=160>ixfst</a> <v>ab</v>)) (<v>y</v> (<a s=161>ixsnd</a> <v>ab</v>)))
+                  (<a s=258>rh_profile_mask</a> <v>J</v> <v>s</v>) <m c=85>&lt;=</m>
+                <a s=257>rh_cold_price_read_cost</a> <v>k</v> <v>P</v> <v>gb</v> (<a s=209>rh_view_prod</a> <v>V</v> <v>W</v>)
+                  (\<v>ab</v>. <a s=151>group_mul</a> <v>gb</v> (<v>x</v> (<a s=160>ixfst</a> <v>ab</v>)) (<v>f</v> (<v>y</v> (<a s=161>ixsnd</a> <v>ab</v>))))
+                  (<a s=258>rh_profile_mask</a> <v>J</v> <v>s</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=43>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=86>UNDISCH_THEN</m>
+   <t>`<m c=4>!</m><v>a</v> <v>a'</v>. <v>a</v> <m c=8>IN</m> <a s=26>group_carrier</a> ga <m c=6>/\</m> <v>a'</v> <m c=8>IN</m> <a s=26>group_carrier</a> ga <m c=6>/\</m>
+           (f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>a</v> = f <v>a'</v> <m c=9>==&gt;</m> <v>a</v> = <v>a'</v>`</t> (<k>fun</k> finj -&gt;
+  <m c=23>MP_TAC</m>(<m c=87>SPEC_ALL</m> <a s=105>RH_DIGIT_SUM_EXACT_SEQUENCE_LIFT</a>) <m c=12>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=46>DISCH_THEN</m>(<m c=88>X_CHOOSE_TAC</m> <t>`lf:<a s=12>idx</a>-&gt;<a s=12>idx</a>`</t>) <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=20>?</m><v>u</v>. <m c=4>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=111>rh_shares</a> (J:I-&gt;<m c=5>bool</m>) gc (<a s=211>rh_view_carrier</a> (V:(<m c=72>real</m>^2)<a s=206>view</a>))
+                 (\<v>e</v>. (g:<a s=12>idx</a>-&gt;<a s=12>idx</a>) ((x:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>e</v>))
+            <m c=9>==&gt;</m> <v>u</v> <v>z</v> <m c=8>IN</m> <a s=26>group_carrier</a> (ga:<a s=12>idx</a> <a s=13>group</a>) <m c=6>/\</m>
+                (f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<v>u</v> <v>z</v>) =
+                <a s=112>group_div</a> gb (x (<a s=113>rh_shares_base</a> <v>z</v>))
+                  (<a s=27>group_sum</a> gb J (\<v>i</v>. (lf:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=114>rh_shares_part</a> J <v>z</v> <v>i</v>)))`</t>
+  <m c=23>MP_TAC</m> <m c=28>THENL</m>
+   [<m c=29>REWRITE_TAC</m>[<m c=41>GSYM</m> <m c=42>SKOLEM_THM</m>; <m c=89>RIGHT_EXISTS_IMP_THM</m>] <m c=12>THEN</m>
+    <m c=73>X_GEN_TAC</m> <t>`z:<a s=12>idx</a>`</t> <m c=12>THEN</m> <m c=76>DISCH_TAC</m> <m c=12>THEN</m>
+    <m c=57>MATCH_MP_TAC</m> <a s=110>RH_DIGIT_SUM_EXACT_SEQUENCE_CARRY</a> <m c=12>THEN</m>
+    <m c=35>ASM_SMT_TAC</m>[];
+    <m c=57>MATCH_MP_TAC</m> <m c=90>MONO_EXISTS</m> <m c=12>THEN</m> <m c=73>X_GEN_TAC</m> <t>`u:<a s=12>idx</a>-&gt;<a s=12>idx</a>`</t> <m c=12>THEN</m> <m c=76>DISCH_TAC</m>] <m c=12>THEN</m>
+  <m c=91>CONJ_TAC</m> <m c=28>THENL</m> [<m c=35>ASM_SMT_TAC</m>[]; <m c=34>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`(<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <a s=211>rh_view_carrier</a> (V:(<m c=72>real</m>^2)<a s=206>view</a>)
+         <m c=9>==&gt;</m> (g:<a s=12>idx</a>-&gt;<a s=12>idx</a>) ((x:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>e</v>) <m c=8>IN</m> <a s=26>group_carrier</a> gc <m c=6>/\</m>
+             <a s=151>group_mul</a> gb (x <v>e</v>) (<a s=52>group_id</a> gb) = x <v>e</v>) <m c=6>/\</m>
+    (<m c=4>!</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=26>group_carrier</a> (ga:<a s=12>idx</a> <a s=13>group</a>) <m c=9>==&gt;</m> (f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>b</v> <m c=8>IN</m> <a s=26>group_carrier</a> gb)`</t>
+  <m c=92>STRIP_ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=33>ASM_MESON_TAC</m>[<a s=41>RH_DIGIT_SUM_EXACT_SEQUENCE_HOM_IN</a>; <a s=197>GROUP_MUL_RID</a>];
+    <m c=34>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=67>FIRST_ASSUM</m>(<m c=48>ASSUME_TAC</m> <m c=51>o</m> <m c=93>last</m> <m c=51>o</m> <m c=53>CONJUNCTS</m> <m c=51>o</m> <m c=60>MATCH_MP</m> <a s=280>RH_COLD_PRICE_PRICE</a>) <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=281>RH_COLD_PRICE_READ_COST_MASK</a>; <a s=217>RH_VIEW_REL_PROD</a>; <a s=216>RH_VIEW_REL_READ</a>;
+               <a s=282>TR_BASIC_FINITE_IXPROD</a>; <a s=283>RH_SHARES_FINITE</a>; <a s=284>TR_BASIC_IXPROD_EQ_EMPTY</a>;
+               <a s=285>RH_SHARES_NONEMPTY</a>; <a s=286>TR_BASIC_FORALL_IN_IXPROD</a>; <a s=183>TR_BASIC_IXPAIR</a>;
+               <a s=155>GROUP_MUL</a>] <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>e</v>. <v>e</v> <m c=8>IN</m> <a s=211>rh_view_carrier</a> (W:(<m c=72>real</m>^2)<a s=206>view</a>)
+                    <m c=9>==&gt;</m> (f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) ((y:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>e</v>) <m c=8>IN</m> <a s=26>group_carrier</a> gb`</t>
+  <m c=48>ASSUME_TAC</m> <m c=28>THENL</m> [<m c=35>ASM_SMT_TAC</m>[]; <m c=34>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=281>RH_COLD_PRICE_READ_COST_MASK</a>; <a s=217>RH_VIEW_REL_PROD</a>; <a s=282>TR_BASIC_FINITE_IXPROD</a>;
+    <a s=284>TR_BASIC_IXPROD_EQ_EMPTY</a>; <a s=286>TR_BASIC_FORALL_IN_IXPROD</a>; <a s=183>TR_BASIC_IXPAIR</a>; <a s=155>GROUP_MUL</a>;
+    <a s=287>rh_price_mask_cost</a>; <a s=288>RH_PRICE_CENTER_PROD</a>; <a s=289>RH_VIEW_READ_FINITE</a>;
+    <a s=290>RH_VIEW_READ_NONEMPTY</a>] <m c=12>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=87>SPEC_ALL</m> <a s=242>RH_DIGIT_SUM_EXACT_SEQUENCE_BASELINE_ADD</a>) <m c=12>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[<a href="#L343">finj</a>] <m c=12>THEN</m> <m c=46>DISCH_THEN</m> <m c=27>SUBST1_TAC</m> <m c=12>THEN</m>
+  <m c=57>MATCH_MP_TAC</m>(<m c=94>REAL_ARITH</m>
+   <t>`x <m c=85>&lt;=</m> y <m c=9>==&gt;</m> a <m c=95>-</m> b <m c=95>-</m> c <m c=83>+</m> x <m c=95>-</m> (a <m c=83>+</m> w) <m c=95>-</m> d <m c=85>&lt;=</m> y <m c=95>-</m> (b <m c=83>+</m> w) <m c=95>-</m> (d <m c=83>+</m> c)`</t>) <m c=12>THEN</m>
+  <m c=96>ABBREV_TAC</m>
+   <t>`zp = \<v>a</v>. <a s=162>ixpair</a> (<a s=162>ixpair</a> (<a s=113>rh_shares_base</a> (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> <v>a</v>)))
+                             (<a s=161>ixsnd</a> (<a s=113>rh_shares_base</a> <v>a</v>)))
+                     (<a s=163>ixfun</a> (J:I-&gt;<m c=5>bool</m>) (\<v>i</v>. <a s=151>group_mul</a> gb
+                        ((lf:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=114>rh_shares_part</a> J
+                              (<a s=160>ixfst</a> (<a s=113>rh_shares_base</a> <v>a</v>)) <v>i</v>))
+                        ((f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=114>rh_shares_part</a> J <v>a</v> <v>i</v>))))`</t> <m c=12>THEN</m>
+  <m c=96>ABBREV_TAC</m>
+   <t>`SA = <a s=111>rh_shares</a> (J:I-&gt;<m c=5>bool</m>) ga
+           (<a s=159>ixprod</a> (<a s=111>rh_shares</a> J gc (<a s=211>rh_view_carrier</a> (V:(<m c=72>real</m>^2)<a s=206>view</a>))
+                      (\<v>e</v>. (g:<a s=12>idx</a>-&gt;<a s=12>idx</a>) ((x:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>e</v>)))
+                   (<a s=211>rh_view_carrier</a> (W:(<m c=72>real</m>^2)<a s=206>view</a>)))
+           (\<v>ab</v>. <a s=151>group_mul</a> ga ((u:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=160>ixfst</a> <v>ab</v>)) ((y:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=161>ixsnd</a> <v>ab</v>)))`</t> <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>a</v>. <v>a</v> <m c=8>IN</m> SA <m c=9>==&gt;</m> (zp:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>a</v> <m c=8>IN</m>
+                  <a s=111>rh_shares</a> (J:I-&gt;<m c=5>bool</m>) gb
+                    (<a s=159>ixprod</a> (<a s=211>rh_view_carrier</a> (V:(<m c=72>real</m>^2)<a s=206>view</a>))
+                            (<a s=211>rh_view_carrier</a> (W:(<m c=72>real</m>^2)<a s=206>view</a>)))
+                    (\<v>ab</v>. <a s=151>group_mul</a> gb ((x:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=160>ixfst</a> <v>ab</v>))
+                                       ((f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) ((y:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=161>ixsnd</a> <v>ab</v>))))`</t>
+  <m c=48>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=73>X_GEN_TAC</m> <t>`a:<a s=12>idx</a>`</t> <m c=12>THEN</m> <m c=76>DISCH_TAC</m> <m c=12>THEN</m> <m c=50>MAP_EVERY</m> <m c=97>EXPAND_TAC</m> [<g>"zp"</g>] <m c=12>THEN</m>
+    <m c=57>MATCH_MP_TAC</m> <a s=158>RH_DIGIT_SUM_EXACT_SEQUENCE_ZIP_IN</a> <m c=12>THEN</m>
+    <m c=50>MAP_EVERY</m> <m c=70>EXISTS_TAC</m> [<t>`ga:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`gc:<a s=12>idx</a> <a s=13>group</a>`</t>; <t>`g:<a s=12>idx</a>-&gt;<a s=12>idx</a>`</t>;
+                          <t>`u:<a s=12>idx</a>-&gt;<a s=12>idx</a>`</t>] <m c=12>THEN</m>
+    <m c=25>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=97>EXPAND_TAC</m> <g>"SA"</g> <m c=12>THEN</m> <m c=25>ASM_REWRITE_TAC</m>[];
+    <m c=34>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=7>FINITE</m> (SA:<a s=12>idx</a>-&gt;<m c=5>bool</m>)`</t> <m c=48>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=97>EXPAND_TAC</m> <g>"SA"</g> <m c=12>THEN</m>
+    <m c=13>ASM_SIMP_TAC</m>[<a s=283>RH_SHARES_FINITE</a>; <a s=282>TR_BASIC_FINITE_IXPROD</a>];
+    <m c=34>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<a s=207>rh_view_le</a>
+      (<a s=208>rh_view_read</a> (J:I-&gt;<m c=5>bool</m>) ga
+         (<a s=209>rh_view_prod</a> (<a s=208>rh_view_read</a> J gc (V:(<m c=72>real</m>^2)<a s=206>view</a>)
+                          (\<v>e</v>. (g:<a s=12>idx</a>-&gt;<a s=12>idx</a>) ((x:<a s=12>idx</a>-&gt;<a s=12>idx</a>) <v>e</v>)) s)
+                       (W:(<m c=72>real</m>^2)<a s=206>view</a>))
+         (\<v>ab</v>. <a s=151>group_mul</a> ga ((u:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=160>ixfst</a> <v>ab</v>)) ((y:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (<a s=161>ixsnd</a> <v>ab</v>))) s)
+      (<a s=210>rh_view_comap</a> SA
+         (<a s=208>rh_view_read</a> J gb (<a s=209>rh_view_prod</a> V W)
+            (\<v>ab</v>. <a s=151>group_mul</a> gb (x (<a s=160>ixfst</a> <v>ab</v>)) ((f:<a s=12>idx</a>-&gt;<a s=12>idx</a>) (y (<a s=161>ixsnd</a> <v>ab</v>)))) s)
+         zp)`</t>
+  (<m c=49>LABEL_TAC</m> <g>"le"</g>) <m c=28>THENL</m>
+   [<m c=50>MAP_EVERY</m> <m c=97>EXPAND_TAC</m> [<g>"SA"</g>; <g>"zp"</g>] <m c=12>THEN</m>
+    <m c=57>MATCH_MP_TAC</m> <a s=203>RH_DIGIT_SUM_EXACT_SEQUENCE_ZIP_LE</a> <m c=12>THEN</m>
+    <m c=25>ASM_REWRITE_TAC</m>[<a href="#L343">finj</a>];
+    <m c=34>ALL_TAC</m>]) <m c=12>THEN</m>
+  <m c=98>USE_THEN</m> <g>"le"</g> (<m c=23>MP_TAC</m> <m c=51>o</m> <m c=60>MATCH_MP</m> (<m c=99>ONCE_REWRITE_RULE</m>
+   [<m c=100>TAUT</m> <t>`a <m c=6>/\</m> b <m c=6>/\</m> c <m c=6>/\</m> d <m c=9>==&gt;</m> e &lt;=&gt; d <m c=9>==&gt;</m> a <m c=6>/\</m> b <m c=6>/\</m> c <m c=9>==&gt;</m> e`</t>]
+   (<m c=24>ISPECL</m> [<t>`k:A <a s=243>ring</a>`</t>; <t>`<a s=316>rh_triv_av</a> (k:A <a s=243>ring</a>)`</t>;
+            <t>`P:<a s=317>plane_price</a>`</t>] <a s=318>RH_PRICE_CENTER_MONO</a>))) <m c=12>THEN</m>
+  <m c=57>MATCH_MP_TAC</m>(<m c=101>MESON</m>[<m c=102>REAL_LE_TRANS</m>]
+   <t>`p <m c=6>/\</m> b <m c=85>&lt;=</m> c <m c=9>==&gt;</m> (p <m c=9>==&gt;</m> a <m c=85>&lt;=</m> b) <m c=9>==&gt;</m> a <m c=85>&lt;=</m> c`</t>) <m c=12>THEN</m>
+  <m c=91>CONJ_TAC</m> <m c=28>THENL</m>
+   [<m c=13>ASM_SIMP_TAC</m>[<a s=213>RH_VIEW_REL_COMAP</a>; <a s=216>RH_VIEW_REL_READ</a>; <a s=217>RH_VIEW_REL_PROD</a>; <m c=30>EXTENSION</m>;
+      <m c=31>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=35>ASM_SMT_TAC</m>[];
+    <m c=13>ASM_SIMP_TAC</m>[<a s=323>RH_PRICE_CENTER_COMAP_LE</a>; <a s=216>RH_VIEW_REL_READ</a>; <a s=217>RH_VIEW_REL_PROD</a>;
+      <a s=282>TR_BASIC_FINITE_IXPROD</a>; <a s=283>RH_SHARES_FINITE</a>]]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1924,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2757,"../../hol-light/Library/card.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2868,"../../hol-light/class.ml.html"],[1939,"rh_label_shares.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[1936,"rh_label_read_equiv.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[1935,"rh_label_read.ml.html"],[2118,"rh_read_finite_read.ml.html"],[2120,"rh_read_fresh_cost.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2116,"rh_read_cost_bounds.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[2115,"rh_read_cost.ml.html"],[2121,"rh_read_mask.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[1930,"rh_label_centered_price.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,39,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,80,129],[8,26,1587],[0,1065,6264],[9,114,75],[8,646,1535],[0,4771,6041],[6,98,68],[8,3485,1548],[0,47602,6205],[10,134,696],[0,47507,6189],[10,39,680],[0,4832,6042],[6,159,69],[8,30,1525],[8,1190,1540],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,7686,841],[11,738,76],[8,3582,351],[0,48905,5121],[10,1437,250],[0,9438,1000],[12,18,0],[4,47,1],[0,7680,838],[11,732,73],[8,3484,341],[0,47584,4886],[10,116,15],[0,47721,4916],[10,253,45],[4,53,2],[0,47613,6207],[10,145,698],[8,33,1526],[0,4999,6044],[6,326,71],[0,49485,6215],[10,2017,706],[13,130,572],[14,146,271],[0,29792,6077],[0,44741,6169],[15,68,376],[16,447,126],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[8,9623,919],[0,7623,824],[11,675,59],[8,9410,896],[0,6507,724],[5,705,92],[8,9407,1570],[0,6206,685],[5,404,53],[0,5936,641],[5,134,9],[0,7614,820],[11,666,55],[8,9406,895],[0,47513,4872],[10,45,1],[0,47531,4875],[10,63,4],[0,47693,4910],[10,225,39],[0,11267,1107],[17,979,70],[0,5979,646],[5,177,14],[0,27784,2842],[18,1875,62],[19,607,79],[0,50210,5241],[10,2742,370],[19,434,60],[0,50226,5245],[10,2758,374],[0,48975,5131],[10,1507,260],[0,50230,5246],[10,2762,375],[0,49874,5214],[10,2406,343],[4,79,3],[0,4637,541],[20,373,43],[0,9335,991],[21,418,57],[4,87,4],[22,37,10],[8,196,1532],[22,43,11],[22,46,12],[0,6320,697],[5,518,65],[0,9082,952],[21,165,18],[22,52,4],[0,6006,654],[5,204,22],[0,6441,711],[5,639,79],[0,6422,707],[5,620,75],[0,6051,664],[5,249,32],[0,6046,663],[5,244,31],[0,5994,651],[5,192,19],[0,98,109],[23,28,7],[0,131,116],[23,61,14],[0,4825,561],[6,152,16],[0,6093,673],[5,291,41],[0,4922,576],[6,249,31],[8,198,36],[8,1246,148],[0,4330,505],[20,66,7],[8,3730,369],[0,6384,705],[5,582,73],[8,327,56],[4,121,5],[8,39,1528],[8,195,35],[8,684,103],[8,41,6],[8,41,7],[8,42,12],[8,42,9],[4,130,6],[7,106,113],[7,100,111],[7,103,112],[7,97,110],[7,163,114],[0,7610,818],[11,662,53],[0,4409,521],[20,145,23],[0,5702,629],[24,501,17],[0,1492,279],[9,541,57],[0,4797,558],[6,124,13],[7,115,11],[0,6444,712],[5,642,80],[0,6209,686],[5,407,54],[0,6078,671],[5,276,39],[0,7592,811],[11,644,46],[7,108,10],[0,6075,670],[5,273,38],[0,7588,809],[11,640,44],[0,90,105],[23,20,3],[22,36,0],[0,6276,696],[5,474,64],[7,119,12],[8,1744,181],[8,3723,368],[4,186,7],[8,42,10],[8,204,37],[4,204,8],[0,6376,704],[5,574,72],[25,260,17],[4,208,9],[3,1694,266],[0,39778,6278],[26,62,76],[26,169,61],[27,62,19],[26,369,71],[26,323,69],[26,66,55],[26,168,19],[26,327,41],[0,6274,694],[5,472,62],[27,136,8],[26,374,45],[0,1443,274],[9,492,52],[0,7674,835],[11,726,70],[28,70,0],[29,280,18],[0,6234,689],[5,432,57],[4,285,10],[0,5102,6047],[6,429,74],[13,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[3,1726,221],[0,39810,3819],[0,49543,5184],[10,2075,313],[0,11269,1108],[17,981,71],[8,41,5],[0,47642,4900],[10,174,29],[4,289,11],[30,37,2976],[31,394,88],[27,261,21],[13,105,570],[14,49,270],[0,29695,6076],[0,44716,6167],[32,2659,1253],[33,52,34],[34,218,6],[3,1726,224],[0,39810,3822],[35,48,6],[4,309,12],[36,37,2],[37,136,22],[13,75,564],[14,274,273],[0,29920,6079],[0,44686,6161],[38,44818,2800],[0,6495,722],[5,693,90],[0,4950,579],[6,277,34],[0,6275,695],[5,473,63],[0,9224,974],[21,307,40],[39,366,63],[0,8094,909],[0,6340,699],[5,538,67],[0,6473,717],[5,671,85],[0,125,115],[23,55,13],[31,562,63],[34,438,9],[7,149,18],[22,81,7],[7,138,16],[22,112,9],[7,128,14],[27,266,18],[40,199,13],[27,158,9],[27,166,10],[41,536,31],[41,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[42,557,40],[13,122,571],[14,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[32,2662,1254],[0,7696,844],[11,748,79],[0,7714,845],[11,766,80],[0,6087,672],[5,285,40],[0,7596,813],[11,648,48],[0,9088,953],[0,9288,986],[21,171,19],[21,371,52],[31,314,83],[31,380,90],[40,109,7],[0,11275,1109],[17,987,72],[3,1723,215],[0,39807,3813],[40,129,9]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[14,15],[17,18],[20,21],[22,23],[24,25],[28,29],[30,31],[32,33],[34,35],[37,38],[39,40],[42,43],[45,46],[47,48],[50,51],[53,54],[55,56],[57,58,59,60,61,62],[63,64],[65,66],[68,69],[71,72],[74,75],[76,77],[78,79],[81,82],[83,84],[85,86],[87,88],[89,90],[91,92],[94,95],[97,98],[99,100],[101,102],[103,104],[106,107],[108,109],[115,116],[117,118],[120,121],[122,123],[124,125],[126,127],[128,129],[130,131],[132,133],[134,135],[136,137],[138,139],[140,141],[144,145],[147,148],[164,165],[166,167],[168,169],[170,171],[172,173],[175,176],[177,178],[179,180],[181,182],[184,185],[186,187],[188,189],[191,192],[200,201],[204,205],[214,215],[218,219],[220,221],[224,225],[227,228],[229,230,231,232],[233,234],[235,236],[237,238],[240,241],[246,247,248,249,250,251],[253,254],[259,260,261,262,263],[264,265],[266,267],[268,269],[270,271],[272,273],[274,275],[276,277],[278,279],[291,292,293,294,295,296],[297,298,299,300,301,302,303],[304,305],[306,307],[308,309],[310,311],[312,313,314,315],[319,320],[321,322]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+HOLDOC.shard("e2",[["E2_QEXPANSION","E2_QEXPANSION","theorem","src/FLT/mf_level.ml.html#L51","FLT/mf_level.ml"],["e2coeff","e2coeff","definition","src/FLT/mf_level.ml.html#L48","FLT/mf_level.ml"],["e2coeff","e2coeff","constant","src/FLT/mf_level.ml.html#L49","FLT/mf_level.ml"]]);

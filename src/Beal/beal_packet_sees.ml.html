@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_packet_sees.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_packet_sees.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_packet_sees.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (8)</summary><ul class="outline"><li class="k-theorem"><a href="#L107" title="BEAL_PACKET_READ_FSUP_CONGR">BEAL_PACKET_READ_FSUP_CONGR</a></li>
+<li class="k-theorem"><a href="#L114" title="BEAL_PACKET_VAL_ENV">BEAL_PACKET_VAL_ENV</a></li>
+<li class="k-theorem"><a href="#L125" title="BEAL_PACKET_SEES_TAP">BEAL_PACKET_SEES_TAP</a></li>
+<li class="k-theorem"><a href="#L156" title="BEAL_PACKET_SEES_TAPS">BEAL_PACKET_SEES_TAPS</a></li>
+<li class="k-theorem"><a href="#L180" title="BEAL_PACKET_SEES_MARKERS_IFF">BEAL_PACKET_SEES_MARKERS_IFF</a></li>
+<li class="k-theorem"><a href="#L202" title="BEAL_PACKET_READ_MARKER">BEAL_PACKET_READ_MARKER</a></li>
+<li class="k-theorem"><a href="#L231" title="BEAL_PACKET_SEES_MARKER">BEAL_PACKET_SEES_MARKER</a></li>
+<li class="k-theorem"><a href="#L271" title="BEAL_PACKET_SEES_MARKERS">BEAL_PACKET_SEES_MARKERS</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_packet.ml.html">Beal/beal_packet.ml</a></li><li><a href="beal_window_price_read.ml.html">Beal/beal_window_price_read.ml</a></li><li><a href="beal_window_price_sees.ml.html">Beal/beal_window_price_sees.ml</a></li></ul></details>
+<details><summary>Loaded by (6)</summary><ul><li><a href="beal_calibration_taper_readings.ml.html">Beal/beal_calibration_taper_readings.ml</a></li><li><a href="beal_packet_bounds.ml.html">Beal/beal_packet_bounds.ml</a></li><li><a href="beal_spectral_bound_evaluation.ml.html">Beal/beal_spectral_bound_evaluation.ml</a></li><li><a href="beal_spectral_bound_shallow_markers.ml.html">Beal/beal_spectral_bound_shallow_markers.ml</a></li><li><a href="beal_width_core.ml.html">Beal/beal_width_core.ml</a></li><li><a href="beal_width_result.ml.html">Beal/beal_width_result.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="300"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* What a world of a scaled model sees in the readings of the tests of a     *)</c>
+<c>(* packet. The reading of the taps is seen at an assignment exactly when     *)</c>
+<c>(* every row has the sector tap; the reading of the markers exactly when     *)</c>
+<c>(* every signal of a marked slot realizes the lid profile of its leaf band   *)</c>
+<c>(* on both sides.                                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The theorems (the file has no definition):                                *)</c>
+<c>(*   BEAL_PACKET_SEES_TAP, _SEES_TAPS                                        *)</c>
+<c>(*                                  when the reading of a tap, of the taps,  *)</c>
+<c>(*                                  is seen                                  *)</c>
+<c>(*   BEAL_PACKET_SEES_MARKERS_IFF   the markers are seen exactly when the    *)</c>
+<c>(*                                  marker of every marked slot is           *)</c>
+<c>(*   BEAL_PACKET_READ_MARKER        the reading of a marker is a finite sup  *)</c>
+<c>(*                                  of window readings with zero lid slope   *)</c>
+<c>(*   BEAL_PACKET_SEES_MARKER, _SEES_MARKERS                                  *)</c>
+<c>(*                                  when the reading of a marker, of the     *)</c>
+<c>(*                                  markers, is seen                         *)</c>
+<c>(* Lemmas: BEAL_PACKET_READ_FSUP_CONGR (the finite sup of readings depends   *)</c>
+<c>(* on the family through its members only), BEAL_PACKET_VAL_ENV (the typing  *)</c>
+<c>(* of a value in the carrier of beal_packet_env A P and in                   *)</c>
+<c>(* beal_packet_assign A P is the same for FINITE A).                         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_packet.ml, Beal/beal_window_price_read.ml     *)</c>
+<c>(* and Beal/beal_window_price_sees.ml).                                      *)</c>
+<c>(* - k:K ring is the number field, Z:beal_sm the scaled model with           *)</c>
+<c>(*   beal_sm_scaled_model k v kappa Z, W a world of beal_sm_series Z; the    *)</c>
+<c>(*   packet is P with beal_packet k q A P over the index set A:idx-&gt;bool,    *)</c>
+<c>(*   FINITE A.                                                               *)</c>
+<c>(* - The reading of a test t on the environment of P is                      *)</c>
+<c>(*   beal_wp_test_read k v kappa Z (beal_packet_env A P) t, a reading on the *)</c>
+<c>(*   constant family \z. beal_packet_env A P.                                *)</c>
+<c>(* - A value of the world in the assignments is                              *)</c>
+<c>(*   x:beal_sm_iota-&gt;(B,beal_sm_iota)beal_pc_samples-&gt;idx with               *)</c>
+<c>(*   beal_pc_val (\z. beal_packet_assign A P) x (the form of                 *)</c>
+<c>(*   Beal/beal_jet_bounds_marker_readings.ml; the carrier of the environment *)</c>
+<c>(*   is beal_packet_assign A P by BEAL_PACKET_ENV_CARRIER). A function of    *)</c>
+<c>(*   the value is \z om. f (x z om) (z the total index, om the sample).      *)</c>
+<c>(* - A batch coordinate is i:num with i &lt; q; a slot s is marked at a when    *)</c>
+<c>(*   ~(ss a s = 0), for ss:idx-&gt;beal_packet_slot-&gt;num with                   *)</c>
+<c>(*   !a. a IN A ==&gt; beal_packet_slots k (ss a) (Beal/beal_packet.ml).        *)</c>
+<c>(* - That a row has the sector tap is beal_pc_world_has_tap_mod              *)</c>
+<c>(*   (beal_sm_series Z) k W (beal_angle_cut (beal_packet_angle P)) h m ..;   *)</c>
+<c>(*   that a signal realizes the lid profile of the leaf band on the side b   *)</c>
+<c>(*   is beal_sm_realizes_profile k Z W                                       *)</c>
+<c>(*   (beal_cut_full (beal_angle_side (beal_packet_angle P) b))               *)</c>
+<c>(*   (beal_band_up (beal_angle_leaf (beal_packet_angle P)                    *)</c>
+<c>(*   (beal_packet_slot_band s)) (&amp;0) h) .., at the signal conjugated by      *)</c>
+<c>(*   inverse (beal_packet_slot_sigma s): exactly the hypothesis of           *)</c>
+<c>(*   BEAL_PACKET_FEEDS_OUT (Beal/beal_jet_bounds_marker_readings.ml).        *)</c>
+<c>(* - The finite sups of readings over the truth values and over the batch    *)</c>
+<c>(*   coordinates are beal_pc_read_fsup (beal_sm_series Z)                    *)</c>
+<c>(*   (\z. beal_packet_env A P) over (:bool) and {i | i &lt; q}.                 *)</c>
+<c>(* - The five equivalences have the hypotheses                               *)</c>
+<c>(*   beal_pc_world (beal_sm_series Z) W and the typing of x: the left sides  *)</c>
+<c>(*   are normalized, the right sides are not (beal_pc_world_assigns is not   *)</c>
+<c>(*   normalized, and for q = 0, A = {} or no slot the rest of the right side *)</c>
+<c>(*   is void). The statement about readings (BEAL_PACKET_READ_MARKER) has    *)</c>
+<c>(*   neither.                                                                *)</c>
+<c>(* - BEAL_PACKET_SEES_TAP and _SEES_TAPS have no typing hypothesis for the   *)</c>
+<c>(*   coefficients u:idx-&gt;K and B:idx-&gt;idx-&gt;K: beal_packet_row is an integer  *)</c>
+<c>(*   of K for ALL arguments (BEAL_PACKET_ROW) and the row taps are taps for  *)</c>
+<c>(*   FINITE A alone (BEAL_PACKET_ROW_TAP), so the statements hold for every  *)</c>
+<c>(*   u and B (as BEAL_PACKET_TAP_TAPS, _TAPS_TAPS of                         *)</c>
+<c>(*   Beal/beal_packet_laws.ml).                                              *)</c>
+<c>(* Inputs: Beal/beal_packet.ml (the tests of a packet),                      *)</c>
+<c>(* Beal/beal_window_price_read.ml (the reading of a test:                    *)</c>
+<c>(* BEAL_WP_TEST_READ_SUM, _READ_TAP, _READ_WIN, the reading of a multiset    *)</c>
+<c>(* sum BEAL_WP_TEST_READ_BIND, BEAL_WP_WIN_SLOPE_ONE),                       *)</c>
+<c>(* Beal/beal_window_price_sees.ml (BEAL_WP_TAP_SEES_READ,                    *)</c>
+<c>(* BEAL_WP_WIN_SEES_READ; through them the law of the probe calculus         *)</c>
+<c>(* BEAL_PC_WORLD_SEES_FINSET_SUP).                                           *)</c>
+<c>(* Proofs. BEAL_PACKET_SEES_TAP: unfold beal_packet_tap;                     *)</c>
+<c>(* BEAL_WP_TEST_READ_SUM (FINITE {i | i &lt; q}, the summands are tests:        *)</c>
+<c>(* BEAL_WP_TEST_TAP with BEAL_PACKET_ROW_TAP);                               *)</c>
+<c>(* BEAL_PC_WORLD_SEES_FINSET_SUP; BEAL_WP_TEST_READ_TAP;                     *)</c>
+<c>(* BEAL_WP_TAP_SEES_READ; BEAL_PACKET_ROW_TAP_CLAUSES and the typing of x    *)</c>
+<c>(* remove the RESTRICTION. BEAL_PACKET_SEES_TAPS: the same over A with       *)</c>
+<c>(* BEAL_PACKET_SEES_TAP. BEAL_PACKET_SEES_MARKERS_IFF: BEAL_WP_TEST_READ_SUM *)</c>
+<c>(* over A, then BEAL_WP_TEST_READ_BIND (BEAL_PACKET_SLOTS_MULTISET).         *)</c>
+<c>(* BEAL_PACKET_READ_MARKER: BEAL_WP_TEST_READ_SUM twice,                     *)</c>
+<c>(* BEAL_WP_TEST_READ_WIN with BEAL_PACKET_MARKER_WIN, BEAL_WP_WIN_SLOPE_ONE  *)</c>
+<c>(* with BEAL_PACKET_MARKER_WIN_CLAUSES (the place and number_field k come    *)</c>
+<c>(* from the scaled model). BEAL_PACKET_SEES_MARKER: BEAL_PACKET_READ_MARKER, *)</c>
+<c>(* the two finite sups by the definition of beal_pc_read_fsup,               *)</c>
+<c>(* BEAL_WP_WIN_SEES_READ, the lid at slope 0 is the rise (BEAL_BAND_LID_ZERO *)</c>
+<c>(* of Beal/beal_profile_band.ml).                                            *)</c>
+<c>(* Arithmetic priority: real. Natural-number binders (q, m, i) annotated.    *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 8 of the 9 theorems of this file are kept.    *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_packet.ml.html"><g>"Beal/beal_packet.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_read.ml.html"><g>"Beal/beal_window_price_read.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_sees.ml.html"><g>"Beal/beal_window_price_sees.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Two lemmas: the finite sup of readings and the typing of a value.         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The finite sup depends on the family through its members only *)</c>
+<k>let</k> <d s=7>BEAL_PACKET_READ_FSUP_CONGR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_series</a>) <v>A</v> (<v>d</v>:J-&gt;<m c=5>bool</m>) <v>R</v> <v>R'</v>.
+        (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> <v>d</v> <m c=7>==&gt;</m> <v>R</v> <v>j</v> = <v>R'</v> <v>j</v>)
+        <m c=7>==&gt;</m> <a s=19>beal_pc_read_fsup</a> <v>L</v> <v>A</v> <v>d</v> <v>R</v> = <a s=19>beal_pc_read_fsup</a> <v>L</v> <v>A</v> <v>d</v> <v>R'</v>`</t>,
+  <m c=8>ASM_SIMP_TAC</m>[<a s=22>beal_pc_read_fsup</a>]);;
+
+<c>(* The typing of the value in the two forms used below *)</c>
+<k>let</k> <d s=23>BEAL_PACKET_VAL_ENV</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>A</v> (<v>P</v>:<a s=24>beal_packet</a>) (<v>x</v>:I-&gt;S-&gt;<a s=25>idx</a>).
+        <m c=9>FINITE</m> <v>A</v>
+        <m c=7>==&gt;</m> (<a s=28>beal_pc_val</a> (\<v>z</v>. <a s=29>beal_cone_env_carrier</a> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)) <v>x</v> &lt;=&gt;
+             <a s=28>beal_pc_val</a> (\<v>z</v>. <a s=31>beal_packet_assign</a> <v>A</v> <v>P</v>) <v>x</v>)`</t>,
+  <m c=10>SIMP_TAC</m>[<a s=34>BEAL_PACKET_ENV_CARRIER</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Taps.                                                                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=35>BEAL_PACKET_SEES_TAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=36>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=37>beal_sm</a>) <v>W</v> (<v>q</v>:<m c=11>num</m>) <v>A</v> <v>P</v> <v>x</v> <v>u</v> <v>h</v> (<v>m</v>:<m c=11>num</m>).
+        <a s=40>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=12>/\</m>
+        <m c=9>FINITE</m> <v>A</v> <m c=12>/\</m>
+        <a s=43>beal_packet</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <m c=12>/\</m>
+        <a s=44>beal_pc_world</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v> <m c=12>/\</m>
+        <a s=28>beal_pc_val</a> (\<v>z</v>. <a s=31>beal_packet_assign</a> <v>A</v> <v>P</v>) <v>x</v>
+        <m c=7>==&gt;</m> (<a s=46>beal_pc_world_sees</a> <v>W</v>
+               (<a s=47>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+                  (<a s=48>beal_packet_tap</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <v>u</v> <v>h</v> <v>m</v>)) <v>x</v> &lt;=&gt;
+             <a s=49>beal_pc_world_assigns</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=30>beal_packet_env</a> <v>A</v> <v>P</v>) <v>x</v> <m c=12>/\</m>
+             <m c=4>!</m><v>i</v>:<m c=11>num</m>. <v>i</v> <m c=13>&lt;</m> <v>q</v>
+                     <m c=7>==&gt;</m> <a s=56>beal_pc_world_has_tap_mod</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>W</v>
+                           (<a s=57>beal_angle_cut</a> (<a s=58>beal_packet_angle</a> <v>P</v>)) <v>h</v> <v>m</v>
+                           (\<v>z</v> <v>om</v>. <a s=59>beal_packet_row</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <v>u</v> <v>i</v> (<v>x</v> <v>z</v> <v>om</v>)))`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m>
+  <m c=8>ASM_SIMP_TAC</m>[<a s=66>beal_packet_tap</a>;
+    <a s=67>BEAL_WP_TEST_READ_SUM</a>; <m c=17>FINITE_NUMSEG_LT</m>; <a s=70>BEAL_WP_TEST_TAP</a>;
+    <a s=71>BEAL_PACKET_ROW_TAP</a>; <a s=72>BEAL_PC_WORLD_SEES_FINSET_SUP</a>; <a s=23>BEAL_PACKET_VAL_ENV</a>;
+    <m c=18>IN_ELIM_THM</m>; <a s=75>BEAL_WP_TEST_READ_TAP</a>; <a s=76>BEAL_WP_TAP_SEES_READ</a>;
+    <a s=77>BEAL_PACKET_ROW_TAP_CLAUSES</a>; <a s=78>BEAL_PACKET_ENV_FINITE</a>] <m c=16>THEN</m>
+  <m c=19>MATCH_MP_TAC</m>(<m c=20>TAUT</m> <t>`(a <m c=7>==&gt;</m> (b &lt;=&gt; c)) <m c=7>==&gt;</m> (a <m c=12>/\</m> b &lt;=&gt; a <m c=12>/\</m> c)`</t>) <m c=16>THEN</m>
+  <m c=21>DISCH_TAC</m> <m c=16>THEN</m> <m c=22>ASM_REWRITE_TAC</m>[] <m c=16>THEN</m>
+  <m c=19>MATCH_MP_TAC</m>(<m c=23>MESON</m>[]
+   <t>`(<m c=4>!</m><v>i</v>:<m c=11>num</m>. R <v>i</v> <m c=7>==&gt;</m> (X <v>i</v> &lt;=&gt; Y <v>i</v>))
+    <m c=7>==&gt;</m> ((<m c=4>!</m><v>i</v>. R <v>i</v> <m c=7>==&gt;</m> X <v>i</v>) &lt;=&gt; (<m c=4>!</m><v>i</v>. R <v>i</v> <m c=7>==&gt;</m> Y <v>i</v>))`</t>) <m c=16>THEN</m>
+  <m c=24>X_GEN_TAC</m> <t>`i:<m c=11>num</m>`</t> <m c=16>THEN</m> <m c=21>DISCH_TAC</m> <m c=16>THEN</m>
+  <m c=25>AP_TERM_TAC</m> <m c=16>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<m c=27>RESTRICTION</m>; <a s=99>beal_pc_val</a>; <a s=34>BEAL_PACKET_ENV_CARRIER</a>]);;
+
+<k>let</k> <d s=100>BEAL_PACKET_SEES_TAPS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=36>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=37>beal_sm</a>) <v>W</v> (<v>q</v>:<m c=11>num</m>) <v>A</v> <v>P</v> <v>x</v> <v>B</v> <v>h</v> (<v>m</v>:<m c=11>num</m>).
+        <a s=40>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=12>/\</m>
+        <m c=9>FINITE</m> <v>A</v> <m c=12>/\</m>
+        <a s=43>beal_packet</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <m c=12>/\</m>
+        <a s=44>beal_pc_world</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v> <m c=12>/\</m>
+        <a s=28>beal_pc_val</a> (\<v>z</v>. <a s=31>beal_packet_assign</a> <v>A</v> <v>P</v>) <v>x</v>
+        <m c=7>==&gt;</m> (<a s=46>beal_pc_world_sees</a> <v>W</v>
+               (<a s=47>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+                  (<a s=101>beal_packet_taps</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <v>B</v> <v>h</v> <v>m</v>)) <v>x</v> &lt;=&gt;
+             <a s=49>beal_pc_world_assigns</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=30>beal_packet_env</a> <v>A</v> <v>P</v>) <v>x</v> <m c=12>/\</m>
+             <m c=4>!</m><v>a</v> (<v>i</v>:<m c=11>num</m>).
+                <v>a</v> <m c=6>IN</m> <v>A</v> <m c=12>/\</m> <v>i</v> <m c=13>&lt;</m> <v>q</v>
+                <m c=7>==&gt;</m> <a s=56>beal_pc_world_has_tap_mod</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>W</v>
+                      (<a s=57>beal_angle_cut</a> (<a s=58>beal_packet_angle</a> <v>P</v>)) (<v>h</v> <v>a</v>) <v>m</v>
+                      (\<v>z</v> <v>om</v>. <a s=59>beal_packet_row</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> (<v>B</v> <v>a</v>) <v>i</v> (<v>x</v> <v>z</v> <v>om</v>)))`</t>,
+  <m c=26>ASM_SMT_TAC</m>[<a s=102>beal_packet_taps</a>; <a s=67>BEAL_WP_TEST_READ_SUM</a>; <a s=103>BEAL_PACKET_TAP</a>;
+    <a s=72>BEAL_PC_WORLD_SEES_FINSET_SUP</a>; <a s=35>BEAL_PACKET_SEES_TAP</a>; <a s=23>BEAL_PACKET_VAL_ENV</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Markers.                                                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=104>BEAL_PACKET_SEES_MARKERS_IFF</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=36>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=37>beal_sm</a>) <v>W</v> (<v>q</v>:<m c=11>num</m>) <v>A</v> <v>P</v> <v>x</v> <v>ss</v> <v>h</v>.
+        <a s=40>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=12>/\</m>
+        <m c=9>FINITE</m> <v>A</v> <m c=12>/\</m>
+        <a s=43>beal_packet</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <m c=12>/\</m>
+        (<m c=4>!</m><v>a</v>. <v>a</v> <m c=6>IN</m> <v>A</v> <m c=7>==&gt;</m> <a s=105>beal_packet_slots</a> <v>k</v> (<v>ss</v> <v>a</v>)) <m c=12>/\</m>
+        <a s=44>beal_pc_world</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v> <m c=12>/\</m>
+        <a s=28>beal_pc_val</a> (\<v>z</v>. <a s=31>beal_packet_assign</a> <v>A</v> <v>P</v>) <v>x</v>
+        <m c=7>==&gt;</m> (<a s=46>beal_pc_world_sees</a> <v>W</v>
+               (<a s=47>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+                  (<a s=106>beal_packet_markers</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <v>ss</v> <v>h</v>)) <v>x</v> &lt;=&gt;
+             <a s=49>beal_pc_world_assigns</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=30>beal_packet_env</a> <v>A</v> <v>P</v>) <v>x</v> <m c=12>/\</m>
+             <m c=4>!</m><v>a</v> <v>s</v>. <v>a</v> <m c=6>IN</m> <v>A</v> <m c=12>/\</m> <m c=28>~</m>(<v>ss</v> <v>a</v> <v>s</v> = 0)
+                   <m c=7>==&gt;</m> <a s=46>beal_pc_world_sees</a> <v>W</v>
+                         (<a s=47>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+                            (<a s=109>beal_packet_marker</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <v>a</v> <v>s</v> <v>h</v>)) <v>x</v>)`</t>,
+  <m c=26>ASM_SMT_TAC</m>[<a s=110>beal_packet_markers</a>; <a s=67>BEAL_WP_TEST_READ_SUM</a>; <a s=111>BEAL_WP_TEST_BIND</a>;
+    <a s=112>BEAL_PACKET_MARKER</a>; <a s=113>BEAL_PACKET_SLOTS_MULTISET</a>; <a s=23>BEAL_PACKET_VAL_ENV</a>;
+    <a s=72>BEAL_PC_WORLD_SEES_FINSET_SUP</a>; <a s=114>BEAL_WP_TEST_READ_BIND</a>]);;
+
+<c>(* Recognizing the marker reading with zero lid slope *)</c>
+<k>let</k> <d s=115>BEAL_PACKET_READ_MARKER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=36>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=37>beal_sm</a>) (<v>q</v>:<m c=11>num</m>) <v>A</v> <v>P</v> <v>a</v> <v>s</v> <v>h</v>.
+        <a s=40>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=12>/\</m>
+        <m c=9>FINITE</m> <v>A</v> <m c=12>/\</m>
+        <a s=43>beal_packet</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <m c=12>/\</m>
+        <v>a</v> <m c=6>IN</m> <v>A</v> <m c=12>/\</m>
+        <a s=116>beal_packet_slot</a> <v>k</v> <v>s</v>
+        <m c=7>==&gt;</m> <a s=47>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+              (<a s=109>beal_packet_marker</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <v>a</v> <v>s</v> <v>h</v>) =
+            <a s=19>beal_pc_read_fsup</a> (<a s=45>beal_sm_series</a> <v>Z</v>) (\<v>z</v>. <a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+              (:<m c=5>bool</m>)
+              (\<v>b</v>. <a s=19>beal_pc_read_fsup</a> (<a s=45>beal_sm_series</a> <v>Z</v>)
+                     (\<v>z</v>. <a s=30>beal_packet_env</a> <v>A</v> <v>P</v>) {i:<m c=11>num</m> | i <m c=13>&lt;</m> <v>q</v>}
+                     (\<v>i</v>. <a s=117>beal_wp_win_read</a> <v>Z</v> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+                            (<a s=118>beal_packet_marker_win</a> <v>k</v> <v>A</v> <v>P</v> <v>a</v> <v>s</v> <v>b</v> <v>i</v>)
+                            (<a s=119>beal_angle_leaf</a> (<a s=58>beal_packet_angle</a> <v>P</v>)
+                                             (<a s=120>beal_packet_slot_band</a> <v>s</v>))
+                            <v>h</v> (<m c=29>&amp;</m>0)))`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m>
+  <m c=30>FIRST_ASSUM</m>(<m c=31>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=133>BEAL_SM_NUMBER_FIELD</a>) <m c=16>THEN</m>
+  <m c=30>FIRST_ASSUM</m>(<m c=31>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=134>BEAL_SM_FIN_PLACE</a>) <m c=16>THEN</m>
+  <m c=34>MP_TAC</m>(<m c=35>SPEC_ALL</m> <a s=78>BEAL_PACKET_ENV_FINITE</a>) <m c=16>THEN</m>
+  <m c=22>ASM_REWRITE_TAC</m>[] <m c=16>THEN</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m> <m c=8>ASM_SIMP_TAC</m>[<a s=139>beal_packet_marker</a>;
+    <a s=67>BEAL_WP_TEST_READ_SUM</a>; <m c=36>FINITE_BOOL</m>; <a s=142>BEAL_WP_TEST_SUM</a>; <m c=17>FINITE_NUMSEG_LT</m>;
+    <m c=18>IN_ELIM_THM</m>; <a s=143>BEAL_WP_TEST_WIN</a>; <a s=144>BEAL_PACKET_MARKER_WIN</a>] <m c=16>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<a s=7>BEAL_PACKET_READ_FSUP_CONGR</a>; <a s=145>BEAL_WP_TEST_READ_WIN</a>;
+    <a s=144>BEAL_PACKET_MARKER_WIN</a>; <a s=146>BEAL_WP_WIN_SLOPE_ONE</a>;
+    <a s=147>BEAL_PACKET_MARKER_WIN_CLAUSES</a>]);;
+
+<k>let</k> <d s=148>BEAL_PACKET_SEES_MARKER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=36>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=37>beal_sm</a>) <v>W</v> (<v>q</v>:<m c=11>num</m>) <v>A</v> <v>P</v> <v>x</v> <v>a</v> <v>s</v> <v>h</v>.
+        <a s=40>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=12>/\</m>
+        <m c=9>FINITE</m> <v>A</v> <m c=12>/\</m>
+        <a s=43>beal_packet</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <m c=12>/\</m>
+        <v>a</v> <m c=6>IN</m> <v>A</v> <m c=12>/\</m>
+        <a s=116>beal_packet_slot</a> <v>k</v> <v>s</v> <m c=12>/\</m>
+        <a s=44>beal_pc_world</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v> <m c=12>/\</m>
+        <a s=28>beal_pc_val</a> (\<v>z</v>. <a s=31>beal_packet_assign</a> <v>A</v> <v>P</v>) <v>x</v>
+        <m c=7>==&gt;</m> (<a s=46>beal_pc_world_sees</a> <v>W</v>
+               (<a s=47>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+                  (<a s=109>beal_packet_marker</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <v>a</v> <v>s</v> <v>h</v>)) <v>x</v> &lt;=&gt;
+             <a s=49>beal_pc_world_assigns</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=30>beal_packet_env</a> <v>A</v> <v>P</v>) <v>x</v> <m c=12>/\</m>
+             <m c=4>!</m><v>b</v> (<v>i</v>:<m c=11>num</m>).
+                <v>i</v> <m c=13>&lt;</m> <v>q</v>
+                <m c=7>==&gt;</m> <a s=149>beal_sm_realizes_profile</a> <v>k</v> <v>Z</v> <v>W</v>
+                      (<a s=150>beal_cut_full</a> (<a s=151>beal_angle_side</a> (<a s=58>beal_packet_angle</a> <v>P</v>) <v>b</v>))
+                      (<a s=152>beal_band_up</a>
+                         (<a s=119>beal_angle_leaf</a> (<a s=58>beal_packet_angle</a> <v>P</v>)
+                                          (<a s=120>beal_packet_slot_band</a> <v>s</v>))
+                         (<m c=29>&amp;</m>0) <v>h</v>)
+                      (\<v>z</v> <v>om</v>. <a s=153>inverse</a> (<a s=154>beal_packet_slot_sigma</a> <v>s</v>)
+                                      (<a s=155>beal_packet_sig</a> <v>A</v> <v>P</v> <v>a</v> <v>b</v> <v>i</v> (<v>x</v> <v>z</v> <v>om</v>))))`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=16>THEN</m>
+  <m c=30>FIRST_ASSUM</m>(<m c=31>ASSUME_TAC</m> <m c=32>o</m> <m c=33>MATCH_MP</m> <a s=133>BEAL_SM_NUMBER_FIELD</a>) <m c=16>THEN</m>
+  <m c=8>ASM_SIMP_TAC</m>[<a s=115>BEAL_PACKET_READ_MARKER</a>; <a s=72>BEAL_PC_WORLD_SEES_FINSET_SUP</a>;
+               <a s=23>BEAL_PACKET_VAL_ENV</a>; <m c=37>IN_UNIV</m>; <m c=18>IN_ELIM_THM</m>;
+               <a s=158>BEAL_WP_WIN_SEES_READ</a>; <a s=144>BEAL_PACKET_MARKER_WIN</a>;
+               <a s=147>BEAL_PACKET_MARKER_WIN_CLAUSES</a>; <a s=159>BEAL_BAND_LID_ZERO</a>;
+                 <a s=78>BEAL_PACKET_ENV_FINITE</a>] <m c=16>THEN</m>
+  <m c=19>MATCH_MP_TAC</m>(<m c=20>TAUT</m> <t>`(a <m c=7>==&gt;</m> (b &lt;=&gt; c)) <m c=7>==&gt;</m> (a <m c=12>/\</m> b &lt;=&gt; a <m c=12>/\</m> c)`</t>) <m c=16>THEN</m>
+  <m c=21>DISCH_TAC</m> <m c=16>THEN</m> <m c=22>ASM_REWRITE_TAC</m>[] <m c=16>THEN</m>
+  <m c=19>MATCH_MP_TAC</m>(<m c=23>MESON</m>[]
+   <t>`(<m c=4>!</m>(<v>b</v>:<m c=5>bool</m>) (<v>i</v>:<m c=11>num</m>). R <v>i</v> <m c=7>==&gt;</m> (X <v>b</v> <v>i</v> &lt;=&gt; Y <v>b</v> <v>i</v>))
+    <m c=7>==&gt;</m> ((<m c=4>!</m><v>b</v> <v>i</v>. R <v>i</v> <m c=7>==&gt;</m> X <v>b</v> <v>i</v>) &lt;=&gt; (<m c=4>!</m><v>b</v> <v>i</v>. R <v>i</v> <m c=7>==&gt;</m> Y <v>b</v> <v>i</v>))`</t>) <m c=16>THEN</m>
+  <m c=38>MAP_EVERY</m> <m c=24>X_GEN_TAC</m> [<t>`b:<m c=5>bool</m>`</t>; <t>`i:<m c=11>num</m>`</t>] <m c=16>THEN</m> <m c=21>DISCH_TAC</m> <m c=16>THEN</m>
+  <m c=25>AP_TERM_TAC</m> <m c=16>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<m c=27>RESTRICTION</m>; <a s=99>beal_pc_val</a>; <a s=34>BEAL_PACKET_ENV_CARRIER</a>]);;
+
+<k>let</k> <d s=162>BEAL_PACKET_SEES_MARKERS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=36>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=37>beal_sm</a>) <v>W</v> (<v>q</v>:<m c=11>num</m>) <v>A</v> <v>P</v> <v>x</v> <v>ss</v> <v>h</v>.
+        <a s=40>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=12>/\</m>
+        <m c=9>FINITE</m> <v>A</v> <m c=12>/\</m>
+        <a s=43>beal_packet</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <m c=12>/\</m>
+        (<m c=4>!</m><v>a</v>. <v>a</v> <m c=6>IN</m> <v>A</v> <m c=7>==&gt;</m> <a s=105>beal_packet_slots</a> <v>k</v> (<v>ss</v> <v>a</v>)) <m c=12>/\</m>
+        <a s=44>beal_pc_world</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v> <m c=12>/\</m>
+        <a s=28>beal_pc_val</a> (\<v>z</v>. <a s=31>beal_packet_assign</a> <v>A</v> <v>P</v>) <v>x</v>
+        <m c=7>==&gt;</m> (<a s=46>beal_pc_world_sees</a> <v>W</v>
+               (<a s=47>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> (<a s=30>beal_packet_env</a> <v>A</v> <v>P</v>)
+                  (<a s=106>beal_packet_markers</a> <v>k</v> <v>q</v> <v>A</v> <v>P</v> <v>ss</v> <v>h</v>)) <v>x</v> &lt;=&gt;
+             <a s=49>beal_pc_world_assigns</a> (<a s=45>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=30>beal_packet_env</a> <v>A</v> <v>P</v>) <v>x</v> <m c=12>/\</m>
+             <m c=4>!</m><v>a</v> <v>s</v>. <v>a</v> <m c=6>IN</m> <v>A</v> <m c=12>/\</m> <m c=28>~</m>(<v>ss</v> <v>a</v> <v>s</v> = 0)
+                   <m c=7>==&gt;</m> <m c=4>!</m><v>b</v> (<v>i</v>:<m c=11>num</m>).
+                          <v>i</v> <m c=13>&lt;</m> <v>q</v>
+                          <m c=7>==&gt;</m> <a s=149>beal_sm_realizes_profile</a> <v>k</v> <v>Z</v> <v>W</v>
+                                (<a s=150>beal_cut_full</a>
+                                   (<a s=151>beal_angle_side</a> (<a s=58>beal_packet_angle</a> <v>P</v>) <v>b</v>))
+                                (<a s=152>beal_band_up</a>
+                                   (<a s=119>beal_angle_leaf</a> (<a s=58>beal_packet_angle</a> <v>P</v>)
+                                      (<a s=120>beal_packet_slot_band</a> <v>s</v>))
+                                   (<m c=29>&amp;</m>0) <v>h</v>)
+                                (\<v>z</v> <v>om</v>. <a s=153>inverse</a> (<a s=154>beal_packet_slot_sigma</a> <v>s</v>)
+                                          (<a s=155>beal_packet_sig</a> <v>A</v> <v>P</v> <v>a</v> <v>b</v> <v>i</v>
+                                             (<v>x</v> <v>z</v> <v>om</v>))))`</t>,
+  <m c=26>ASM_SMT_TAC</m>[<a s=104>BEAL_PACKET_SEES_MARKERS_IFF</a>; <a s=148>BEAL_PACKET_SEES_MARKER</a>;
+    <a s=163>BEAL_PACKET_SLOTS_MEM</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[688,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[2912,"../../hol-light/simp.ml.html"],[684,"beal_packet.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[375,"beal_cone_environment.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[847,"beal_scaled_model.ml.html"],[2900,"../../hol-light/nums.ml.html"],[853,"beal_scaled_model_series.ml.html"],[985,"beal_window_price_read.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[859,"beal_sector_tap_definitions.ml.html"],[993,"beal_window_price_test.ml.html"],[787,"beal_probe_calculus_reading_laws_c.ml.html"],[988,"beal_window_price_sees.ml.html"],[2868,"../../hol-light/class.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[851,"beal_scaled_model_profile_realization.ml.html"],[397,"beal_cut.ml.html"],[277,"beal_angle.ml.html"],[808,"beal_profile_band.ml.html"],[2773,"../../hol-light/Library/permutations.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,107,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,50,22],[0,1065,6264],[8,114,75],[0,47507,6189],[9,39,680],[0,4832,6042],[6,159,69],[10,292,89],[0,7686,841],[11,738,76],[10,291,35],[4,114,1],[12,325,132],[13,80,129],[0,47602,6205],[9,134,696],[7,81,16],[14,149,81],[12,557,117],[12,541,114],[0,7680,838],[11,732,73],[12,646,56],[4,125,2],[15,37,2976],[16,106,51],[0,29258,6269],[17,62,38],[16,134,46],[0,4771,6041],[6,98,68],[12,339,104],[10,100,54],[18,60,5],[10,127,60],[19,147,24],[12,807,125],[10,119,58],[20,78,565],[21,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[22,112,15],[12,220,94],[12,329,101],[12,708,120],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[12,806,73],[19,263,16],[0,51064,5352],[9,3596,481],[23,703,75],[12,881,81],[24,609,50],[0,47531,4875],[9,63,4],[19,240,14],[25,42,0],[12,870,80],[12,678,58],[0,6384,705],[5,582,73],[0,9088,953],[0,9288,986],[26,171,19],[26,371,52],[0,6234,689],[5,432,57],[0,7623,824],[11,675,59],[0,11275,1109],[27,987,72],[0,6274,694],[5,472,62],[0,6194,682],[5,392,50],[0,27784,2842],[28,1875,62],[0,50443,5281],[9,2975,410],[7,80,4],[4,156,3],[12,814,126],[12,813,74],[12,889,82],[4,180,4],[12,421,108],[12,792,123],[0,5102,6047],[6,429,74],[12,781,122],[12,791,71],[23,495,48],[12,844,77],[12,425,32],[19,274,17],[4,202,5],[12,388,107],[19,128,22],[12,773,121],[12,214,93],[12,384,106],[20,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,6075,670],[5,273,38],[0,6051,664],[5,249,32],[0,98,109],[29,28,7],[0,5702,629],[30,501,17],[16,197,13],[16,202,14],[0,6248,690],[5,446,58],[0,4950,579],[6,277,34],[12,780,70],[0,50892,5336],[9,3424,465],[23,436,42],[23,708,76],[12,833,76],[19,251,15],[19,105,2],[12,820,75],[4,231,6],[31,65,7],[32,75,14],[33,314,53],[34,91,20],[35,15,161],[12,381,105],[12,691,118],[0,47646,4901],[9,178,30],[25,72,2],[34,164,18],[0,5994,651],[5,192,19],[4,271,7],[12,430,33]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[15,16],[17,18],[20,21],[26,27],[32,33],[38,39],[41,42],[50,51,52,53,54,55],[60,61],[62,63],[64,65],[68,69],[73,74],[79,80],[81,82,83,84],[85,86],[87,88],[89,90],[91,92],[93,94],[95,96],[97,98],[107,108],[121,122,123,124],[125,126],[127,128],[129,130],[131,132],[135,136],[137,138],[140,141],[156,157],[160,161]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

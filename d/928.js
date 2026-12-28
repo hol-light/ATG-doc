@@ -1,0 +1,1 @@
+HOLDOC.defs(928,[["theorem","BEAL_EXCLUDE333","|- beal_exclude 3 3 3","Beal/beal_small_signatures.ml:41"],["theorem","BEAL_EXCLUDE334","|- beal_exclude 3 3 4","Beal/beal_small_signatures.ml:49"],["theorem","BEAL_EXCLUDE344","|- beal_exclude 3 4 4","Beal/beal_small_signatures.ml:68"]]);

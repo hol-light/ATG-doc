@@ -1,0 +1,1 @@
+HOLDOC.shard("av",[["avoid","Metis_prover.Term.avoid","value","hol-light/hol_lib_inlined.ml.html#L13927","HOL Light: hol_lib_inlined.ml"],["avoid","Metis_prover.Term.avoid","value","hol-light/metis.ml.html#L2347","HOL Light: metis.ml"]]);

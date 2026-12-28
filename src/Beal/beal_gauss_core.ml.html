@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_gauss_core.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_gauss_core.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_gauss_core.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (12)</summary><ul class="outline"><li class="k-definition"><a href="#L64" title="beal_gauss_arch">beal_gauss_arch</a></li>
+<li class="k-constant"><a href="#L65" title="beal_gauss_arch">beal_gauss_arch</a></li>
+<li class="k-definition"><a href="#L72" title="beal_gauss_dominates">beal_gauss_dominates</a></li>
+<li class="k-constant"><a href="#L73" title="beal_gauss_dominates">beal_gauss_dominates</a></li>
+<li class="k-definition"><a href="#L85" title="beal_gauss_core">beal_gauss_core</a></li>
+<li class="k-constant"><a href="#L86" title="beal_gauss_core">beal_gauss_core</a></li>
+<li class="k-theorem"><a href="#L143" title="BEAL_GAUSS_CORE_COLD_GOOD">BEAL_GAUSS_CORE_COLD_GOOD</a></li>
+<li class="k-theorem"><a href="#L150" title="BEAL_GAUSS_CORE_GOOD">BEAL_GAUSS_CORE_GOOD</a></li>
+<li class="k-theorem"><a href="#L158" title="BEAL_GAUSS_CORE_DOM">BEAL_GAUSS_CORE_DOM</a></li>
+<li class="k-theorem"><a href="#L167" title="BEAL_GAUSS_CORE_HOM">BEAL_GAUSS_CORE_HOM</a></li>
+<li class="k-theorem"><a href="#L182" title="BEAL_GAUSS_CORE_REGULAR">BEAL_GAUSS_CORE_REGULAR</a></li>
+<li class="k-theorem"><a href="#L199" title="BEAL_GAUSS_CORE_PF">BEAL_GAUSS_CORE_PF</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_gauss_lift.ml.html">Beal/beal_gauss_lift.ml</a></li><li><a href="beal_mean_regular.ml.html">Beal/beal_mean_regular.ml</a></li></ul></details>
+<details><summary>Loaded by (5)</summary><ul><li><a href="beal_gauss_arch.ml.html">Beal/beal_gauss_arch.ml</a></li><li><a href="beal_gauss_box.ml.html">Beal/beal_gauss_box.ml</a></li><li><a href="beal_gauss_coefficients.ml.html">Beal/beal_gauss_coefficients.ml</a></li><li><a href="beal_gauss_constant_tensors.ml.html">Beal/beal_gauss_constant_tensors.ml</a></li><li><a href="beal_gauss_descent.ml.html">Beal/beal_gauss_descent.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="223"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The intermediate product formula apparatus: the archimedean bound of an   *)</c>
+<c>(* ordinary tensor, the comparison of two prices on integral constant        *)</c>
+<c>(* tensors, and the core of a Gauss system (good prices, domination by the   *)</c>
+<c>(* cold price, homogeneity of the cold price, regular means on compact       *)</c>
+<c>(* sample spaces, and the product formula inequality for constant tensors).  *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_gauss_arch k ka X i TT M     the l1 archimedean bound for an       *)</c>
+<c>(*                                     ordinary tensor                       *)</c>
+<c>(*   beal_gauss_dominates ka a p b q   comparison on integral constant       *)</c>
+<c>(*                                     tensors                               *)</c>
+<c>(*   beal_gauss_core k ka i S          the core of a system; its conjuncts   *)</c>
+<c>(*                                     are BEAL_GAUSS_CORE_COLD_GOOD, _GOOD, *)</c>
+<c>(*                                     _DOM, _HOM, _REGULAR, _PF             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Systems, arenas, prices: Beal/beal_gauss_system.ml; beal_gauss_good:    *)</c>
+<c>(*   Beal/beal_gauss_lift.ml. A tensor is TT:idx-&gt;A (the variable is TT, as  *)</c>
+<c>(*   in Tensor/); its index set is the explicit set X in beal_gauss_arch and *)</c>
+<c>(*   the format of the layout in beal_gauss_dominates and beal_gauss_core.   *)</c>
+<c>(*   That TT x is integral over the integers is                              *)</c>
+<c>(*   integral_element (integer_ring,ka) (ring_of_int ka) (TT x), which       *)</c>
+<c>(*   contains TT x IN ring_carrier ka.                                       *)</c>
+<c>(* - beal_gauss_arch: an embedding is sg with                                *)</c>
+<c>(*   ring_homomorphism (ka,complex_ring) sg; M is a function on K-&gt;complex   *)</c>
+<c>(*   whose values on complex_embeddings k matter, and the composition of sg  *)</c>
+<c>(*   with i is RESTRICTION (ring_carrier k) (\x. sg (i x)) (as in            *)</c>
+<c>(*   Beal/beal_gauss_trial.ml).                                              *)</c>
+<c>(* - beal_gauss_core k ka i S is a predicate on a system, the conjunction of *)</c>
+<c>(*   six conditions; beal_gauss_system k ka i S is not part of it. The       *)</c>
+<c>(*   conditions range over the finite places v IN tr_arith_fin_place k and   *)</c>
+<c>(*   the samples s IN beal_gauss_system_omega S v t.                         *)</c>
+<c>(* - BEAL_GAUSS_CORE_REGULAR: that there is a topology on the samples is     *)</c>
+<c>(*   ?top. topspace top = beal_gauss_system_omega S v t /\                   *)</c>
+<c>(*   compact_space top /\                                                    *)</c>
+<c>(*   beal_mean_regular top (beal_gauss_system_mean S v t) /\ continuity of   *)</c>
+<c>(*   the laboratory prices as continuous_map (top,euclideanreal)             *)</c>
+<c>(*   (Beal/beal_mean_regular.ml). The tensors of this condition have values  *)</c>
+<c>(*   in the ring of the system (beal_gauss_system_ring S) on the format.     *)</c>
+<c>(* - BEAL_GAUSS_CORE_PF: the set V of finite places is a finite subset of    *)</c>
+<c>(*   tr_arith_fin_place k; the weight of the place v is                      *)</c>
+<c>(*   tr_arith_place_weight k (INR v); the mean over the embeddings is the    *)</c>
+<c>(*   sum over complex_embeddings k divided by its cardinal; that TT is not   *)</c>
+<c>(*   zero is existential on the format.                                      *)</c>
+<c>(* - BEAL_GAUSS_CORE_HOM: the scaled cold price is                           *)</c>
+<c>(*   beal_cone_pm_scale (beal_gauss_system_cold S) g with the hypothesis     *)</c>
+<c>(*   &amp;0 &lt; g.                                                                 *)</c>
+<c>(* Inputs: Beal/beal_gauss_lift.ml, Beal/beal_mean_regular.ml;               *)</c>
+<c>(* Tensor/tr_arith_place_defs.ml through the prelude,                        *)</c>
+<c>(* ANT/complex_embeddings.ml.                                                *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_gauss_lift.ml.html"><g>"Beal/beal_gauss_lift.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_mean_regular.ml.html"><g>"Beal/beal_mean_regular.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* The l1 archimedean bound for an ordinary tensor *)</c>
+<k>let</k> <d s=7>beal_gauss_arch</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_gauss_arch</d> (k:K <a s=13>ring</a>) (ka:A <a s=13>ring</a>) (X:<a s=14>idx</a>-&gt;<m c=4>bool</m>) (i:K-&gt;A)
+                  (TT:<a s=14>idx</a>-&gt;A) (M:(K-&gt;<a s=17>complex</a>)-&gt;<m c=5>real</m>) &lt;=&gt;
+    <m c=6>!</m><v>sg</v>. <a s=22>ring_homomorphism</a> (ka,<a s=23>complex_ring</a>) <v>sg</v>
+         <m c=7>==&gt;</m> <m c=8>sum</m> X (\<v>x</v>. <a s=28>norm</a> (<v>sg</v> (TT <v>x</v>))) <m c=9>&lt;=</m>
+             <a s=34>exp</a> (M (<m c=10>RESTRICTION</m> (<a s=37>ring_carrier</a> k) (\<v>y</v>. <v>sg</v> (i <v>y</v>))))`</t>;;
+
+<c>(* Comparison on integral constant tensors *)</c>
+<k>let</k> <d s=38>beal_gauss_dominates</d> = <m c=3>new_definition</m>
+ <t>`<d s=39>beal_gauss_dominates</d> (ka:A <a s=13>ring</a>) (a:<a s=40>beal_arena</a>) (p:<a s=41>beal_pmb</a>)
+                       (b:<a s=40>beal_arena</a>) (q:<a s=41>beal_pmb</a>) &lt;=&gt;
+    <m c=6>!</m><v>L</v> <v>TT</v>. (<m c=6>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v>
+                <m c=7>==&gt;</m> <a s=45>integral_element</a> (<a s=46>integer_ring</a>,ka) (<a s=47>ring_of_int</a> ka)
+                                     (<v>TT</v> <v>x</v>))
+           <m c=7>==&gt;</m> <a s=48>rh_flex_price_real</a> (<a s=49>beal_cone_pm_price</a> q) <v>L</v>
+                 (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a> b (<v>TT</v> <v>x</v>)) <m c=9>&lt;=</m>
+               <a s=48>rh_flex_price_real</a> (<a s=49>beal_cone_pm_price</a> p) <v>L</v>
+                 (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a> a (<v>TT</v> <v>x</v>))`</t>;;
+
+<c>(* The core of a system: the conjuncts BEAL_GAUSS_CORE_COLD_GOOD, _GOOD,     *)</c>
+<c>(* _DOM, _HOM, _REGULAR, _PF                                                 *)</c>
+<k>let</k> <d s=51>beal_gauss_core</d> = <m c=3>new_definition</m>
+ <t>`<d s=52>beal_gauss_core</d> (k:K <a s=13>ring</a>) (ka:A <a s=13>ring</a>) (i:K-&gt;A) (S:<a s=53>beal_gsys</a>) &lt;=&gt;
+    <a s=54>beal_gauss_good</a> ka (<a s=55>beal_gauss_system_arena</a> S)
+                       (<a s=56>beal_gauss_system_cold</a> S) <m c=12>/\</m>
+    (<m c=6>!</m><v>v</v> <v>t</v> <v>s</v>. <v>v</v> <m c=11>IN</m> <a s=59>tr_arith_fin_place</a> k <m c=12>/\</m> <v>s</v> <m c=11>IN</m> <a s=60>beal_gauss_system_omega</a> S <v>v</v> <v>t</v>
+             <m c=7>==&gt;</m> <a s=54>beal_gauss_good</a> ka (<a s=55>beal_gauss_system_arena</a> S)
+                                    (<a s=61>beal_gauss_system_lab</a> S <v>v</v> <v>t</v> <v>s</v>)) <m c=12>/\</m>
+    (<m c=6>!</m><v>v</v> <v>t</v> <v>s</v>. <v>v</v> <m c=11>IN</m> <a s=59>tr_arith_fin_place</a> k <m c=12>/\</m> <v>s</v> <m c=11>IN</m> <a s=60>beal_gauss_system_omega</a> S <v>v</v> <v>t</v>
+             <m c=7>==&gt;</m> <a s=39>beal_gauss_dominates</a> ka
+                   (<a s=55>beal_gauss_system_arena</a> S) (<a s=56>beal_gauss_system_cold</a> S)
+                   (<a s=55>beal_gauss_system_arena</a> S)
+                   (<a s=61>beal_gauss_system_lab</a> S <v>v</v> <v>t</v> <v>s</v>)) <m c=12>/\</m>
+    (<m c=6>!</m><v>L</v> <v>TT</v> <v>g</v>.
+        (<m c=6>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v>
+             <m c=7>==&gt;</m> <a s=45>integral_element</a> (<a s=46>integer_ring</a>,ka) (<a s=47>ring_of_int</a> ka) (<v>TT</v> <v>x</v>)) <m c=12>/\</m>
+        <m c=13>&amp;</m>0 <m c=14>&lt;</m> <v>g</v>
+        <m c=7>==&gt;</m> <a s=48>rh_flex_price_real</a>
+              (<a s=49>beal_cone_pm_price</a>
+                 (<a s=72>beal_cone_pm_scale</a> (<a s=56>beal_gauss_system_cold</a> S) <v>g</v>)) <v>L</v>
+              (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a> (<a s=55>beal_gauss_system_arena</a> S) (<v>TT</v> <v>x</v>)) =
+            <a s=48>rh_flex_price_real</a>
+              (<a s=49>beal_cone_pm_price</a> (<a s=56>beal_gauss_system_cold</a> S)) <v>L</v>
+              (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a> (<a s=55>beal_gauss_system_arena</a> S) (<v>TT</v> <v>x</v>))) <m c=12>/\</m>
+    (<m c=6>!</m><v>v</v> <v>t</v>. <v>v</v> <m c=11>IN</m> <a s=59>tr_arith_fin_place</a> k
+           <m c=7>==&gt;</m> <m c=15>?</m><v>top</v>. <a s=75>topspace</a> <v>top</v> = <a s=60>beal_gauss_system_omega</a> S <v>v</v> <v>t</v> <m c=12>/\</m>
+                     <a s=76>compact_space</a> <v>top</v> <m c=12>/\</m>
+                     <a s=77>beal_mean_regular</a> <v>top</v> (<a s=78>beal_gauss_system_mean</a> S <v>v</v> <v>t</v>) <m c=12>/\</m>
+                     <m c=6>!</m><v>L</v> <v>U</v>. (<m c=6>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v>
+                                <m c=7>==&gt;</m> <v>U</v> <v>x</v> <m c=11>IN</m>
+                                    <a s=37>ring_carrier</a> (<a s=79>beal_gauss_system_ring</a> S))
+                           <m c=7>==&gt;</m> <a s=80>continuous_map</a> (<v>top</v>,<a s=81>euclideanreal</a>)
+                                 (\<v>s</v>. <a s=48>rh_flex_price_real</a>
+                                        (<a s=49>beal_cone_pm_price</a>
+                                           (<a s=61>beal_gauss_system_lab</a> S <v>v</v> <v>t</v> <v>s</v>))
+                                        <v>L</v> <v>U</v>)) <m c=12>/\</m>
+    (<m c=6>!</m><v>L</v> <v>TT</v> <v>M</v> <v>V</v> <v>t</v>.
+        (<m c=15>?</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v> <m c=12>/\</m> <m c=16>~</m>(<v>TT</v> <v>x</v> = <a s=84>ring_0</a> ka)) <m c=12>/\</m>
+        (<m c=6>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v>
+             <m c=7>==&gt;</m> <a s=45>integral_element</a> (<a s=46>integer_ring</a>,ka) (<a s=47>ring_of_int</a> ka) (<v>TT</v> <v>x</v>)) <m c=12>/\</m>
+        <a s=12>beal_gauss_arch</a> k ka (<a s=44>tr_tensor_layout_fmt</a> <v>L</v>) i <v>TT</v> <v>M</v> <m c=12>/\</m>
+        <m c=17>FINITE</m> <v>V</v> <m c=12>/\</m> <v>V</v> <m c=18>SUBSET</m> <a s=59>tr_arith_fin_place</a> k <m c=12>/\</m> <m c=13>&amp;</m>0 <m c=14>&lt;</m> <v>t</v>
+        <m c=7>==&gt;</m> <m c=8>sum</m> <v>V</v>
+             (\<v>v</v>. <a s=89>tr_arith_place_weight</a> k (INR <v>v</v>) <m c=19>*</m>
+                  <a s=78>beal_gauss_system_mean</a> S <v>v</v> <v>t</v>
+                   (\<v>s</v>. <a s=48>rh_flex_price_real</a>
+                          (<a s=49>beal_cone_pm_price</a> (<a s=56>beal_gauss_system_cold</a> S)) <v>L</v>
+                          (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a>
+                                 (<a s=55>beal_gauss_system_arena</a> S) (<v>TT</v> <v>x</v>)) <m c=20>-</m>
+                        <a s=48>rh_flex_price_real</a>
+                          (<a s=49>beal_cone_pm_price</a>
+                             (<a s=61>beal_gauss_system_lab</a> S <v>v</v> <v>t</v> <v>s</v>)) <v>L</v>
+                          (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a>
+                                 (<a s=55>beal_gauss_system_arena</a> S) (<v>TT</v> <v>x</v>)))) <m c=9>&lt;=</m>
+            <v>t</v> <m c=19>*</m> (<m c=8>sum</m> (<a s=103>complex_embeddings</a> k) <v>M</v> <m c=21>/</m>
+                 <m c=13>&amp;</m>(<m c=22>CARD</m> (<a s=103>complex_embeddings</a> k))))`</t>;;
+
+<c>(* The conjuncts, as projections.                                            *)</c>
+
+<k>let</k> <d s=109>BEAL_GAUSS_CORE_COLD_GOOD</d> = <m c=23>prove</m>
+ (<t>`<m c=6>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=53>beal_gsys</a>).
+        <a s=52>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v>
+        <m c=7>==&gt;</m> <a s=54>beal_gauss_good</a> <v>ka</v> (<a s=55>beal_gauss_system_arena</a> <v>S</v>)
+                               (<a s=56>beal_gauss_system_cold</a> <v>S</v>)`</t>,
+  <m c=24>SIMP_TAC</m>[<a s=51>beal_gauss_core</a>]);;
+
+<k>let</k> <d s=114>BEAL_GAUSS_CORE_GOOD</d> = <m c=23>prove</m>
+ (<t>`<m c=6>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=53>beal_gsys</a>) <v>v</v> <v>t</v> <v>s</v>.
+        <a s=52>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=12>/\</m>
+        <v>v</v> <m c=11>IN</m> <a s=59>tr_arith_fin_place</a> <v>k</v> <m c=12>/\</m> <v>s</v> <m c=11>IN</m> <a s=60>beal_gauss_system_omega</a> <v>S</v> <v>v</v> <v>t</v>
+        <m c=7>==&gt;</m> <a s=54>beal_gauss_good</a> <v>ka</v> (<a s=55>beal_gauss_system_arena</a> <v>S</v>)
+                               (<a s=61>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>)`</t>,
+  <m c=24>SIMP_TAC</m>[<a s=51>beal_gauss_core</a>]);;
+
+<k>let</k> <d s=115>BEAL_GAUSS_CORE_DOM</d> = <m c=23>prove</m>
+ (<t>`<m c=6>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=53>beal_gsys</a>) <v>v</v> <v>t</v> <v>s</v>.
+        <a s=52>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=12>/\</m>
+        <v>v</v> <m c=11>IN</m> <a s=59>tr_arith_fin_place</a> <v>k</v> <m c=12>/\</m> <v>s</v> <m c=11>IN</m> <a s=60>beal_gauss_system_omega</a> <v>S</v> <v>v</v> <v>t</v>
+        <m c=7>==&gt;</m> <a s=39>beal_gauss_dominates</a> <v>ka</v>
+              (<a s=55>beal_gauss_system_arena</a> <v>S</v>) (<a s=56>beal_gauss_system_cold</a> <v>S</v>)
+              (<a s=55>beal_gauss_system_arena</a> <v>S</v>) (<a s=61>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>)`</t>,
+  <m c=24>SIMP_TAC</m>[<a s=51>beal_gauss_core</a>]);;
+
+<k>let</k> <d s=116>BEAL_GAUSS_CORE_HOM</d> = <m c=23>prove</m>
+ (<t>`<m c=6>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=53>beal_gsys</a>) <v>L</v> <v>TT</v> <v>g</v>.
+        <a s=52>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=12>/\</m>
+        (<m c=6>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v>
+             <m c=7>==&gt;</m> <a s=45>integral_element</a> (<a s=46>integer_ring</a>,<v>ka</v>) (<a s=47>ring_of_int</a> <v>ka</v>) (<v>TT</v> <v>x</v>)) <m c=12>/\</m>
+        <m c=13>&amp;</m>0 <m c=14>&lt;</m> <v>g</v>
+        <m c=7>==&gt;</m> <a s=48>rh_flex_price_real</a>
+              (<a s=49>beal_cone_pm_price</a>
+                 (<a s=72>beal_cone_pm_scale</a> (<a s=56>beal_gauss_system_cold</a> <v>S</v>) <v>g</v>)) <v>L</v>
+              (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a> (<a s=55>beal_gauss_system_arena</a> <v>S</v>) (<v>TT</v> <v>x</v>)) =
+            <a s=48>rh_flex_price_real</a>
+              (<a s=49>beal_cone_pm_price</a> (<a s=56>beal_gauss_system_cold</a> <v>S</v>)) <v>L</v>
+              (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a> (<a s=55>beal_gauss_system_arena</a> <v>S</v>) (<v>TT</v> <v>x</v>))`</t>,
+  <m c=25>ASM_SMT_TAC</m>[<a s=51>beal_gauss_core</a>]);;
+
+<k>let</k> <d s=119>BEAL_GAUSS_CORE_REGULAR</d> = <m c=23>prove</m>
+ (<t>`<m c=6>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=53>beal_gsys</a>) <v>v</v> <v>t</v>.
+        <a s=52>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=12>/\</m> <v>v</v> <m c=11>IN</m> <a s=59>tr_arith_fin_place</a> <v>k</v>
+        <m c=7>==&gt;</m> <m c=15>?</m><v>top</v>. <a s=75>topspace</a> <v>top</v> = <a s=60>beal_gauss_system_omega</a> <v>S</v> <v>v</v> <v>t</v> <m c=12>/\</m>
+                  <a s=76>compact_space</a> <v>top</v> <m c=12>/\</m>
+                  <a s=77>beal_mean_regular</a> <v>top</v> (<a s=78>beal_gauss_system_mean</a> <v>S</v> <v>v</v> <v>t</v>) <m c=12>/\</m>
+                  <m c=6>!</m><v>L</v> <v>U</v>. (<m c=6>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v>
+                             <m c=7>==&gt;</m> <v>U</v> <v>x</v> <m c=11>IN</m>
+                                 <a s=37>ring_carrier</a> (<a s=79>beal_gauss_system_ring</a> <v>S</v>))
+                        <m c=7>==&gt;</m> <a s=80>continuous_map</a> (<v>top</v>,<a s=81>euclideanreal</a>)
+                              (\<v>s</v>. <a s=48>rh_flex_price_real</a>
+                                     (<a s=49>beal_cone_pm_price</a>
+                                        (<a s=61>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>))
+                                     <v>L</v> <v>U</v>)`</t>,
+  <m c=25>ASM_SMT_TAC</m>[<a s=51>beal_gauss_core</a>]);;
+
+<c>(* The product formula inequality for constant tensors *)</c>
+<k>let</k> <d s=120>BEAL_GAUSS_CORE_PF</d> = <m c=23>prove</m>
+ (<t>`<m c=6>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=53>beal_gsys</a>) <v>L</v> <v>TT</v> <v>M</v> <v>V</v> <v>t</v>.
+        <a s=52>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=12>/\</m>
+        (<m c=15>?</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v> <m c=12>/\</m> <m c=16>~</m>(<v>TT</v> <v>x</v> = <a s=84>ring_0</a> <v>ka</v>)) <m c=12>/\</m>
+        (<m c=6>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=44>tr_tensor_layout_fmt</a> <v>L</v>
+             <m c=7>==&gt;</m> <a s=45>integral_element</a> (<a s=46>integer_ring</a>,<v>ka</v>) (<a s=47>ring_of_int</a> <v>ka</v>) (<v>TT</v> <v>x</v>)) <m c=12>/\</m>
+        <a s=12>beal_gauss_arch</a> <v>k</v> <v>ka</v> (<a s=44>tr_tensor_layout_fmt</a> <v>L</v>) <v>i</v> <v>TT</v> <v>M</v> <m c=12>/\</m>
+        <m c=17>FINITE</m> <v>V</v> <m c=12>/\</m> <v>V</v> <m c=18>SUBSET</m> <a s=59>tr_arith_fin_place</a> <v>k</v> <m c=12>/\</m> <m c=13>&amp;</m>0 <m c=14>&lt;</m> <v>t</v>
+        <m c=7>==&gt;</m> <m c=8>sum</m> <v>V</v>
+             (\<v>v</v>. <a s=89>tr_arith_place_weight</a> <v>k</v> (INR <v>v</v>) <m c=19>*</m>
+                  <a s=78>beal_gauss_system_mean</a> <v>S</v> <v>v</v> <v>t</v>
+                   (\<v>s</v>. <a s=48>rh_flex_price_real</a>
+                          (<a s=49>beal_cone_pm_price</a> (<a s=56>beal_gauss_system_cold</a> <v>S</v>)) <v>L</v>
+                          (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a>
+                                 (<a s=55>beal_gauss_system_arena</a> <v>S</v>) (<v>TT</v> <v>x</v>)) <m c=20>-</m>
+                        <a s=48>rh_flex_price_real</a>
+                          (<a s=49>beal_cone_pm_price</a>
+                             (<a s=61>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>)) <v>L</v>
+                          (\<v>x</v>. <a s=50>beal_gauss_arena_emb</a>
+                                 (<a s=55>beal_gauss_system_arena</a> <v>S</v>) (<v>TT</v> <v>x</v>)))) <m c=9>&lt;=</m>
+            <v>t</v> <m c=19>*</m> (<m c=8>sum</m> (<a s=103>complex_embeddings</a> <v>k</v>) <v>M</v> <m c=21>/</m>
+                 <m c=13>&amp;</m>(<m c=22>CARD</m> (<a s=103>complex_embeddings</a> <v>k</v>)))`</t>,
+  <m c=25>ASM_SMT_TAC</m>[<a s=51>beal_gauss_core</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[487,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2792,"../../hol-light/Multivariate/complex_ring.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2911,"../../hol-light/sets.ml.html"],[510,"beal_gauss_system.ml.html"],[385,"beal_cone_price_model.ml.html"],[2540,"../Tensor/tr_tensor_layout.ml.html"],[2640,"../../hol-light/ANT/integral.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[496,"beal_gauss_lift.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[504,"beal_gauss_price_at.ml.html"],[638,"beal_mean_regular.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2594,"../../hol-light/ANT/complex_embeddings.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,64,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,65,9],[7,37,2976],[8,80,129],[0,1065,6264],[9,114,75],[10,12,385],[3,1694,266],[0,39778,6278],[0,4917,6043],[11,244,70],[7,6357,2883],[12,19,21],[0,4832,6042],[11,159,69],[0,54918,6250],[13,2070,351],[14,411,1243],[15,75,564],[16,274,273],[0,29920,6079],[0,44686,6161],[17,44818,2800],[18,451,777],[0,50444,6220],[19,2976,711],[7,45,2851],[4,72,1],[4,73,10],[20,98,77],[21,42,22],[0,47507,6189],[19,39,680],[22,91,63],[23,130,98],[7,22868,2931],[7,508,2861],[24,377,86],[21,55,17],[20,101,54],[4,85,2],[4,86,11],[20,230,78],[25,78,9],[20,235,62],[20,238,63],[0,4771,6041],[11,98,68],[26,103,56],[20,241,64],[20,244,65],[15,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[15,78,565],[16,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[27,180,16],[0,4999,6044],[11,326,71],[17,89,2670],[17,6733,2699],[28,48,8],[20,247,66],[20,251,67],[17,2225,2681],[17,17853,2748],[0,5102,6047],[11,429,74],[7,49,2852],[0,47602,6205],[19,134,696],[0,47585,6201],[19,117,692],[26,320,69],[15,130,572],[16,146,271],[0,29792,6077],[0,44741,6169],[10,68,376],[29,447,126],[15,122,571],[16,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[14,2662,1254],[30,102,22],[3,1783,261],[0,39867,6154],[10,76,378],[0,49485,6215],[19,2017,706],[4,143,3],[0,6709,747],[31,907,115],[0,7680,838],[32,732,73],[4,150,4],[4,158,5],[4,167,6],[0,27784,2842],[33,1875,62],[4,182,7],[4,199,8]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[15,16],[18,19],[20,21],[24,25],[26,27],[29,30,31,32,33],[35,36],[42,43],[57,58],[62,63,64,65],[66,67,68,69,70,71],[73,74],[82,83],[85,86],[87,88],[90,91,92,93,94,95],[96,97,98,99,100,101,102],[104,105,106],[107,108],[110,111],[112,113],[117,118]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

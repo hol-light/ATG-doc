@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_calibration_state_bounds.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_calibration_state_bounds.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_calibration_state_bounds.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (13)</summary><ul class="outline"><li class="k-theorem"><a href="#L37" title="BEAL_CAL_TEST_SUM_BIND">BEAL_CAL_TEST_SUM_BIND</a></li>
+<li class="k-theorem"><a href="#L76" title="BEAL_CAL_STATE_OLD_MARKS_EQ_SUM">BEAL_CAL_STATE_OLD_MARKS_EQ_SUM</a></li>
+<li class="k-theorem"><a href="#L111" title="BEAL_CAL_STATE_OLD_MARKS_PURE">BEAL_CAL_STATE_OLD_MARKS_PURE</a></li>
+<li class="k-theorem"><a href="#L120" title="BEAL_CAL_STATE_NEW_MARKS_PURE">BEAL_CAL_STATE_NEW_MARKS_PURE</a></li>
+<li class="k-theorem"><a href="#L129" title="BEAL_CAL_STATE_MARKS_PURE">BEAL_CAL_STATE_MARKS_PURE</a></li>
+<li class="k-theorem"><a href="#L137" title="BEAL_CAL_STATE_TAPS_TAPS">BEAL_CAL_STATE_TAPS_TAPS</a></li>
+<li class="k-theorem"><a href="#L143" title="BEAL_CAL_STATE_RESERVE_TAPS">BEAL_CAL_STATE_RESERVE_TAPS</a></li>
+<li class="k-theorem"><a href="#L151" title="BEAL_CAL_STATE_SUM_EQ_DENOM">BEAL_CAL_STATE_SUM_EQ_DENOM</a></li>
+<li class="k-theorem"><a href="#L166" title="BEAL_CAL_STATE_H_NONNEG">BEAL_CAL_STATE_H_NONNEG</a></li>
+<li class="k-theorem"><a href="#L170" title="BEAL_CAL_STATE_REGULAR_Q_POS">BEAL_CAL_STATE_REGULAR_Q_POS</a></li>
+<li class="k-theorem"><a href="#L174" title="BEAL_CAL_STATE_REGULAR_DENOM_POS">BEAL_CAL_STATE_REGULAR_DENOM_POS</a></li>
+<li class="k-theorem"><a href="#L180" title="BEAL_CAL_STATE_REGULAR_H_LE">BEAL_CAL_STATE_REGULAR_H_LE</a></li>
+<li class="k-theorem"><a href="#L187" title="BEAL_CAL_STATE_REGULAR_AVG_WIDTH_LE">BEAL_CAL_STATE_REGULAR_AVG_WIDTH_LE</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_calibration_state_identities.ml.html">Beal/beal_calibration_state_identities.ml</a></li><li><a href="beal_packet_laws.ml.html">Beal/beal_packet_laws.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="beal_calibration_marker_bounds.ml.html">Beal/beal_calibration_marker_bounds.ml</a></li><li><a href="beal_calibration_primed.ml.html">Beal/beal_calibration_primed.ml</a></li><li><a href="beal_spectral_bound_prime_errors.ml.html">Beal/beal_spectral_bound_prime_errors.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="200"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* For a calibration state (Beal/beal_calibration_state.ml): the old markers *)</c>
+<c>(* as a sum over A, the old slots and the letters; purity of its marker      *)</c>
+<c>(* tests and tap tests; the change of normalization; the elementary          *)</c>
+<c>(* consequences of the scale conditions beal_cal_state_regular.              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (see Beal/beal_calibration_state.ml).                            *)</c>
+<c>(* - The sum over the old slots z of x is the sum of the multiset:           *)</c>
+<c>(*   beal_wp_multiset_bind (beal_cal_state_old st x) (\z. ..).               *)</c>
+<c>(* - Expectations over A are sum A f / &amp;(CARD A).                            *)</c>
+<c>(* - Hypotheses: BEAL_CAL_STATE_TAPS_TAPS, _RESERVE_TAPS, _SUM_EQ_DENOM,     *)</c>
+<c>(*   _H_NONNEG need FINITE A only; BEAL_CAL_STATE_REGULAR_Q_POS needs the    *)</c>
+<c>(*   predicate beal_cal_state_regular only;                                  *)</c>
+<c>(*   BEAL_CAL_STATE_REGULAR_DENOM_POS, _REGULAR_H_LE, _REGULAR_AVG_WIDTH_LE  *)</c>
+<c>(*   need FINITE A, ~(A = {}) and beal_cal_state_regular: no validity of the *)</c>
+<c>(*   state or of the input.                                                  *)</c>
+<c>(* A lemma: BEAL_CAL_TEST_SUM_BIND (a finite sum of tests commutes with the  *)</c>
+<c>(* sum of a multiset of tests).                                              *)</c>
+<c>(* Inputs: Beal/beal_calibration_state_identities.ml,                        *)</c>
+<c>(* Beal/beal_packet_laws.ml (BEAL_PACKET_MARKERS_PURE,                       *)</c>
+<c>(* BEAL_PACKET_TAPS_TAPS). The proofs also use BEAL_WP_TEST_ALL_ADD,         *)</c>
+<c>(* BEAL_WP_TEST_SUM_APPLY, BEAL_RATE_N_POS, BEAL_RATE_CAST_N.                *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 13 of the 15 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_state_identities.ml.html"><g>"Beal/beal_calibration_state_identities.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_packet_laws.ml.html"><g>"Beal/beal_packet_laws.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* A finite sum of tests commutes with the sum of a multiset of tests *)</c>
+<k>let</k> <d s=7>BEAL_CAL_TEST_SUM_BIND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>E</v> (<v>J</v>:I-&gt;<m c=5>bool</m>) (<v>mm</v>:Z-&gt;<m c=6>num</m>) (<v>ff</v>:I-&gt;Z-&gt;<a s=17>beal_wp_test</a>).
+        <m c=7>FINITE</m> <v>J</v> <m c=8>/\</m> <a s=22>beal_wp_multiset</a> <v>mm</v> <m c=8>/\</m>
+        (<m c=4>!</m><v>i</v> <v>z</v>. <v>i</v> <m c=9>IN</m> <v>J</v> <m c=8>/\</m> <m c=10>~</m>(<v>mm</v> <v>z</v> = 0) <m c=11>==&gt;</m> <a s=29>beal_wp_test</a> <v>k</v> <v>E</v> (<v>ff</v> <v>i</v> <v>z</v>))
+        <m c=11>==&gt;</m> <a s=30>beal_wp_test_sum</a> <v>k</v> <v>E</v> <v>J</v>
+              (\<v>i</v>. <a s=31>beal_wp_multiset_bind</a> <v>mm</v> (\<v>z</v>. <v>ff</v> <v>i</v> <v>z</v>)) =
+            <a s=31>beal_wp_multiset_bind</a> <v>mm</v>
+              (\<v>z</v>. <a s=30>beal_wp_test_sum</a> <v>k</v> <v>E</v> <v>J</v> (\<v>i</v>. <v>ff</v> <v>i</v> <v>z</v>))`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=15>ABBREV_TAC</m> <t>`S = {z:Z | <m c=10>~</m>(mm z = 0)}`</t> <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m> <t>`<m c=7>FINITE</m> (S:Z-&gt;<m c=5>bool</m>)`</t> <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+   [<m c=19>EXPAND_TAC</m> <g>"S"</g> <m c=14>THEN</m> <m c=20>ASM_REWRITE_TAC</m>[<m c=21>GSYM</m> <a s=52>beal_wp_multiset</a>]; <m c=22>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=23>W</m>(<m c=24>MP_TAC</m> <m c=25>o</m> <m c=26>PART_MATCH</m> (<m c=27>lhand</m> <m c=25>o</m> <m c=28>rand</m>) <a s=67>BEAL_WP_TEST_SUM_APPLY</a> <m c=25>o</m> <m c=27>lhand</m> <m c=25>o</m> snd) <m c=14>THEN</m>
+  <m c=29>ANTS_TAC</m> <m c=18>THENL</m>
+   [<m c=30>ASM_SMT_TAC</m>[<a s=72>BEAL_WP_TEST_BIND</a>];
+    <m c=31>DISCH_THEN</m> <m c=32>SUBST1_TAC</m>] <m c=14>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<a s=79>beal_wp_multiset_bind</a>; <m c=34>FUN_EQ_THM</m>] <m c=14>THEN</m>
+  <m c=35>X_GEN_TAC</m> <t>`p:(K)<a s=84>beal_wp_cmd</a>#<m c=36>real</m>`</t> <m c=14>THEN</m>
+  <m c=37>TRANS_TAC</m> <m c=38>EQ_TRANS</m>
+   <t>`<m c=39>nsum</m> (J:I-&gt;<m c=5>bool</m>)
+      (\<v>i</v>. <m c=39>nsum</m> (S:Z-&gt;<m c=5>bool</m>)
+             (\<v>z</v>. mm <v>z</v> <m c=40>*</m> (ff:I-&gt;Z-&gt;<a s=17>beal_wp_test</a>) <v>i</v> <v>z</v> p))`</t> <m c=14>THEN</m>
+  <m c=41>CONJ_TAC</m> <m c=18>THENL</m>
+   [<m c=42>MATCH_MP_TAC</m> <m c=43>NSUM_EQ</m> <m c=14>THEN</m> <m c=35>X_GEN_TAC</m> <t>`i:I`</t> <m c=14>THEN</m> <m c=44>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=33>REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=42>MATCH_MP_TAC</m> <m c=45>NSUM_SUPERSET</m> <m c=14>THEN</m> <m c=19>EXPAND_TAC</m> <g>"S"</g> <m c=14>THEN</m>
+    <m c=46>ASM_SIMP_TAC</m>[<m c=47>SUBSET_UNIV</m>; <m c=48>IN_ELIM_THM</m>; <m c=49>MULT_CLAUSES</m>];
+    <m c=22>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=37>TRANS_TAC</m> <m c=38>EQ_TRANS</m>
+   <t>`<m c=39>nsum</m> (S:Z-&gt;<m c=5>bool</m>)
+      (\<v>z</v>. mm <v>z</v> <m c=40>*</m>
+           <a s=30>beal_wp_test_sum</a> (k:K <a s=12>ring</a>) E (J:I-&gt;<m c=5>bool</m>)
+             (\<v>i</v>. (ff:I-&gt;Z-&gt;<a s=17>beal_wp_test</a>) <v>i</v> <v>z</v>) p)`</t> <m c=14>THEN</m>
+  <m c=41>CONJ_TAC</m> <m c=18>THENL</m>
+   [<m c=23>W</m>(<m c=24>MP_TAC</m> <m c=25>o</m> <m c=26>PART_MATCH</m> (<m c=27>lhand</m> <m c=25>o</m> <m c=28>rand</m>) <m c=50>NSUM_SWAP</m> <m c=25>o</m> <m c=27>lhand</m> <m c=25>o</m> snd) <m c=14>THEN</m>
+    <m c=20>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=31>DISCH_THEN</m> <m c=32>SUBST1_TAC</m> <m c=14>THEN</m>
+    <m c=42>MATCH_MP_TAC</m> <m c=43>NSUM_EQ</m> <m c=14>THEN</m> <m c=30>ASM_SMT_TAC</m>[<a s=67>BEAL_WP_TEST_SUM_APPLY</a>; <m c=51>NSUM_LMUL</m>];
+    <m c=52>CONV_TAC</m> <m c=53>SYM_CONV</m> <m c=14>THEN</m> <m c=42>MATCH_MP_TAC</m> <m c=45>NSUM_SUPERSET</m> <m c=14>THEN</m> <m c=19>EXPAND_TAC</m> <g>"S"</g> <m c=14>THEN</m>
+    <m c=46>ASM_SIMP_TAC</m>[<m c=47>SUBSET_UNIV</m>; <m c=48>IN_ELIM_THM</m>; <m c=49>MULT_CLAUSES</m>]]);;
+
+<k>let</k> <d s=125>BEAL_CAL_STATE_OLD_MARKS_EQ_SUM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>.
+        <a s=126>beal_spectral_field</a> <v>k</v> <m c=8>/\</m> <a s=127>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=8>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <a s=128>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>
+        <m c=11>==&gt;</m> <a s=129>beal_cal_state_old_marks</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> =
+            <a s=30>beal_wp_test_sum</a> <v>k</v>
+              (<a s=130>beal_packet_env</a> (<a s=131>beal_cal_state_ix</a> <v>s</v> <v>A</v>) (<a s=132>beal_cal_state_p</a> <v>st</v>))
+              <v>A</v>
+              (\<v>x</v>. <a s=31>beal_wp_multiset_bind</a> (<a s=133>beal_cal_state_old</a> <v>st</v> <v>x</v>)
+                     (\<v>z</v>. <a s=30>beal_wp_test_sum</a> <v>k</v>
+                            (<a s=130>beal_packet_env</a> (<a s=131>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                             (<a s=132>beal_cal_state_p</a> <v>st</v>))
+                            (<a s=134>beal_cal_letter</a> (<a s=135>beal_spectral_input_m</a> <v>s</v>))
+                            (\<v>i</v>. <a s=136>beal_packet_marker</a> <v>k</v> <v>q</v>
+                                   (<a s=131>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                   (<a s=132>beal_cal_state_p</a> <v>st</v>) (<a s=137>ixpair</a> <v>x</v> <v>i</v>) <v>z</v>
+                                   (<a s=138>beal_cal_state_top</a> <v>st</v>))))`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<a s=139>beal_cal_state_old_marks</a>; <a s=140>beal_packet_markers</a>] <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>x</v>. <v>x</v> <m c=9>IN</m> A <m c=11>==&gt;</m> <a s=22>beal_wp_multiset</a> (<a s=133>beal_cal_state_old</a> st <v>x</v>)`</t>
+  <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+   [<m c=30>ASM_SMT_TAC</m>[<a s=141>BEAL_CAL_STATE_OLD</a>; <a s=142>beal_packet_slots</a>];
+    <m c=22>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=54>GEN_REWRITE_TAC</m> (<m c=55>LAND_CONV</m> <m c=25>o</m> <m c=56>RATOR_CONV</m> <m c=25>o</m> <m c=57>RAND_CONV</m>) [<a s=151>beal_cal_state_ix</a>] <m c=14>THEN</m>
+  <m c=23>W</m>(<m c=24>MP_TAC</m> <m c=25>o</m> <m c=26>PART_MATCH</m> (<m c=27>lhand</m> <m c=25>o</m> <m c=28>rand</m>) <a s=152>BEAL_CAL_TEST_SUM_IXPROD</a> <m c=25>o</m>
+    <m c=27>lhand</m> <m c=25>o</m> snd) <m c=14>THEN</m>
+  <m c=29>ANTS_TAC</m> <m c=18>THENL</m>
+   [<m c=46>ASM_SIMP_TAC</m>[<a s=153>BEAL_CAL_LETTER_FINITE</a>; <a s=72>BEAL_WP_TEST_BIND</a>;
+      <a s=154>beal_cal_state_old_slots</a>; <a s=155>TR_BASIC_IXPAIR</a>; <a s=156>BEAL_PACKET_MARKER</a>];
+    <m c=31>DISCH_THEN</m> <m c=32>SUBST1_TAC</m>] <m c=14>THEN</m>
+  <m c=42>MATCH_MP_TAC</m> <a s=157>BEAL_WP_TEST_SUM_EQ</a> <m c=14>THEN</m> <m c=46>ASM_SIMP_TAC</m>[<a s=154>beal_cal_state_old_slots</a>;
+    <a s=155>TR_BASIC_IXPAIR</a>; <a s=7>BEAL_CAL_TEST_SUM_BIND</a>; <a s=153>BEAL_CAL_LETTER_FINITE</a>;
+    <a s=156>BEAL_PACKET_MARKER</a>]);;
+
+<k>let</k> <d s=158>BEAL_CAL_STATE_OLD_MARKS_PURE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>.
+        <a s=126>beal_spectral_field</a> <v>k</v> <m c=8>/\</m> <a s=127>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=8>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <a s=128>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>
+        <m c=11>==&gt;</m> <a s=159>beal_wp_test_pure</a> <v>k</v> (<a s=129>beal_cal_state_old_marks</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>)`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=139>beal_cal_state_old_marks</a>; <a s=160>BEAL_PACKET_MARKERS_PURE</a>;
+    <a s=161>BEAL_CAL_STATE_IX_FINITE</a>; <a s=162>BEAL_SPECTRAL_FIELD_NUMBER_FIELD</a>;
+    <a s=163>BEAL_CAL_STATE_PACKET</a>; <a s=164>BEAL_CAL_STATE_OLD_SLOTS</a>]);;
+
+<k>let</k> <d s=165>BEAL_CAL_STATE_NEW_MARKS_PURE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>.
+        <a s=126>beal_spectral_field</a> <v>k</v> <m c=8>/\</m> <a s=127>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=8>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <a s=128>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>
+        <m c=11>==&gt;</m> <a s=159>beal_wp_test_pure</a> <v>k</v> (<a s=166>beal_cal_state_new_marks</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>)`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=167>beal_cal_state_new_marks</a>; <a s=160>BEAL_PACKET_MARKERS_PURE</a>;
+    <a s=161>BEAL_CAL_STATE_IX_FINITE</a>; <a s=162>BEAL_SPECTRAL_FIELD_NUMBER_FIELD</a>;
+    <a s=168>BEAL_CAL_STATE_NEW_SLOTS</a>; <a s=163>BEAL_CAL_STATE_PACKET</a>]);;
+
+<k>let</k> <d s=169>BEAL_CAL_STATE_MARKS_PURE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>emb</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>.
+        <a s=126>beal_spectral_field</a> <v>k</v> <m c=8>/\</m> <a s=127>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=8>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <a s=128>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>
+        <m c=11>==&gt;</m> <a s=159>beal_wp_test_pure</a> <v>k</v> (<a s=170>beal_cal_state_marks</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>)`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=171>beal_cal_state_marks</a>; <a s=172>beal_wp_test_pure</a>; <a s=173>BEAL_WP_TEST_ALL_ADD</a>;
+    <a s=158>BEAL_CAL_STATE_OLD_MARKS_PURE</a>; <a s=165>BEAL_CAL_STATE_NEW_MARKS_PURE</a>]);;
+
+<k>let</k> <d s=174>BEAL_CAL_STATE_TAPS_TAPS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v>.
+        <m c=7>FINITE</m> <v>A</v> <m c=11>==&gt;</m> <a s=175>beal_wp_test_taps</a> (<a s=176>beal_cal_state_taps</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v>)`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=177>beal_cal_state_taps</a>; <a s=178>BEAL_PACKET_TAPS_TAPS</a>;
+    <a s=161>BEAL_CAL_STATE_IX_FINITE</a>]);;
+
+<k>let</k> <d s=179>BEAL_CAL_STATE_RESERVE_TAPS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v> <v>m</v> <v>H</v>.
+        <m c=7>FINITE</m> <v>A</v>
+        <m c=11>==&gt;</m> <a s=175>beal_wp_test_taps</a> (<a s=180>beal_cal_state_reserve</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v> <v>m</v> <v>H</v>)`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=181>beal_cal_state_reserve</a>; <a s=178>BEAL_PACKET_TAPS_TAPS</a>;
+    <a s=161>BEAL_CAL_STATE_IX_FINITE</a>]);;
+
+<c>(* Change of normalization *)</c>
+<k>let</k> <d s=182>BEAL_CAL_STATE_SUM_EQ_DENOM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>q</v>:<m c=6>num</m>) <v>A</v> <v>st</v> <v>f</v>.
+        <m c=7>FINITE</m> <v>A</v>
+        <m c=11>==&gt;</m> <m c=58>sum</m> <v>A</v> (\<v>x</v>. <a s=185>beal_angle_omega</a>
+                         (<a s=186>beal_packet_angle</a> (<a s=132>beal_cal_state_p</a> <v>st</v>)) <m c=40>*</m>
+                       <m c=59>&amp;</m><v>q</v> <m c=40>*</m> <v>f</v> <v>x</v>) =
+            <a s=191>beal_cal_state_denom</a> <v>q</v> <v>A</v> <v>st</v> <m c=40>*</m> (<m c=58>sum</m> <v>A</v> <v>f</v> <m c=60>/</m> <m c=59>&amp;</m>(<m c=61>CARD</m> <v>A</v>))`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=33>REWRITE_TAC</m>[<a s=197>beal_cal_state_denom</a>; <m c=62>REAL_MUL_ASSOC</m>; <m c=63>SUM_LMUL</m>] <m c=14>THEN</m>
+  <m c=64>ASM_CASES_TAC</m> <t>`A:<a s=204>idx</a>-&gt;<m c=5>bool</m> = {}`</t> <m c=18>THENL</m>
+   [<m c=20>ASM_REWRITE_TAC</m>[<m c=65>SUM_CLAUSES</m>; <m c=66>CARD_CLAUSES</m>] <m c=14>THEN</m> <m c=67>REAL_ARITH_TAC</m>;
+    <m c=22>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m> <t>`<m c=10>~</m>(<m c=59>&amp;</m>(<m c=61>CARD</m>(A:<a s=204>idx</a>-&gt;<m c=5>bool</m>)) = <m c=59>&amp;</m>0)`</t> <m c=24>MP_TAC</m> <m c=18>THENL</m>
+   [<m c=46>ASM_SIMP_TAC</m>[<m c=68>REAL_OF_NUM_EQ</m>; <m c=69>CARD_EQ_0</m>]; <m c=52>CONV_TAC</m> <m c=70>REAL_FIELD</m>]);;
+
+<k>let</k> <d s=219>BEAL_CAL_STATE_H_NONNEG</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>A</v> <v>st</v>. <m c=7>FINITE</m> <v>A</v> <m c=11>==&gt;</m> <m c=59>&amp;</m>0 <m c=71>&lt;=</m> <a s=225>beal_cal_state_h</a> <v>A</v> <v>st</v>`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=226>beal_cal_state_h</a>; <m c=72>REAL_LE_DIV</m>; <m c=73>SUM_POS_LE</m>]);;
+
+<k>let</k> <d s=231>BEAL_CAL_STATE_REGULAR_Q_POS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>. <a s=232>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v> <m c=11>==&gt;</m> 0 <m c=74>&lt;</m> <v>q</v>`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=239>BEAL_CAL_STATE_REGULAR_Q_LO</a>; <a s=240>BEAL_RATE_N_POS</a>]);;
+
+<k>let</k> <d s=241>BEAL_CAL_STATE_REGULAR_DENOM_POS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>.
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <m c=10>~</m>(<v>A</v> = {}) <m c=8>/\</m> <a s=232>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>
+        <m c=11>==&gt;</m> <m c=59>&amp;</m>0 <m c=74>&lt;</m> <a s=191>beal_cal_state_denom</a> <v>q</v> <v>A</v> <v>st</v>`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=242>BEAL_CAL_STATE_DENOM_POS</a>; <a s=231>BEAL_CAL_STATE_REGULAR_Q_POS</a>]);;
+
+<k>let</k> <d s=243>BEAL_CAL_STATE_REGULAR_H_LE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>.
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <m c=10>~</m>(<v>A</v> = {}) <m c=8>/\</m> <a s=232>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>
+        <m c=11>==&gt;</m> <a s=225>beal_cal_state_h</a> <v>A</v> <v>st</v> <m c=71>&lt;=</m> <a s=244>beal_rate_r</a> <v>g</v> (<m c=59>&amp;</m>12000)`</t>,
+  <m c=30>ASM_SMT_TAC</m>[<a s=226>beal_cal_state_h</a>; <m c=69>CARD_EQ_0</m>; <m c=75>REAL_LE_LDIV_EQ</m>;
+    <a s=247>BEAL_RATE_CAST_N</a>; <m c=76>SUM_BOUND</m>; <a s=250>BEAL_CAL_STATE_REGULAR_COUNT</a>]);;
+
+<k>let</k> <d s=251>BEAL_CAL_STATE_REGULAR_AVG_WIDTH_LE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>.
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <m c=10>~</m>(<v>A</v> = {}) <m c=8>/\</m> <a s=232>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>
+        <m c=11>==&gt;</m> <a s=252>beal_cal_state_width</a> <v>k</v> <v>q</v> <v>A</v> <v>st</v> <m c=71>&lt;=</m> <a s=244>beal_rate_r</a> <v>g</v> (<m c=59>&amp;</m>510000)`</t>,
+  <m c=12>REPEAT</m> <m c=13>STRIP_TAC</m> <m c=14>THEN</m> <m c=33>REWRITE_TAC</m>[<a s=253>beal_cal_state_width</a>] <m c=14>THEN</m>
+  <m c=16>SUBGOAL_THEN</m> <t>`<m c=59>&amp;</m>0 <m c=74>&lt;</m> <m c=59>&amp;</m>(<m c=61>CARD</m>(A:<a s=204>idx</a>-&gt;<m c=5>bool</m>))`</t> <m c=17>ASSUME_TAC</m> <m c=18>THENL</m>
+   [<m c=46>ASM_SIMP_TAC</m>[<m c=77>REAL_OF_NUM_LT</m>; <m c=69>CARD_EQ_0</m>; <m c=78>ARITH_RULE</m> <t>`0 <m c=74>&lt;</m> n &lt;=&gt; <m c=10>~</m>(n = 0)`</t>];
+    <m c=22>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=46>ASM_SIMP_TAC</m>[<m c=75>REAL_LE_LDIV_EQ</m>] <m c=14>THEN</m>
+  <m c=30>ASM_SMT_TAC</m>[<m c=76>SUM_BOUND</m>; <a s=258>BEAL_CAL_STATE_REGULAR_WIDTH_LE</a>;
+    <a s=259>BEAL_CAL_IN_STATE_IX</a>; <a s=260>BEAL_CAL_IN_LETTER</a>; <a s=261>BEAL_CAL_IN_COORD</a>;
+    <a s=262>TR_BASIC_IN_IXNUMS</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[331,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2900,"../../hol-light/nums.ml.html"],[993,"beal_window_price_test.ml.html"],[2911,"../../hol-light/sets.ml.html"],[991,"beal_window_price_support_multiset.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2868,"../../hol-light/class.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[929,"beal_spectral.ml.html"],[330,"beal_calibration_state.ml.html"],[684,"beal_packet.ml.html"],[319,"beal_calibration_move.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[332,"beal_calibration_state_identities.ml.html"],[687,"beal_packet_laws.ml.html"],[277,"beal_angle.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[839,"beal_rate.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,37,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[0,1065,6264],[8,114,75],[0,29258,6269],[9,62,38],[10,377,153],[0,47602,6205],[11,134,696],[0,4771,6041],[6,98,68],[12,50,33],[0,47507,6189],[11,39,680],[0,5102,6047],[6,429,74],[0,4832,6042],[6,159,69],[10,381,127],[10,414,131],[12,279,36],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,7696,844],[13,748,79],[0,6507,724],[5,705,92],[0,6051,664],[5,249,32],[0,5936,641],[5,134,9],[0,7714,845],[13,766,80],[0,7623,824],[13,675,59],[0,4637,541],[14,373,43],[12,49,0],[0,5979,646],[5,177,14],[0,96,108],[15,26,6],[0,6248,690],[5,446,58],[0,98,109],[15,28,7],[0,5648,627],[16,447,15],[0,4286,498],[14,22,0],[0,1361,263],[8,410,41],[10,443,43],[0,6564,732],[5,762,100],[0,27784,2842],[17,1875,62],[10,495,48],[0,6441,711],[5,639,79],[0,6206,685],[5,404,53],[0,7614,820],[13,666,55],[12,278,24],[0,8952,937],[18,35,3],[0,6274,694],[5,472,62],[10,360,152],[3,1694,266],[0,39778,6278],[0,6405,706],[5,603,74],[19,33,4],[0,7761,850],[0,54170,6249],[20,1322,350],[21,130,572],[22,146,271],[0,29792,6077],[0,44741,6169],[23,68,376],[24,447,126],[0,6340,699],[5,538,67],[0,6384,705],[5,582,73],[0,54284,5681],[20,1436,130],[0,6234,689],[5,432,57],[0,54344,5692],[20,1496,141],[0,7686,841],[13,738,76],[0,47890,4940],[11,422,69],[0,47531,4875],[11,63,4],[22,157,23],[0,29803,3046],[0,54329,5690],[20,1481,139],[0,54240,5676],[20,1392,125],[0,6152,678],[5,350,46],[0,4597,537],[14,333,39],[4,76,1],[25,285,71],[25,456,87],[26,155,59],[26,328,65],[27,557,117],[26,149,58],[26,123,52],[26,136,55],[28,111,49],[25,443,84],[27,781,122],[29,97,110],[26,144,57],[26,327,26],[27,791,71],[26,202,12],[27,420,31],[0,7610,818],[13,662,53],[0,4409,521],[14,145,23],[0,4397,519],[14,133,21],[0,4403,520],[14,139,22],[26,148,6],[30,49,1],[28,126,5],[26,297,21],[29,108,10],[27,844,77],[10,475,46],[4,111,2],[10,681,148],[31,263,7],[26,213,14],[25,288,18],[26,188,10],[26,307,23],[4,120,3],[26,334,66],[26,333,27],[26,315,24],[4,129,4],[26,340,67],[26,339,28],[10,680,72],[10,948,106],[4,137,5],[10,677,147],[26,347,68],[26,346,29],[31,279,9],[4,143,6],[26,356,69],[26,355,30],[4,151,7],[0,54918,6250],[20,2070,351],[32,104,46],[27,329,101],[21,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[26,323,64],[3,1783,261],[0,39867,6154],[23,76,378],[0,49485,6215],[11,2017,706],[26,322,25],[3,1721,210],[0,39805,3808],[0,54985,5772],[20,2137,221],[0,9082,952],[18,165,18],[29,80,129],[0,54934,5763],[20,2086,212],[0,49487,5179],[11,2019,308],[0,41286,3925],[0,43711,4287],[33,566,41],[34,101,13],[3,1726,221],[0,39810,3819],[0,49543,5184],[11,2075,313],[0,43790,4293],[33,645,47],[4,166,8],[21,75,564],[22,274,273],[0,29920,6079],[0,44686,6161],[35,44818,2800],[26,379,71],[26,378,32],[0,42349,4136],[34,1164,224],[0,55075,5785],[20,2227,234],[4,170,9],[26,457,75],[21,78,565],[22,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[26,513,44],[36,169,24],[4,174,10],[30,143,3],[4,180,11],[36,81,43],[0,42102,4097],[34,917,185],[36,187,28],[0,55180,5800],[20,2332,249],[26,557,49],[4,187,12],[26,386,72],[26,385,33],[0,41202,3912],[34,17,0],[21,2159,492],[0,46770,4800],[26,526,46],[26,222,15],[28,151,9],[28,145,8],[29,391,68]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[15,16],[18,19],[20,21],[23,24],[25,26],[27,28],[32,33],[34,35],[36,37],[38,39],[40,41],[42,43],[44,45],[46,47],[48,49],[50,51],[53,54],[55,56],[57,58],[59,60],[61,62],[63,64],[65,66],[68,69],[70,71],[73,74],[75,76],[77,78],[80,81],[82,83],[85,86],[87,88],[89,90],[91,92],[93,94,95,96,97,98],[99,100],[101,102],[103,104],[105,106],[107,108],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[123,124],[143,144],[145,146],[147,148],[149,150],[183,184],[187,188,189,190],[192,193,194],[195,196],[198,199],[200,201],[202,203],[205,206],[207,208],[209,210,211,212],[213,214],[215,216],[217,218],[220,221,222,223,224],[227,228],[229,230],[233,234,235,236,237,238],[245,246],[248,249],[254,255],[256,257]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

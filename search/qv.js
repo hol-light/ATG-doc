@@ -1,0 +1,1 @@
+HOLDOC.shard("qv",[["qv","Beal_edwards_search_sieve.qv","term","src/Beal/beal_edwards_search_sieve_tools.ml.html#L95","Beal/beal_edwards_search_sieve_tools.ml"],["qv","Metis_prover.Term_net.qv","value","hol-light/hol_lib_inlined.ml.html#L17784","HOL Light: hol_lib_inlined.ml"],["qv","Metis_prover.Term_net.qv","value","hol-light/metis.ml.html#L6204","HOL Light: metis.ml"]]);

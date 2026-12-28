@@ -1,0 +1,1 @@
+HOLDOC.defs(1704,[["theorem","ERH_FAN_SPLITTING","|- !(aty:A->bool) (kty:K->bool) (lty:L->bool).\n    !k:A ring. number_field k\n               ==> ?C. !Q. C <= Q ==> erh_fan_splitting k Q kty lty","RH/erh_reflection_fan_theorem.ml:28"]]);

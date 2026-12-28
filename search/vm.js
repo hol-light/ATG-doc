@@ -1,0 +1,1 @@
+HOLDOC.shard("vm",[["VME_CURVE_INFINITE","VME_CURVE_INFINITE","theorem","src/Elliptic/veluiso.ml.html#L45","Elliptic/veluiso.ml"],["VME_EC_GROUP","VME_EC_GROUP","theorem","src/Elliptic/veluiso.ml.html#L30","Elliptic/veluiso.ml"]]);

@@ -1,0 +1,1 @@
+HOLDOC.defs(1185,[["value","ellport_mwheight_iface","","Elliptic/mwheight.ml:17"],["value","ellport_mwheight_tie","","Elliptic/mwheight.ml:18"],["theorem","ABELIAN_GROUP_MUL_INV_CANCEL","|- !G x y:A.\n        abelian_group G /\\ x IN group_carrier G /\\ y IN group_carrier G\n        ==> group_mul G (group_mul G x y) (group_inv G x) = y","Elliptic/mwheight.ml:23"]]);

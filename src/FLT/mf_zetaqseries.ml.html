@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FLT/mf_zetaqseries.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">FLT/mf_zetaqseries.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/FLT/mf_zetaqseries.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (14)</summary><ul class="outline"><li class="k-value"><a href="#L34" title="mf_zetaqseries_saved_interface">mf_zetaqseries_saved_interface</a></li>
+<li class="k-definition"><a href="#L47" title="zetaqseries">zetaqseries</a></li>
+<li class="k-constant"><a href="#L48" title="zetaqseries">zetaqseries</a></li>
+<li class="k-theorem"><a href="#L54" title="ZETAQSERIES_EQ">ZETAQSERIES_EQ</a></li>
+<li class="k-theorem"><a href="#L60" title="ZETAQSERIES_CONST">ZETAQSERIES_CONST</a></li>
+<li class="k-theorem"><a href="#L67" title="ZETAQSERIES_QPOW">ZETAQSERIES_QPOW</a></li>
+<li class="k-theorem"><a href="#L83" title="ZETAQSERIES_ZETAPOW">ZETAQSERIES_ZETAPOW</a></li>
+<li class="k-theorem"><a href="#L96" title="ZETAQSERIES_SUB">ZETAQSERIES_SUB</a></li>
+<li class="k-theorem"><a href="#L106" title="ZETAQSERIES_MUL">ZETAQSERIES_MUL</a></li>
+<li class="k-theorem"><a href="#L135" title="ZETAQSERIES_CPRODUCT_SUB">ZETAQSERIES_CPRODUCT_SUB</a></li>
+<li class="k-theorem"><a href="#L188" title="ZETAQSERIES_INVARIANT_INTEGRAL">ZETAQSERIES_INVARIANT_INTEGRAL</a></li>
+<li class="k-theorem"><a href="#L239" title="QNOME_HNF_ZETA">QNOME_HNF_ZETA</a></li>
+<li class="k-theorem"><a href="#L254" title="ZETAQSERIES_QJ_DILATE">ZETAQSERIES_QJ_DILATE</a></li>
+<li class="k-theorem"><a href="#L297" title="ZETAQSERIES_JINV_HNF">ZETAQSERIES_JINV_HNF</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="mf_rootunityint.ml.html">FLT/mf_rootunityint.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="mf_modpolyint.ml.html">FLT/mf_modpolyint.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="345"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Integral expansions in q^(1/n). With                                      *)</c>
+<c>(* zeta = e^(2 pi i / n) and T = nome (&amp;n) z = e^(2 pi i z / n),             *)</c>
+<c>(* zetaqseries n is the class of functions f t z whose T-expansions have     *)</c>
+<c>(* integer polynomial functions of zeta^t as coefficients (t indexes the     *)</c>
+<c>(* conjugates zeta -&gt; zeta^t). It is closed under differences and products   *)</c>
+<c>(* and contains the coefficients of finite products prod_s (x - A s t z) of  *)</c>
+<c>(* members; a member invariant under t -&gt; v t for all v prime to n has an    *)</c>
+<c>(* integral T-expansion at t = 1 (ZETAQSERIES_INVARIANT_INTEGRAL); and       *)</c>
+<c>(* T^(n^2) j((a z + t b) / d) is a member for a d = n                        *)</c>
+<c>(* (ZETAQSERIES_JINV_HNF).                                                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   zetaqseries, ZETAQSERIES_EQ, ZETAQSERIES_CONST, ZETAQSERIES_QPOW,       *)</c>
+<c>(*   ZETAQSERIES_ZETAPOW, ZETAQSERIES_SUB and ZETAQSERIES_MUL.               *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   ZETAQSERIES_CPRODUCT_SUB, ZETAQSERIES_INVARIANT_INTEGRAL,               *)</c>
+<c>(*   QNOME_HNF_ZETA, ZETAQSERIES_QJ_DILATE and ZETAQSERIES_JINV_HNF.         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Proofs. Products are Cauchy products (QEXPANSION_MUL), and the product    *)</c>
+<c>(* expansion is an induction on the finite set as in CPRODUCT_SUB_EXPANSION. *)</c>
+<c>(* For an invariant member the uniqueness of T-expansions                    *)</c>
+<c>(* (QEXPANSION_UNIQUE) gives a_r(zeta^(v t)) = a_r(zeta^t) for the           *)</c>
+<c>(* coefficient functions, so a_r(zeta) is an integer                         *)</c>
+<c>(* (INTPOLYFUN_ROOT_UNITY_INVARIANT_INTEGER). For tau = (a z + t b) / d,     *)</c>
+<c>(* nome (&amp;1) tau = (zeta^t)^(a b) T^(a^2), so the q-expansion of             *)</c>
+<c>(* q(tau) j(tau) (JINV_QEXPANSION), dilated by a^2 (SERIES_DILATION of       *)</c>
+<c>(* Multivariate/topology.ml), is a member, and T^(n^2) j(tau) is its         *)</c>
+<c>(* product with T^(a^2 (d^2 - 1)) and (zeta^t)^(a b (d - 1)), since          *)</c>
+<c>(* zeta^(t a b d) = 1.                                                       *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 12 of the 13 theorems of this file are kept.  *)</c>
+
+<a s=0>needs</a> <a href="mf_rootunityint.ml.html"><g>"FLT/mf_rootunityint.ml"</g></a>;;
+<k>let</k> <d s=1>mf_zetaqseries_saved_interface</d> = !<m c=0>the_interface</m>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<a s=8>prioritize_complex</a>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The class zetaqseries n of functions f t z, t the index of the conjugate  *)</c>
+<c>(* zeta -&gt; zeta^t (zeta = e^(2 pi i / n)), whose expansions in               *)</c>
+<c>(* T = nome (&amp;n) z have integer polynomial functions of zeta^t as            *)</c>
+<c>(* coefficients. Integer constants, the powers of T and the powers of zeta^t *)</c>
+<c>(* are members.                                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=9>zetaqseries</d> = <m c=3>new_definition</m>
+ <t>`<d s=14>zetaqseries</d> n (f:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) &lt;=&gt;
+    <m c=5>?</m><v>a</v>. (<m c=6>!</m><v>r</v>. <a s=22>intpolyfun</a> (<v>a</v> <v>r</v>)) <m c=7>/\</m>
+        <m c=6>!</m><v>t</v> <v>z</v>. <v>z</v> <m c=8>IN</m> <a s=27>upper_halfplane</a>
+              <m c=9>==&gt;</m> ((\<v>r</v>. <v>a</v> <v>r</v> (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> <v>t</v>) <m c=11>*</m>
+                        <a s=53>nome</a> (<m c=10>&amp;</m>n) <v>z</v> <m c=13>pow</m> <v>r</v>) <a s=54>sums</a> f <v>t</v> <v>z</v>) (<a s=55>from</a> 0)`</t>;;
+
+<k>let</k> <d s=56>ZETAQSERIES_EQ</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>f</v> <v>g</v>. <a s=14>zetaqseries</a> <v>n</v> <v>f</v> <m c=7>/\</m> (<m c=6>!</m><v>t</v> <v>z</v>. <v>z</v> <m c=8>IN</m> <a s=27>upper_halfplane</a> <m c=9>==&gt;</m> <v>f</v> <v>t</v> <v>z</v> = <v>g</v> <v>t</v> <v>z</v>)
+           <m c=9>==&gt;</m> <a s=14>zetaqseries</a> <v>n</v> <v>g</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=9>zetaqseries</a>] <m c=17>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=69>ZETAQSERIES_CONST</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>c</v>. <m c=20>integer</m> <v>c</v> <m c=9>==&gt;</m> <a s=14>zetaqseries</a> <v>n</v> (\<v>t</v> <v>z</v>. <a s=31>Cx</a> <v>c</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=9>zetaqseries</a>] <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m> <t>`\<v>r</v>:<m c=4>num</m> w:<a s=17>complex</a>. if <v>r</v> = 0 then <a s=31>Cx</a> c else <a s=31>Cx</a>(<m c=10>&amp;</m>0)`</t> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=76>SUMS_QNOME_CONST</a>] <m c=17>THEN</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=23>COND_CASES_TAC</m> <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=81>INTPOLYFUN_CONST</a>; <a s=82>INTEGER_CLOSED</a>]);;
+
+<k>let</k> <d s=83>ZETAQSERIES_QPOW</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>p</v>. <a s=14>zetaqseries</a> <v>n</v> (\<v>t</v> <v>z</v>. <a s=53>nome</a> (<m c=10>&amp;</m><v>n</v>) <v>z</v> <m c=13>pow</m> <v>p</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=9>zetaqseries</a>] <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m> <t>`\<v>r</v>:<m c=4>num</m> w:<a s=17>complex</a>. if <v>r</v> = p then <a s=31>Cx</a>(<m c=10>&amp;</m>1) else <a s=31>Cx</a>(<m c=10>&amp;</m>0)`</t> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=25>CONJ_TAC</m> <m c=26>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=81>INTPOLYFUN_CONST</a>; <a s=82>INTEGER_CLOSED</a>];
+    <m c=15>REPEAT</m> <m c=21>STRIP_TAC</m>] <m c=17>THEN</m>
+  <m c=27>MP_TAC</m>(<m c=28>ISPECL</m> [<t>`\<v>r</v>. (if <v>r</v> = p then <a s=31>Cx</a>(<m c=10>&amp;</m>1) else <a s=31>Cx</a>(<m c=10>&amp;</m>0)) <m c=11>*</m>
+                      <a s=53>nome</a> (<m c=10>&amp;</m>n) z <m c=13>pow</m> <v>r</v>`</t>;
+                 <t>`{p:<m c=4>num</m>}`</t>; <t>`<a s=55>from</a> 0`</t>] <a s=92>SERIES_FINITE_SUPPORT</a>) <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m> <t>`{p:<m c=4>num</m>} <m c=30>INTER</m> <a s=55>from</a> 0 = {p}`</t> <m c=31>SUBST1_TAC</m> <m c=26>THENL</m>
+   [<m c=18>REWRITE_TAC</m>[<m c=32>EXTENSION</m>; <m c=33>IN_INTER</m>; <m c=34>IN_SING</m>; <a s=105>IN_FROM</a>] <m c=17>THEN</m> <m c=35>ARITH_TAC</m>;
+    <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<m c=37>FINITE_SING</m>; <a s=112>VSUM_SING</a>; <a s=113>COMPLEX_MUL_LID</a>;
+    <a s=114>COMPLEX_MUL_LZERO</a>; <a s=115>COMPLEX_VEC_0</a>]);;
+
+<k>let</k> <d s=116>ZETAQSERIES_ZETAPOW</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>m</v>. <a s=14>zetaqseries</a> <v>n</v>
+           (\<v>t</v> <v>z</v>. (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m><v>n</v>)) <m c=13>pow</m> <v>t</v>) <m c=13>pow</m> <v>m</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=9>zetaqseries</a>] <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m> <t>`\<v>r</v>:<m c=4>num</m> w:<a s=17>complex</a>. if <v>r</v> = 0 then w <m c=13>pow</m> m else <a s=31>Cx</a>(<m c=10>&amp;</m>0)`</t> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=76>SUMS_QNOME_CONST</a>] <m c=17>THEN</m> <m c=19>ASM_SMT_TAC</m>[<a s=117>INTPOLYFUN_POW</a>;
+    <a s=81>INTPOLYFUN_CONST</a>; <a s=82>INTEGER_CLOSED</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Closure under differences and products (Cauchy products,                  *)</c>
+<c>(* QEXPANSION_MUL).                                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=118>ZETAQSERIES_SUB</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>f</v> <v>g</v>. <a s=14>zetaqseries</a> <v>n</v> <v>f</v> <m c=7>/\</m> <a s=14>zetaqseries</a> <v>n</v> <v>g</v>
+           <m c=9>==&gt;</m> <a s=14>zetaqseries</a> <v>n</v> (\<v>t</v> <v>z</v>. <v>f</v> <v>t</v> <v>z</v> <m c=38>-</m> <v>g</v> <v>t</v> <v>z</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=9>zetaqseries</a>] <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=40>CONJUNCTS_THEN2</m>
+    (<m c=41>X_CHOOSE_THEN</m> <t>`a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>`</t> <m c=42>STRIP_ASSUME_TAC</m>)
+    (<m c=41>X_CHOOSE_THEN</m> <t>`b:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>`</t> <m c=42>STRIP_ASSUME_TAC</m>)) <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m> <t>`\<v>r</v> <v>w</v>. (a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>r</v> <v>w</v> <m c=38>-</m> b <v>r</v> <v>w</v>`</t> <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=134>INTPOLYFUN_SUB</a>; <m c=43>ETA_AX</m>; <a s=137>COMPLEX_SUB_RDISTRIB</a>; <a s=138>SERIES_SUB</a>]);;
+
+<k>let</k> <d s=139>ZETAQSERIES_MUL</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>f</v> <v>g</v>. <m c=44>~</m>(<v>n</v> = 0) <m c=7>/\</m> <a s=14>zetaqseries</a> <v>n</v> <v>f</v> <m c=7>/\</m> <a s=14>zetaqseries</a> <v>n</v> <v>g</v>
+           <m c=9>==&gt;</m> <a s=14>zetaqseries</a> <v>n</v> (\<v>t</v> <v>z</v>. <v>f</v> <v>t</v> <v>z</v> <m c=11>*</m> <v>g</v> <v>t</v> <v>z</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=9>zetaqseries</a>] <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=40>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m> (<m c=40>CONJUNCTS_THEN2</m>
+    (<m c=41>X_CHOOSE_THEN</m> <t>`a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>`</t> <m c=42>STRIP_ASSUME_TAC</m>)
+    (<m c=41>X_CHOOSE_THEN</m> <t>`b:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>`</t> <m c=42>STRIP_ASSUME_TAC</m>))) <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m> <t>`\<v>r</v> <v>w</v>. <a s=144>vsum</a>(0<m c=46>..</m><v>r</v>) (\<v>i</v>. (a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>i</v> <v>w</v> <m c=11>*</m>
+                                    b (<v>r</v> <m c=38>-</m> <v>i</v>) <v>w</v>)`</t> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=25>CONJ_TAC</m> <m c=26>THENL</m>
+   [<m c=16>GEN_TAC</m> <m c=17>THEN</m>
+    <m c=47>MATCH_MP_TAC</m> <a s=149>INTPOLYFUN_VSUM</a> <m c=17>THEN</m> <m c=19>ASM_SMT_TAC</m>[<m c=48>FINITE_NUMSEG</m>;
+      <a s=152>INTPOLYFUN_MUL</a>];
+    <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=49>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=27>MP_TAC</m>(<m c=28>ISPECL</m>
+     [<t>`<m c=10>&amp;</m>n:<m c=50>real</m>`</t>; <t>`(f:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) t`</t>;
+      <t>`(g:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) t`</t>;
+      <t>`\<v>r</v>. (a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>r</v>
+             (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> t)`</t>;
+      <t>`\<v>r</v>. (b:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>r</v>
+             (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> t)`</t>]
+      <a s=157>QEXPANSION_MUL</a>) <m c=17>THEN</m>
+    <m c=19>ASM_SMT_TAC</m>[]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The coefficients of prod_(s in S) (x - A s t z) as a polynomial in x are  *)</c>
+<c>(* members when the A s are (as CPRODUCT_SUB_EXPANSION, by induction on S).  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=158>ZETAQSERIES_CPRODUCT_SUB</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> (<v>A</v>:K-&gt;<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>S</v>.
+        <m c=44>~</m>(<v>n</v> = 0) <m c=7>/\</m> <m c=51>FINITE</m> <v>S</v> <m c=7>/\</m> (<m c=6>!</m><v>s</v>. <v>s</v> <m c=8>IN</m> <v>S</v> <m c=9>==&gt;</m> <a s=14>zetaqseries</a> <v>n</v> (<v>A</v> <v>s</v>))
+        <m c=9>==&gt;</m> <m c=5>?</m><v>G</v>. <v>G</v> (<m c=52>CARD</m> <v>S</v>) = (\<v>t</v> <v>z</v>. <a s=31>Cx</a>(<m c=10>&amp;</m>1)) <m c=7>/\</m>
+                (<m c=6>!</m><v>k</v>. <m c=52>CARD</m> <v>S</v> <m c=53>&lt;</m> <v>k</v> <m c=9>==&gt;</m> <v>G</v> <v>k</v> = (\<v>t</v> <v>z</v>. <a s=31>Cx</a>(<m c=10>&amp;</m>0))) <m c=7>/\</m>
+                (<m c=6>!</m><v>k</v>. <a s=14>zetaqseries</a> <v>n</v> (<v>G</v> <v>k</v>)) <m c=7>/\</m>
+                (<m c=6>!</m><v>x</v> <v>t</v> <v>z</v>. <a s=169>cproduct</a> <v>S</v> (\<v>s</v>. <v>x</v> <m c=38>-</m> <v>A</v> <v>s</v> <v>t</v> <v>z</v>) =
+                         <a s=144>vsum</a> (0<m c=46>..</m><m c=52>CARD</m> <v>S</v>) (\<v>k</v>. <v>G</v> <v>k</v> <v>t</v> <v>z</v> <m c=11>*</m> <v>x</v> <m c=13>pow</m> <v>k</v>))`</t>,
+  <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=54>ASM_CASES_TAC</m> <t>`n = 0`</t> <m c=17>THEN</m>
+  <m c=55>ASM_REWRITE_TAC</m>[<m c=56>IMP_CONJ</m>] <m c=17>THEN</m>
+  <m c=47>MATCH_MP_TAC</m> <m c=57>FINITE_INDUCT_STRONG</m> <m c=17>THEN</m> <m c=25>CONJ_TAC</m> <m c=26>THENL</m>
+   [<m c=49>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=22>EXISTS_TAC</m> <t>`\<v>k</v>:<m c=4>num</m> t:<m c=4>num</m> z:<a s=17>complex</a>. if <v>k</v> = 0 then <a s=31>Cx</a>(<m c=10>&amp;</m>1) else <a s=31>Cx</a>(<m c=10>&amp;</m>0)`</t> <m c=17>THEN</m>
+    <m c=18>REWRITE_TAC</m>[<m c=58>CARD_CLAUSES</m>; <a s=180>CPRODUCT_CLAUSES</a>; <m c=59>NUMSEG_SING</m>; <a s=112>VSUM_SING</a>;
+      <a s=183>complex_pow</a>; <a s=184>COMPLEX_MUL_RID</a>] <m c=17>THEN</m>
+    <m c=19>ASM_SMT_TAC</m>[<a s=69>ZETAQSERIES_CONST</a>; <a s=82>INTEGER_CLOSED</a>];
+    <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=60>MAP_EVERY</m> <m c=61>X_GEN_TAC</m> [<t>`r:K`</t>; <t>`S:K-&gt;<m c=62>bool</m>`</t>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<m c=63>FORALL_IN_INSERT</m>] <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=40>CONJUNCTS_THEN2</m> <m c=27>MP_TAC</m> <m c=42>STRIP_ASSUME_TAC</m>) <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<k>fun</k> ih -&gt; <m c=39>DISCH_THEN</m>(<k>fun</k> th -&gt;
+    <m c=27>MP_TAC</m>(<m c=64>MATCH_MP</m> <a href="#L155">ih</a> (<m c=65>CONJUNCT2</m> <a href="#L155">th</a>)) <m c=17>THEN</m>
+    <m c=42>STRIP_ASSUME_TAC</m>(<m c=66>CONJUNCT1</m> <a href="#L155">th</a>))) <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<m c=58>CARD_CLAUSES</m>] <m c=17>THEN</m>
+  <m c=67>ABBREV_TAC</m> <t>`m = <m c=52>CARD</m>(S:K-&gt;<m c=62>bool</m>)`</t> <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=41>X_CHOOSE_THEN</m> <t>`G:<m c=4>num</m>-&gt;<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>`</t>
+    <m c=42>STRIP_ASSUME_TAC</m>) <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m> <t>`(G:<m c=4>num</m>-&gt;<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) (<m c=68>SUC</m> m) = (\<v>t</v> <v>z</v>. <a s=31>Cx</a>(<m c=10>&amp;</m>0))`</t>
+  <m c=45>ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=69>FIRST_ASSUM</m> <m c=47>MATCH_MP_TAC</m> <m c=17>THEN</m> <m c=35>ARITH_TAC</m>; <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m>
+   <t>`\<v>k</v> <v>t</v> <v>z</v>. (if <v>k</v> = 0 then <a s=31>Cx</a>(<m c=10>&amp;</m>0)
+             else (G:<m c=4>num</m>-&gt;<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) (<v>k</v> <m c=38>-</m> 1) <v>t</v> <v>z</v>) <m c=38>-</m>
+            (A:K-&gt;<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) r <v>t</v> <v>z</v> <m c=11>*</m> G <v>k</v> <v>t</v> <v>z</v>`</t> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=15>REPEAT</m> <m c=25>CONJ_TAC</m> <m c=26>THENL</m>
+   [<m c=24>ASM_SIMP_TAC</m>[<m c=70>NOT_SUC</m>; <m c=71>SUC_SUB1</m>; <a s=211>COMPLEX_MUL_RZERO</a>; <a s=212>COMPLEX_SUB_RZERO</a>];
+    <m c=61>X_GEN_TAC</m> <t>`k:<m c=4>num</m>`</t> <m c=17>THEN</m> <m c=49>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=29>SUBGOAL_THEN</m> <t>`<m c=44>~</m>(k = 0) <m c=7>/\</m> m <m c=53>&lt;</m> k <m c=38>-</m> 1 <m c=7>/\</m> m <m c=53>&lt;</m> k`</t> <m c=42>STRIP_ASSUME_TAC</m> <m c=26>THENL</m>
+     [<m c=72>ASM_ARITH_TAC</m>; <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=24>ASM_SIMP_TAC</m>[<a s=211>COMPLEX_MUL_RZERO</a>; <a s=215>COMPLEX_SUB_REFL</a>];
+    <m c=61>X_GEN_TAC</m> <t>`k:<m c=4>num</m>`</t> <m c=17>THEN</m> <m c=47>MATCH_MP_TAC</m> <a s=118>ZETAQSERIES_SUB</a> <m c=17>THEN</m> <m c=25>CONJ_TAC</m> <m c=26>THENL</m>
+     [<m c=54>ASM_CASES_TAC</m> <t>`k = 0`</t> <m c=17>THEN</m> <m c=55>ASM_REWRITE_TAC</m>[<m c=43>ETA_AX</m>] <m c=17>THEN</m>
+      <m c=47>MATCH_MP_TAC</m> <a s=69>ZETAQSERIES_CONST</a> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=82>INTEGER_CLOSED</a>];
+      <m c=47>MATCH_MP_TAC</m> <a s=139>ZETAQSERIES_MUL</a> <m c=17>THEN</m> <m c=55>ASM_REWRITE_TAC</m>[<m c=43>ETA_AX</m>]];
+    <m c=24>ASM_SIMP_TAC</m>[<a s=180>CPRODUCT_CLAUSES</a>; <a s=216>VSUM_MUL_LINEAR_FACTOR</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A member f with f (v t) z = f t z for all v prime to n has an integral    *)</c>
+<c>(* T-expansion at t = 1: its coefficients a_r satisfy                        *)</c>
+<c>(* a_r(zeta^(v t)) = a_r(zeta^t) (QEXPANSION_UNIQUE), so a_r(zeta) is an     *)</c>
+<c>(* integer (INTPOLYFUN_ROOT_UNITY_INVARIANT_INTEGER).                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=217>ZETAQSERIES_INVARIANT_INTEGRAL</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>f</v>. <m c=44>~</m>(<v>n</v> = 0) <m c=7>/\</m> <a s=14>zetaqseries</a> <v>n</v> <v>f</v> <m c=7>/\</m>
+         (<m c=6>!</m><v>v</v> <v>t</v> <v>z</v>. <m c=73>coprime</m>(<v>v</v>,<v>n</v>) <m c=7>/\</m> <v>z</v> <m c=8>IN</m> <a s=27>upper_halfplane</a> <m c=9>==&gt;</m> <v>f</v> (<v>v</v> <m c=11>*</m> <v>t</v>) <v>z</v> = <v>f</v> <v>t</v> <v>z</v>)
+         <m c=9>==&gt;</m> <m c=5>?</m><v>c</v>. (<m c=6>!</m><v>r</v>. <m c=20>integer</m>(<v>c</v> <v>r</v>)) <m c=7>/\</m>
+                 <m c=6>!</m><v>z</v>. <v>z</v> <m c=8>IN</m> <a s=27>upper_halfplane</a>
+                     <m c=9>==&gt;</m> ((\<v>r</v>. <a s=31>Cx</a>(<v>c</v> <v>r</v>) <m c=11>*</m> <a s=53>nome</a> (<m c=10>&amp;</m><v>n</v>) <v>z</v> <m c=13>pow</m> <v>r</v>) <a s=54>sums</a> <v>f</v> 1 <v>z</v>)
+                         (<a s=55>from</a> 0)`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=9>zetaqseries</a>] <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=40>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m> (<m c=40>CONJUNCTS_THEN2</m>
+    (<m c=41>X_CHOOSE_THEN</m> <t>`a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>`</t>
+      (<m c=40>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m> (<m c=74>LABEL_TAC</m> <g>"cls"</g>)))
+    (<m c=74>LABEL_TAC</m> <g>"inv"</g>))) <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m>
+   <t>`<m c=6>!</m><v>r</v> <v>v</v> <v>t</v>. <m c=73>coprime</m>(<v>v</v>,n)
+            <m c=9>==&gt;</m> (a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>r</v>
+                  (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> (<v>v</v> <m c=11>*</m> <v>t</v>)) =
+                a <v>r</v> (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> <v>t</v>)`</t>
+  <m c=45>ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=15>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=17>THEN</m>
+    <m c=27>MP_TAC</m>(<m c=28>ISPECL</m>
+     [<t>`<m c=10>&amp;</m>n:<m c=50>real</m>`</t>; <t>`(f:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) t`</t>;
+      <t>`\<v>r</v>. (a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>r</v>
+             (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> (v <m c=11>*</m> t))`</t>;
+      <t>`\<v>r</v>. (a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>r</v>
+             (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> t)`</t>]
+     <a s=224>QEXPANSION_UNIQUE</a>) <m c=17>THEN</m>
+    <m c=19>ASM_SMT_TAC</m>[];
+    <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m>
+   <t>`<m c=6>!</m><v>r</v>. <m c=5>?</m><v>x</v>. <m c=20>integer</m> <v>x</v> <m c=7>/\</m>
+            (a:<m c=4>num</m>-&gt;<a s=17>complex</a>-&gt;<a s=17>complex</a>) <v>r</v>
+              (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n))) = <a s=31>Cx</a> <v>x</v>`</t>
+  <m c=27>MP_TAC</m> <m c=26>THENL</m>
+   [<m c=24>ASM_SIMP_TAC</m>[<a s=225>INTPOLYFUN_ROOT_UNITY_INVARIANT_INTEGER</a>];
+    <m c=18>REWRITE_TAC</m>[<m c=75>SKOLEM_THM</m>; <m c=76>FORALL_AND_THM</m>] <m c=17>THEN</m>
+    <m c=47>MATCH_MP_TAC</m> <m c=77>MONO_EXISTS</m> <m c=17>THEN</m> <m c=61>X_GEN_TAC</m> <t>`c:<m c=4>num</m>-&gt;<m c=50>real</m>`</t> <m c=17>THEN</m>
+    <m c=21>STRIP_TAC</m> <m c=17>THEN</m> <m c=55>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+    <m c=61>X_GEN_TAC</m> <t>`z:<a s=17>complex</a>`</t> <m c=17>THEN</m> <m c=49>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=78>USE_THEN</m> <g>"cls"</g> (<k>fun</k> th -&gt;
+      <m c=27>MP_TAC</m>(<m c=79>MP</m> (<m c=80>SPECL</m> [<t>`1`</t>; <t>`z:<a s=17>complex</a>`</t>] <a href="#L226">th</a>) (<m c=81>ASSUME</m> <t>`z <m c=8>IN</m> <a s=27>upper_halfplane</a>`</t>)))
+      <m c=17>THEN</m>
+    <m c=55>ASM_REWRITE_TAC</m>[<a s=240>COMPLEX_POW_1</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The j-factor: for a d = n and tau = (a z + t b) / d,                      *)</c>
+<c>(* nome (&amp;1) tau = (zeta^t)^(a b) T^(a^2), so q(tau) j(tau)                  *)</c>
+<c>(* (JINV_QEXPANSION, dilated by a^2) and                                     *)</c>
+<c>(* T^(n^2) j(tau) = T^(a^2 (d^2 - 1)) (zeta^t)^(a b (d - 1)) q(tau) j(tau)   *)</c>
+<c>(* are members.                                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=241>QNOME_HNF_ZETA</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>a</v> <v>b</v> <v>d</v> <v>t</v> <v>z</v>.
+        <v>a</v> <m c=11>*</m> <v>d</v> = <v>n</v> <m c=7>/\</m> <m c=44>~</m>(<v>n</v> = 0)
+        <m c=9>==&gt;</m> <a s=53>nome</a> (<m c=10>&amp;</m>1) ((<a s=31>Cx</a>(<m c=10>&amp;</m><v>a</v>) <m c=11>*</m> <v>z</v> <m c=82>+</m> <a s=31>Cx</a>(<m c=10>&amp;</m>(<v>t</v> <m c=11>*</m> <v>b</v>))) <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m><v>d</v>)) =
+            (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m><v>n</v>)) <m c=13>pow</m> <v>t</v>) <m c=13>pow</m> (<v>a</v> <m c=11>*</m> <v>b</v>) <m c=11>*</m>
+            <a s=53>nome</a> (<m c=10>&amp;</m><v>n</v>) <v>z</v> <m c=13>pow</m> (<v>a</v> <m c=11>*</m> <v>a</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=21>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m> <t>`<m c=44>~</m>(a = 0) <m c=7>/\</m> <m c=44>~</m>(d = 0)`</t> <m c=42>STRIP_ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=83>ASM_MESON_TAC</m>[<m c=84>MULT_CLAUSES</m>]; <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=252>nome</a>; <a s=253>COMPLEX_POW_POW</a>; <m c=85>GSYM</m> <a s=256>CEXP_N</a>; <m c=85>GSYM</m> <a s=257>CEXP_ADD</a>] <m c=17>THEN</m>
+  <m c=86>AP_TERM_TAC</m> <m c=17>THEN</m> <m c=31>SUBST1_TAC</m>(<m c=87>SYM</m>(<m c=81>ASSUME</m> <t>`a <m c=11>*</m> d = n:<m c=4>num</m>`</t>)) <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<m c=85>GSYM</m> <m c=88>REAL_OF_NUM_MUL</m>; <a s=264>CX_MUL</a>] <m c=17>THEN</m>
+  <m c=89>UNDISCH_TAC</m> <t>`<m c=44>~</m>(a = 0)`</t> <m c=17>THEN</m> <m c=89>UNDISCH_TAC</m> <t>`<m c=44>~</m>(d = 0)`</t> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<m c=85>GSYM</m> <m c=90>REAL_OF_NUM_EQ</m>; <m c=85>GSYM</m> <a s=269>CX_INJ</a>] <m c=17>THEN</m> <m c=91>CONV_TAC</m> <a s=272>COMPLEX_FIELD</a>);;
+
+<k>let</k> <d s=273>ZETAQSERIES_QJ_DILATE</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>a</v> <v>b</v> <v>d</v>.
+        <v>a</v> <m c=11>*</m> <v>d</v> = <v>n</v> <m c=7>/\</m> <m c=44>~</m>(<v>n</v> = 0)
+        <m c=9>==&gt;</m> <a s=14>zetaqseries</a> <v>n</v>
+             (\<v>t</v> <v>z</v>. <a s=53>nome</a> (<m c=10>&amp;</m>1) ((<a s=31>Cx</a>(<m c=10>&amp;</m><v>a</v>) <m c=11>*</m> <v>z</v> <m c=82>+</m> <a s=31>Cx</a>(<m c=10>&amp;</m>(<v>t</v> <m c=11>*</m> <v>b</v>))) <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m><v>d</v>)) <m c=11>*</m>
+                    <a s=274>klein_j</a>((<a s=31>Cx</a>(<m c=10>&amp;</m><v>a</v>) <m c=11>*</m> <v>z</v> <m c=82>+</m> <a s=31>Cx</a>(<m c=10>&amp;</m>(<v>t</v> <m c=11>*</m> <v>b</v>))) <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m><v>d</v>)))`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=21>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m> <t>`<m c=44>~</m>(a = 0) <m c=7>/\</m> <m c=44>~</m>(d = 0)`</t> <m c=42>STRIP_ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=83>ASM_MESON_TAC</m>[<m c=84>MULT_CLAUSES</m>]; <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=27>MP_TAC</m> <a s=275>JINV_QEXPANSION</a> <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=41>X_CHOOSE_THEN</m> <t>`c:<m c=4>num</m>-&gt;<m c=50>real</m>`</t> (<m c=40>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m>
+    (<m c=74>LABEL_TAC</m> <g>"qj"</g> <m c=92>o</m> <m c=93>last</m> <m c=92>o</m> <m c=94>CONJUNCTS</m>))) <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=9>zetaqseries</a>] <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m>
+   <t>`\<v>r</v> <v>w</v>. if (a <m c=11>*</m> a) <m c=95>divides</m> <v>r</v>
+          then <a s=31>Cx</a>((c:<m c=4>num</m>-&gt;<m c=50>real</m>)(<v>r</v> DIV (a <m c=11>*</m> a))) <m c=11>*</m>
+               <v>w</v> <m c=13>pow</m> (a <m c=11>*</m> b <m c=11>*</m> <v>r</v> DIV (a <m c=11>*</m> a))
+          else <a s=31>Cx</a>(<m c=10>&amp;</m>0)`</t> <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=25>CONJ_TAC</m> <m c=26>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=286>INTPOLYFUN_MONOMIAL</a>; <a s=81>INTPOLYFUN_CONST</a>; <a s=82>INTEGER_CLOSED</a>];
+    <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=49>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=67>ABBREV_TAC</m> <t>`w = (<a s=31>Cx</a>(<m c=10>&amp;</m>a) <m c=11>*</m> z <m c=82>+</m> <a s=31>Cx</a>(<m c=10>&amp;</m>(t <m c=11>*</m> b))) <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>d)`</t> <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m> <t>`(w:<a s=17>complex</a>) <m c=8>IN</m> <a s=27>upper_halfplane</a>`</t> <m c=45>ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=96>EXPAND_TAC</m> <g>"w"</g> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=289>IN_UPPER_HALFPLANE</a>; <a s=290>IM_HNF_MOEBIUS</a>] <m c=17>THEN</m>
+    <m c=19>ASM_SMT_TAC</m>[<m c=97>REAL_LT_DIV</m>; <m c=98>REAL_LT_MUL</m>; <a s=289>IN_UPPER_HALFPLANE</a>];
+    <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=78>USE_THEN</m> <g>"qj"</g> (<m c=27>MP_TAC</m> <m c=92>o</m> <m c=99>C</m> <m c=64>MATCH_MP</m> (<m c=81>ASSUME</m> <t>`(w:<a s=17>complex</a>) <m c=8>IN</m> <a s=27>upper_halfplane</a>`</t>))
+  <m c=17>THEN</m>
+  <m c=27>MP_TAC</m>(<m c=28>ISPECL</m> [<t>`\<v>m</v>. <a s=31>Cx</a>((c:<m c=4>num</m>-&gt;<m c=50>real</m>) <v>m</v>) <m c=11>*</m> <a s=53>nome</a> (<m c=10>&amp;</m>1) w <m c=13>pow</m> <v>m</v>`</t>;
+                 <t>`<a s=53>nome</a> (<m c=10>&amp;</m>1) w <m c=11>*</m> <a s=274>klein_j</a> w`</t>; <t>`a <m c=11>*</m> a:<m c=4>num</m>`</t>] <a s=297>SERIES_DILATION</a>) <m c=17>THEN</m>
+  <m c=55>ASM_REWRITE_TAC</m>[<m c=100>MULT_EQ_0</m>] <m c=17>THEN</m> <m c=39>DISCH_THEN</m>(<m c=31>SUBST1_TAC</m> <m c=92>o</m> <m c=87>SYM</m>) <m c=17>THEN</m>
+  <m c=49>DISCH_TAC</m> <m c=17>THEN</m> <m c=47>MATCH_MP_TAC</m> <a s=300>SUMS_EQ</a> <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m> <t>`\<v>m</v>. if (a <m c=11>*</m> a) <m c=95>divides</m> <v>m</v>
+                  then <a s=31>Cx</a>((c:<m c=4>num</m>-&gt;<m c=50>real</m>)(<v>m</v> DIV (a <m c=11>*</m> a))) <m c=11>*</m>
+                       <a s=53>nome</a> (<m c=10>&amp;</m>1) w <m c=13>pow</m> (<v>m</v> DIV (a <m c=11>*</m> a))
+                  else <a s=301>vec</a> 0`</t> <m c=17>THEN</m>
+  <m c=55>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=61>X_GEN_TAC</m> <t>`r:<m c=4>num</m>`</t> <m c=17>THEN</m> <m c=49>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=54>ASM_CASES_TAC</m> <t>`(a <m c=11>*</m> a) <m c=95>divides</m> (r:<m c=4>num</m>)`</t> <m c=17>THEN</m>
+  <m c=55>ASM_REWRITE_TAC</m>[<a s=114>COMPLEX_MUL_LZERO</a>; <a s=115>COMPLEX_VEC_0</a>] <m c=17>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<m c=101>divides</m>; <m c=102>DIV_MULT</m>; <m c=100>MULT_EQ_0</m>; <a s=241>QNOME_HNF_ZETA</a>; <a s=306>COMPLEX_POW_MUL</a>;
+    <a s=253>COMPLEX_POW_POW</a>; <a s=307>COMPLEX_MUL_ASSOC</a>]);;
+
+<k>let</k> <d s=308>ZETAQSERIES_JINV_HNF</d> = <m c=14>prove</m>
+ (<t>`<m c=6>!</m><v>n</v> <v>a</v> <v>b</v> <v>d</v>.
+        <v>a</v> <m c=11>*</m> <v>d</v> = <v>n</v> <m c=7>/\</m> <m c=44>~</m>(<v>n</v> = 0)
+        <m c=9>==&gt;</m> <a s=14>zetaqseries</a> <v>n</v>
+             (\<v>t</v> <v>z</v>. <a s=53>nome</a> (<m c=10>&amp;</m><v>n</v>) <v>z</v> <m c=13>pow</m> (<v>n</v> <m c=11>*</m> <v>n</v>) <m c=11>*</m>
+                    <a s=274>klein_j</a>((<a s=31>Cx</a>(<m c=10>&amp;</m><v>a</v>) <m c=11>*</m> <v>z</v> <m c=82>+</m> <a s=31>Cx</a>(<m c=10>&amp;</m>(<v>t</v> <m c=11>*</m> <v>b</v>))) <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m><v>d</v>)))`</t>,
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=21>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m> <t>`<m c=44>~</m>(a = 0) <m c=7>/\</m> <m c=44>~</m>(d = 0)`</t> <m c=42>STRIP_ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=83>ASM_MESON_TAC</m>[<m c=84>MULT_CLAUSES</m>]; <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=47>MATCH_MP_TAC</m> <a s=56>ZETAQSERIES_EQ</a> <m c=17>THEN</m>
+  <m c=22>EXISTS_TAC</m>
+   <t>`\<v>t</v> <v>z</v>. <a s=53>nome</a> (<m c=10>&amp;</m>n) <v>z</v> <m c=13>pow</m> (a <m c=11>*</m> a <m c=11>*</m> (d <m c=11>*</m> d <m c=38>-</m> 1)) <m c=11>*</m>
+          (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> <v>t</v>) <m c=13>pow</m> (a <m c=11>*</m> b <m c=11>*</m> (d <m c=38>-</m> 1)) <m c=11>*</m>
+          <a s=53>nome</a> (<m c=10>&amp;</m>1) ((<a s=31>Cx</a>(<m c=10>&amp;</m>a) <m c=11>*</m> <v>z</v> <m c=82>+</m> <a s=31>Cx</a>(<m c=10>&amp;</m>(<v>t</v> <m c=11>*</m> b))) <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>d)) <m c=11>*</m>
+          <a s=274>klein_j</a>((<a s=31>Cx</a>(<m c=10>&amp;</m>a) <m c=11>*</m> <v>z</v> <m c=82>+</m> <a s=31>Cx</a>(<m c=10>&amp;</m>(<v>t</v> <m c=11>*</m> b))) <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>d))`</t> <m c=17>THEN</m>
+  <m c=25>CONJ_TAC</m> <m c=26>THENL</m>
+   [<m c=24>ASM_SIMP_TAC</m>[<a s=139>ZETAQSERIES_MUL</a>; <a s=83>ZETAQSERIES_QPOW</a>; <a s=116>ZETAQSERIES_ZETAPOW</a>;
+      <a s=273>ZETAQSERIES_QJ_DILATE</a>];
+    <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=16>GEN_TAC</m> <m c=17>THEN</m> <m c=49>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=241>QNOME_HNF_ZETA</a>] <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m>
+   <t>`(<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> t) <m c=13>pow</m> (a <m c=11>*</m> b <m c=11>*</m> (d <m c=38>-</m> 1)) <m c=11>*</m>
+    (<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> t) <m c=13>pow</m> (a <m c=11>*</m> b) = <a s=31>Cx</a>(<m c=10>&amp;</m>1)`</t>
+  <m c=27>MP_TAC</m> <m c=26>THENL</m>
+   [<m c=18>REWRITE_TAC</m>[<m c=85>GSYM</m> <a s=309>COMPLEX_POW_ADD</a>; <a s=253>COMPLEX_POW_POW</a>] <m c=17>THEN</m>
+    <m c=29>SUBGOAL_THEN</m> <t>`t <m c=11>*</m> (a <m c=11>*</m> b <m c=11>*</m> (d <m c=38>-</m> 1) <m c=82>+</m> a <m c=11>*</m> b) = n <m c=11>*</m> (t <m c=11>*</m> b)`</t>
+    <m c=31>SUBST1_TAC</m> <m c=26>THENL</m>
+     [<m c=19>ASM_SMT_TAC</m>[];
+      <m c=24>ASM_SIMP_TAC</m>[<m c=85>GSYM</m> <a s=253>COMPLEX_POW_POW</a>; <a s=310>ROOT_UNITY_ZETA_POW_D</a>;
+        <a s=311>COMPLEX_POW_ONE</a>]];
+    <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=29>SUBGOAL_THEN</m>
+   <t>`<a s=53>nome</a> (<m c=10>&amp;</m>n) z <m c=13>pow</m> (a <m c=11>*</m> a <m c=11>*</m> (d <m c=11>*</m> d <m c=38>-</m> 1)) <m c=11>*</m> <a s=53>nome</a> (<m c=10>&amp;</m>n) z <m c=13>pow</m> (a <m c=11>*</m> a) =
+    <a s=53>nome</a> (<m c=10>&amp;</m>n) z <m c=13>pow</m> (n <m c=11>*</m> n)`</t>
+  <m c=27>MP_TAC</m> <m c=26>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=309>COMPLEX_POW_ADD</a>; <m c=103>LEFT_ADD_DISTRIB</m>; <m c=100>MULT_EQ_0</m>;
+     <m c=104>MULT_AC</m>];
+    <m c=36>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=105>SPEC_TAC</m>(<t>`<a s=274>klein_j</a>((<a s=31>Cx</a>(<m c=10>&amp;</m>a) <m c=11>*</m> z <m c=82>+</m> <a s=31>Cx</a>(<m c=10>&amp;</m>(t <m c=11>*</m> b))) <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>d))`</t>, <t>`j:<a s=17>complex</a>`</t>) <m c=17>THEN</m>
+  <m c=105>SPEC_TAC</m>(<t>`<a s=53>nome</a> (<m c=10>&amp;</m>n) z <m c=13>pow</m> (n <m c=11>*</m> n)`</t>, <t>`p3:<a s=17>complex</a>`</t>) <m c=17>THEN</m>
+  <m c=105>SPEC_TAC</m>(<t>`<a s=53>nome</a> (<m c=10>&amp;</m>n) z <m c=13>pow</m> (a <m c=11>*</m> a)`</t>, <t>`p2:<a s=17>complex</a>`</t>) <m c=17>THEN</m>
+  <m c=105>SPEC_TAC</m>(<t>`<a s=53>nome</a> (<m c=10>&amp;</m>n) z <m c=13>pow</m> (a <m c=11>*</m> a <m c=11>*</m> (d <m c=11>*</m> d <m c=38>-</m> 1))`</t>, <t>`p1:<a s=17>complex</a>`</t>) <m c=17>THEN</m>
+  <m c=105>SPEC_TAC</m>(<t>`(<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> t) <m c=13>pow</m> (a <m c=11>*</m> b)`</t>,
+           <t>`z2:<a s=17>complex</a>`</t>) <m c=17>THEN</m>
+  <m c=105>SPEC_TAC</m>(<t>`(<a s=30>cexp</a>(<a s=31>Cx</a>(<m c=10>&amp;</m>2) <m c=11>*</m> <a s=31>Cx</a> <a s=42>pi</a> <m c=11>*</m> <a s=43>ii</a> <m c=12>/</m> <a s=31>Cx</a>(<m c=10>&amp;</m>n)) <m c=13>pow</m> t) <m c=13>pow</m> (a <m c=11>*</m> b <m c=11>*</m> (d <m c=38>-</m> 1))`</t>,
+           <t>`z1:<a s=17>complex</a>`</t>) <m c=17>THEN</m>
+  <m c=91>CONV_TAC</m> <a s=318>COMPLEX_RING</a>);;
+<m c=0>the_interface</m> := <a s=1>mf_zetaqseries_saved_interface</a>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[1417,""],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2904,"../../hol-light/printer.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2862,"../../hol-light/bool.ml.html"],[1409,"mf_rootunityint.ml.html"],[2911,"../../hol-light/sets.ml.html"],[1553,"../Modular/modular_group.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1471,"zsigmondy.ml.html"],[2811,"../../hol-light/Multivariate/periodic_holomorphic.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[1407,"mf_ramanujan.ml.html"],[2868,"../../hol-light/class.ml.html"],[2762,"../../hol-light/Library/floor.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[1411,"mf_structure.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1380,"mf_forms.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2872,"../../hol-light/equal.ml.html"],[1544,"../Modular/klein_j.ml.html"],[1389,"mf_jexpansion.ml.html"],[2891,"../../hol-light/lib.ml.html"],[1385,"mf_hecke.ml.html"],[2906,"../../hol-light/real.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,34,0],[2,2491,400],[3,99,23],[4,48,0],[2,38132,3598],[4,1757,225],[2,39841,3823],[5,14,0],[1,47,1],[2,5776,631],[2,27952,2870],[6,150,27],[7,575,19],[1,48,13],[2,29258,6269],[8,62,38],[5,12,385],[2,4999,6044],[9,326,71],[2,4917,6043],[9,244,70],[10,48,27],[2,4771,6041],[9,98,68],[2,47507,6189],[11,39,680],[12,182,82],[2,4832,6042],[9,159,69],[13,17,774],[5,58,374],[14,87,568],[4,397,242],[2,38481,6135],[2,44698,6165],[14,130,572],[15,146,271],[2,29792,6077],[2,44741,6169],[5,68,376],[16,447,126],[13,1182,781],[5,61,375],[4,1783,261],[2,39867,6154],[5,76,378],[14,173,577],[4,1779,260],[2,39863,6153],[2,44784,6174],[5,79,379],[17,1149,233],[18,186,115],[19,21779,2551],[20,846,200],[1,54,2],[2,6709,747],[21,907,115],[2,5985,648],[21,183,16],[2,6320,697],[21,518,65],[2,5936,640],[21,134,8],[2,7614,820],[22,666,55],[2,27784,2842],[23,1875,62],[1,60,3],[14,21,563],[2,44632,6160],[2,6490,721],[21,688,89],[2,6276,696],[21,474,64],[24,86,10],[2,9322,990],[25,405,56],[2,7686,841],[22,738,76],[10,64,4],[26,23,2],[1,67,4],[2,6340,699],[21,538,67],[2,5936,641],[21,134,9],[2,6248,690],[21,446,58],[2,4967,581],[9,294,36],[19,21899,1842],[2,6507,724],[21,705,92],[2,47565,6197],[11,97,688],[2,6206,685],[21,404,53],[2,47513,4872],[11,45,1],[2,47658,4904],[11,190,33],[2,47689,4909],[11,221,38],[20,852,112],[14,2190,493],[2,46801,4801],[2,5979,646],[21,177,14],[2,48937,5126],[11,1469,255],[27,1374,195],[5,184,30],[5,232,41],[5,412,85],[1,83,5],[10,69,5],[1,96,6],[14,122,571],[15,842,281],[4,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[27,2662,1254],[2,6441,711],[21,639,79],[2,6422,707],[21,620,75],[2,6444,712],[21,642,80],[2,6473,717],[21,671,85],[10,114,8],[2,8933,934],[25,16,0],[5,380,78],[19,21860,1835],[1,106,7],[2,5102,6047],[9,429,74],[2,6051,664],[21,249,32],[27,1229,1245],[2,52867,6240],[28,19,341],[2,6384,705],[21,582,73],[10,118,9],[2,52869,5552],[28,21,1],[10,140,11],[2,6234,689],[21,432,57],[4,1694,266],[2,39778,6278],[29,150,14],[1,135,8],[2,47602,6205],[11,134,696],[2,49485,6215],[11,2017,706],[14,78,565],[15,278,274],[4,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[5,1942,383],[2,9082,952],[25,165,18],[2,7623,824],[22,675,59],[30,91,14],[2,7819,860],[2,48742,5101],[11,1274,230],[2,49487,5179],[11,2019,308],[5,1953,307],[2,52903,5560],[28,55,9],[5,78,9],[5,208,35],[2,5994,651],[21,192,19],[2,6274,694],[21,472,62],[2,1065,6264],[31,114,75],[2,47701,4912],[11,233,41],[2,5702,629],[7,501,17],[2,4809,559],[9,136,14],[2,4797,558],[9,124,13],[2,7696,844],[22,748,79],[2,29265,6074],[8,69,36],[2,6075,670],[21,273,38],[2,29271,3002],[2,29352,3007],[8,75,13],[8,156,18],[15,908,145],[2,30554,3168],[5,228,40],[5,332,66],[14,2192,494],[2,46803,4802],[5,292,56],[17,996,66],[1,188,9],[14,1220,582],[14,2131,587],[2,45831,6179],[2,46742,6184],[2,6046,663],[21,244,31],[32,266,34],[10,389,26],[2,9335,991],[25,418,57],[30,245,36],[2,7973,882],[30,366,63],[2,8094,909],[2,6087,672],[21,285,40],[2,4836,564],[9,163,19],[2,4936,577],[9,263,32],[2,1492,279],[31,541,57],[5,438,89],[1,239,10],[14,105,570],[15,49,270],[2,29695,6076],[2,44716,6167],[27,2659,1253],[33,52,34],[2,11267,1107],[34,979,70],[15,157,23],[2,29803,3046],[18,185,7],[5,433,88],[2,4637,541],[35,373,43],[13,243,20],[13,227,17],[2,6194,682],[21,392,50],[2,4330,505],[35,66,7],[4,1726,224],[2,39810,3822],[5,504,102],[2,6260,692],[21,458,60],[4,1726,221],[2,39810,3819],[5,481,97],[2,6152,678],[21,350,46],[5,867,160],[1,254,11],[36,40,13],[37,153,10],[2,98,109],[38,28,7],[2,125,115],[38,55,13],[2,4825,561],[9,152,16],[14,1184,580],[14,2121,585],[2,45795,6177],[2,46732,6182],[10,56,3],[2,7714,845],[22,766,80],[12,184,17],[39,106,10],[2,42345,4135],[40,1160,223],[2,41278,3924],[40,93,12],[2,94,107],[38,24,5],[19,36087,2506],[15,188,29],[2,29834,3052],[19,21890,1840],[27,87,1241],[14,2456,508],[2,47067,4816],[15,1167,178],[2,30813,3201],[5,457,93],[5,180,29],[1,297,12],[5,427,87],[10,174,14],[5,453,92],[15,170,25],[2,29816,3048],[15,182,28],[2,29828,3051],[2,6268,693],[21,466,61],[5,758,146]];window.HOLDOC_SETS=[[2,3],[4,5],[6,7],[10,11,12,13],[15,16],[18,19],[20,21],[23,24],[25,26],[28,29],[32,33,34,35],[36,37,38,39,40,41],[44,45,46],[47,48,49,50,51,52],[57,58],[59,60],[61,62],[63,64],[65,66],[67,68],[70,71],[72,73],[74,75],[77,78],[79,80],[84,85],[86,87],[88,89],[90,91],[93,94],[95,96],[97,98],[99,100],[101,102],[103,104],[106,107],[108,109],[110,111],[119,120,121,122,123,124,125],[126,127],[128,129],[130,131],[132,133],[135,136],[140,141],[142,143],[145,146],[147,148],[150,151],[153,154],[155,156],[159,160],[161,162],[163,164,165,166,167,168],[170,171],[172,173],[174,175],[176,177],[178,179],[181,182],[185,186],[187,188],[189,190],[191,192],[193,194],[195,196],[197,198],[199,200],[201,202],[203,204],[205,206,207,208],[209,210],[213,214],[218,219,220,221],[222,223],[226,227],[228,229],[230,231],[232,233],[234,235],[236,237],[238,239],[242,243,244,245,246,247],[248,249],[250,251],[254,255],[258,259],[260,261],[262,263],[265,266],[267,268],[270,271],[276,277],[278,279],[280,281],[282,283,284,285],[287,288],[291,292],[293,294],[295,296],[298,299],[302,303],[304,305],[312,313],[314,315],[316,317]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

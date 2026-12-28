@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HOL Light: ANT/complex_conjugation.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">HOL Light: ANT/complex_conjugation.ml</span> <a class="upstream" href="https://github.com/jrh13/hol-light/blob/c5a0d88b2d138039a37a7656c879bacaaab98c5c/ANT/complex_conjugation.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (3)</summary><ul class="outline"><li class="k-theorem"><a href="#L47" title="GALOIS_GROUP_COMPLEX_CONJUGATION">GALOIS_GROUP_COMPLEX_CONJUGATION</a></li>
+<li class="k-theorem"><a href="#L170" title="COMPLEX_CONJUGATION_REAL_SUBFIELD">COMPLEX_CONJUGATION_REAL_SUBFIELD</a></li>
+<li class="k-theorem"><a href="#L245" title="ALGEBRAIC_CLOSURE_COMPLEX_CONJUGATION">ALGEBRAIC_CLOSURE_COMPLEX_CONJUGATION</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="../Library/fieldtheory.ml.html">Library/fieldtheory.ml</a></li><li><a href="../Library/galois.ml.html">Library/galois.ml</a></li><li><a href="complex_embeddings.ml.html">ANT/complex_embeddings.ml</a></li><li><a href="../Multivariate/complex_ring.ml.html">Multivariate/complex_ring.ml</a></li><li><a href="../Multivariate/complex_field.ml.html">Multivariate/complex_field.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="make.ml.html">HOL Light: ANT/make.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="320"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Complex conjugation as an element of order 2 of the absolute Galois group *)</c>
+<c>(* of Q. No new constant.                                                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* For a field k normal over its prime subfield Q = subfield_generated k     *)</c>
+<c>(* {} (for example Q-bar, or a Galois number field) and an embedding         *)</c>
+<c>(* e of k into the complex numbers, complex conjugation restricts to an      *)</c>
+<c>(* automorphism c of k: e(c x) = cnj(e x), c c = 1, and c = 1 iff e(k) is    *)</c>
+<c>(* real (GALOIS_GROUP_COMPLEX_CONJUGATION). When c is not 1, the elements x  *)</c>
+<c>(* with e(x) real form a subfield of k over which k is a finite Galois       *)</c>
+<c>(* extension of degree 2 (COMPLEX_CONJUGATION_REAL_SUBFIELD). For k          *)</c>
+<c>(* algebraically closed of characteristic 0 and algebraic over Q (Q-bar)     *)</c>
+<c>(* there are an embedding e and an element c of order 2 of Gal(k/Q) with e(c *)</c>
+<c>(* x) = cnj(e x), and [k : k INTER R] = 2                                    *)</c>
+<c>(* (ALGEBRAIC_CLOSURE_COMPLEX_CONJUGATION).                                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Routes. The embedding e and cnj o e agree on Q, the elements where two    *)</c>
+<c>(* homomorphisms agree forming a subfield                                    *)</c>
+<c>(* (SUBFIELD_OF_HOMOMORPHIC_EQUALITIES, PRIME_SUBFIELD_MINIMAL), so for k    *)</c>
+<c>(* normal over Q they have the same image (NORMAL_EXTENSION_IMAGES_EQ), and  *)</c>
+<c>(* c = e^-1 o cnj o e on the carrier, the identity off it, is an involutive  *)</c>
+<c>(* ring automorphism. The fixed field of the group {1, c} is the set of x    *)</c>
+<c>(* with cnj(e x) = e x (REAL_CNJ), so the theorem of Artin                   *)</c>
+<c>(* (ARTIN_FIXED_FIELD) gives the degree. For Q-bar, e extends an embedding   *)</c>
+<c>(* of Q (PRIME_SUBFIELD_HOMOMORPHISM_EXISTS,                                 *)</c>
+<c>(* ALGEBRAIC_CLOSURE_EXTEND_HOMOMORPHISM), k is normal over Q                *)</c>
+<c>(* (ALGEBRAICALLY_CLOSED_IMP_NORMAL_EXTENSION), and c is not the identity    *)</c>
+<c>(* since e(i) is not real for i^2 = -1.                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Uses: Library/fieldtheory.ml, Library/galois.ml (galois_group,            *)</c>
+<c>(* fixed_field, ARTIN_FIXED_FIELD), Multivariate/complex_ring.ml             *)</c>
+<c>(* (complex_ring) and Multivariate/complex_field.ml                          *)</c>
+<c>(* (ALGEBRAICALLY_CLOSED_FIELD_COMPLEX_RING).                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="../Library/fieldtheory.ml.html"><g>"Library/fieldtheory.ml"</g></a>;;
+<a s=0>needs</a> <a href="../Library/galois.ml.html"><g>"Library/galois.ml"</g></a>;;
+<a s=0>needs</a> <a href="complex_embeddings.ml.html"><g>"ANT/complex_embeddings.ml"</g></a>;;
+<a s=0>needs</a> <a href="../Multivariate/complex_ring.ml.html"><g>"Multivariate/complex_ring.ml"</g></a>;;
+<a s=0>needs</a> <a href="../Multivariate/complex_field.ml.html"><g>"Multivariate/complex_field.ml"</g></a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Complex conjugation on a normal extension of Q with an embedding into C,  *)</c>
+<c>(* its fixed field, and the case of Q-bar.                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=1>GALOIS_GROUP_COMPLEX_CONJUGATION</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m>(<v>k</v>:A <a s=6>ring</a>) <v>e</v>.
+        <a s=7>normal_extension</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m> <m c=3>/\</m>
+        <a s=13>ring_homomorphism</a>(<v>k</v>,<a s=14>complex_ring</a>) <v>e</v>
+        <m c=4>==&gt;</m> <m c=5>?</m><v>c</v>. <v>c</v> <m c=6>IN</m> <a s=21>group_carrier</a>
+                      (<a s=22>galois_group</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m>) <m c=3>/\</m>
+                (<m c=1>!</m><v>x</v>. <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=4>==&gt;</m> <v>e</v>(<v>c</v> <v>x</v>) = <a s=24>cnj</a>(<v>e</v> <v>x</v>)) <m c=3>/\</m>
+                <a s=25>group_mul</a> (<a s=22>galois_group</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m>)
+                          <v>c</v> <v>c</v> =
+                <a s=26>group_id</a>(<a s=22>galois_group</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m>) <m c=3>/\</m>
+                (<v>c</v> = <a s=26>group_id</a>
+                       (<a s=22>galois_group</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m>) &lt;=&gt;
+                 <m c=1>!</m><v>x</v>. <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=4>==&gt;</m> <a s=27>real</a>(<v>e</v> <v>x</v>))`</t>,
+  <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<a s=38>field</a>(k:A <a s=6>ring</a>)`</t> <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=14>ASM_MESON_TAC</m>[<a s=45>NORMAL_IMP_FIELD_EXTENSION</a>; <a s=46>field_extension</a>]; <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<a s=51>GALOIS_GROUP</a>; <m c=17>IN_ELIM_THM</m>; <m c=18>I_THM</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<a s=56>ring_monomorphism</a>(k,<a s=14>complex_ring</a>) (e:A-&gt;<a s=57>complex</a>)`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>]
+      <a s=62>FIELD_HOMOMORPHISM_IMP_MONOMORPHISM</a>) <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=22>MATCH_MP_TAC</m>(<m c=23>TAUT</m> <t>`<m c=24>~</m>p <m c=4>==&gt;</m> p <m c=25>\/</m> q <m c=4>==&gt;</m> q`</t>) <m c=9>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=27>o</m> <m c=28>SPEC</m> <t>`<a s=81>ring_1</a> k:A`</t>) <m c=9>THEN</m>
+    <m c=29>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=16>REWRITE_TAC</m>[<m c=30>MATCH_MP</m> <a s=86>RING_HOMOMORPHISM_1</a> <a href="#L70">th</a>]) <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=87>RING_1</a>; <a s=88>COMPLEX_RING_CLAUSES</a>; <a s=89>CX_INJ</a>] <m c=9>THEN</m>
+    <m c=31>CONV_TAC</m> <m c=32>REAL_RAT_REDUCE_CONV</m>;
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<a s=13>ring_homomorphism</a>(k,<a s=14>complex_ring</a>) (<a s=24>cnj</a> <m c=33>o</m> (e:A-&gt;<a s=57>complex</a>))`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=22>MATCH_MP_TAC</m> <a s=96>RING_HOMOMORPHISM_COMPOSE</a> <m c=9>THEN</m> <m c=34>EXISTS_TAC</m> <t>`<a s=14>complex_ring</a>`</t> <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[<a s=99>RING_HOMOMORPHISM_CNJ</a>];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>y</v>:A. <v>y</v> <m c=6>IN</m> <a s=23>ring_carrier</a>(<a s=8>subfield_generated</a> k {})
+          <m c=4>==&gt;</m> <a s=24>cnj</a>((e:A-&gt;<a s=57>complex</a>) <v>y</v>) = e <v>y</v>`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>;
+                   <t>`<a s=24>cnj</a> <m c=33>o</m> (e:A-&gt;<a s=57>complex</a>)`</t>]
+      <a s=100>SUBFIELD_OF_HOMOMORPHIC_EQUALITIES</a>) <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[<a s=101>FIELD_COMPLEX_RING</a>] <m c=9>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=27>o</m> <m c=30>MATCH_MP</m> <a s=102>PRIME_SUBFIELD_MINIMAL</a>) <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<m c=35>SUBSET</m>; <m c=17>IN_ELIM_THM</m>; <m c=36>o_THM</m>] <m c=9>THEN</m> <m c=37>MESON_TAC</m>[];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m>
+   <t>`<m c=38>IMAGE</m> (e:A-&gt;<a s=57>complex</a>) (<a s=23>ring_carrier</a> k) =
+    <m c=38>IMAGE</m> (<a s=24>cnj</a> <m c=33>o</m> e) (<a s=23>ring_carrier</a> k)`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=22>MATCH_MP_TAC</m> <a s=111>NORMAL_EXTENSION_IMAGES_EQ</a> <m c=9>THEN</m>
+    <m c=39>MAP_EVERY</m> <m c=34>EXISTS_TAC</m>
+     [<t>`<m c=2>I</m>:A-&gt;A`</t>; <t>`<a s=8>subfield_generated</a> (k:A <a s=6>ring</a>) {}`</t>; <t>`<a s=14>complex_ring</a>`</t>] <m c=9>THEN</m>
+    <m c=40>ASM_SIMP_TAC</m>[<a s=116>FIELD_IMP_INTEGRAL_DOMAIN</a>; <a s=101>FIELD_COMPLEX_RING</a>; <m c=18>I_THM</m>; <m c=36>o_THM</m>];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=41>ABBREV_TAC</m>
+   <t>`c = \<v>x</v>:A. if <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> k
+              then @<v>y</v>. <v>y</v> <m c=6>IN</m> <a s=23>ring_carrier</a> k <m c=3>/\</m> (e:A-&gt;<a s=57>complex</a>) <v>y</v> = <a s=24>cnj</a>(e <v>x</v>)
+              else <v>x</v>`</t> <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>x</v>:A. <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> k
+          <m c=4>==&gt;</m> c <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> k <m c=3>/\</m> (e:A-&gt;<a s=57>complex</a>)(c <v>x</v>) = <a s=24>cnj</a>(e <v>x</v>)`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=42>X_GEN_TAC</m> <t>`x:A`</t> <m c=9>THEN</m> <m c=43>DISCH_TAC</m> <m c=9>THEN</m> <m c=44>EXPAND_TAC</m> <g>"c"</g> <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=31>CONV_TAC</m> <m c=45>SELECT_CONV</m> <m c=9>THEN</m>
+    <m c=46>UNDISCH_TAC</m>
+     <t>`<m c=38>IMAGE</m> (e:A-&gt;<a s=57>complex</a>) (<a s=23>ring_carrier</a> k) =
+      <m c=38>IMAGE</m> (<a s=24>cnj</a> <m c=33>o</m> e) (<a s=23>ring_carrier</a> k)`</t> <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<m c=47>EXTENSION</m>; <m c=48>IN_IMAGE</m>; <m c=36>o_THM</m>] <m c=9>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=27>o</m> <m c=28>SPEC</m> <t>`<a s=24>cnj</a>((e:A-&gt;<a s=57>complex</a>) x)`</t>) <m c=9>THEN</m>
+    <m c=14>ASM_MESON_TAC</m>[];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<m c=1>!</m><v>x</v>:A. <m c=24>~</m>(<v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> k) <m c=4>==&gt;</m> c <v>x</v> = <v>x</v>`</t> <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=42>X_GEN_TAC</m> <t>`x:A`</t> <m c=9>THEN</m> <m c=43>DISCH_TAC</m> <m c=9>THEN</m> <m c=44>EXPAND_TAC</m> <g>"c"</g> <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<m c=1>!</m><v>x</v>:A. c(c <v>x</v>) = <v>x</v>`</t> <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=42>X_GEN_TAC</m> <t>`x:A`</t> <m c=9>THEN</m> <m c=49>ASM_CASES_TAC</m> <t>`(x:A) <m c=6>IN</m> <a s=23>ring_carrier</a> k`</t> <m c=13>THENL</m>
+     [<m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>;
+                     <t>`(c:A-&gt;A)(c x)`</t>; <t>`x:A`</t>]
+        <a s=135>RING_MONOMORPHISM_INJECTIVE_EQ</a>) <m c=9>THEN</m>
+      <m c=40>ASM_SIMP_TAC</m>[<a s=136>CNJ_CNJ</a>];
+      <m c=40>ASM_SIMP_TAC</m>[]];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<a s=13>ring_homomorphism</a>(k,k) (c:A-&gt;A)`</t> <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=16>REWRITE_TAC</m>[<a s=137>ring_homomorphism</a>; <m c=35>SUBSET</m>; <m c=50>FORALL_IN_IMAGE</m>] <m c=9>THEN</m>
+    <m c=40>ASM_SIMP_TAC</m>[] <m c=9>THEN</m> <m c=7>REPEAT</m> <m c=51>CONJ_TAC</m> <m c=9>THEN</m> <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+    <m c=52>W</m>(<k>fun</k> (asl,w) -&gt; <k>let</k> l,r = <m c=53>dest_eq</m> <a href="#L131">w</a> <k>in</k>
+      <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>; <a href="#L131">l</a>; <m c=54>r</m>]
+        <a s=135>RING_MONOMORPHISM_INJECTIVE_EQ</a>)) <m c=9>THEN</m>
+    <m c=29>FIRST_ASSUM</m>((<k>fun</k> th -&gt;
+      <m c=40>ASM_SIMP_TAC</m>[<a s=148>RING_0</a>; <a s=87>RING_1</a>; <a s=149>RING_NEG</a>; <a s=150>RING_ADD</a>; <a s=151>RING_MUL</a>;
+                   <m c=30>MATCH_MP</m> <a s=152>RING_HOMOMORPHISM_0</a> <a href="#L134">th</a>;
+                   <m c=30>MATCH_MP</m> <a s=86>RING_HOMOMORPHISM_1</a> <a href="#L134">th</a>;
+                   <m c=30>MATCH_MP</m> <a s=153>RING_HOMOMORPHISM_NEG</a> <a href="#L134">th</a>;
+                   <m c=30>MATCH_MP</m> <a s=154>RING_HOMOMORPHISM_ADD</a> <a href="#L134">th</a>;
+                   <m c=30>MATCH_MP</m> <a s=155>RING_HOMOMORPHISM_MUL</a> <a href="#L134">th</a>]) <m c=27>o</m>
+      <m c=55>check</m> (<k>fun</k> th -&gt; <m c=56>concl</m> <a href="#L141">th</a> = <t>`<a s=13>ring_homomorphism</a>(k,<a s=14>complex_ring</a>)
+                                    (e:A-&gt;<a s=57>complex</a>)`</t>)) <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=88>COMPLEX_RING_CLAUSES</a>; <a s=160>CNJ_ADD</a>; <a s=161>CNJ_MUL</a>; <a s=162>CNJ_NEG</a>; <a s=163>CNJ_CX</a>];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=34>EXISTS_TAC</m> <t>`c:A-&gt;A`</t> <m c=9>THEN</m> <m c=40>ASM_SIMP_TAC</m>[] <m c=9>THEN</m> <m c=7>REPEAT</m> <m c=51>CONJ_TAC</m> <m c=13>THENL</m>
+   [<m c=22>MATCH_MP_TAC</m> <a s=164>PERMUTES_INVOLUTION</a> <m c=9>THEN</m> <m c=21>ASM_REWRITE_TAC</m>[];
+    <m c=16>REWRITE_TAC</m>[<a s=165>ring_automorphism</a>; <a s=166>ring_isomorphism</a>] <m c=9>THEN</m>
+    <m c=34>EXISTS_TAC</m> <t>`c:A-&gt;A`</t> <m c=9>THEN</m> <m c=40>ASM_SIMP_TAC</m>[<a s=167>ring_isomorphisms</a>];
+    <m c=42>X_GEN_TAC</m> <t>`y:A`</t> <m c=9>THEN</m> <m c=43>DISCH_TAC</m> <m c=9>THEN</m>
+    <m c=11>SUBGOAL_THEN</m> <t>`(y:A) <m c=6>IN</m> <a s=23>ring_carrier</a> k`</t> <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+     [<m c=14>ASM_MESON_TAC</m>[<m c=35>SUBSET</m>; <a s=168>RING_CARRIER_SUBFIELD_GENERATED_SUBSET</a>];
+      <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>;
+                   <t>`(c:A-&gt;A) y`</t>; <t>`y:A`</t>] <a s=135>RING_MONOMORPHISM_INJECTIVE_EQ</a>) <m c=9>THEN</m>
+    <m c=40>ASM_SIMP_TAC</m>[];
+    <m c=16>REWRITE_TAC</m>[<m c=57>FUN_EQ_THM</m>; <m c=36>o_THM</m>; <m c=18>I_THM</m>] <m c=9>THEN</m> <m c=21>ASM_REWRITE_TAC</m>[];
+    <m c=16>REWRITE_TAC</m>[<m c=57>FUN_EQ_THM</m>; <m c=18>I_THM</m>; <a s=171>REAL_CNJ</a>] <m c=9>THEN</m> <m c=58>EQ_TAC</m> <m c=13>THENL</m>
+     [<m c=43>DISCH_TAC</m> <m c=9>THEN</m> <m c=42>X_GEN_TAC</m> <t>`x:A`</t> <m c=9>THEN</m> <m c=43>DISCH_TAC</m> <m c=9>THEN</m>
+      <m c=59>FIRST_X_ASSUM</m>(<m c=19>MP_TAC</m> <m c=27>o</m> <m c=28>SPEC</m> <t>`x:A`</t> <m c=27>o</m> <m c=55>check</m> (<k>fun</k> th -&gt;
+        <m c=60>is_forall</m>(<m c=56>concl</m> <a href="#L159">th</a>) &amp;&amp; <m c=61>is_eq</m>(snd(<m c=62>dest_forall</m>(<m c=56>concl</m> <a href="#L159">th</a>))) &amp;&amp;
+        <m c=63>can</m> (<m c=64>find_term</m> ((=) <t>`c:A-&gt;A`</t>)) (<m c=56>concl</m> <a href="#L159">th</a>) &amp;&amp;
+        not(<m c=65>is_imp</m>(snd(<m c=62>dest_forall</m>(<m c=56>concl</m> <a href="#L159">th</a>)))))) <m c=9>THEN</m>
+      <m c=43>DISCH_TAC</m> <m c=9>THEN</m> <m c=14>ASM_MESON_TAC</m>[];
+      <m c=43>DISCH_TAC</m> <m c=9>THEN</m> <m c=42>X_GEN_TAC</m> <t>`x:A`</t> <m c=9>THEN</m>
+      <m c=49>ASM_CASES_TAC</m> <t>`(x:A) <m c=6>IN</m> <a s=23>ring_carrier</a> k`</t> <m c=9>THEN</m> <m c=40>ASM_SIMP_TAC</m>[] <m c=9>THEN</m>
+      <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>;
+                     <t>`(c:A-&gt;A) x`</t>; <t>`x:A`</t>] <a s=135>RING_MONOMORPHISM_INJECTIVE_EQ</a>) <m c=9>THEN</m>
+      <m c=40>ASM_SIMP_TAC</m>[]]]);;
+
+<k>let</k> <d s=188>COMPLEX_CONJUGATION_REAL_SUBFIELD</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m>(<v>k</v>:A <a s=6>ring</a>) <v>e</v> <v>c</v>.
+        <a s=38>field</a> <v>k</v> <m c=3>/\</m> <a s=13>ring_homomorphism</a>(<v>k</v>,<a s=14>complex_ring</a>) <v>e</v> <m c=3>/\</m>
+        <v>c</v> <m c=6>IN</m> <a s=21>group_carrier</a>(<a s=22>galois_group</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m>) <m c=3>/\</m>
+        (<m c=1>!</m><v>x</v>. <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=4>==&gt;</m> <v>e</v>(<v>c</v> <v>x</v>) = <a s=24>cnj</a>(<v>e</v> <v>x</v>)) <m c=3>/\</m> <m c=24>~</m>(<v>c</v> = <m c=2>I</m>)
+        <m c=4>==&gt;</m> {x | x <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=3>/\</m> <a s=27>real</a>(<v>e</v> x)} <a s=189>subfield_of</a> <v>k</v> <m c=3>/\</m>
+            <a s=190>finite_extension</a>
+             (<a s=8>subfield_generated</a> <v>k</v> {x | x <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=3>/\</m> <a s=27>real</a>(<v>e</v> x)},<v>k</v>)
+             <m c=2>I</m> <m c=3>/\</m>
+            <a s=191>galois_extension</a>
+             (<a s=8>subfield_generated</a> <v>k</v> {x | x <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=3>/\</m> <a s=27>real</a>(<v>e</v> x)},<v>k</v>)
+             <m c=2>I</m> <m c=3>/\</m>
+            <a s=192>extension_degree</a>
+             (<a s=8>subfield_generated</a> <v>k</v> {x | x <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=3>/\</m> <a s=27>real</a>(<v>e</v> x)},<v>k</v>)
+             <m c=2>I</m> = 2`</t>,
+  <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<a s=56>ring_monomorphism</a>(k,<a s=14>complex_ring</a>) (e:A-&gt;<a s=57>complex</a>)`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>]
+      <a s=62>FIELD_HOMOMORPHISM_IMP_MONOMORPHISM</a>) <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=22>MATCH_MP_TAC</m>(<m c=23>TAUT</m> <t>`<m c=24>~</m>p <m c=4>==&gt;</m> p <m c=25>\/</m> q <m c=4>==&gt;</m> q`</t>) <m c=9>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=27>o</m> <m c=28>SPEC</m> <t>`<a s=81>ring_1</a> k:A`</t>) <m c=9>THEN</m>
+    <m c=29>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=16>REWRITE_TAC</m>[<m c=30>MATCH_MP</m> <a s=86>RING_HOMOMORPHISM_1</a> <a href="#L192">th</a>]) <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=87>RING_1</a>; <a s=88>COMPLEX_RING_CLAUSES</a>; <a s=89>CX_INJ</a>] <m c=9>THEN</m>
+    <m c=31>CONV_TAC</m> <m c=32>REAL_RAT_REDUCE_CONV</m>;
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=29>FIRST_ASSUM</m>(<m c=12>ASSUME_TAC</m> <m c=27>o</m> <m c=30>MATCH_MP</m> <a s=193>GALOIS_GROUP_PERMUTES</a>) <m c=9>THEN</m>
+  <m c=29>FIRST_ASSUM</m>(<m c=12>ASSUME_TAC</m> <m c=27>o</m> <m c=30>MATCH_MP</m> <a s=194>GALOIS_GROUP_RING_AUTOMORPHISM</a>) <m c=9>THEN</m>
+  <m c=29>FIRST_ASSUM</m>(<m c=12>ASSUME_TAC</m> <m c=27>o</m> <m c=30>MATCH_MP</m> <a s=195>GALOIS_GROUP_RING_HOMOMORPHISM</a>) <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<m c=1>!</m><v>x</v>:A. <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> k <m c=4>==&gt;</m> c <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> k`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=14>ASM_MESON_TAC</m>[<a s=196>PERMUTES_IN_IMAGE</a>]; <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`(c:A-&gt;A) <m c=33>o</m> c = <m c=2>I</m>`</t> <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=16>REWRITE_TAC</m>[<m c=57>FUN_EQ_THM</m>; <m c=36>o_THM</m>; <m c=18>I_THM</m>] <m c=9>THEN</m> <m c=42>X_GEN_TAC</m> <t>`x:A`</t> <m c=9>THEN</m>
+    <m c=49>ASM_CASES_TAC</m> <t>`(x:A) <m c=6>IN</m> <a s=23>ring_carrier</a> k`</t> <m c=13>THENL</m>
+     [<m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>;
+                     <t>`(c:A-&gt;A)(c x)`</t>; <t>`x:A`</t>]
+        <a s=135>RING_MONOMORPHISM_INJECTIVE_EQ</a>) <m c=9>THEN</m>
+      <m c=40>ASM_SIMP_TAC</m>[<a s=136>CNJ_CNJ</a>];
+      <m c=14>ASM_MESON_TAC</m>[<a s=197>permutes</a>]];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m>
+   <t>`<a s=198>fixed_field</a> k {<m c=2>I</m>,c:A-&gt;A} = {x | x <m c=6>IN</m> <a s=23>ring_carrier</a> k <m c=3>/\</m> <a s=27>real</a>(e x)}`</t>
+  (<m c=66>SUBST1_TAC</m> <m c=27>o</m> <m c=67>SYM</m>) <m c=13>THENL</m>
+   [<m c=16>REWRITE_TAC</m>[<m c=47>EXTENSION</m>; <a s=203>IN_FIXED_FIELD</a>; <m c=17>IN_ELIM_THM</m>; <m c=68>FORALL_IN_INSERT</m>;
+                <m c=69>NOT_IN_EMPTY</m>; <m c=18>I_THM</m>; <a s=171>REAL_CNJ</a>] <m c=9>THEN</m>
+    <m c=42>X_GEN_TAC</m> <t>`x:A`</t> <m c=9>THEN</m> <m c=49>ASM_CASES_TAC</m> <t>`(x:A) <m c=6>IN</m> <a s=23>ring_carrier</a> k`</t> <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>;
+                   <t>`(c:A-&gt;A) x`</t>; <t>`x:A`</t>] <a s=135>RING_MONOMORPHISM_INJECTIVE_EQ</a>) <m c=9>THEN</m>
+    <m c=40>ASM_SIMP_TAC</m>[] <m c=9>THEN</m> <m c=37>MESON_TAC</m>[];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`{<m c=2>I</m>,c:A-&gt;A}`</t>] <a s=208>ARTIN_FIXED_FIELD</a>) <m c=9>THEN</m>
+  <m c=70>ANTS_TAC</m> <m c=13>THENL</m>
+   [<m c=21>ASM_REWRITE_TAC</m>[<m c=71>FINITE_INSERT</m>; <m c=72>FINITE_EMPTY</m>; <m c=68>FORALL_IN_INSERT</m>;
+                    <m c=69>NOT_IN_EMPTY</m>; <a s=215>RING_AUTOMORPHISM_I</a>] <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=216>subgroup_of</a>; <a s=217>SYMMETRIC_GROUP</a>; <m c=35>SUBSET</m>; <m c=68>FORALL_IN_INSERT</m>;
+                <m c=69>NOT_IN_EMPTY</m>; <m c=17>IN_ELIM_THM</m>; <m c=73>IN_INSERT</m>] <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[<a s=220>PERMUTES_I</a>; <a s=221>INVERSE_I</a>; <m c=74>I_O_ID</m>] <m c=9>THEN</m>
+    <m c=11>SUBGOAL_THEN</m> <t>`<a s=224>inverse</a>(c:A-&gt;A) = c`</t> <m c=66>SUBST1_TAC</m> <m c=13>THENL</m>
+     [<m c=22>MATCH_MP_TAC</m> <a s=225>INVERSE_UNIQUE_o</a> <m c=9>THEN</m> <m c=21>ASM_REWRITE_TAC</m>[]; <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=75>CONJUNCTS_THEN</m> (<m c=76>DISJ_CASES_THEN</m> <m c=66>SUBST1_TAC</m>)) <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[<m c=74>I_O_ID</m>];
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=10>STRIP_TAC</m> <m c=9>THEN</m> <m c=21>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=51>CONJ_TAC</m> <m c=13>THENL</m>
+   [<m c=22>MATCH_MP_TAC</m> <a s=230>SUBFIELD_OF_FIXED_FIELD</a> <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[<m c=68>FORALL_IN_INSERT</m>; <m c=69>NOT_IN_EMPTY</m>; <a s=231>ring_endomorphism</a>;
+                    <a s=232>RING_HOMOMORPHISM_I</a>];
+    <m c=11>SUBGOAL_THEN</m> <t>`<m c=24>~</m>(<m c=2>I</m>:A-&gt;A = c)`</t> <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+     [<m c=14>ASM_MESON_TAC</m>[]; <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=40>ASM_SIMP_TAC</m>[<m c=77>CARD_CLAUSES</m>; <m c=71>FINITE_INSERT</m>; <m c=72>FINITE_EMPTY</m>; <m c=73>IN_INSERT</m>;
+                 <m c=69>NOT_IN_EMPTY</m>] <m c=9>THEN</m>
+    <m c=31>CONV_TAC</m> <m c=78>NUM_REDUCE_CONV</m>]);;
+
+<k>let</k> <d s=237>ALGEBRAIC_CLOSURE_COMPLEX_CONJUGATION</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>k</v>:A <a s=6>ring</a>.
+        <a s=238>algebraically_closed_field</a> <v>k</v> <m c=3>/\</m> ring_char <v>k</v> = 0 <m c=3>/\</m>
+        <a s=239>algebraic_extension</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m>
+        <m c=4>==&gt;</m> <m c=5>?</m><v>e</v> <v>c</v>. <a s=56>ring_monomorphism</a>(<v>k</v>,<a s=14>complex_ring</a>) <v>e</v> <m c=3>/\</m>
+                  <v>c</v> <m c=6>IN</m> <a s=21>group_carrier</a>
+                        (<a s=22>galois_group</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m>) <m c=3>/\</m>
+                  <a s=240>group_element_order</a>
+                   (<a s=22>galois_group</a>(<a s=8>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=2>I</m>) <v>c</v> = 2 <m c=3>/\</m>
+                  (<m c=1>!</m><v>x</v>. <v>x</v> <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=4>==&gt;</m> <v>e</v>(<v>c</v> <v>x</v>) = <a s=24>cnj</a>(<v>e</v> <v>x</v>)) <m c=3>/\</m>
+                  <a s=192>extension_degree</a>
+                   (<a s=8>subfield_generated</a> <v>k</v>
+                      {x | x <m c=6>IN</m> <a s=23>ring_carrier</a> <v>k</v> <m c=3>/\</m> <a s=27>real</a>(<v>e</v> x)},<v>k</v>) <m c=2>I</m> = 2`</t>,
+  <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=29>FIRST_ASSUM</m>(<m c=12>ASSUME_TAC</m> <m c=27>o</m> <m c=30>MATCH_MP</m> <a s=241>ALGEBRAICALLY_CLOSED_FIELD_IMP_FIELD</a>) <m c=9>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>]
+    <a s=242>PRIME_SUBFIELD_HOMOMORPHISM_EXISTS</a>) <m c=9>THEN</m>
+  <m c=21>ASM_REWRITE_TAC</m>[<a s=101>FIELD_COMPLEX_RING</a>; <a s=243>RING_CHAR_COMPLEX_RING</a>] <m c=9>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=79>X_CHOOSE_TAC</m> <t>`h0:A-&gt;<a s=57>complex</a>`</t>) <m c=9>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`<a s=8>subfield_generated</a> (k:A <a s=6>ring</a>) {}`</t>; <t>`k:A <a s=6>ring</a>`</t>;
+                 <t>`<a s=14>complex_ring</a>`</t>; <t>`<m c=2>I</m>:A-&gt;A`</t>; <t>`h0:A-&gt;<a s=57>complex</a>`</t>]
+    <a s=246>ALGEBRAIC_CLOSURE_EXTEND_HOMOMORPHISM</a>) <m c=9>THEN</m>
+  <m c=21>ASM_REWRITE_TAC</m>[<a s=247>ALGEBRAICALLY_CLOSED_FIELD_COMPLEX_RING</a>; <m c=18>I_THM</m>] <m c=9>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=80>X_CHOOSE_THEN</m> <t>`e:A-&gt;<a s=57>complex</a>`</t> <m c=81>STRIP_ASSUME_TAC</m>) <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m> <t>`<a s=56>ring_monomorphism</a>(k,<a s=14>complex_ring</a>) (e:A-&gt;<a s=57>complex</a>)`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=14>complex_ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>]
+      <a s=62>FIELD_HOMOMORPHISM_IMP_MONOMORPHISM</a>) <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=22>MATCH_MP_TAC</m>(<m c=23>TAUT</m> <t>`<m c=24>~</m>p <m c=4>==&gt;</m> p <m c=25>\/</m> q <m c=4>==&gt;</m> q`</t>) <m c=9>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=27>o</m> <m c=28>SPEC</m> <t>`<a s=81>ring_1</a> k:A`</t>) <m c=9>THEN</m>
+    <m c=29>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=16>REWRITE_TAC</m>[<m c=30>MATCH_MP</m> <a s=86>RING_HOMOMORPHISM_1</a> <a href="#L275">th</a>]) <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=87>RING_1</a>; <a s=88>COMPLEX_RING_CLAUSES</a>; <a s=89>CX_INJ</a>] <m c=9>THEN</m>
+    <m c=31>CONV_TAC</m> <m c=32>REAL_RAT_REDUCE_CONV</m>;
+    <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>]
+    <a s=1>GALOIS_GROUP_COMPLEX_CONJUGATION</a>) <m c=9>THEN</m>
+  <m c=40>ASM_SIMP_TAC</m>[<a s=252>ALGEBRAICALLY_CLOSED_IMP_NORMAL_EXTENSION</a>] <m c=9>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=80>X_CHOOSE_THEN</m> <t>`c:A-&gt;A`</t> (<m c=82>CONJUNCTS_THEN2</m> <m c=12>ASSUME_TAC</m>
+   (<m c=82>CONJUNCTS_THEN2</m> <m c=12>ASSUME_TAC</m>
+     (<m c=82>CONJUNCTS_THEN2</m> <m c=12>ASSUME_TAC</m> (<m c=83>LABEL_TAC</m> <g>"iff"</g>))))) <m c=9>THEN</m>
+  <m c=11>SUBGOAL_THEN</m>
+   <t>`<m c=24>~</m>(c = <a s=26>group_id</a>(<a s=22>galois_group</a>(<a s=8>subfield_generated</a> k {},k)
+                               (<m c=2>I</m>:A-&gt;A)))`</t>
+  <m c=12>ASSUME_TAC</m> <m c=13>THENL</m>
+   [<m c=84>REMOVE_THEN</m> <g>"iff"</g> <m c=66>SUBST1_TAC</m> <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<m c=85>NOT_FORALL_THM</m>; <m c=86>NOT_IMP</m>] <m c=9>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=263>ring_neg</a> k (<a s=81>ring_1</a> k):A`</t>; <t>`2`</t>]
+      <a s=264>ALGEBRAICALLY_CLOSED_FIELD_NTH_ROOT</a>) <m c=9>THEN</m>
+    <m c=70>ANTS_TAC</m> <m c=13>THENL</m> [<m c=40>ASM_SIMP_TAC</m>[<a s=149>RING_NEG</a>; <a s=87>RING_1</a>; <m c=87>ARITH_EQ</m>]; <m c=15>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=22>MATCH_MP_TAC</m> <m c=88>MONO_EXISTS</m> <m c=9>THEN</m> <m c=42>X_GEN_TAC</m> <t>`i:A`</t> <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[<a s=269>REAL_EXISTS</a>] <m c=9>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=79>X_CHOOSE_TAC</m> <t>`r:<m c=89>real</m>`</t>) <m c=9>THEN</m>
+    <m c=46>UNDISCH_TAC</m> <t>`<a s=272>ring_pow</a> k i 2 = <a s=263>ring_neg</a> k (<a s=81>ring_1</a> (k:A <a s=6>ring</a>))`</t> <m c=9>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=27>o</m> <m c=90>AP_TERM</m> <t>`e:A-&gt;<a s=57>complex</a>`</t>) <m c=9>THEN</m>
+    <m c=29>FIRST_ASSUM</m>((<k>fun</k> th -&gt;
+      <m c=40>ASM_SIMP_TAC</m>[<m c=30>MATCH_MP</m> <a s=275>RING_HOMOMORPHISM_POW</a> <a href="#L299">th</a>;
+                   <m c=30>MATCH_MP</m> <a s=153>RING_HOMOMORPHISM_NEG</a> <a href="#L299">th</a>;
+                   <m c=30>MATCH_MP</m> <a s=86>RING_HOMOMORPHISM_1</a> <a href="#L299">th</a>; <a s=87>RING_1</a>]) <m c=27>o</m>
+      <m c=55>check</m> (<k>fun</k> th -&gt; <m c=56>concl</m> <a href="#L303">th</a> = <t>`<a s=13>ring_homomorphism</a>(k,<a s=14>complex_ring</a>)
+                                    (e:A-&gt;<a s=57>complex</a>)`</t>)) <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=276>COMPLEX_RING_POW</a>; <a s=88>COMPLEX_RING_CLAUSES</a>] <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<m c=91>GSYM</m> <a s=279>CX_POW</a>; <m c=91>GSYM</m> <a s=280>CX_NEG</a>; <a s=89>CX_INJ</a>] <m c=9>THEN</m>
+    <m c=19>MP_TAC</m>(<m c=28>SPEC</m> <t>`r:<m c=89>real</m>`</t> <m c=92>REAL_LE_SQUARE</m>) <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<m c=93>REAL_POW_2</m>] <m c=9>THEN</m> <m c=94>REAL_ARITH_TAC</m>;
+    <m c=84>REMOVE_THEN</m> <g>"iff"</g> (<m c=95>K</m> <m c=15>ALL_TAC</m>)] <m c=9>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`e:A-&gt;<a s=57>complex</a>`</t>; <t>`c:A-&gt;A`</t>]
+    <a s=188>COMPLEX_CONJUGATION_REAL_SUBFIELD</a>) <m c=9>THEN</m>
+  <m c=70>ANTS_TAC</m> <m c=13>THENL</m>
+   [<m c=21>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+    <m c=46>UNDISCH_TAC</m>
+     <t>`<m c=24>~</m>(c = <a s=26>group_id</a>(<a s=22>galois_group</a>(<a s=8>subfield_generated</a> k {},k)
+                                 (<m c=2>I</m>:A-&gt;A)))`</t> <m c=9>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=51>GALOIS_GROUP</a>];
+    <m c=10>STRIP_TAC</m>] <m c=9>THEN</m>
+  <m c=39>MAP_EVERY</m> <m c=34>EXISTS_TAC</m> [<t>`e:A-&gt;<a s=57>complex</a>`</t>; <t>`c:A-&gt;A`</t>] <m c=9>THEN</m>
+  <m c=40>ASM_SIMP_TAC</m>[<a s=291>GROUP_ELEMENT_ORDER_EQ_2</a>; <a s=292>GROUP_POW_2</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../hol_loader.ml.html"],[2593,""],[2881,"../hol_lib_inlined.ml.html"],[2915,"../tactics.ml.html"],[2862,"../bool.ml.html"],[2781,"../Library/ringtheory.ml.html"],[2760,"../Library/fieldtheory.ml.html"],[2918,"../trivia.ml.html"],[2792,"../Multivariate/complex_ring.ml.html"],[2911,"../sets.ml.html"],[2765,"../Library/grouptheory.ml.html"],[2764,"../Library/galois.ml.html"],[2789,"../Multivariate/complex_algebra.ml.html"],[2896,"../meson.ml.html"],[2912,"../simp.ml.html"],[2868,"../class.ml.html"],[2891,"../lib.ml.html"],[2871,"../drule.ml.html"],[2865,"../calc_rat.ml.html"],[2874,"../fusion.ml.html"],[2773,"../Library/permutations.ml.html"],[2860,"../basics.ml.html"],[2872,"../equal.ml.html"],[2783,"../Library/symmetric_group.ml.html"],[2864,"../calc_num.ml.html"],[2791,"../Multivariate/complex_field.ml.html"],[2917,"../theorems.ml.html"],[2908,"../realax.ml.html"],[2907,"../realarith.ml.html"],[2906,"../real.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,47,0],[2,6709,747],[3,907,115],[2,4917,6043],[4,244,70],[5,37,2976],[6,11389,732],[6,294,708],[2,9442,6052],[7,22,18],[2,4771,6041],[4,98,68],[5,6357,2883],[8,19,21],[2,4832,6042],[4,159,69],[2,4999,6044],[4,326,71],[2,47507,6189],[9,39,680],[10,30,1525],[11,26,292],[5,45,2851],[12,1053,380],[10,39,1528],[10,33,1526],[12,1583,382],[2,5985,648],[3,183,16],[2,6320,697],[3,518,65],[2,5936,640],[3,134,8],[2,6490,721],[3,688,89],[2,6507,724],[3,705,92],[5,5587,2882],[2,6051,664],[3,249,32],[2,5936,641],[3,134,9],[2,11267,1107],[13,979,70],[6,11400,527],[6,1717,134],[2,5979,646],[3,177,14],[2,7614,820],[14,666,55],[11,30,1],[2,47531,4875],[9,63,4],[2,9456,1004],[7,36,4],[5,6369,2884],[12,12,385],[2,6248,690],[3,446,58],[2,4967,581],[4,294,36],[5,16411,1328],[2,7623,824],[14,675,59],[2,6384,705],[3,582,73],[2,9088,953],[2,9288,986],[15,171,19],[15,371,52],[2,5102,6047],[4,429,74],[2,5046,6045],[4,373,72],[2,6441,711],[3,639,79],[2,98,109],[16,28,7],[2,4922,576],[4,249,31],[5,53,2853],[2,6075,670],[3,273,38],[2,5702,629],[17,501,17],[5,6510,662],[5,96,11],[8,21,1],[12,481,97],[2,6152,678],[3,350,46],[2,43570,4272],[18,425,26],[2,9439,6051],[7,19,17],[5,6888,703],[2,6276,696],[3,474,64],[8,108,15],[6,201,23],[8,34,2],[6,1457,117],[2,47584,4886],[9,116,15],[2,9444,1002],[7,24,2],[2,11269,1108],[13,981,71],[2,47613,6207],[9,145,698],[6,11517,533],[2,5994,651],[3,192,19],[2,7686,841],[14,738,76],[5,5941,618],[2,7696,844],[14,748,79],[2,6274,694],[3,472,62],[2,6234,689],[3,432,57],[2,7714,845],[14,766,80],[2,9000,944],[15,83,10],[2,6260,692],[3,458,60],[2,47513,4872],[9,45,1],[2,47693,4910],[9,225,39],[2,9082,952],[15,165,18],[5,6825,689],[12,1063,186],[5,6356,641],[2,47721,4916],[9,253,45],[2,6340,699],[3,538,67],[2,96,108],[16,26,6],[2,1374,265],[19,423,43],[2,6738,752],[3,936,120],[5,92,10],[5,100,12],[5,104,13],[5,114,15],[5,6506,661],[5,6514,663],[5,6521,664],[5,6528,665],[2,165,122],[16,95,20],[2,1443,274],[19,492,52],[12,1086,191],[12,1095,193],[12,1076,189],[12,1067,187],[20,1367,141],[5,6392,647],[5,6389,646],[5,6382,645],[6,355,31],[2,8952,937],[15,35,3],[12,1589,266],[2,6253,691],[3,451,59],[2,6500,723],[3,698,91],[2,1979,339],[21,330,42],[2,1603,293],[19,652,71],[2,1980,340],[21,331,43],[2,163,121],[16,93,19],[2,1908,324],[21,259,27],[2,1976,337],[21,327,40],[1,170,1],[6,17,707],[6,4391,716],[11,662,293],[6,4547,717],[11,95,7],[11,100,8],[11,105,9],[20,139,22],[20,7,0],[11,811,294],[2,6206,685],[3,404,53],[2,4330,505],[22,66,7],[11,814,41],[2,47701,4912],[9,233,41],[2,47642,4900],[9,174,29],[11,1067,52],[2,6564,732],[3,762,100],[2,48929,5125],[9,1461,254],[2,48882,5119],[9,1414,248],[5,6884,702],[10,2150,213],[23,19,1],[2,47670,4907],[9,202,36],[20,329,47],[20,38,7],[2,9460,1005],[7,40,5],[20,15,161],[20,33,6],[2,6431,708],[3,629,76],[2,6438,710],[3,636,78],[11,824,43],[5,6379,644],[5,6844,692],[2,49487,5179],[9,2019,308],[2,33477,3362],[24,1478,40],[1,245,2],[6,8934,729],[6,5008,721],[10,10716,1573],[6,8939,465],[6,1527,123],[8,60,7],[2,6275,695],[3,473,63],[6,9545,485],[25,11,0],[2,6444,712],[3,642,80],[2,6473,717],[3,671,85],[6,11451,531],[2,6422,707],[3,620,75],[2,6046,663],[3,244,31],[2,6093,673],[3,291,41],[2,9162,963],[15,245,29],[2,9108,956],[15,191,22],[5,57,2854],[6,9262,474],[2,32160,3337],[24,161,15],[26,366,63],[2,8094,909],[12,1597,268],[27,1694,266],[2,39778,6278],[5,718,2862],[2,4321,503],[22,57,5],[5,6543,667],[8,83,11],[2,4637,541],[22,373,43],[12,509,103],[12,485,98],[28,110,21],[2,40581,3899],[28,120,23],[2,40591,3901],[2,41286,3925],[2,43711,4287],[18,566,41],[29,101,13],[2,92,106],[16,22,4],[10,11086,1016],[10,395,67]];window.HOLDOC_SETS=[[2,3],[4,5],[9,10],[11,12],[15,16],[17,18],[19,20],[28,29],[30,31],[32,33],[34,35],[36,37],[39,40],[41,42],[43,44],[47,48],[49,50],[52,53],[54,55],[58,59],[60,61],[63,64],[65,66],[67,68,69,70],[71,72],[73,74],[75,76],[77,78],[79,80],[82,83],[84,85],[90,91],[92,93],[94,95],[97,98],[103,104],[105,106],[107,108],[109,110],[112,113],[114,115],[117,118],[119,120],[121,122],[123,124],[125,126],[127,128],[129,130],[131,132],[133,134],[138,139],[140,141],[142,143],[144,145],[146,147],[156,157],[158,159],[169,170],[172,173],[174,175],[176,177],[178,179],[180,181],[182,183],[184,185],[186,187],[199,200],[201,202],[204,205],[206,207],[209,210],[211,212],[213,214],[218,219],[222,223],[226,227],[228,229],[233,234],[235,236],[244,245],[248,249],[250,251],[253,254],[255,256],[257,258],[259,260],[261,262],[265,266],[267,268],[270,271],[273,274],[277,278],[281,282],[283,284],[285,286,287,288],[289,290]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

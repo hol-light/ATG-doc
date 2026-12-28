@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_neutral_substitution_rule.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_neutral_substitution_rule.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_neutral_substitution_rule.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (5)</summary><ul class="outline"><li class="k-definition"><a href="#L93" title="beal_ns_supply">beal_ns_supply</a></li>
+<li class="k-constant"><a href="#L94" title="beal_ns_supply">beal_ns_supply</a></li>
+<li class="k-theorem"><a href="#L128" title="BEAL_NS_SUPPLY_FEEDS">BEAL_NS_SUPPLY_FEEDS</a></li>
+<li class="k-definition"><a href="#L162" title="beal_ns_rule">beal_ns_rule</a></li>
+<li class="k-constant"><a href="#L163" title="beal_ns_rule">beal_ns_rule</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_neutral_substitution_syntax.ml.html">Beal/beal_neutral_substitution_syntax.ml</a></li><li><a href="beal_window_price_system.ml.html">Beal/beal_window_price_system.ml</a></li><li><a href="beal_jet_bounds_jet_laws.ml.html">Beal/beal_jet_bounds_jet_laws.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="beal_neutral_substitution.ml.html">Beal/beal_neutral_substitution.ml</a></li><li><a href="beal_neutral_substitution_transmission.ml.html">Beal/beal_neutral_substitution_transmission.ml</a></li><li><a href="beal_spectral_bound_warm_comparisons.ml.html">Beal/beal_spectral_bound_warm_comparisons.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="209"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The two propositions of the neutral substitution: beal_ns_supply (the jet *)</c>
+<c>(* readings that a scaled test supplies at a place: every scaled model that  *)</c>
+<c>(* sees the test feeds the slot signals) and beal_ns_rule (the               *)</c>
+<c>(* product-formula inequality in which the exact taps of a family of signals *)</c>
+<c>(* are replaced locally by the taps of the flag, and at cold by discounted   *)</c>
+<c>(* exact taps).                                                              *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_ns_supply (:B) (:I) k s A J Y tt kappa dl v                        *)</c>
+<c>(*   beal_ns_rule (:B) (:I) k P s                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_neutral_substitution_syntax.ml and of         *)</c>
+<c>(* Beal/beal_window_price_system.ml).                                        *)</c>
+<c>(* - With an input s:beal_input the field is inside the complex numbers:     *)</c>
+<c>(*   k:complex ring. The type abbreviations beal_ns_signals, beal_wp_test,   *)</c>
+<c>(*   beal_wp_system, beal_sm contain the type variable K and cannot annotate *)</c>
+<c>(*   a variable at the type complex: the types of Y, tt, P are inferred or   *)</c>
+<c>(*   written out; a scaled model is annotated                                *)</c>
+<c>(*   (Z:(complex-&gt;B)#(I)net#(I-&gt;beal_lm)#(I-&gt;real)#(I-&gt;real)).               *)</c>
+<c>(* - The phantom types (as beal_wp_test_price_at and beal_wp_system).        *)</c>
+<c>(*   beal_ns_supply quantifies over the scaled models at the place v and the *)</c>
+<c>(*   temperature kappa of one pair of types, the arena type B and the outer  *)</c>
+<c>(*   index type I, which the constants take as the phantom arguments (:B)    *)</c>
+<c>(*   (:I), first (the definitions have two set variables ub:B-&gt;bool,         *)</c>
+<c>(*   ui:I-&gt;bool, which they do not use). beal_ns_rule contains               *)</c>
+<c>(*   beal_ns_supply and has the same phantoms: in BEAL_NS_RULE               *)</c>
+<c>(*   (Beal/beal_neutral_substitution.ml) they are those of the system P,     *)</c>
+<c>(*   whose warm prices are simulated by the scaled models of these types;    *)</c>
+<c>(*   BEAL_SB_SUPPLY (Beal/beal_spectral_bound_warm_comparisons.ml) proves    *)</c>
+<c>(*   beal_ns_supply for every scaled model, hence at every pair of types.    *)</c>
+<c>(* - beal_ns_supply. The band of the input scaled by kappa is                *)</c>
+<c>(*   beal_band_scale (beal_spectral_input_band s) kappa; &amp;0 &lt; kappa is not   *)</c>
+<c>(*   in the definition (the statements that use beal_ns_supply have it). The *)</c>
+<c>(*   scaled model is Z with beal_sm_scaled_model k v kappa Z inside the      *)</c>
+<c>(*   definition (under the quantifier). That the world W sees x in the       *)</c>
+<c>(*   reading of the test is beal_pc_world_sees W                             *)</c>
+<c>(*   (beal_wp_test_read k v kappa Z A ..) x: the reading of a test is        *)</c>
+<c>(*   normalized (a finite sup: it contains beal_pc_read_bot), so it gives    *)</c>
+<c>(*   that W is a world of the series of Z and that x has its values in the   *)</c>
+<c>(*   carrier of A; neither is written. A signal is j IN J; an automorphism   *)</c>
+<c>(*   is ta IN group_carrier (galois_group (subfield_generated k {},k) I).    *)</c>
+<c>(*   The slot is the pair (ta,beal_band_scale ..)                            *)</c>
+<c>(*   (Beal/beal_jet_bounds_jet_laws.ml). The fed value, the slot row of the  *)</c>
+<c>(*   input applied to the signal, is written with the ring operations of k,  *)</c>
+<c>(*   as all values in the integers of K under beal_sm_feeds,                 *)</c>
+<c>(*   beal_pc_world_has_tap_mod and beal_sm_realizes_profile:                 *)</c>
+<c>(*     \z w. ring_add k (ring_mul k (FST l) (FST(y j (x z w))))              *)</c>
+<c>(*                      (ring_mul k (SND l) (SND(y j (x z w))))              *)</c>
+<c>(*   with l = beal_spectral_input_l s (beal_spectral_input_slot s ta), the   *)</c>
+<c>(*   row of the matrix of the input at the slot of ta (a pair; the form of   *)</c>
+<c>(*   beal_ns_loose in Beal/beal_neutral_substitution_local_boxes.ml), and    *)</c>
+<c>(*   y = beal_ns_signals_y Y.                                                *)</c>
+<c>(* - beal_ns_rule. The quantifier is over the environments A with a finite   *)</c>
+<c>(*   nonempty carrier and the finite sets J:idx-&gt;bool; the signals and the   *)</c>
+<c>(*   test are Y, tt with beal_ns_signals k A J Y and beal_wp_test k A tt;    *)</c>
+<c>(*   S and H are finite subsets of tr_arith_fin_place k; that beal_ns_supply *)</c>
+<c>(*   holds at almost all v is the finiteness of the set of the finite places *)</c>
+<c>(*   v where it fails; the weight of v is tr_arith_place_weight k (INR v);   *)</c>
+<c>(*   the cold price of a test t is beal_wp_system_c P A t and the warm price *)</c>
+<c>(*   at v and kappa is beal_wp_system_w P v kappa A t. All hypotheses are    *)</c>
+<c>(*   collected in one antecedent. Neither predicate contains the validity of *)</c>
+<c>(*   the input s or of the system P (they are hypotheses of BEAL_NS_RULE).   *)</c>
+<c>(* Theorem: BEAL_NS_SUPPLY_FEEDS (beal_ns_supply applied: the form in which  *)</c>
+<c>(* BEAL_NS_COOLED of Beal/beal_neutral_substitution_transmission.ml uses     *)</c>
+<c>(* it). Both definitions unfold by rewriting.                                *)</c>
+<c>(* Inputs: Beal/beal_neutral_substitution_syntax.ml (beal_ns_signals,        *)</c>
+<c>(* beal_ns_signals_taps, beal_ns_signals_flag_taps, beal_ns_signals_large),  *)</c>
+<c>(* Beal/beal_window_price_system.ml (systems; through it                     *)</c>
+<c>(* Beal/beal_window_price_read.ml: the reading of a test in a scaled model), *)</c>
+<c>(* Beal/beal_jet_bounds_jet_laws.ml (beal_sm_feeds, slots).                  *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_neutral_substitution_syntax.ml.html"><g>"Beal/beal_neutral_substitution_syntax.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_system.ml.html"><g>"Beal/beal_window_price_system.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_jet_bounds_jet_laws.ml.html"><g>"Beal/beal_jet_bounds_jet_laws.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The supply: at the place v every scaled model of temperature kappa that   *)</c>
+<c>(* sees the test (tt + the taps of Y at 0) scaled by a factor a in (0,1]     *)</c>
+<c>(* feeds, for every signal j and every automorphism ta, the slot (ta, the    *)</c>
+<c>(* band of the input scaled by kappa) through the height                     *)</c>
+<c>(* a * (beal_ns_signals_t Y j + dl) with the slot row of the input applied   *)</c>
+<c>(* to the signal. ub, ui are the phantoms (:B), (:I) of the scaled models.   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>beal_ns_supply</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_ns_supply</d> (ub:B-&gt;<m c=4>bool</m>) (ui:I-&gt;<m c=4>bool</m>) (k:<a s=15>complex</a> <a s=16>ring</a>) (s:<a s=17>beal_input</a>)
+                 (A:<a s=18>beal_env</a>) (J:<a s=19>idx</a>-&gt;<m c=4>bool</m>)
+                 (Y:<a s=20>beal_cut</a>#(<a s=19>idx</a>-&gt;<a s=19>idx</a>-&gt;<a s=15>complex</a>#<a s=15>complex</a>)#(<a s=19>idx</a>-&gt;<m c=5>real</m>))
+                 (tt:(<a s=15>complex</a>)<a s=23>beal_wp_cmd</a>#<m c=5>real</m>-&gt;<m c=6>num</m>)
+                 (kappa:<m c=5>real</m>) (dl:<m c=5>real</m>) (v:<a s=15>complex</a>-&gt;<m c=4>bool</m>) &lt;=&gt;
+    <m c=7>!</m><v>a</v>. <m c=8>&amp;</m>0 <m c=9>&lt;</m> <v>a</v> <m c=10>/\</m> <v>a</v> <m c=11>&lt;=</m> <m c=8>&amp;</m>1
+        <m c=12>==&gt;</m> <m c=7>!</m>(<v>Z</v>:<a s=47>beal_sm_cx</a>) <v>W</v> <v>x</v>.
+               <a s=48>beal_sm_scaled_model</a> k v kappa <v>Z</v> <m c=10>/\</m>
+               <a s=49>beal_pc_world_sees</a> <v>W</v>
+                 (<a s=50>beal_wp_test_read</a> k v kappa <v>Z</v> A
+                    (<a s=51>beal_wp_test_scale</a> <v>a</v>
+                       (<a s=52>beal_wp_test_add</a> tt
+                          (<a s=53>beal_ns_signals_taps</a> k A J Y (<m c=8>&amp;</m>0))))) <v>x</v>
+               <m c=12>==&gt;</m> <m c=7>!</m><v>j</v> <v>ta</v>.
+                      <v>j</v> <m c=13>IN</m> J <m c=10>/\</m>
+                      <v>ta</v> <m c=13>IN</m> <a s=56>group_carrier</a>
+                              (<a s=57>galois_group</a> (<a s=58>subfield_generated</a> k {},k) <m c=14>I</m>)
+                      <m c=12>==&gt;</m> <a s=61>beal_sm_feeds</a> k <v>Z</v> <v>W</v> (<a s=62>beal_ns_signals_cut</a> Y)
+                            (<v>ta</v>,<a s=63>beal_band_scale</a> (<a s=64>beal_spectral_input_band</a> s)
+                                                kappa)
+                            (<v>a</v> <m c=15>*</m> (<a s=71>beal_ns_signals_t</a> Y <v>j</v> <m c=16>+</m> dl))
+                            (\<v>z</v> <v>w</v>. <a s=78>ring_add</a> k
+                                     (<a s=79>ring_mul</a> k
+                                        (<m c=17>FST</m>(<a s=82>beal_spectral_input_l</a> s
+                                               (<a s=83>beal_spectral_input_slot</a> s <v>ta</v>)))
+                                        (<m c=17>FST</m>(<a s=84>beal_ns_signals_y</a> Y <v>j</v> (<v>x</v> <v>z</v> <v>w</v>))))
+                                     (<a s=79>ring_mul</a> k
+                                        (<m c=18>SND</m>(<a s=82>beal_spectral_input_l</a> s
+                                               (<a s=83>beal_spectral_input_slot</a> s <v>ta</v>)))
+                                        (<m c=18>SND</m>(<a s=84>beal_ns_signals_y</a> Y <v>j</v>
+                                               (<v>x</v> <v>z</v> <v>w</v>)))))`</t>;;
+
+<c>(* beal_ns_supply applied to a factor, a scaled model, a world, a value, a   *)</c>
+<c>(* signal and an automorphism (the unfolding)                                *)</c>
+<k>let</k> <d s=87>BEAL_NS_SUPPLY_FEEDS</d> = <m c=19>prove</m>
+ (<t>`<m c=7>!</m><v>k</v> <v>s</v> <v>A</v> <v>J</v> <v>Y</v> <v>tt</v> <v>kappa</v> <v>dl</v> <v>v</v> <v>a</v>
+    (<v>Z</v>:<a s=47>beal_sm_cx</a>) <v>W</v> <v>x</v> <v>j</v> <v>ta</v>.
+        <a s=12>beal_ns_supply</a> (:B) (:I) <v>k</v> <v>s</v> <v>A</v> <v>J</v> <v>Y</v> <v>tt</v> <v>kappa</v> <v>dl</v> <v>v</v> <m c=10>/\</m>
+        <m c=8>&amp;</m>0 <m c=9>&lt;</m> <v>a</v> <m c=10>/\</m> <v>a</v> <m c=11>&lt;=</m> <m c=8>&amp;</m>1 <m c=10>/\</m>
+        <a s=48>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=10>/\</m>
+        <a s=49>beal_pc_world_sees</a> <v>W</v>
+          (<a s=50>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v>
+             (<a s=51>beal_wp_test_scale</a> <v>a</v>
+                (<a s=52>beal_wp_test_add</a> <v>tt</v> (<a s=53>beal_ns_signals_taps</a> <v>k</v> <v>A</v> <v>J</v> <v>Y</v> (<m c=8>&amp;</m>0))))) <v>x</v> <m c=10>/\</m>
+        <v>j</v> <m c=13>IN</m> <v>J</v> <m c=10>/\</m>
+        <v>ta</v> <m c=13>IN</m> <a s=56>group_carrier</a> (<a s=57>galois_group</a> (<a s=58>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=14>I</m>)
+        <m c=12>==&gt;</m> <a s=61>beal_sm_feeds</a> <v>k</v> <v>Z</v> <v>W</v> (<a s=62>beal_ns_signals_cut</a> <v>Y</v>)
+              (<v>ta</v>,<a s=63>beal_band_scale</a> (<a s=64>beal_spectral_input_band</a> <v>s</v>) <v>kappa</v>)
+              (<v>a</v> <m c=15>*</m> (<a s=71>beal_ns_signals_t</a> <v>Y</v> <v>j</v> <m c=16>+</m> <v>dl</v>))
+              (\<v>z</v> <v>w</v>. <a s=78>ring_add</a> <v>k</v>
+                       (<a s=79>ring_mul</a> <v>k</v>
+                          (<m c=17>FST</m>(<a s=82>beal_spectral_input_l</a> <v>s</v>
+                                 (<a s=83>beal_spectral_input_slot</a> <v>s</v> <v>ta</v>)))
+                          (<m c=17>FST</m>(<a s=84>beal_ns_signals_y</a> <v>Y</v> <v>j</v> (<v>x</v> <v>z</v> <v>w</v>))))
+                       (<a s=79>ring_mul</a> <v>k</v>
+                          (<m c=18>SND</m>(<a s=82>beal_spectral_input_l</a> <v>s</v>
+                                 (<a s=83>beal_spectral_input_slot</a> <v>s</v> <v>ta</v>)))
+                          (<m c=18>SND</m>(<a s=84>beal_ns_signals_y</a> <v>Y</v> <v>j</v> (<v>x</v> <v>z</v> <v>w</v>)))))`</t>,
+  <m c=20>REPEAT</m> <m c=21>GEN_TAC</m> <m c=22>THEN</m> <m c=23>REWRITE_TAC</m>[<a s=7>beal_ns_supply</a>] <m c=22>THEN</m> <m c=24>ASM_SMT_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The rule: the product-formula inequality in which the exact taps on Y can *)</c>
+<c>(* be replaced locally by the taps of the flag, and at cold by discounted    *)</c>
+<c>(* exact taps. Such a substitution is available given matching jet readings. *)</c>
+<c>(* ub, ui are the phantoms (:B), (:I) of the scaled models of                *)</c>
+<c>(* beal_ns_supply.                                                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=100>beal_ns_rule</d> = <m c=3>new_definition</m>
+ <t>`<d s=101>beal_ns_rule</d> (ub:B-&gt;<m c=4>bool</m>) (ui:I-&gt;<m c=4>bool</m>) (k:<a s=15>complex</a> <a s=16>ring</a>)
+               (P:(<a s=18>beal_env</a>-&gt;((<a s=15>complex</a>)<a s=23>beal_wp_cmd</a>#<m c=5>real</m>-&gt;<m c=6>num</m>)-&gt;<m c=5>real</m>)#
+                  ((<a s=15>complex</a>-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>-&gt;
+                   <a s=18>beal_env</a>-&gt;((<a s=15>complex</a>)<a s=23>beal_wp_cmd</a>#<m c=5>real</m>-&gt;<m c=6>num</m>)-&gt;<m c=5>real</m>)#
+                  (<a s=15>complex</a>-&gt;<m c=4>bool</m>))
+               (s:<a s=17>beal_input</a>) &lt;=&gt;
+    <m c=7>!</m><v>A</v> <v>J</v> <v>Y</v> <v>tt</v> <v>kappa</v> <v>dl</v> <v>S</v> <v>H</v>.
+        <m c=25>FINITE</m> (<a s=104>beal_cone_env_carrier</a> <v>A</v>) <m c=10>/\</m>
+        <m c=26>~</m>(<a s=104>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=10>/\</m>
+        <m c=25>FINITE</m> <v>J</v> <m c=10>/\</m>
+        <a s=107>beal_ns_signals</a> k <v>A</v> <v>J</v> <v>Y</v> <m c=10>/\</m>
+        <a s=108>beal_wp_test</a> k <v>A</v> <v>tt</v> <m c=10>/\</m>
+        <a s=109>beal_ns_signals_large</a> k s <v>J</v> <v>Y</v> <m c=10>/\</m>
+        <a s=110>beal_wp_test_pure</a> k <v>tt</v> <m c=10>/\</m>
+        <m c=8>&amp;</m>0 <m c=9>&lt;</m> <v>kappa</v> <m c=10>/\</m> <m c=8>&amp;</m>0 <m c=9>&lt;</m> <v>dl</v> <m c=10>/\</m>
+        <m c=25>FINITE</m> {v | v <m c=13>IN</m> <a s=111>tr_arith_fin_place</a> k <m c=10>/\</m>
+                    <m c=26>~</m><a s=12>beal_ns_supply</a> ub ui k s <v>A</v> <v>J</v> <v>Y</v> <v>tt</v> <v>kappa</v> <v>dl</v> v} <m c=10>/\</m>
+        <m c=25>FINITE</m> <v>S</v> <m c=10>/\</m> <v>S</v> <m c=27>SUBSET</m> <a s=111>tr_arith_fin_place</a> k <m c=10>/\</m>
+        <m c=25>FINITE</m> <v>H</v> <m c=10>/\</m> <v>H</v> <m c=27>SUBSET</m> <a s=111>tr_arith_fin_place</a> k <m c=10>/\</m>
+        (<m c=7>!</m><v>v</v>. <v>v</v> <m c=13>IN</m> <a s=111>tr_arith_fin_place</a> k <m c=10>/\</m>
+             <m c=26>~</m>(<a s=114>beal_spectral_flag_w</a> (<a s=115>beal_spectral_input_flag</a> s <v>v</v>) = <m c=8>&amp;</m>0)
+             <m c=12>==&gt;</m> <v>v</v> <m c=13>IN</m> <v>S</v>) <m c=10>/\</m>
+        <m c=28>DISJOINT</m> <v>S</v> <v>H</v>
+        <m c=12>==&gt;</m> <m c=29>sum</m> <v>S</v> (\<v>v</v>. <a s=120>tr_arith_place_weight</a> k (INR <v>v</v>) <m c=15>*</m>
+                       (<a s=121>beal_wp_system_c</a> P <v>A</v>
+                          (<a s=52>beal_wp_test_add</a> <v>tt</v>
+                             (<a s=53>beal_ns_signals_taps</a> k <v>A</v> <v>J</v> <v>Y</v> (<m c=8>&amp;</m>0))) <m c=30>-</m>
+                        <a s=129>beal_wp_system_w</a> P <v>v</v> <v>kappa</v> <v>A</v>
+                          (<a s=52>beal_wp_test_add</a> <v>tt</v>
+                             (<a s=130>beal_ns_signals_flag_taps</a> k <v>A</v> <v>J</v> <v>Y</v>
+                                (<a s=115>beal_spectral_input_flag</a> s <v>v</v>))))) <m c=16>+</m>
+            <m c=29>sum</m> <v>H</v> (\<v>v</v>. <a s=120>tr_arith_place_weight</a> k (INR <v>v</v>) <m c=15>*</m>
+                       (<a s=121>beal_wp_system_c</a> P <v>A</v>
+                          (<a s=52>beal_wp_test_add</a> <v>tt</v>
+                             (<a s=53>beal_ns_signals_taps</a> k <v>A</v> <v>J</v> <v>Y</v> (<m c=8>&amp;</m>0))) <m c=30>-</m>
+                        <a s=129>beal_wp_system_w</a> P <v>v</v> <v>kappa</v> <v>A</v>
+                          (<a s=52>beal_wp_test_add</a> <v>tt</v>
+                             (<a s=53>beal_ns_signals_taps</a> k <v>A</v> <v>J</v> <v>Y</v> (<m c=8>&amp;</m>0))))) <m c=11>&lt;=</m>
+            <a s=121>beal_wp_system_c</a> P <v>A</v>
+              (<a s=52>beal_wp_test_add</a> <v>tt</v>
+                 (<a s=53>beal_ns_signals_taps</a> k <v>A</v> <v>J</v> <v>Y</v>
+                    (<a s=131>beal_band_width</a> (<a s=64>beal_spectral_input_band</a> s)))) <m c=30>-</m>
+            <a s=121>beal_wp_system_c</a> P <v>A</v>
+              (<a s=52>beal_wp_test_add</a> <v>tt</v> (<a s=53>beal_ns_signals_taps</a> k <v>A</v> <v>J</v> <v>Y</v> (<m c=8>&amp;</m>0))) <m c=16>+</m>
+            <v>kappa</v> <m c=15>*</m> <a s=132>beal_wp_test_fee</a> k <v>A</v> <v>tt</v>`</t>;;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[674,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[929,"beal_spectral.ml.html"],[375,"beal_cone_environment.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[397,"beal_cut.ml.html"],[993,"beal_window_price_test.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[632,"beal_local_model.ml.html"],[847,"beal_scaled_model.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[985,"beal_window_price_read.ml.html"],[678,"beal_neutral_substitution_syntax.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2764,"../../hol-light/Library/galois.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[533,"beal_jet_bounds_jet_laws.ml.html"],[283,"beal_band.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[992,"beal_window_price_system.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,93,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,94,3],[0,1065,6264],[7,114,75],[8,12,385],[9,37,2976],[10,429,98],[11,145,95],[12,80,129],[13,42,15],[3,1694,266],[0,39778,6278],[14,360,152],[0,29258,6269],[15,62,38],[0,4917,6043],[16,244,70],[17,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[17,78,565],[18,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,4771,6041],[16,98,68],[17,75,564],[18,274,273],[0,29920,6079],[0,44686,6161],[19,44818,2800],[0,4832,6042],[16,159,69],[20,235,77],[21,134,46],[22,127,60],[23,147,24],[14,655,143],[14,402,129],[24,195,28],[0,47507,6189],[25,39,680],[26,30,1525],[27,26,292],[28,294,708],[0,9442,6052],[29,22,18],[30,252,55],[24,96,21],[31,170,40],[10,434,81],[17,130,572],[18,146,271],[0,29792,6077],[0,44741,6169],[8,68,376],[32,447,126],[24,103,23],[17,105,570],[18,49,270],[0,29695,6076],[0,44716,6167],[33,2659,1253],[34,52,34],[9,61,2855],[9,65,2856],[0,27870,6065],[5,68,70],[10,447,85],[10,451,86],[24,100,22],[0,27873,6066],[5,71,71],[4,128,1],[0,6709,747],[35,907,115],[0,5985,648],[35,183,16],[0,6320,697],[35,518,65],[0,5936,640],[35,134,8],[0,7614,820],[36,666,55],[0,27784,2842],[37,1875,62],[4,162,2],[4,163,4],[0,47602,6205],[25,134,696],[11,149,81],[0,5102,6047],[16,429,74],[24,108,24],[14,381,127],[24,160,25],[14,681,148],[38,103,56],[0,47585,6201],[25,117,692],[10,199,63],[10,440,83],[0,47591,6203],[25,123,694],[0,54918,6250],[39,2070,351],[38,320,69],[40,107,18],[17,122,571],[18,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[33,2662,1254],[40,111,19],[24,204,29],[31,158,39],[14,667,145]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[21,22],[24,25],[26,27],[28,29,30,31],[32,33,34,35,36,37],[38,39],[40,41,42,43,44],[45,46],[54,55],[59,60],[65,66,67,68,69,70],[72,73,74,75,76,77],[80,81],[85,86],[88,89],[90,91],[92,93],[94,95],[96,97],[98,99],[102,103],[105,106],[112,113],[116,117],[118,119],[122,123,124,125,126,127,128]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+HOLDOC.defs(715,[["theorem","BEAL_PAIR_SEARCH_FOUR","|- !i j k. beal_reduced_exponent i /\\ beal_reduced_exponent j /\\\n                beal_reduced_exponent k /\\\n                4 <= i /\\ i <= j /\\ j <= k /\\ 5 <= k /\\ k <= 73\n                ==> beal_pair_rect i j k (2 EXP 74) (2 EXP 74)","Beal/beal_pair_search_four.ml:33"]]);

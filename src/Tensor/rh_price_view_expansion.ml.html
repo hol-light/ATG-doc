@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tensor/rh_price_view_expansion.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Tensor/rh_price_view_expansion.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Tensor/rh_price_view_expansion.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (22)</summary><ul class="outline"><li class="k-definition"><a href="#L59" title="rh_view_push">rh_view_push</a></li>
+<li class="k-constant"><a href="#L60" title="rh_view_push">rh_view_push</a></li>
+<li class="k-definition"><a href="#L67" title="rh_view_coord">rh_view_coord</a></li>
+<li class="k-constant"><a href="#L68" title="rh_view_coord">rh_view_coord</a></li>
+<li class="k-theorem"><a href="#L70" title="RH_VIEW_COORD">RH_VIEW_COORD</a></li>
+<li class="k-theorem"><a href="#L77" title="RH_VIEW_COORD_EQ_IFF">RH_VIEW_COORD_EQ_IFF</a></li>
+<li class="k-definition"><a href="#L87" title="rh_view_space">rh_view_space</a></li>
+<li class="k-constant"><a href="#L88" title="rh_view_space">rh_view_space</a></li>
+<li class="k-definition"><a href="#L93" title="rh_view_encode">rh_view_encode</a></li>
+<li class="k-constant"><a href="#L94" title="rh_view_encode">rh_view_encode</a></li>
+<li class="k-definition"><a href="#L97" title="rh_view_layout">rh_view_layout</a></li>
+<li class="k-constant"><a href="#L98" title="rh_view_layout">rh_view_layout</a></li>
+<li class="k-theorem"><a href="#L103" title="RH_VIEW_ENCODE_IN_SPACE">RH_VIEW_ENCODE_IN_SPACE</a></li>
+<li class="k-theorem"><a href="#L109" title="RH_VIEW_ENCODE_APP">RH_VIEW_ENCODE_APP</a></li>
+<li class="k-theorem"><a href="#L115" title="RH_VIEW_LAYOUT">RH_VIEW_LAYOUT</a></li>
+<li class="k-theorem"><a href="#L136" title="RH_VIEW_REL_LAYOUT_ENCODE">RH_VIEW_REL_LAYOUT_ENCODE</a></li>
+<li class="k-definition"><a href="#L150" title="rh_view_expand">rh_view_expand</a></li>
+<li class="k-constant"><a href="#L151" title="rh_view_expand">rh_view_expand</a></li>
+<li class="k-definition"><a href="#L154" title="rh_view_i_res">rh_view_i_res</a></li>
+<li class="k-constant"><a href="#L155" title="rh_view_i_res">rh_view_i_res</a></li>
+<li class="k-definition"><a href="#L160" title="rh_view_res">rh_view_res</a></li>
+<li class="k-constant"><a href="#L161" title="rh_view_res">rh_view_res</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="../../hol-light/Library/ringtheory.ml.html">Library/ringtheory.ml</a></li><li><a href="rh_price_i_res.ml.html">Tensor/rh_price_i_res.ml</a></li><li><a href="rh_price_view_defs.ml.html">Tensor/rh_price_view_defs.ml</a></li></ul></details>
+<details><summary>Loaded by (4)</summary><ul><li><a href="../Beal/beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="rh_price_view_cost.ml.html">Tensor/rh_price_view_cost.ml</a></li><li><a href="rh_price_view_pure.ml.html">Tensor/rh_price_view_pure.ml</a></li><li><a href="rh_price_view_push.ml.html">Tensor/rh_price_view_push.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="162"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The layout completion of a view. The coefficients on a view V are pushed  *)</c>
+<c>(* to the product of the local observations: a label x is encoded by its     *)</c>
+<c>(* local classes at the sites, the layout of V relates two tuples at a site  *)</c>
+<c>(* iff they agree there, and the tensor of the coefficients TT sums TT over  *)</c>
+<c>(* the fibers of the encoding. Restrictions between views are those of their *)</c>
+<c>(* layouts and tensors.                                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   rh_view_push k X f TT y   TT pushed along f, on the domain X            *)</c>
+<c>(*   rh_view_coord V s x       the class of x at s                           *)</c>
+<c>(*   rh_view_space V           the observation space, a set of idx codes     *)</c>
+<c>(*   rh_view_encode V x        the encoding of x                             *)</c>
+<c>(*   rh_view_layout V          the layout of V                               *)</c>
+<c>(*   rh_view_expand k V TT     the tensor of TT                              *)</c>
+<c>(*   rh_view_i_res k R V TT W U, rh_view_res k V TT W U                      *)</c>
+<c>(*                             restrictions between views                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (conventions of Tensor/rh_price_view_defs.ml).                   *)</c>
+<c>(* - The classes of the relation rh_view_rel V s are represented by          *)</c>
+<c>(*   canonical representatives:                                              *)</c>
+<c>(*   rh_view_coord V s x = @y. rh_view_rel V s x y                           *)</c>
+<c>(*   (as tr_tensor_layout_coord of Tensor/tr_tensor_layout_basic.ml for      *)</c>
+<c>(*   layouts); RH_VIEW_COORD_EQ_IFF: two labels of the carrier have the same *)</c>
+<c>(*   representative iff they are related. These need no finiteness and also  *)</c>
+<c>(*   serve for views on infinite data.                                       *)</c>
+<c>(* - The observation space, the product over the sites of the sets of        *)</c>
+<c>(*   classes, is coded over the finite support of V (off the support every   *)</c>
+<c>(*   class is the whole carrier): rh_view_space V is ixpi (rh_view_supp V)   *)</c>
+<c>(*   of the sets of representatives at the sites, and the empty set if the   *)</c>
+<c>(*   carrier is empty (the product over all sites is then empty).            *)</c>
+<c>(*   rh_view_encode V x = ixfun (rh_view_supp V) (\s. rh_view_coord V s x).  *)</c>
+<c>(* - rh_view_layout V is built with tr_tensor_layout_mk on rh_view_space V   *)</c>
+<c>(*   with the relation of agreement at the site. A layout has a finite       *)</c>
+<c>(*   format, so its lemmas (RH_VIEW_LAYOUT, RH_VIEW_REL_LAYOUT_ENCODE)       *)</c>
+<c>(*   assume FINITE (rh_view_carrier V).                                      *)</c>
+<c>(* - rh_view_push takes an explicit domain X:B-&gt;bool and a ring k:A ring:    *)</c>
+<c>(*   the ring sum over the fiber, the x IN X with f x = y (zero if the       *)</c>
+<c>(*   support is infinite). rh_view_expand k V TT pushes TT along             *)</c>
+<c>(*   rh_view_encode V on the carrier of V.                                   *)</c>
+<c>(* - rh_view_i_res uses tr_tensor_layout_i_res (Tensor/rh_price_i_res.ml);   *)</c>
+<c>(*   rh_view_res is the case of the whole ring.                              *)</c>
+<c>(* Arithmetic priority: num (no arithmetic).                                 *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 14 of the 15 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../../hol-light/Library/ringtheory.ml.html"><g>"Library/ringtheory.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_price_i_res.ml.html"><g>"Tensor/rh_price_i_res.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_price_view_defs.ml.html"><g>"Tensor/rh_price_view_defs.ml"</g></a>;;
+<m c=1>prioritize_real</m>();;
+<a s=5>prioritize_complex</a>();;
+<m c=2>prioritize_num</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Pushing coefficients along a map.                                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=8>rh_view_push</d> = <m c=3>new_definition</m>
+ <t>`<d s=13>rh_view_push</d> (k:A <a s=14>ring</a>) (X:B-&gt;<m c=4>bool</m>) (f:B-&gt;C) (TT:B-&gt;A) (y:C) =
+    <a s=17>ring_sum</a> k {x | x <m c=5>IN</m> X <m c=6>/\</m> f x = y} TT`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Local classes, the observation space, encoding and the layout.            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=22>rh_view_coord</d> = <m c=3>new_definition</m>
+ <t>`<d s=23>rh_view_coord</d> (V:(S)<a s=24>view</a>) (s:S) (x:<a s=25>idx</a>) = @<v>y</v>. <a s=26>rh_view_rel</a> V s x <v>y</v>`</t>;;
+
+<k>let</k> <d s=27>RH_VIEW_COORD</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>V</v>:(S)<a s=24>view</a>) <v>s</v> <v>x</v>.
+        <v>x</v> <m c=5>IN</m> <a s=32>rh_view_carrier</a> <v>V</v>
+        <m c=9>==&gt;</m> <a s=23>rh_view_coord</a> <v>V</v> <v>s</v> <v>x</v> <m c=5>IN</m> <a s=32>rh_view_carrier</a> <v>V</v> <m c=6>/\</m>
+            <a s=26>rh_view_rel</a> <v>V</v> <v>s</v> <v>x</v> (<a s=23>rh_view_coord</a> <v>V</v> <v>s</v> <v>x</v>)`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<a s=22>rh_view_coord</a>; <a s=37>RH_VIEW_REFL</a>; <a s=38>RH_VIEW_REL_IN</a>]);;
+
+<k>let</k> <d s=39>RH_VIEW_COORD_EQ_IFF</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>V</v>:(S)<a s=24>view</a>) <v>s</v> <v>x</v> <v>y</v>.
+        <v>x</v> <m c=5>IN</m> <a s=32>rh_view_carrier</a> <v>V</v> <m c=6>/\</m> <v>y</v> <m c=5>IN</m> <a s=32>rh_view_carrier</a> <v>V</v>
+        <m c=9>==&gt;</m> (<a s=23>rh_view_coord</a> <v>V</v> <v>s</v> <v>x</v> = <a s=23>rh_view_coord</a> <v>V</v> <v>s</v> <v>y</v> &lt;=&gt;
+             <a s=26>rh_view_rel</a> <v>V</v> <v>s</v> <v>x</v> <v>y</v>)`</t>,
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m> <m c=14>STRIP_TAC</m> <m c=13>THEN</m> <m c=15>EQ_TAC</m> <m c=16>THENL</m>
+   [<m c=10>ASM_SMT_TAC</m>[<a s=27>RH_VIEW_COORD</a>; <a s=52>RH_VIEW_SYMM</a>; <a s=53>RH_VIEW_TRANS</a>];
+    <m c=17>DISCH_TAC</m> <m c=13>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=22>rh_view_coord</a>] <m c=13>THEN</m> <m c=10>ASM_SMT_TAC</m>[<m c=19>FUN_EQ_THM</m>;
+      <a s=52>RH_VIEW_SYMM</a>; <a s=53>RH_VIEW_TRANS</a>]]);;
+
+<k>let</k> <d s=60>rh_view_space</d> = <m c=3>new_definition</m>
+ <t>`<d s=61>rh_view_space</d> (V:(S)<a s=24>view</a>) =
+    if <a s=32>rh_view_carrier</a> V = {} then {}
+    else <a s=62>ixpi</a> (<a s=63>rh_view_supp</a> V)
+              (\<v>s</v>. <m c=20>IMAGE</m> (<a s=23>rh_view_coord</a> V <v>s</v>) (<a s=32>rh_view_carrier</a> V))`</t>;;
+
+<k>let</k> <d s=66>rh_view_encode</d> = <m c=3>new_definition</m>
+ <t>`<d s=67>rh_view_encode</d> (V:(S)<a s=24>view</a>) (x:<a s=25>idx</a>) =
+    <a s=68>ixfun</a> (<a s=63>rh_view_supp</a> V) (\<v>s</v>. <a s=23>rh_view_coord</a> V <v>s</v> x)`</t>;;
+
+<k>let</k> <d s=69>rh_view_layout</d> = <m c=3>new_definition</m>
+ <t>`<d s=70>rh_view_layout</d> (V:(S)<a s=24>view</a>) =
+    <a s=71>tr_tensor_layout_mk</a> (<a s=61>rh_view_space</a> V)
+      (\<v>s</v> <v>x</v> <v>y</v>. <v>s</v> <m c=5>IN</m> <a s=63>rh_view_supp</a> V
+               <m c=9>==&gt;</m> <a s=72>ixapp</a> (<a s=63>rh_view_supp</a> V) <v>x</v> <v>s</v> = <a s=72>ixapp</a> (<a s=63>rh_view_supp</a> V) <v>y</v> <v>s</v>)`</t>;;
+
+<k>let</k> <d s=73>RH_VIEW_ENCODE_IN_SPACE</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>V</v>:(S)<a s=24>view</a>) <v>x</v>.
+        <v>x</v> <m c=5>IN</m> <a s=32>rh_view_carrier</a> <v>V</v> <m c=9>==&gt;</m> <a s=67>rh_view_encode</a> <v>V</v> <v>x</v> <m c=5>IN</m> <a s=61>rh_view_space</a> <v>V</v>`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<a s=60>rh_view_space</a>; <a s=66>rh_view_encode</a>; <a s=74>TR_BASIC_IXFUN_IN_IXPI</a>;
+    <a s=75>RH_VIEW_FINITE_SUPP</a>; <m c=21>FUN_IN_IMAGE</m>]);;
+
+<k>let</k> <d s=78>RH_VIEW_ENCODE_APP</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>V</v>:(S)<a s=24>view</a>) <v>s</v> <v>x</v>.
+        <v>s</v> <m c=5>IN</m> <a s=63>rh_view_supp</a> <v>V</v>
+        <m c=9>==&gt;</m> <a s=72>ixapp</a> (<a s=63>rh_view_supp</a> <v>V</v>) (<a s=67>rh_view_encode</a> <v>V</v> <v>x</v>) <v>s</v> = <a s=23>rh_view_coord</a> <v>V</v> <v>s</v> <v>x</v>`</t>,
+  <m c=22>SIMP_TAC</m>[<a s=66>rh_view_encode</a>; <a s=81>TR_BASIC_IXAPP_IXFUN</a>; <a s=75>RH_VIEW_FINITE_SUPP</a>]);;
+
+<k>let</k> <d s=82>RH_VIEW_LAYOUT</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m><v>V</v>:(S)<a s=24>view</a>.
+        <m c=23>FINITE</m> (<a s=32>rh_view_carrier</a> <v>V</v>)
+        <m c=9>==&gt;</m> <a s=85>tr_tensor_layout_fmt</a> (<a s=70>rh_view_layout</a> <v>V</v>) = <a s=61>rh_view_space</a> <v>V</v> <m c=6>/\</m>
+            (<m c=8>!</m><v>s</v> <v>x</v> <v>y</v>. <a s=86>tr_tensor_layout_rel</a> (<a s=70>rh_view_layout</a> <v>V</v>) <v>s</v> <v>x</v> <v>y</v> &lt;=&gt;
+                     <v>x</v> <m c=5>IN</m> <a s=61>rh_view_space</a> <v>V</v> <m c=6>/\</m> <v>y</v> <m c=5>IN</m> <a s=61>rh_view_space</a> <v>V</v> <m c=6>/\</m>
+                     (<v>s</v> <m c=5>IN</m> <a s=63>rh_view_supp</a> <v>V</v>
+                      <m c=9>==&gt;</m> <a s=72>ixapp</a> (<a s=63>rh_view_supp</a> <v>V</v>) <v>x</v> <v>s</v> =
+                          <a s=72>ixapp</a> (<a s=63>rh_view_supp</a> <v>V</v>) <v>y</v> <v>s</v>))`</t>,
+  <m c=12>GEN_TAC</m> <m c=13>THEN</m> <m c=17>DISCH_TAC</m> <m c=13>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=69>rh_view_layout</a>] <m c=13>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=89>TR_TENSOR_LAYOUT_MK</a> <m c=13>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=60>rh_view_space</a>] <m c=13>THEN</m> <m c=25>COND_CASES_TAC</m> <m c=13>THEN</m>
+  <m c=26>ASM_SIMP_TAC</m>[<m c=27>NOT_IN_EMPTY</m>; <m c=28>FINITE_EMPTY</m>; <a s=98>TR_BASIC_FINITE_IXPI</a>;
+    <a s=75>RH_VIEW_FINITE_SUPP</a>; <m c=29>FINITE_IMAGE</m>] <m c=13>THEN</m>
+  <m c=30>CONJ_TAC</m> <m c=16>THENL</m> [<m c=31>SMT_TAC</m>[<a s=105>TR_BASIC_IXPI_EXT</a>; <a s=75>RH_VIEW_FINITE_SUPP</a>]; <m c=32>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=33>X_GEN_TAC</m> <t>`f:S-&gt;<a s=25>idx</a>`</t> <m c=13>THEN</m> <m c=17>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=34>EXISTS_TAC</m> <t>`<a s=68>ixfun</a> (<a s=63>rh_view_supp</a> (V:(S)<a s=24>view</a>))
+                (\<v>s</v>. <a s=72>ixapp</a> (<a s=63>rh_view_supp</a> V) ((f:S-&gt;<a s=25>idx</a>) <v>s</v>) <v>s</v>)`</t> <m c=13>THEN</m>
+  <m c=10>ASM_SMT_TAC</m>[<a s=74>TR_BASIC_IXFUN_IN_IXPI</a>; <a s=81>TR_BASIC_IXAPP_IXFUN</a>; <a s=75>RH_VIEW_FINITE_SUPP</a>;
+    <a s=112>TR_BASIC_IXAPP_IN_IXPI</a>]);;
+
+<k>let</k> <d s=113>RH_VIEW_REL_LAYOUT_ENCODE</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>V</v>:(S)<a s=24>view</a>) <v>s</v> <v>x</v> <v>y</v>.
+        <m c=23>FINITE</m> (<a s=32>rh_view_carrier</a> <v>V</v>) <m c=6>/\</m>
+        <v>x</v> <m c=5>IN</m> <a s=32>rh_view_carrier</a> <v>V</v> <m c=6>/\</m> <v>y</v> <m c=5>IN</m> <a s=32>rh_view_carrier</a> <v>V</v>
+        <m c=9>==&gt;</m> (<a s=86>tr_tensor_layout_rel</a> (<a s=70>rh_view_layout</a> <v>V</v>) <v>s</v>
+               (<a s=67>rh_view_encode</a> <v>V</v> <v>x</v>) (<a s=67>rh_view_encode</a> <v>V</v> <v>y</v>) &lt;=&gt;
+             <a s=26>rh_view_rel</a> <v>V</v> <v>s</v> <v>x</v> <v>y</v>)`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<a s=82>RH_VIEW_LAYOUT</a>; <a s=73>RH_VIEW_ENCODE_IN_SPACE</a>; <a s=78>RH_VIEW_ENCODE_APP</a>;
+    <a s=39>RH_VIEW_COORD_EQ_IFF</a>; <a s=114>RH_VIEW_REL_OF_NOT_MEM</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The tensor of a view and restrictions between views.                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=115>rh_view_expand</d> = <m c=3>new_definition</m>
+ <t>`<d s=116>rh_view_expand</d> (k:A <a s=14>ring</a>) (V:(S)<a s=24>view</a>) (TT:<a s=25>idx</a>-&gt;A) =
+    <a s=13>rh_view_push</a> k (<a s=32>rh_view_carrier</a> V) (<a s=67>rh_view_encode</a> V) TT`</t>;;
+
+<k>let</k> <d s=117>rh_view_i_res</d> = <m c=3>new_definition</m>
+ <t>`<d s=118>rh_view_i_res</d> (k:A <a s=14>ring</a>) (R:A-&gt;<m c=4>bool</m>) (V:(S)<a s=24>view</a>) (TT:<a s=25>idx</a>-&gt;A)
+                (W:(S)<a s=24>view</a>) (U:<a s=25>idx</a>-&gt;A) &lt;=&gt;
+    <a s=119>tr_tensor_layout_i_res</a> k R (<a s=70>rh_view_layout</a> V) (<a s=116>rh_view_expand</a> k V TT)
+      (<a s=70>rh_view_layout</a> W) (<a s=116>rh_view_expand</a> k W U)`</t>;;
+
+<k>let</k> <d s=120>rh_view_res</d> = <m c=3>new_definition</m>
+ <t>`<d s=121>rh_view_res</d> (k:A <a s=14>ring</a>) (V:(S)<a s=24>view</a>) (TT:<a s=25>idx</a>-&gt;A) (W:(S)<a s=24>view</a>) (U:<a s=25>idx</a>-&gt;A) &lt;=&gt;
+    <a s=118>rh_view_i_res</a> k (<a s=122>ring_carrier</a> k) V TT W U`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2342,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2341,"rh_price_view_defs.ml.html"],[2382,"tr_basic.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2868,"../../hol-light/class.ml.html"],[2540,"tr_tensor_layout.ml.html"],[2322,"rh_price_i_res.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,1757,225],[0,39841,3823],[4,14,0],[3,48,0],[0,38132,3598],[5,59,0],[0,5776,631],[0,27952,2870],[6,150,27],[7,575,19],[5,60,14],[8,37,2976],[0,1065,6264],[9,114,75],[8,859,2863],[0,47507,6189],[10,39,680],[0,4771,6041],[11,98,68],[5,67,1],[5,68,15],[12,62,76],[13,80,129],[12,69,56],[5,70,2],[0,6709,747],[14,907,115],[0,4917,6043],[11,244,70],[12,66,55],[0,4832,6042],[11,159,69],[0,27784,2842],[15,1875,62],[12,80,7],[12,75,6],[5,77,3],[0,5985,648],[14,183,16],[0,6320,697],[14,518,65],[0,5936,640],[14,134,8],[0,6490,721],[14,688,89],[0,6253,691],[14,451,59],[0,5936,641],[14,134,9],[12,84,8],[12,88,9],[0,6234,689],[14,432,57],[0,7614,820],[16,666,55],[0,8952,937],[17,35,3],[5,87,4],[5,88,16],[13,169,116],[12,145,58],[0,47613,6207],[10,145,698],[5,93,5],[5,94,17],[13,163,114],[5,97,6],[5,98,18],[18,171,65],[13,166,115],[5,103,7],[13,193,27],[12,149,15],[0,48525,5068],[10,1057,197],[5,109,8],[0,7680,838],[16,732,73],[13,176,24],[5,115,9],[0,47602,6205],[10,134,696],[18,91,63],[18,94,64],[0,6384,705],[14,582,73],[18,174,17],[0,9322,990],[17,405,56],[0,7686,841],[16,738,76],[0,47642,4900],[10,174,29],[0,48882,5119],[10,1414,248],[13,255,39],[0,48975,5131],[10,1507,260],[0,6340,699],[14,538,67],[0,27782,2841],[15,1873,61],[13,206,30],[0,5979,646],[14,177,14],[0,6274,694],[14,472,62],[0,6276,696],[14,474,64],[13,198,28],[5,136,10],[12,153,16],[5,150,11],[5,151,19],[5,154,12],[5,155,20],[19,31,1],[5,160,13],[5,161,21],[8,45,2851]];window.HOLDOC_SETS=[[0,1],[3,4],[6,7],[9,10,11,12],[15,16],[18,19],[20,21],[28,29],[30,31],[33,34],[35,36],[40,41],[42,43],[44,45],[46,47],[48,49],[50,51],[54,55],[56,57],[58,59],[64,65],[76,77],[79,80],[83,84],[87,88],[90,91],[92,93],[94,95],[96,97],[99,100],[101,102],[103,104],[106,107],[108,109],[110,111]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

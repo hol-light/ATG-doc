@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>holtrace/trace_load.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">holtrace/trace_load.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/holtrace/trace_load.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (21)</summary><ul class="outline"><li class="k-value"><a href="#L36" title="ht_axioms">ht_axioms</a></li>
+<li class="k-value"><a href="#L36" title="ht_hyp">ht_hyp</a></li>
+<li class="k-value"><a href="#L38" title="ht_env_int">ht_env_int</a></li>
+<li class="k-value"><a href="#L40" title="ht_words">ht_words</a></li>
+<li class="k-value"><a href="#L45" title="ht_max_files">ht_max_files</a></li>
+<li class="k-value"><a href="#L46" title="ht_check">ht_check</a></li>
+<li class="k-value"><a href="#L47" title="ht_headlines">ht_headlines</a></li>
+<li class="k-value"><a href="#L49" title="ht_files0">ht_files0</a></li>
+<li class="k-value"><a href="#L59" title="ht_gc_base">ht_gc_base</a></li>
+<li class="k-value"><a href="#L60" title="ht_gc_seen">ht_gc_seen</a></li>
+<li class="k-value"><a href="#L61" title="ht_gc_busy">ht_gc_busy</a></li>
+<li class="k-value"><a href="#L62" title="ht_gc_count">ht_gc_count</a></li>
+<li class="k-value"><a href="#L63" title="ht_gc_cpu">ht_gc_cpu</a></li>
+<li class="k-value"><a href="#L64" title="ht_gc_alarm">ht_gc_alarm</a></li>
+<li class="k-value"><a href="#L85" title="ht_last_mem">ht_last_mem</a></li>
+<li class="k-value"><a href="#L86" title="ht_mem_line">ht_mem_line</a></li>
+<li class="k-value"><a href="#L106" title="ht_load_ok">ht_load_ok</a></li>
+<li class="k-value"><a href="#L122" title="ht_all_named">ht_all_named</a></li>
+<li class="k-value"><a href="#L132" title="ht_headline_thms">ht_headline_thms</a></li>
+<li class="k-value"><a href="#L138" title="ht_statement_lines">ht_statement_lines</a></li>
+<li class="k-value"><a href="#L153" title="ht_named">ht_named</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="../../hol-light/update_database.ml.html">update_database.ml</a></li></ul></details>
+<details><summary>Loaded by (0)</summary><ul></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="181"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* trace_load.ml: the traced load of one check file of the repository, in    *)</c>
+<c>(* segments. It is read by the tracing copy of HOL Light (HOLTrace installed *)</c>
+<c>(* with the tracer with cuts and the loader holtrace_loader.ml) from the     *)</c>
+<c>(* file that -init names, behind hol.ml and statement_digest.ml              *)</c>
+<c>(* (run_holtrace.sh writes that file). So the load is no phrase of the       *)</c>
+<c>(* toplevel's loop, which would keep the type checker's log of the whole     *)</c>
+<c>(* load until the phrase ends. The working directory is the root of the      *)</c>
+<c>(* repository (with HT_HASHTT=1: the copy of its files with the pattern      *)</c>
+<c>(* rewrite).                                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The check file itself is loaded, as init.ml of the repository loads it:   *)</c>
+<c>(* so the traced session prints the headline theorems, the number of their   *)</c>
+<c>(* hypotheses and its axioms as every load of that check file does.          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Environment: HOLTRACE_SAVE, HOLTRACE_CUT_MB, HOLTRACE_CUT_HARD_MB (see    *)</c>
+<c>(* the tracer); HT_CHECK (the check file; default check.ml); HT_HEADLINES    *)</c>
+<c>(* (the names of the headline theorems, blanks between: the theorems that    *)</c>
+<c>(* the check file prints); HT_NAMES ("headlines", the default: the headline  *)</c>
+<c>(* theorems are named in the last segment; "all": every named theorem of the *)</c>
+<c>(* session is, for a trial); HT_STATEMENTS (a file that gets one line per    *)</c>
+<c>(* headline theorem: name, hypotheses, digest of the statement, digest of    *)</c>
+<c>(* the statement with its definitions, see statement_digest.ml); HT_THMS (a  *)</c>
+<c>(* file that gets the name, the MD5 of the statement and the number of       *)</c>
+<c>(* hypotheses of every theorem that is named in the last segment);           *)</c>
+<c>(* HT_MAX_FILES (a trial: the load ends after so many files behind HOL       *)</c>
+<c>(* Light's core).                                                            *)</c>
+<c>(* Lines of the log: @@FB, @@FE (loader); @@HTCUT, @@HTSTOP (tracer);        *)</c>
+<c>(* @@HTGC, @@HTMEM, @@LOAD-START, @@HTSTOP-LOAD, @@LOAD-FAILED, @@LOAD-END,  *)</c>
+<c>(* @@HEADLINE, @@HEADLINE-MISSING, @@NAMED, @@TRACE-END (this file).         *)</c>
+<c>(* ========================================================================= *)</c>
+
+<c>(* An interrupt must not reach the proof scripts as an exception.            *)</c>
+Sys.set_signal Sys.sigint Sys.Signal_ignore;;
+
+<k>let</k> <d s=0>ht_hyp</d> = <m c=0>hyp</m> <k>and</k> <d s=3>ht_axioms</d> = <m c=1>axioms</m>;;
+Hol_loader.use_file_raise_failure := <k>true</k>;;
+<k>let</k> <d s=6>ht_env_int</d> (s:string) (d:int) : int =
+  <k>try</k> Stdlib.int_of_string (Sys.getenv <a href="#L38">s</a>) <k>with</k> _ -&gt; <a href="#L38">d</a>;;
+<k>let</k> <d s=7>ht_words</d> (s:string) : string list =
+  Stdlib.List.filter (<k>fun</k> n -&gt; <a href="#L41">n</a> &lt;&gt; <g>""</g>)
+    (Stdlib.String.split_on_char ' '
+       (Stdlib.String.map (<k>fun</k> c -&gt; <k>if</k> <a href="#L43">c</a> = '\n' || <a href="#L43">c</a> = '\t' <k>then</k> ' ' <k>else</k> <a href="#L43">c</a>)
+          <a href="#L40">s</a>));;
+<k>let</k> <d s=8>ht_max_files</d> = <a s=6>ht_env_int</a> <g>"HT_MAX_FILES"</g> 0;;
+<k>let</k> <d s=9>ht_check</d> = <k>try</k> Sys.getenv <g>"HT_CHECK"</g> <k>with</k> Not_found -&gt; <g>"check.ml"</g>;;
+<k>let</k> <d s=10>ht_headlines</d> : string list =
+  <a s=7>ht_words</a> (<k>try</k> Sys.getenv <g>"HT_HEADLINES"</g> <k>with</k> Not_found -&gt; <g>""</g>);;
+<k>let</k> <d s=11>ht_files0</d> = !holtrace_files_done;;
+
+<c>(* Memory. The resident size of a long load is its high-water mark: free     *)</c>
+<c>(* space goes back to the system only in a compaction. The tracer compacts   *)</c>
+<c>(* at every cut. Between two cuts this alarm (it runs at the end of a major  *)</c>
+<c>(* collection) compacts when the resident size is above 4 GB and has grown   *)</c>
+<c>(* by 30 per cent since the last compaction, as long as its compactions have *)</c>
+<c>(* taken at most a fifth of the cpu time. It reads /proc (Linux); elsewhere  *)</c>
+<c>(* it does nothing. (The check files set the space overhead of the collector *)</c>
+<c>(* themselves.)                                                              *)</c>
+<k>let</k> <d s=12>ht_gc_base</d> = ref (holtrace_rss_kb ());;
+<k>let</k> <d s=13>ht_gc_seen</d> = ref ((Gc.quick_stat ()).Gc.compactions);;
+<k>let</k> <d s=14>ht_gc_busy</d> = ref <k>false</k>;;
+<k>let</k> <d s=15>ht_gc_count</d> = ref 0;;
+<k>let</k> <d s=16>ht_gc_cpu</d> = ref 0.0;;
+<k>let</k> <d s=17>ht_gc_alarm</d> = Gc.create_alarm (<k>fun</k> () -&gt;
+  <k>if</k> not !<a s=14>ht_gc_busy</a> <k>then</k> <k>begin</k>
+    <k>let</k> c = (Gc.quick_stat ()).Gc.compactions <k>and</k> r = holtrace_rss_kb () <k>in</k>
+    <k>if</k> <a href="#L66">c</a> &lt;&gt; !<a s=13>ht_gc_seen</a> <k>then</k> (<a s=13>ht_gc_seen</a> := <a href="#L66">c</a>; <a s=12>ht_gc_base</a> := <a href="#L66">r</a>)
+    <k>else</k> <k>if</k> <a href="#L66">r</a> &gt; 4000000 &amp;&amp; 10 * <a href="#L66">r</a> &gt; 13 * !<a s=12>ht_gc_base</a> &amp;&amp;
+            !<a s=16>ht_gc_cpu</a> &lt;= 0.2 *. Sys.time () <k>then</k> <k>begin</k>
+      <a s=14>ht_gc_busy</a> := <k>true</k>;
+      <k>let</k> t0 = Sys.time () <k>in</k>
+      Gc.compact ();
+      <a s=13>ht_gc_seen</a> := (Gc.quick_stat ()).Gc.compactions;
+      <a s=12>ht_gc_base</a> := holtrace_rss_kb ();
+      <a s=16>ht_gc_cpu</a> := !<a s=16>ht_gc_cpu</a> +. (Sys.time () -. <a href="#L71">t0</a>);
+      incr <a s=15>ht_gc_count</a>;
+      <a s=14>ht_gc_busy</a> := <k>false</k>;
+      Printf.printf <g>"\n@@HTGC compaction %d: resident %d kB -&gt; %d kB@@\n%!"</g>
+        !<a s=15>ht_gc_count</a> <a href="#L66">r</a> !<a s=12>ht_gc_base</a>
+    <k>end</k>
+  <k>end</k>);;
+
+<c>(* The hook behind every phrase: the cut check of the tracer, a line on the  *)</c>
+<c>(* memory every minute of cpu time, the end of a trial.                      *)</c>
+<k>let</k> <d s=18>ht_last_mem</d> = ref 0.0;;
+<k>let</k> <d s=19>ht_mem_line</d> () =
+  Printf.printf
+    <g>"@@HTMEM cpu=%.0f rss_kb=%d seg=%d seg_mb=%d total_mb=%d files=%d phrases=%d@@\n%!"</g>
+    (Sys.time()) (holtrace_rss_kb()) (holtrace_segment())
+    (holtrace_segment_bytes() / 1000000) (holtrace_total_bytes() / 1000000)
+    (!holtrace_files_done - <a s=11>ht_files0</a>) !holtrace_phrases_done;;
+holtrace_phrase_hook := (<k>fun</k> () -&gt;
+  holtrace_cut_check ();
+  <k>let</k> c = Sys.time() <k>in</k>
+  <k>if</k> c -. !<a s=18>ht_last_mem</a> &gt;= 60.0 <k>then</k> (<a s=18>ht_last_mem</a> := c; <a s=19>ht_mem_line</a> ());
+  <k>if</k> not !holtrace_loader_stop &amp;&amp; <a s=8>ht_max_files</a> &gt; 0 &amp;&amp;
+     !holtrace_files_done - <a s=11>ht_files0</a> &gt;= <a s=8>ht_max_files</a>
+  <k>then</k> <k>begin</k>
+    holtrace_loader_stop := <k>true</k>;
+    Printf.printf <g>"@@HTSTOP-LOAD the trial ends here@@\n%!"</g>; <a s=19>ht_mem_line</a> ()
+  <k>end</k>);;
+
+<c>(* The load. A file that fails ends it.                                      *)</c>
+Printf.printf <g>"@@LOAD-START %s cpu=%.0f files_before=%d max_files=%d@@\n%!"</g>
+  <a s=9>ht_check</a> (Sys.time()) <a s=11>ht_files0</a> <a s=8>ht_max_files</a>;;
+<k>let</k> <d s=20>ht_load_ok</d> =
+  <k>try</k> <a s=21>loadt</a> <a s=9>ht_check</a>; <k>true</k>
+  <k>with</k> e -&gt;
+    (Printf.printf <g>"@@LOAD-FAILED %s@@\n%!"</g> (Printexc.to_string <a href="#L108">e</a>); <k>false</k>);;
+Printf.printf
+  <g>"@@LOAD-END ok=%b stopped=%b files=%d phrases=%d cpu=%.0f axioms=%d@@\n%!"</g>
+  <a s=20>ht_load_ok</a> !holtrace_loader_stop (!holtrace_files_done - <a s=11>ht_files0</a>)
+  !holtrace_phrases_done (Sys.time()) (Stdlib.List.length (<a s=3>ht_axioms</a>()));;
+<a s=19>ht_mem_line</a> ();;
+holtrace_phrase_hook := holtrace_cut_check;;
+holtrace_loader_stop := <k>false</k>;;
+
+<c>(* The named theorems of the session (the list that update_database.ml       *)</c>
+<c>(* makes), each name once (as holtrace_namethm takes them: for a name that   *)</c>
+<c>(* the list has twice, the one that comes first in the reversed list).       *)</c>
+<a s=21>loadt</a> <a href="../../hol-light/update_database.ml.html"><g>"update_database.ml"</g></a>;;
+<k>let</k> <d s=22>ht_all_named</d> : (string * thm) list =
+  <k>let</k> seen = Stdlib.Hashtbl.create 100000 <k>in</k>
+  Stdlib.List.filter (<k>fun</k> (n,_) -&gt;
+      <k>if</k> Stdlib.Hashtbl.mem <a href="#L123">seen</a> <a href="#L124">n</a> <k>then</k> <k>false</k>
+      <k>else</k> (Stdlib.Hashtbl.add <a href="#L123">seen</a> <a href="#L124">n</a> (); <k>true</k>))
+    (Stdlib.List.rev !<a s=23>theorems</a>);;
+
+<c>(* The headline theorems: a line of the log and a line of HT_STATEMENTS for  *)</c>
+<c>(* each, with the digest of its statement and of the definitions under it,   *)</c>
+<c>(* as this session's kernel holds them.                                      *)</c>
+<k>let</k> <d s=24>ht_headline_thms</d> : (string * thm) list =
+  Stdlib.List.concat_map (<k>fun</k> n -&gt;
+      <k>match</k> Stdlib.List.assoc_opt <a href="#L133">n</a> <a s=22>ht_all_named</a> <k>with</k>
+      | Some th -&gt; [<a href="#L133">n</a>,<a href="#L135">th</a>]
+      | None -&gt; (Printf.printf <g>"@@HEADLINE-MISSING %s@@\n%!"</g> <a href="#L133">n</a>; []))
+    <a s=10>ht_headlines</a>;;
+<k>let</k> <d s=25>ht_statement_lines</d> : string list =
+  <k>let</k> defs = ht_session_defs () <k>in</k>
+  Stdlib.List.map (<k>fun</k> (n,th) -&gt; ht_statement_line <a href="#L139">defs</a> <a href="#L140">n</a> <a href="#L140">th</a>)
+    <a s=24>ht_headline_thms</a>;;
+Stdlib.List.iter ht_print_headline <a s=25>ht_statement_lines</a>;;
+(<k>match</k> Sys.getenv_opt <g>"HT_STATEMENTS"</g> <k>with</k>
+ | Some f -&gt;
+   <k>let</k> oc = Stdlib.open_out f <k>in</k>
+   Stdlib.List.iter (<k>fun</k> l -&gt; Printf.fprintf oc <g>"%s\n"</g> l) <a s=25>ht_statement_lines</a>;
+   Stdlib.close_out oc
+ | None -&gt; ());;
+
+<c>(* The names of the last segment: the headline theorems, or with             *)</c>
+<c>(* HT_NAMES=all every named theorem of the session. Then the trace is        *)</c>
+<c>(* closed.                                                                   *)</c>
+<k>let</k> <d s=26>ht_named</d> : (string * thm) list =
+  <k>match</k> (<k>try</k> Sys.getenv <g>"HT_NAMES"</g> <k>with</k> Not_found -&gt; <g>"headlines"</g>) <k>with</k>
+  | <g>"all"</g> -&gt; <a s=22>ht_all_named</a>
+  | _ -&gt;
+    Stdlib.List.filter (<k>fun</k> (n,_) -&gt; Stdlib.List.mem <a href="#L157">n</a> <a s=10>ht_headlines</a>)
+      <a s=22>ht_all_named</a>;;
+(<k>match</k> Sys.getenv_opt <g>"HT_THMS"</g> <k>with</k>
+ | Some f -&gt;
+   <k>let</k> oc = Stdlib.open_out f <k>in</k>
+   Stdlib.List.iter (<k>fun</k> (n,<m c=2>th</m>) -&gt;
+       Printf.fprintf oc <g>"%s\t%s\t%d\n"</g> n (ht_digest <m c=2>th</m>)
+         (Stdlib.List.length (<a s=0>ht_hyp</a> <m c=2>th</m>)))
+     <a s=26>ht_named</a>;
+   Stdlib.close_out oc
+ | None -&gt; ());;
+Printf.printf
+  <g>"@@NAMED theorems=%d with_hypotheses=%d headlines=%d of %d cpu=%.0f@@\n%!"</g>
+  (Stdlib.List.length <a s=26>ht_named</a>)
+  (Stdlib.List.length
+     (Stdlib.List.filter (<k>fun</k> (_,<m c=2>th</m>) -&gt; <a s=0>ht_hyp</a> <m c=2>th</m> &lt;&gt; []) <a s=26>ht_named</a>))
+  (Stdlib.List.length <a s=24>ht_headline_thms</a>) (Stdlib.List.length <a s=10>ht_headlines</a>)
+  (Sys.time());;
+Stdlib.List.iter holtrace_nameonethm <a s=26>ht_named</a>;;
+holtrace_stop();;
+Printf.printf
+  <g>"@@TRACE-END load_ok=%b cpu=%.0f rss_kb=%d hwm_kb=%d segments=%d total_mb=%d axioms=%d@@\n%!"</g>
+  <a s=20>ht_load_ok</a> (Sys.time()) (holtrace_rss_kb()) (ht_proc_kb <g>"VmHWM:"</g>)
+  (holtrace_segment()) (holtrace_total_bytes() / 1000000)
+  (Stdlib.List.length (<a s=3>ht_axioms</a>()));;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2577,""],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2876,"../../hol-light/help.ml.html"],[2890,"../../hol-light/iterate.ml.html"]];window.HOLDOC_SYMBOLS=[[0,36,0],[1,1441,273],[2,490,51],[0,36,1],[1,1524,285],[2,573,63],[0,38,2],[0,40,3],[0,45,4],[0,46,5],[0,47,6],[0,49,7],[0,59,8],[0,60,9],[0,61,10],[0,62,11],[0,63,12],[0,64,13],[0,85,14],[0,86,15],[0,106,16],[3,113,11],[0,122,17],[4,92,2],[0,132,18],[0,138,19],[0,153,20],[1,54840,5755],[1,55697,5866],[5,1992,204],[5,2849,315]];window.HOLDOC_SETS=[[1,2],[4,5],[27,28,29,30]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

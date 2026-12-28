@@ -1,0 +1,1 @@
+HOLDOC.defs(2208,[["theorem","RH_RESONANCE_PARAMS_MIRROR_DATA","|- !q (p:num#real).\n        rh_resonance_params q p\n        ==> rh_reflection_mirror_mirror_data (rh_resonance_params_t p)\n              (rh_resonance_params_k0sites p) (rh_resonance_params_kinsites p)\n              (rh_resonance_params_ssites p)","RH/rh_resonance_geometry_mirror.ml:23"]]);

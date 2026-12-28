@@ -1,0 +1,1 @@
+HOLDOC.shard("ig",[["ignore_constant_varstruct","ignore_constant_varstruct","value","hol-light/hol_lib_inlined.ml.html#L3191","HOL Light: hol_lib_inlined.ml"],["ignore_constant_varstruct","ignore_constant_varstruct","value","hol-light/preterm.ml.html#L18","HOL Light: preterm.ml"]]);

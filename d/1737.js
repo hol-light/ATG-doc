@@ -1,0 +1,1 @@
+HOLDOC.defs(1737,[["theorem","OAI_LINEAR_ALGEBRA_SPECTRAL_BOOKS_FLAT_DIAGONAL_LAW","|- !c delta s:real^2->bool.\n        oai_linear_algebra_spectral_books_diagonal_price_laws_on c delta /\\\n        convex c /\\ FINITE s /\\ ~(s = {}) /\\ s SUBSET c\n        ==> delta s = oai_linear_algebra_spectral_books_mean_width s","RH/oai_linear_algebra_spectral_books_flat_law.ml:35"]]);

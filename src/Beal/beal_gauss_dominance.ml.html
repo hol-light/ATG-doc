@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_gauss_dominance.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_gauss_dominance.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_gauss_dominance.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (10)</summary><ul class="outline"><li class="k-definition"><a href="#L87" title="beal_gauss_trial_stage">beal_gauss_trial_stage</a></li>
+<li class="k-constant"><a href="#L88" title="beal_gauss_trial_stage">beal_gauss_trial_stage</a></li>
+<li class="k-theorem"><a href="#L97" title="BEAL_GAUSS_TRIAL_TENDSTO_STAGE">BEAL_GAUSS_TRIAL_TENDSTO_STAGE</a></li>
+<li class="k-theorem"><a href="#L110" title="BEAL_GAUSS_DOMINATES_PRICE_LE">BEAL_GAUSS_DOMINATES_PRICE_LE</a></li>
+<li class="k-theorem"><a href="#L151" title="BEAL_GAUSS_CORE_COLD_HOM">BEAL_GAUSS_CORE_COLD_HOM</a></li>
+<li class="k-theorem"><a href="#L194" title="BEAL_GAUSS_CORE_PRICE_LE">BEAL_GAUSS_CORE_PRICE_LE</a></li>
+<li class="k-theorem"><a href="#L207" title="BEAL_GAUSS_CORE_BOUNDED_PRICE">BEAL_GAUSS_CORE_BOUNDED_PRICE</a></li>
+<li class="k-theorem"><a href="#L237" title="BEAL_GAUSS_DOMINANCE_STAGE_EQ">BEAL_GAUSS_DOMINANCE_STAGE_EQ</a></li>
+<li class="k-theorem"><a href="#L258" title="BEAL_GAUSS_CORE_BOUNDED_STAGE">BEAL_GAUSS_CORE_BOUNDED_STAGE</a></li>
+<li class="k-theorem"><a href="#L283" title="BEAL_GAUSS_CORE_TENDSTO_STAGE">BEAL_GAUSS_CORE_TENDSTO_STAGE</a></li></ul></details>
+<details open><summary>Loads (8)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_gauss_tensor_trials.ml.html">Beal/beal_gauss_tensor_trials.ml</a></li><li><a href="beal_gauss_polynomial_formula.ml.html">Beal/beal_gauss_polynomial_formula.ml</a></li><li><a href="beal_gauss_mirror.ml.html">Beal/beal_gauss_mirror.ml</a></li><li><a href="beal_cone_convexity.ml.html">Beal/beal_cone_convexity.ml</a></li><li><a href="beal_cone.ml.html">Beal/beal_cone.ml</a></li><li><a href="beal_cone_convexity_b.ml.html">Beal/beal_cone_convexity_b.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_gauss_existence.ml.html">Beal/beal_gauss_existence.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="325"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Stages of the trials: the stage of a trial at scale r (the ordinary price *)</c>
+<c>(* of its backed body minus r times the base width) tends to its price;      *)</c>
+<c>(* domination on integral constant tensors passes to the prices of trials;   *)</c>
+<c>(* in a system with a core the cold price of a trial is homogeneous and      *)</c>
+<c>(* dominates the laboratory prices, the prices and the stages are bounded on *)</c>
+<c>(* the samples, and the means of the stages converge to the mean of the      *)</c>
+<c>(* price (monotone convergence for regular means).                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_gauss_trial_stage ka nu tt a R r p w                               *)</c>
+<c>(*                                    the stage of a trial at scale r        *)</c>
+<c>(*   BEAL_GAUSS_TRIAL_TENDSTO_STAGE   the stage tends to the price           *)</c>
+<c>(*   BEAL_GAUSS_DOMINATES_PRICE_LE    domination passes to the prices of     *)</c>
+<c>(*                                    trials                                 *)</c>
+<c>(*   BEAL_GAUSS_CORE_COLD_HOM         the cold price is homogeneous          *)</c>
+<c>(*   BEAL_GAUSS_CORE_PRICE_LE         it dominates the laboratory prices     *)</c>
+<c>(*   BEAL_GAUSS_CORE_BOUNDED_PRICE, _BOUNDED_STAGE                           *)</c>
+<c>(*                                    the prices and the stages are bounded  *)</c>
+<c>(*                                    on the samples                         *)</c>
+<c>(*   BEAL_GAUSS_CORE_TENDSTO_STAGE    the means of the stages converge to    *)</c>
+<c>(*                                    the mean of the price                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (trials, their bodies and prices, the cold price:                *)</c>
+<c>(* Beal/beal_gauss_trial.ml, Beal/beal_gauss_valid.ml; beal_gauss_core,      *)</c>
+<c>(* beal_gauss_dominates: Beal/beal_gauss_core.ml; beal_gauss_bounded:        *)</c>
+<c>(* Beal/beal_gauss_polynomial_formula.ml; beal_cone_body_backed,             *)</c>
+<c>(* beal_cone_body_ord, beal_cone_rows_base: Beal/beal_cone_price.ml).        *)</c>
+<c>(* - beal_gauss_trial_stage takes the field ka and the set nu first (as      *)</c>
+<c>(*   beal_gauss_trial_body); the price p and the weights w are its last      *)</c>
+<c>(*   arguments, so that beal_gauss_trial_stage ka nu tt a R r is a profile,  *)</c>
+<c>(*   as beal_gauss_trial_price ka nu tt a. The carrier of the bodies is the  *)</c>
+<c>(*   carrier of the trial (as in beal_gauss_trial_price).                    *)</c>
+<c>(* - Rows R on X with the environment of the trial: beal_cone_rows R /\      *)</c>
+<c>(*   beal_cone_rows_carrier R = X /\ beal_gauss_trial_env tt =               *)</c>
+<c>(*   beal_cone_rows_env R.                                                   *)</c>
+<c>(* - Convergence as r grows is (f ---&gt; l) at_posinfinity (as in the cost     *)</c>
+<c>(*   laws).                                                                  *)</c>
+<c>(* - BEAL_GAUSS_DOMINATES_PRICE_LE: the two prices are on one field kb, as   *)</c>
+<c>(*   in BEAL_GAUSS_DOMINATES_POLY_LE.                                        *)</c>
+<c>(* - In a system with a core the places are v IN tr_arith_fin_place k and    *)</c>
+<c>(*   the samples s IN beal_gauss_system_omega S v t; the weights w scaled    *)</c>
+<c>(*   by g are \j. g * w j.                                                   *)</c>
+<c>(* - The cost laws are theorems, not hypotheses: the proofs use              *)</c>
+<c>(*   BEAL_CONE_COSTS_TENDSTO_COST of Beal/beal_cone.ml                       *)</c>
+<c>(*   (BEAL_GAUSS_TRIAL_TENDSTO_STAGE), BEAL_GAUSS_TRIAL_TAPE_ORD, and        *)</c>
+<c>(*   BEAL_CONE_COSTS_STAGE_ANTITONE of Beal/beal_cone_convexity_b.ml         *)</c>
+<c>(*   (BEAL_GAUSS_CORE_TENDSTO_STAGE).                                        *)</c>
+<c>(* - Typing hypotheses: FINITE nu, FINITE X, ~(X = {}), the trial, the       *)</c>
+<c>(*   rows, price models and arenas, the system.                              *)</c>
+<c>(* Inputs: Beal/beal_gauss_tensor_trials.ml (BEAL_GAUSS_TRIAL_TAPE_ORD,      *)</c>
+<c>(* _TAPE_NE, _TAPE_INT), Beal/beal_gauss_polynomial_formula.ml               *)</c>
+<c>(* (beal_gauss_bounded, BEAL_GAUSS_CORE_BDD_REAL), Beal/beal_gauss_mirror.ml *)</c>
+<c>(* (BEAL_GAUSS_TRIAL_MIRROR; through it Beal/beal_gauss_scale.ml:            *)</c>
+<c>(* BEAL_GAUSS_TRIAL_PRICE_SCALE), Beal/beal_cone_convexity.ml and            *)</c>
+<c>(* Beal/beal_cone_convexity_b.ml (BEAL_CONE_COSTS_STAGE_ANTITONE),           *)</c>
+<c>(* Beal/beal_cone.ml (the cost laws).                                        *)</c>
+<c>(* Proofs: BEAL_GAUSS_TRIAL_TENDSTO_STAGE from BEAL_CONE_COSTS_TENDSTO_COST; *)</c>
+<c>(* BEAL_GAUSS_DOMINATES_PRICE_LE from it, BEAL_GAUSS_TRIAL_TAPE_ORD,         *)</c>
+<c>(* _TAPE_NE, _TAPE_INT and BEAL_GAUSS_DOMINATES_POLY_LE;                     *)</c>
+<c>(* BEAL_GAUSS_CORE_COLD_HOM from BEAL_GAUSS_DOMINATES_PRICE_LE,              *)</c>
+<c>(* BEAL_GAUSS_GOOD_SCALE, BEAL_GAUSS_TRIAL_PRICE_SCALE and                   *)</c>
+<c>(* BEAL_GAUSS_CORE_HOM; BEAL_GAUSS_CORE_PRICE_LE from                        *)</c>
+<c>(* BEAL_GAUSS_DOMINATES_PRICE_LE; BEAL_GAUSS_CORE_BOUNDED_PRICE from         *)</c>
+<c>(* BEAL_GAUSS_CORE_PRICE_LE and BEAL_GAUSS_TRIAL_MIRROR.                     *)</c>
+<c>(* Lemma: BEAL_GAUSS_DOMINANCE_STAGE_EQ (the stage at a sample as the real   *)</c>
+<c>(* price of the tensor of the tape).                                         *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_gauss_tensor_trials.ml.html"><g>"Beal/beal_gauss_tensor_trials.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_gauss_polynomial_formula.ml.html"><g>"Beal/beal_gauss_polynomial_formula.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_gauss_mirror.ml.html"><g>"Beal/beal_gauss_mirror.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_convexity.ml.html"><g>"Beal/beal_cone_convexity.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone.ml.html"><g>"Beal/beal_cone.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_convexity_b.ml.html"><g>"Beal/beal_cone_convexity_b.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The stage of a trial at scale r.                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>beal_gauss_trial_stage</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_gauss_trial_stage</d> (ka:A <a s=13>ring</a>) (nu:<a s=14>idx</a>-&gt;<m c=4>bool</m>) (tt:<a s=17>beal_gtrial</a>)
+                         (a:<a s=18>beal_arena</a>) (R:<a s=19>beal_rows</a>) (r:<m c=5>real</m>)
+                         (p:<a s=22>beal_pmb</a>) (w:<a s=14>idx</a>-&gt;<m c=5>real</m>) =
+    <a s=23>beal_cone_body_ord</a> p (<a s=24>beal_gauss_trial_carrier</a> tt)
+      (<a s=25>beal_cone_body_backed</a> p (<a s=24>beal_gauss_trial_carrier</a> tt)
+         (<a s=26>beal_gauss_trial_body</a> ka nu tt a p w) R r) <m c=6>-</m>
+    r <m c=7>*</m> <a s=40>beal_cone_rows_base</a> R`</t>;;
+
+<c>(* The stage tends to the price (from BEAL_CONE_COSTS_TENDSTO_COST) *)</c>
+<k>let</k> <d s=41>BEAL_GAUSS_TRIAL_TENDSTO_STAGE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>ka</v>:A <a s=13>ring</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=17>beal_gtrial</a>) <v>a</v> <v>R</v> (<v>p</v>:<a s=22>beal_pmb</a>) <v>w</v>.
+        <m c=10>FINITE</m> <v>nu</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=12>~</m>(<v>X</v> = {}) <m c=11>/\</m> <a s=52>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=11>/\</m>
+        <a s=53>beal_cone_rows</a> <v>R</v> <m c=11>/\</m> <a s=54>beal_cone_rows_carrier</a> <v>R</v> = <v>X</v> <m c=11>/\</m>
+        <a s=55>beal_gauss_trial_env</a> <v>tt</v> = <a s=56>beal_cone_rows_env</a> <v>R</v> <m c=11>/\</m>
+        <a s=57>beal_cone_price_model</a> <v>p</v> <m c=11>/\</m>
+        <a s=58>beal_gauss_arena</a> <v>ka</v> (<a s=59>beal_cone_pm_ring</a> <v>p</v>) <v>a</v>
+        <m c=13>==&gt;</m> ((\<v>r</v>. <a s=12>beal_gauss_trial_stage</a> <v>ka</v> <v>nu</v> <v>tt</v> <v>a</v> <v>R</v> <v>r</v> <v>p</v> <v>w</v>) <a s=62>---&gt;</a>
+             <a s=63>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> <v>tt</v> <v>a</v> <v>p</v> <v>w</v>) <a s=64>at_posinfinity</a>`</t>,
+  <m c=14>ASM_SIMP_TAC</m>[<a s=7>beal_gauss_trial_stage</a>; <a s=67>beal_gauss_trial_price</a>;
+    <a s=68>BEAL_GAUSS_TRIAL_CARRIER</a>; <a s=69>BEAL_CONE_COSTS_TENDSTO_COST</a>; <a s=70>BEAL_GAUSS_TRIAL_BODY</a>;
+    <a s=71>BEAL_GAUSS_TRIAL_BODY_SEP</a>]);;
+
+<k>let</k> <d s=72>BEAL_GAUSS_DOMINATES_PRICE_LE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>ka</v>:A <a s=13>ring</a>) (<v>kb</v>:B <a s=13>ring</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=17>beal_gtrial</a>) <v>a</v> <v>p</v> <v>b</v> <v>q</v> <v>w</v>.
+        <m c=10>FINITE</m> <v>nu</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=12>~</m>(<v>X</v> = {}) <m c=11>/\</m> <a s=52>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=11>/\</m>
+        <a s=57>beal_cone_price_model</a> <v>p</v> <m c=11>/\</m> <a s=59>beal_cone_pm_ring</a> <v>p</v> = <v>kb</v> <m c=11>/\</m>
+        <a s=57>beal_cone_price_model</a> <v>q</v> <m c=11>/\</m> <a s=59>beal_cone_pm_ring</a> <v>q</v> = <v>kb</v> <m c=11>/\</m>
+        <a s=58>beal_gauss_arena</a> <v>ka</v> <v>kb</v> <v>a</v> <m c=11>/\</m> <a s=58>beal_gauss_arena</a> <v>ka</v> <v>kb</v> <v>b</v> <m c=11>/\</m>
+        <a s=73>beal_gauss_dominates</a> <v>ka</v> <v>a</v> <v>p</v> <v>b</v> <v>q</v> <m c=11>/\</m>
+        <a s=74>beal_gauss_good</a> <v>ka</v> <v>a</v> <v>p</v> <m c=11>/\</m> <a s=74>beal_gauss_good</a> <v>ka</v> <v>b</v> <v>q</v>
+        <m c=13>==&gt;</m> <a s=63>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> <v>tt</v> <v>b</v> <v>q</v> <v>w</v> <m c=15>&lt;=</m>
+            <a s=63>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> <v>tt</v> <v>a</v> <v>p</v> <v>w</v>`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m>
+  <m c=19>X_CHOOSE_THEN</m> <t>`R:<a s=19>beal_rows</a>`</t> (<m c=20>CONJUNCTS_THEN2</m> <m c=21>ASSUME_TAC</m> (<m c=21>ASSUME_TAC</m> <m c=22>o</m> <m c=23>SYM</m>))
+   (<m c=24>SPEC</m> <t>`<a s=55>beal_gauss_trial_env</a> (tt:<a s=17>beal_gtrial</a>)`</t> <a s=98>BEAL_CONE_ENV_ROWS_EXISTS</a>) <m c=18>THEN</m>
+  <m c=25>SUBGOAL_THEN</m> <t>`<a s=54>beal_cone_rows_carrier</a> R = X`</t> <m c=21>ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=27>ASM_SMT_TAC</m>[<a s=105>BEAL_CONE_ROWS_ENV</a>; <a s=106>BEAL_GAUSS_TRIAL_ENV</a>];
+    <m c=28>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=25>SUBGOAL_THEN</m> <t>`<a s=109>field</a> (ka:A <a s=13>ring</a>)`</t> <m c=21>ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=27>ASM_SMT_TAC</m>[<a s=110>beal_gauss_arena</a>]; <m c=28>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=29>MATCH_MP_TAC</m>(<m c=30>ISPEC</m> <t>`<a s=64>at_posinfinity</a>`</t> <m c=31>REALLIM_LE</m>) <m c=18>THEN</m>
+  <m c=32>MAP_EVERY</m> <m c=33>EXISTS_TAC</m>
+   [<t>`\<v>r</v>. <a s=12>beal_gauss_trial_stage</a> (ka:A <a s=13>ring</a>) nu (tt:<a s=17>beal_gtrial</a>) b R <v>r</v>
+           (q:<a s=22>beal_pmb</a>) w`</t>;
+    <t>`\<v>r</v>. <a s=12>beal_gauss_trial_stage</a> (ka:A <a s=13>ring</a>) nu (tt:<a s=17>beal_gtrial</a>) a R <v>r</v>
+           (p:<a s=22>beal_pmb</a>) w`</t>] <m c=18>THEN</m>
+  <m c=34>REWRITE_TAC</m>[<a s=123>TRIVIAL_LIMIT_AT_POSINFINITY</a>] <m c=18>THEN</m> <m c=16>REPEAT</m> <m c=35>CONJ_TAC</m> <m c=26>THENL</m>
+   [<m c=14>ASM_SIMP_TAC</m>[<a s=41>BEAL_GAUSS_TRIAL_TENDSTO_STAGE</a>];
+    <m c=14>ASM_SIMP_TAC</m>[<a s=41>BEAL_GAUSS_TRIAL_TENDSTO_STAGE</a>];
+    <m c=29>MATCH_MP_TAC</m> <a s=126>ALWAYS_EVENTUALLY</a> <m c=18>THEN</m> <m c=36>X_GEN_TAC</m> <t>`r:<m c=5>real</m>`</t> <m c=18>THEN</m>
+    <m c=34>REWRITE_TAC</m>[<a s=7>beal_gauss_trial_stage</a>] <m c=18>THEN</m>
+    <m c=37>FIRST_ASSUM</m>(<m c=38>SUBST1_TAC</m> <m c=22>o</m> <m c=39>MATCH_MP</m> <a s=68>BEAL_GAUSS_TRIAL_CARRIER</a>) <m c=18>THEN</m>
+    <m c=29>MATCH_MP_TAC</m>(<m c=40>REAL_ARITH</m> <t>`x <m c=15>&lt;=</m> y <m c=13>==&gt;</m> x <m c=6>-</m> c <m c=15>&lt;=</m> y <m c=6>-</m> c`</t>) <m c=18>THEN</m>
+    <m c=14>ASM_SIMP_TAC</m>[<a s=141>BEAL_GAUSS_TRIAL_TAPE_ORD</a>] <m c=18>THEN</m>
+    <m c=29>MATCH_MP_TAC</m> <a s=142>BEAL_GAUSS_DOMINATES_POLY_LE</a> <m c=18>THEN</m>
+    <m c=33>EXISTS_TAC</m> <t>`kb:B <a s=13>ring</a>`</t> <m c=18>THEN</m> <m c=41>ASM_REWRITE_TAC</m>[]] <m c=18>THEN</m>
+  <m c=27>ASM_SMT_TAC</m>[<a s=145>beal_cone_fam_lay</a>; <a s=146>beal_cone_fam_idx</a>; <a s=147>BEAL_GAUSS_TRIAL_TAPE_NE</a>;
+    <a s=148>BEAL_GAUSS_TRIAL_TAPE_INT</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Trials in a system with a core.                                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=149>BEAL_GAUSS_CORE_COLD_HOM</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=150>beal_gsys</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=17>beal_gtrial</a>) <v>w</v> <v>g</v>.
+        <a s=151>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m> <a s=152>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>nu</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=12>~</m>(<v>X</v> = {}) <m c=11>/\</m> <a s=52>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=11>/\</m>
+        <m c=42>&amp;</m>0 <m c=43>&lt;</m> <v>g</v>
+        <m c=13>==&gt;</m> <a s=163>beal_gauss_system_cold_price</a> <v>ka</v> <v>nu</v> <v>S</v> (<a s=164>beal_gauss_trial_scale</a> <v>tt</v> <v>g</v>)
+                                         (\<v>j</v>. <v>g</v> <m c=7>*</m> <v>w</v> <v>j</v>) =
+            <v>g</v> <m c=7>*</m> <a s=163>beal_gauss_system_cold_price</a> <v>ka</v> <v>nu</v> <v>S</v> <v>tt</v> <v>w</v>`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m> <m c=34>REWRITE_TAC</m>[<a s=165>beal_gauss_system_cold_price</a>] <m c=18>THEN</m>
+  <m c=44>ABBREV_TAC</m> <t>`a = <a s=168>beal_gauss_system_arena</a> (S:<a s=150>beal_gsys</a>)`</t> <m c=18>THEN</m>
+  <m c=44>ABBREV_TAC</m> <t>`p = <a s=169>beal_gauss_system_cold</a> (S:<a s=150>beal_gsys</a>)`</t> <m c=18>THEN</m>
+  <m c=25>SUBGOAL_THEN</m>
+   <t>`<a s=57>beal_cone_price_model</a> (p:<a s=22>beal_pmb</a>) <m c=11>/\</m>
+    <a s=58>beal_gauss_arena</a> (ka:A <a s=13>ring</a>) (<a s=59>beal_cone_pm_ring</a> p) (a:<a s=18>beal_arena</a>) <m c=11>/\</m>
+    <a s=74>beal_gauss_good</a> ka a p`</t>
+  <m c=45>STRIP_ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=27>ASM_SMT_TAC</m>[<a s=172>beal_gauss_system_ring</a>; <a s=173>BEAL_GAUSS_SYSTEM_COLD</a>;
+     <a s=174>BEAL_GAUSS_SYSTEM_ARENA</a>; <a s=175>BEAL_GAUSS_CORE_COLD_GOOD</a>];
+    <m c=28>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=25>SUBGOAL_THEN</m>
+   <t>`<a s=63>beal_gauss_trial_price</a> ka nu (tt:<a s=17>beal_gtrial</a>) a (p:<a s=22>beal_pmb</a>) w =
+    <a s=63>beal_gauss_trial_price</a> ka nu tt (<a s=176>beal_gauss_arena_scale</a> a g)
+                           (<a s=177>beal_cone_pm_scale</a> p g) w`</t>
+  <m c=21>ASSUME_TAC</m> <m c=26>THENL</m>
+   [<m c=34>REWRITE_TAC</m>[<m c=46>GSYM</m> <m c=47>REAL_LE_ANTISYM</m>] <m c=18>THEN</m> <m c=35>CONJ_TAC</m> <m c=18>THEN</m>
+    <m c=29>MATCH_MP_TAC</m> <a s=72>BEAL_GAUSS_DOMINATES_PRICE_LE</a> <m c=18>THEN</m>
+    <m c=32>MAP_EVERY</m> <m c=33>EXISTS_TAC</m>
+     [<t>`<a s=59>beal_cone_pm_ring</a> (p:<a s=22>beal_pmb</a>)`</t>; <t>`X:<a s=14>idx</a>-&gt;<m c=4>bool</m>`</t>] <m c=18>THEN</m>
+    <m c=14>ASM_SIMP_TAC</m>[<a s=182>BEAL_CONE_PM_SCALE_RING</a>; <a s=183>BEAL_CONE_PM_SCALE</a>;
+      <a s=184>BEAL_GAUSS_ARENA_SCALE</a>; <a s=185>BEAL_GAUSS_GOOD_SCALE</a>; <a s=186>beal_gauss_dominates</a>;
+      <a s=187>BEAL_GAUSS_ARENA_SCALE_EMB</a>] <m c=18>THEN</m>
+    <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m> <m c=29>MATCH_MP_TAC</m> <m c=48>REAL_EQ_IMP_LE</m> <m c=26>THENL</m>
+     [<m c=49>CONV_TAC</m> <m c=50>SYM_CONV</m>; <m c=28>ALL_TAC</m>] <m c=18>THEN</m>
+    <m c=32>MAP_EVERY</m> <m c=51>EXPAND_TAC</m> [<g>"a"</g>; <g>"p"</g>] <m c=18>THEN</m>
+    <m c=27>ASM_SMT_TAC</m>[<a s=196>BEAL_GAUSS_CORE_HOM</a>];
+    <m c=28>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=52>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=201>BEAL_GAUSS_TRIAL_PRICE_SCALE</a>) <m c=18>THEN</m>
+  <m c=41>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m>
+  <m c=54>FIRST_X_ASSUM</m>(<m c=38>SUBST1_TAC</m> <m c=22>o</m> <m c=23>SYM</m>) <m c=18>THEN</m> <m c=55>DISCH_THEN</m> <m c=38>SUBST1_TAC</m> <m c=18>THEN</m>
+  <m c=56>UNDISCH_TAC</m> <t>`<m c=42>&amp;</m>0 <m c=43>&lt;</m> g`</t> <m c=18>THEN</m> <m c=49>CONV_TAC</m> <m c=57>REAL_FIELD</m>);;
+
+<c>(* The cold price dominates the laboratory prices (from                      *)</c>
+<c>(* BEAL_GAUSS_DOMINATES_PRICE_LE)                                            *)</c>
+<k>let</k> <d s=210>BEAL_GAUSS_CORE_PRICE_LE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=150>beal_gsys</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=17>beal_gtrial</a>) <v>w</v> <v>v</v> <v>t</v> <v>s</v>.
+        <a s=151>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m> <a s=152>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>nu</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=12>~</m>(<v>X</v> = {}) <m c=11>/\</m> <a s=52>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=11>/\</m>
+        <v>v</v> <m c=58>IN</m> <a s=213>tr_arith_fin_place</a> <v>k</v> <m c=11>/\</m> <v>s</v> <m c=58>IN</m> <a s=214>beal_gauss_system_omega</a> <v>S</v> <v>v</v> <v>t</v>
+        <m c=13>==&gt;</m> <a s=63>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> <v>tt</v> (<a s=168>beal_gauss_system_arena</a> <v>S</v>)
+                                   (<a s=215>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>) <v>w</v> <m c=15>&lt;=</m>
+            <a s=163>beal_gauss_system_cold_price</a> <v>ka</v> <v>nu</v> <v>S</v> <v>tt</v> <v>w</v>`</t>,
+  <m c=27>ASM_SMT_TAC</m>[<a s=165>beal_gauss_system_cold_price</a>; <a s=72>BEAL_GAUSS_DOMINATES_PRICE_LE</a>;
+    <a s=216>BEAL_GAUSS_SYSTEM_LAB</a>; <a s=172>beal_gauss_system_ring</a>; <a s=173>BEAL_GAUSS_SYSTEM_COLD</a>;
+    <a s=174>BEAL_GAUSS_SYSTEM_ARENA</a>; <a s=217>BEAL_GAUSS_CORE_DOM</a>; <a s=175>BEAL_GAUSS_CORE_COLD_GOOD</a>;
+    <a s=218>BEAL_GAUSS_CORE_GOOD</a>]);;
+
+<k>let</k> <d s=219>BEAL_GAUSS_CORE_BOUNDED_PRICE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=150>beal_gsys</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=17>beal_gtrial</a>).
+        <a s=151>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m> <a s=152>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>nu</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=12>~</m>(<v>X</v> = {}) <m c=11>/\</m> <a s=52>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v>
+        <m c=13>==&gt;</m> <a s=220>beal_gauss_bounded</a> <v>k</v> <v>S</v>
+              (<a s=63>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> <v>tt</v> (<a s=168>beal_gauss_system_arena</a> <v>S</v>))`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m> <m c=34>REWRITE_TAC</m>[<a s=221>beal_gauss_bounded</a>] <m c=18>THEN</m>
+  <m c=16>REPEAT</m> <m c=59>GEN_TAC</m> <m c=18>THEN</m> <m c=60>DISCH_TAC</m> <m c=18>THEN</m>
+  <m c=29>MATCH_MP_TAC</m> <a s=226>BEAL_MEAN_BDD_OF_INTERVAL</a> <m c=18>THEN</m>
+  <m c=32>MAP_EVERY</m> <m c=33>EXISTS_TAC</m>
+   [<t>`<m c=61>--</m>(<a s=163>beal_gauss_system_cold_price</a> ka nu (S:<a s=150>beal_gsys</a>)
+          (<a s=164>beal_gauss_trial_scale</a> (tt:<a s=17>beal_gtrial</a>) (<m c=61>--</m> <m c=42>&amp;</m>1)) w)`</t>;
+    <t>`<a s=163>beal_gauss_system_cold_price</a> ka nu (S:<a s=150>beal_gsys</a>) (tt:<a s=17>beal_gtrial</a>) w`</t>] <m c=18>THEN</m>
+  <m c=35>CONJ_TAC</m> <m c=18>THEN</m> <m c=36>X_GEN_TAC</m> <t>`s:W`</t> <m c=18>THEN</m> <m c=60>DISCH_TAC</m> <m c=18>THEN</m> <m c=34>REWRITE_TAC</m>[] <m c=26>THENL</m>
+   [<m c=62>TRANS_TAC</m> <m c=63>REAL_LE_TRANS</m>
+     <t>`<m c=61>--</m>(<a s=63>beal_gauss_trial_price</a> ka nu
+           (<a s=164>beal_gauss_trial_scale</a> (tt:<a s=17>beal_gtrial</a>) (<m c=61>--</m> <m c=42>&amp;</m>1))
+           (<a s=168>beal_gauss_system_arena</a> (S:<a s=150>beal_gsys</a>))
+           (<a s=215>beal_gauss_system_lab</a> S v t s) w)`</t> <m c=18>THEN</m>
+    <m c=35>CONJ_TAC</m> <m c=26>THENL</m>
+     [<m c=34>REWRITE_TAC</m>[<m c=64>REAL_LE_NEG2</m>] <m c=18>THEN</m> <m c=29>MATCH_MP_TAC</m> <a s=210>BEAL_GAUSS_CORE_PRICE_LE</a> <m c=18>THEN</m>
+      <m c=32>MAP_EVERY</m> <m c=33>EXISTS_TAC</m> [<t>`k:K <a s=13>ring</a>`</t>; <t>`i:K-&gt;A`</t>; <t>`X:<a s=14>idx</a>-&gt;<m c=4>bool</m>`</t>] <m c=18>THEN</m>
+      <m c=14>ASM_SIMP_TAC</m>[<a s=236>BEAL_GAUSS_TRIAL_SCALE</a>];
+      <m c=29>MATCH_MP_TAC</m> <a s=237>BEAL_GAUSS_TRIAL_MIRROR</a> <m c=18>THEN</m> <m c=33>EXISTS_TAC</m> <t>`X:<a s=14>idx</a>-&gt;<m c=4>bool</m>`</t> <m c=18>THEN</m>
+      <m c=27>ASM_SMT_TAC</m>[<a s=216>BEAL_GAUSS_SYSTEM_LAB</a>; <a s=174>BEAL_GAUSS_SYSTEM_ARENA</a>]];
+    <m c=14>ASM_SIMP_TAC</m>[<a s=210>BEAL_GAUSS_CORE_PRICE_LE</a>]]);;
+
+<c>(* At a sample of a system the stage of a trial is the real price of the     *)</c>
+<c>(* polynomial tensor of the tape minus r times the base (by                  *)</c>
+<c>(* BEAL_GAUSS_TRIAL_TAPE_ORD)                                                *)</c>
+<k>let</k> <d s=238>BEAL_GAUSS_DOMINANCE_STAGE_EQ</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=150>beal_gsys</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=17>beal_gtrial</a>) <v>R</v> <v>r</v> <v>w</v> <v>v</v> <v>t</v>
+    (<v>s</v>:W).
+        <a s=151>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>nu</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <a s=52>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=11>/\</m>
+        <a s=53>beal_cone_rows</a> <v>R</v> <m c=11>/\</m> <a s=54>beal_cone_rows_carrier</a> <v>R</v> = <v>X</v> <m c=11>/\</m>
+        <v>v</v> <m c=58>IN</m> <a s=213>tr_arith_fin_place</a> <v>k</v> <m c=11>/\</m> <v>s</v> <m c=58>IN</m> <a s=214>beal_gauss_system_omega</a> <v>S</v> <v>v</v> <v>t</v>
+        <m c=13>==&gt;</m> <a s=12>beal_gauss_trial_stage</a> <v>ka</v> <v>nu</v> <v>tt</v> (<a s=168>beal_gauss_system_arena</a> <v>S</v>) <v>R</v> <v>r</v>
+              (<a s=215>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>) <v>w</v> =
+            <a s=239>rh_flex_price_real</a>
+              (<a s=240>beal_cone_pm_price</a> (<a s=215>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>))
+              (<a s=241>beal_cone_fam_lay</a> (<a s=242>beal_gauss_trial_tape</a> <v>ka</v> <v>nu</v> <v>tt</v> <v>R</v> <v>r</v>))
+              (\<v>x</v>. <a s=243>beal_gauss_arena_eval</a> <v>ka</v> (<a s=244>beal_gauss_system_ring</a> <v>S</v>) <v>nu</v>
+                     (<a s=168>beal_gauss_system_arena</a> <v>S</v>) <v>w</v>
+                     (<a s=245>beal_cone_fam_total</a> (<a s=246>poly_ring</a> <v>ka</v> <v>nu</v>) <v>X</v>
+                        (<a s=242>beal_gauss_trial_tape</a> <v>ka</v> <v>nu</v> <v>tt</v> <v>R</v> <v>r</v>) <v>x</v>)) <m c=6>-</m>
+            <v>r</v> <m c=7>*</m> <a s=40>beal_cone_rows_base</a> <v>R</v>`</t>,
+  <m c=14>ASM_SIMP_TAC</m>[<a s=7>beal_gauss_trial_stage</a>; <a s=68>BEAL_GAUSS_TRIAL_CARRIER</a>;
+    <a s=216>BEAL_GAUSS_SYSTEM_LAB</a>; <a s=141>BEAL_GAUSS_TRIAL_TAPE_ORD</a>; <a s=174>BEAL_GAUSS_SYSTEM_ARENA</a>;
+    <a s=247>beal_gauss_poly</a>]);;
+
+<k>let</k> <d s=248>BEAL_GAUSS_CORE_BOUNDED_STAGE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=150>beal_gsys</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=17>beal_gtrial</a>) <v>R</v> <v>r</v>.
+        <a s=151>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m> <a s=152>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>nu</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <a s=52>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=11>/\</m>
+        <a s=53>beal_cone_rows</a> <v>R</v> <m c=11>/\</m> <a s=54>beal_cone_rows_carrier</a> <v>R</v> = <v>X</v>
+        <m c=13>==&gt;</m> <a s=220>beal_gauss_bounded</a> <v>k</v> <v>S</v>
+              (<a s=12>beal_gauss_trial_stage</a> <v>ka</v> <v>nu</v> <v>tt</v> (<a s=168>beal_gauss_system_arena</a> <v>S</v>)
+                                      <v>R</v> <v>r</v>)`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m> <m c=34>REWRITE_TAC</m>[<a s=221>beal_gauss_bounded</a>] <m c=18>THEN</m>
+  <m c=16>REPEAT</m> <m c=59>GEN_TAC</m> <m c=18>THEN</m> <m c=60>DISCH_TAC</m> <m c=18>THEN</m>
+  <m c=29>MATCH_MP_TAC</m> <a s=249>BEAL_MEAN_BDD_CONGR</a> <m c=18>THEN</m>
+  <m c=33>EXISTS_TAC</m>
+   <t>`\<v>s</v>:W. (\<v>s</v>. <a s=239>rh_flex_price_real</a>
+              (<a s=240>beal_cone_pm_price</a> (<a s=215>beal_gauss_system_lab</a> (S:<a s=150>beal_gsys</a>) v t <v>s</v>))
+              (<a s=241>beal_cone_fam_lay</a> (<a s=242>beal_gauss_trial_tape</a> (ka:A <a s=13>ring</a>) nu tt R r))
+              (\<v>x</v>. <a s=243>beal_gauss_arena_eval</a> ka (<a s=244>beal_gauss_system_ring</a> S) nu
+                     (<a s=168>beal_gauss_system_arena</a> S) w
+                     (<a s=245>beal_cone_fam_total</a> (<a s=246>poly_ring</a> ka nu) X
+                        (<a s=242>beal_gauss_trial_tape</a> ka nu tt R r) <v>x</v>))) <v>s</v> <m c=6>-</m>
+          (\<v>s</v>. r <m c=7>*</m> <a s=40>beal_cone_rows_base</a> R) <v>s</v>`</t> <m c=18>THEN</m>
+  <m c=14>ASM_SIMP_TAC</m>[<a s=238>BEAL_GAUSS_DOMINANCE_STAGE_EQ</a>; <a s=250>BEAL_MEAN_BDD_SUB</a>;
+    <a s=251>BEAL_MEAN_BDD_CONST</a>; <a s=252>BEAL_GAUSS_CORE_BDD_REAL</a>; <a s=253>beal_gauss_arena_eval</a>;
+    <a s=254>POLY_EXTEND</a>]);;
+
+<c>(* The means of the stages converge to the mean of the price                 *)</c>
+<k>let</k> <d s=255>BEAL_GAUSS_CORE_TENDSTO_STAGE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>ka</v>:A <a s=13>ring</a>) <v>i</v> (<v>S</v>:<a s=150>beal_gsys</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=17>beal_gtrial</a>) <v>R</v> <v>w</v> <v>v</v> <v>t</v>.
+        <a s=151>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m> <a s=152>beal_gauss_core</a> <v>k</v> <v>ka</v> <v>i</v> <v>S</v> <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>nu</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=12>~</m>(<v>X</v> = {}) <m c=11>/\</m> <a s=52>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=11>/\</m>
+        <a s=53>beal_cone_rows</a> <v>R</v> <m c=11>/\</m> <a s=54>beal_cone_rows_carrier</a> <v>R</v> = <v>X</v> <m c=11>/\</m>
+        <a s=55>beal_gauss_trial_env</a> <v>tt</v> = <a s=56>beal_cone_rows_env</a> <v>R</v> <m c=11>/\</m>
+        <v>v</v> <m c=58>IN</m> <a s=213>tr_arith_fin_place</a> <v>k</v>
+        <m c=13>==&gt;</m> ((\<v>r</v>. <a s=256>beal_gauss_system_mean</a> <v>S</v> <v>v</v> <v>t</v>
+                    (\<v>s</v>. <a s=12>beal_gauss_trial_stage</a> <v>ka</v> <v>nu</v> <v>tt</v>
+                           (<a s=168>beal_gauss_system_arena</a> <v>S</v>) <v>R</v> <v>r</v>
+                           (<a s=215>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>) <v>w</v>)) <a s=62>---&gt;</a>
+             <a s=256>beal_gauss_system_mean</a> <v>S</v> <v>v</v> <v>t</v>
+               (\<v>s</v>. <a s=63>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> <v>tt</v>
+                      (<a s=168>beal_gauss_system_arena</a> <v>S</v>)
+                      (<a s=215>beal_gauss_system_lab</a> <v>S</v> <v>v</v> <v>t</v> <v>s</v>) <v>w</v>)) <a s=64>at_posinfinity</a>`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m>
+  <m c=52>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=257>BEAL_GAUSS_CORE_REGULAR</a>) <m c=18>THEN</m>
+  <m c=41>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m>
+  <m c=55>DISCH_THEN</m>(<m c=19>X_CHOOSE_THEN</m> <t>`top:(W)<a s=258>topology</a>`</t> <m c=45>STRIP_ASSUME_TAC</m>) <m c=18>THEN</m>
+  <m c=54>FIRST_X_ASSUM</m>(<m c=29>MATCH_MP_TAC</m> <m c=22>o</m> <m c=65>GEN_REWRITE_RULE</m> <m c=66>I</m> [<a s=263>beal_mean_regular</a>]) <m c=18>THEN</m>
+  <m c=41>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m>
+  <m c=16>REPEAT</m> <m c=35>CONJ_TAC</m> <m c=26>THENL</m>
+   [<m c=36>X_GEN_TAC</m> <t>`r:<m c=5>real</m>`</t> <m c=18>THEN</m> <m c=29>MATCH_MP_TAC</m> <a s=264>CONTINUOUS_MAP_EQ</a> <m c=18>THEN</m>
+    <m c=33>EXISTS_TAC</m>
+     <t>`\<v>s</v>:W. <a s=239>rh_flex_price_real</a>
+              (<a s=240>beal_cone_pm_price</a> (<a s=215>beal_gauss_system_lab</a> (S:<a s=150>beal_gsys</a>) v t <v>s</v>))
+              (<a s=241>beal_cone_fam_lay</a> (<a s=242>beal_gauss_trial_tape</a> (ka:A <a s=13>ring</a>) nu tt R r))
+              (\<v>x</v>. <a s=243>beal_gauss_arena_eval</a> ka (<a s=244>beal_gauss_system_ring</a> S) nu
+                     (<a s=168>beal_gauss_system_arena</a> S) w
+                     (<a s=245>beal_cone_fam_total</a> (<a s=246>poly_ring</a> ka nu) X
+                        (<a s=242>beal_gauss_trial_tape</a> ka nu tt R r) <v>x</v>)) <m c=6>-</m>
+            r <m c=7>*</m> <a s=40>beal_cone_rows_base</a> R`</t> <m c=18>THEN</m>
+    <m c=14>ASM_SIMP_TAC</m>[<a s=238>BEAL_GAUSS_DOMINANCE_STAGE_EQ</a>; <a s=265>CONTINUOUS_MAP_REAL_SUB</a>;
+      <a s=266>CONTINUOUS_MAP_REAL_CONST</a>; <a s=253>beal_gauss_arena_eval</a>; <a s=254>POLY_EXTEND</a>];
+    <m c=27>ASM_SMT_TAC</m>[<a s=7>beal_gauss_trial_stage</a>; <a s=68>BEAL_GAUSS_TRIAL_CARRIER</a>;
+      <a s=267>BEAL_CONE_COSTS_STAGE_ANTITONE</a>; <a s=70>BEAL_GAUSS_TRIAL_BODY</a>;
+      <a s=71>BEAL_GAUSS_TRIAL_BODY_SEP</a>; <a s=216>BEAL_GAUSS_SYSTEM_LAB</a>; <a s=174>BEAL_GAUSS_SYSTEM_ARENA</a>];
+    <m c=52>MP_TAC</m>(<m c=53>SPEC_ALL</m> <a s=219>BEAL_GAUSS_CORE_BOUNDED_PRICE</a>) <m c=18>THEN</m>
+    <m c=27>ASM_SMT_TAC</m>[<a s=221>beal_gauss_bounded</a>];
+    <m c=27>ASM_SMT_TAC</m>[<a s=41>BEAL_GAUSS_TRIAL_TENDSTO_STAGE</a>; <a s=216>BEAL_GAUSS_SYSTEM_LAB</a>;
+      <a s=174>BEAL_GAUSS_SYSTEM_ARENA</a>]]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[490,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[512,"beal_gauss_trial.ml.html"],[510,"beal_gauss_system.ml.html"],[375,"beal_cone_environment.ml.html"],[385,"beal_cone_price_model.ml.html"],[384,"beal_cone_price.ml.html"],[513,"beal_gauss_valid.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2912,"../../hol-light/simp.ml.html"],[363,"beal_cone.ml.html"],[487,"beal_gauss_core.ml.html"],[496,"beal_gauss_lift.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[511,"beal_gauss_tensor_trials.ml.html"],[485,"beal_gauss_coefficients.ml.html"],[376,"beal_cone_family.ml.html"],[504,"beal_gauss_price_at.ml.html"],[2906,"../../hol-light/real.ml.html"],[505,"beal_gauss_scale.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[502,"beal_gauss_polynomial_formula.ml.html"],[636,"beal_mean_basic.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[500,"beal_gauss_mirror.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[638,"beal_mean_regular.ml.html"],[370,"beal_cone_convexity_b.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,87,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,88,9],[7,37,2976],[8,80,129],[0,1065,6264],[9,114,75],[10,86,38],[11,98,77],[12,86,94],[3,1694,266],[0,39778,6278],[13,42,22],[14,175,46],[10,110,32],[14,183,47],[15,94,16],[16,122,571],[17,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[18,2662,1254],[16,130,572],[17,146,271],[0,29792,6077],[0,44741,6169],[19,68,376],[20,447,126],[14,152,43],[4,97,1],[0,6709,747],[21,907,115],[0,4917,6043],[22,244,70],[0,47602,6205],[23,134,696],[0,4771,6041],[22,98,68],[0,5102,6047],[22,429,74],[10,114,33],[12,105,78],[12,90,73],[10,91,26],[12,189,83],[13,61,18],[11,108,56],[13,46,15],[0,4832,6042],[22,159,69],[24,22175,2758],[15,106,17],[25,2894,2532],[0,7686,841],[26,738,76],[15,105,1],[10,140,9],[27,138,2],[15,191,6],[15,202,7],[4,110,2],[28,73,10],[29,78,9],[16,75,564],[17,274,273],[0,29920,6079],[0,44686,6161],[24,44818,2800],[0,5985,648],[21,183,16],[0,6490,721],[21,688,89],[0,5936,640],[21,134,8],[0,6444,712],[21,642,80],[0,6422,707],[21,620,75],[0,6051,664],[21,249,32],[0,98,109],[30,28,7],[0,4330,505],[31,66,7],[0,4922,576],[22,249,31],[12,537,39],[0,6507,724],[21,705,92],[0,5936,641],[21,134,9],[0,27784,2842],[32,1875,62],[12,199,19],[10,133,8],[0,5979,646],[21,177,14],[7,5587,2882],[11,107,2],[0,6384,705],[21,582,73],[0,4959,580],[22,286,35],[24,22224,1738],[33,392,63],[0,5994,651],[21,192,19],[0,6276,696],[21,474,64],[0,7614,820],[26,666,55],[25,3049,400],[0,6340,699],[21,538,67],[24,10869,925],[0,6274,694],[21,472,62],[0,6075,670],[21,273,38],[0,6206,685],[21,404,53],[0,5702,629],[6,501,17],[34,536,31],[34,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[35,557,40],[36,484,25],[37,626,16],[0,7623,824],[26,675,59],[38,67,0],[38,73,2],[36,266,17],[36,350,20],[4,151,3],[11,230,78],[11,255,68],[28,86,11],[16,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[16,78,565],[17,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[15,116,18],[10,203,34],[15,115,2],[0,7696,844],[26,748,79],[11,235,62],[11,238,63],[0,6473,717],[21,671,85],[11,250,25],[11,298,29],[11,311,31],[28,143,3],[11,114,57],[39,180,16],[0,4637,541],[31,373,43],[3,1723,214],[0,39807,3812],[39,186,10],[39,192,11],[11,118,4],[37,652,17],[28,72,1],[11,125,5],[0,41552,3991],[40,367,79],[0,6152,678],[21,350,46],[0,4597,537],[31,333,39],[0,7714,845],[26,766,80],[28,167,6],[0,6248,690],[21,446,58],[0,4950,579],[22,277,34],[41,232,9],[0,6500,723],[21,698,91],[0,6441,711],[21,639,79],[0,6260,692],[21,458,60],[0,43790,4293],[35,645,47],[4,194,4],[0,47507,6189],[23,39,680],[42,103,56],[11,241,64],[11,244,65],[11,319,32],[28,158,5],[28,150,4],[4,207,5],[43,194,33],[43,193,11],[0,6320,697],[21,518,65],[0,6234,689],[21,432,57],[44,108,7],[16,95,569],[0,44706,6166],[18,2656,1252],[0,6405,706],[21,603,74],[3,1723,215],[0,39807,3813],[0,40185,3856],[45,134,19],[10,240,20],[46,116,5],[4,237,6],[47,377,86],[13,55,17],[38,68,33],[36,185,29],[11,163,60],[11,251,67],[38,128,46],[7,24780,2955],[37,98,0],[4,258,7],[44,99,5],[44,133,11],[44,104,6],[43,365,17],[11,162,11],[7,25722,1955],[4,283,8],[11,247,66],[28,182,7],[24,73,2806],[0,7588,809],[26,640,44],[0,90,105],[30,20,3],[48,47,0],[24,2510,310],[24,22012,1716],[24,21943,1706],[49,32,0]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[15,16],[20,21],[27,28,29,30,31,32,33],[34,35,36,37,38,39],[42,43],[44,45],[46,47],[48,49],[50,51],[60,61],[65,66],[75,76,77,78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[92,93],[94,95],[96,97],[99,100],[101,102],[103,104],[107,108],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[124,125],[127,128],[129,130],[131,132],[133,134],[135,136,137,138,139,140],[143,144],[153,154,155,156],[157,158,159,160,161,162],[166,167],[170,171],[178,179],[180,181],[188,189],[190,191],[192,193],[194,195],[197,198],[199,200],[202,203],[204,205],[206,207],[208,209],[211,212],[222,223],[224,225],[227,228,229],[230,231],[232,233],[234,235],[259,260],[261,262]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

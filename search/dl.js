@@ -1,0 +1,1 @@
+HOLDOC.shard("dl",[["DLD_GROUP_COFINITE","DLD_GROUP_COFINITE","theorem","src/Elliptic/ecdual.ml.html#L30","Elliptic/ecdual.ml"],["dldelta","dldelta","definition","src/FLT/mf_level1.ml.html#L95","FLT/mf_level1.ml"],["dldelta","dldelta","constant","src/FLT/mf_level1.ml.html#L96","FLT/mf_level1.ml"]]);

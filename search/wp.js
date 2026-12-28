@@ -1,0 +1,1 @@
+HOLDOC.shard("wp",[["wp","wp","definition","src/FLT/mf_weierstrass.ml.html#L33","FLT/mf_weierstrass.ml"],["wp","wp","constant","src/FLT/mf_weierstrass.ml.html#L34","FLT/mf_weierstrass.ml"],["wpterm","wpterm","definition","src/FLT/mf_weierstrass.ml.html#L29","FLT/mf_weierstrass.ml"],["wpterm","wpterm","constant","src/FLT/mf_weierstrass.ml.html#L30","FLT/mf_weierstrass.ml"]]);

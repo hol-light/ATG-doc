@@ -1,0 +1,1 @@
+HOLDOC.defs(2284,[["theorem","RH_MAIN_RIEMANN_HYPOTHESIS","|- rh_riemann_hypothesis","RH/riemann_hypothesis.ml:62"],["theorem","RH_MAIN_RIEMANN_ZETA_ZEROS","|- !s. riemann_zeta s = Cx(&0) /\\\n       ~(?n. s = --Cx(&2) * (Cx(&n) + Cx(&1)))\n       ==> Re s = &1 / &2","RH/riemann_hypothesis.ml:67"]]);

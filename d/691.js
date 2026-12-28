@@ -1,0 +1,1 @@
+HOLDOC.defs(691,[["theorem","BEAL_PAIR_FIFTH_LOWER","|- !(x:int) (y:int) (z:int).\n        ~(x = &0) /\\ ~(y = &0) /\\ ~(z = &0) /\\ coprime(x,y) /\\\n        x pow 5 + y pow 5 = z pow 3\n        ==> &6954 pow 3 <= abs x + abs y","Beal/beal_pair_fifth.ml:38"]]);

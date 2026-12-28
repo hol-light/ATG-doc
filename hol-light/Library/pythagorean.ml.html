@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HOL Light: Library/pythagorean.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">HOL Light: Library/pythagorean.ml</span> <a class="upstream" href="https://github.com/jrh13/hol-light/blob/c5a0d88b2d138039a37a7656c879bacaaab98c5c/Library/pythagorean.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (9)</summary><ul class="outline"><li class="k-theorem"><a href="#L39" title="SUM_ODD_SQUARES_NOT_SQUARE">SUM_ODD_SQUARES_NOT_SQUARE</a></li>
+<li class="k-theorem"><a href="#L62" title="PYTHAGOREAN_TRIPLE_PRIMITIVE">PYTHAGOREAN_TRIPLE_PRIMITIVE</a></li>
+<li class="k-theorem"><a href="#L117" title="PYTHAGOREAN_TRIPLE_CONVERSE">PYTHAGOREAN_TRIPLE_CONVERSE</a></li>
+<li class="k-theorem"><a href="#L129" title="PYTHAGOREAN_TRIPLE">PYTHAGOREAN_TRIPLE</a></li>
+<li class="k-theorem"><a href="#L199" title="FERMAT_QUARTIC_DESCENT_STEP">FERMAT_QUARTIC_DESCENT_STEP</a></li>
+<li class="k-theorem"><a href="#L289" title="FERMAT_QUARTIC">FERMAT_QUARTIC</a></li>
+<li class="k-theorem"><a href="#L331" title="FERMAT_QUARTIC_INT">FERMAT_QUARTIC_INT</a></li>
+<li class="k-theorem"><a href="#L344" title="FLT4">FLT4</a></li>
+<li class="k-theorem"><a href="#L350" title="FLT4_INT">FLT4_INT</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="prime.ml.html">Library/prime.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="../../src/Beal/beal_fermat_direct.ml.html">Beal/beal_fermat_direct.ml</a></li><li><a href="../../src/Beal/pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="355"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Pythagorean triples, and Fermat's theorem that the sum of two nonzero     *)</c>
+<c>(* fourth powers is not a square.                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   PYTHAGOREAN_TRIPLE_PRIMITIVE                                            *)</c>
+<c>(*     for coprime a and b with a odd, a^2 + b^2 = c^2 implies               *)</c>
+<c>(*       a = m^2 - n^2 (stated as a + n^2 = m^2), b = 2 m n, c = m^2 + n^2   *)</c>
+<c>(*     for coprime m and n of different parity.                              *)</c>
+<c>(*   PYTHAGOREAN_TRIPLE                                                      *)</c>
+<c>(*     a^2 + b^2 = c^2 if and only if, up to the order of a and b,           *)</c>
+<c>(*       a = k (m^2 - n^2), b = k (2 m n), c = k (m^2 + n^2), n &lt;= m         *)</c>
+<c>(*     (Euclid's formula; all natural numbers, zero included).               *)</c>
+<c>(*   FERMAT_QUARTIC, FERMAT_QUARTIC_INT                                      *)</c>
+<c>(*     x^4 + y^4 = z^2 implies x = 0 or y = 0, for natural numbers and for   *)</c>
+<c>(*     integers.                                                             *)</c>
+<c>(*   FLT4, FLT4_INT                                                          *)</c>
+<c>(*     x^4 + y^4 = z^4 implies x = 0 or y = 0: Fermat's Last Theorem for the *)</c>
+<c>(*     exponent 4, for natural numbers and for integers.                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The proofs are the classical ones. For a primitive triple with a odd, b   *)</c>
+<c>(* is even (two odd squares add up to 2 modulo 4:                            *)</c>
+<c>(* SUM_ODD_SQUARES_NOT_SQUARE), so b = 2 w and c = a + 2 u, and then         *)</c>
+<c>(* u (a + u) = w^2 with coprime factors, which are therefore squares         *)</c>
+<c>(* (COPRIME_POW). The general formula follows on division by gcd(a,b).       *)</c>
+<c>(* Fermat's descent (FERMAT_QUARTIC_DESCENT_STEP): if x^4 + y^4 = z^2 with   *)</c>
+<c>(* coprime x and y, x odd, then x^2 = m^2 - n^2, y^2 = 2 m n, z = m^2 + n^2, *)</c>
+<c>(* and again x = r^2 - s^2, n = 2 r s, m = r^2 + s^2; so                     *)</c>
+<c>(* (y / 2)^2 = r s (r^2 + s^2) with pairwise coprime factors, whence         *)</c>
+<c>(* r = a^2, s = b^2, r^2 + s^2 = c^2 and a^4 + b^4 = c^2 with c &lt;= m &lt; z.    *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="prime.ml.html"><g>"Library/prime.ml"</g></a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Two parity lemmas.                                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The sum of two odd squares is 2 modulo 4, so it is not a square.          *)</c>
+<k>let</k> <d s=1>SUM_ODD_SQUARES_NOT_SQUARE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>a</v> <v>b</v> <v>c</v>:<m c=2>num</m>. <m c=3>ODD</m> <v>a</v> <m c=4>/\</m> <m c=3>ODD</m> <v>b</v> <m c=5>==&gt;</m> <m c=6>~</m>(<v>a</v> <m c=7>EXP</m> 2 <m c=8>+</m> <v>b</v> <m c=7>EXP</m> 2 = <v>c</v> <m c=7>EXP</m> 2)`</t>,
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=12>REWRITE_TAC</m>[<m c=13>ODD_EXISTS</m>; <m c=14>ADD1</m>] <m c=11>THEN</m>
+  <m c=15>DISCH_THEN</m>(<m c=16>CONJUNCTS_THEN2</m>
+   (<m c=17>X_CHOOSE_THEN</m> <t>`i:<m c=2>num</m>`</t> <m c=18>SUBST1_TAC</m>) (<m c=17>X_CHOOSE_THEN</m> <t>`j:<m c=2>num</m>`</t> <m c=18>SUBST1_TAC</m>)) <m c=11>THEN</m>
+  <m c=19>DISJ_CASES_THEN</m> <m c=20>MP_TAC</m> (<m c=21>SPEC</m> <t>`c:<m c=2>num</m>`</t> <m c=22>EVEN_OR_ODD</m>) <m c=23>THENL</m>
+   [<m c=12>REWRITE_TAC</m>[<m c=24>EVEN_EXISTS</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`k:<m c=2>num</m>`</t> <m c=18>SUBST1_TAC</m>) <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=26>MATCH_MP</m> (<m c=27>NUM_RING</m>
+     <t>`(2 <m c=28>*</m> i <m c=8>+</m> 1) <m c=7>EXP</m> 2 <m c=8>+</m> (2 <m c=28>*</m> j <m c=8>+</m> 1) <m c=7>EXP</m> 2 = (2 <m c=28>*</m> k) <m c=7>EXP</m> 2
+      <m c=5>==&gt;</m> 2 <m c=28>*</m> (i <m c=7>EXP</m> 2 <m c=8>+</m> i <m c=8>+</m> j <m c=7>EXP</m> 2 <m c=8>+</m> j) <m c=8>+</m> 1 = 2 <m c=28>*</m> k <m c=7>EXP</m> 2`</t>)) <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=29>AP_TERM</m> <t>`<m c=30>EVEN</m>`</t>) <m c=11>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<m c=31>EVEN_ADD</m>; <m c=32>EVEN_MULT</m>; <m c=33>ARITH</m>];
+    <m c=34>DISCH_TAC</m> <m c=11>THEN</m> <m c=15>DISCH_THEN</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=29>AP_TERM</m> <t>`<m c=30>EVEN</m>`</t>) <m c=11>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<m c=31>EVEN_ADD</m>; <m c=35>EVEN_EXP</m>; <m c=32>EVEN_MULT</m>; <m c=33>ARITH</m>] <m c=11>THEN</m>
+    <m c=36>ASM_REWRITE_TAC</m>[<m c=37>GSYM</m> <m c=38>NOT_ODD</m>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Primitive Pythagorean triples: for coprime a, b with a odd,               *)</c>
+<c>(* a^2 + b^2 = c^2 gives a = m^2 - n^2, b = 2 m n, c = m^2 + n^2. The first  *)</c>
+<c>(* equation is stated without subtraction, as a + n^2 = m^2.                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=88>PYTHAGOREAN_TRIPLE_PRIMITIVE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>a</v> <v>b</v> <v>c</v>:<m c=2>num</m>.
+        <m c=39>coprime</m>(<v>a</v>,<v>b</v>) <m c=4>/\</m> <m c=3>ODD</m> <v>a</v> <m c=4>/\</m> <v>a</v> <m c=7>EXP</m> 2 <m c=8>+</m> <v>b</v> <m c=7>EXP</m> 2 = <v>c</v> <m c=7>EXP</m> 2
+        <m c=5>==&gt;</m> <m c=40>?</m><v>m</v> <v>n</v>. <m c=39>coprime</m>(<v>m</v>,<v>n</v>) <m c=4>/\</m> (<m c=3>ODD</m> <v>m</v> &lt;=&gt; <m c=30>EVEN</m> <v>n</v>) <m c=4>/\</m>
+                  <v>a</v> <m c=8>+</m> <v>n</v> <m c=7>EXP</m> 2 = <v>m</v> <m c=7>EXP</m> 2 <m c=4>/\</m> <v>b</v> = 2 <m c=28>*</m> <v>m</v> <m c=28>*</m> <v>n</v> <m c=4>/\</m>
+                  <v>c</v> = <v>m</v> <m c=7>EXP</m> 2 <m c=8>+</m> <v>n</v> <m c=7>EXP</m> 2`</t>,
+  <m c=9>REPEAT</m> <m c=41>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`<m c=30>EVEN</m> b`</t> <m c=20>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=12>REWRITE_TAC</m>[<m c=37>GSYM</m> <m c=38>NOT_ODD</m>] <m c=11>THEN</m>
+    <m c=43>ASM_MESON_TAC</m>[<a s=1>SUM_ODD_SQUARES_NOT_SQUARE</a>];
+    <m c=44>GEN_REWRITE_TAC</m> <m c=45>LAND_CONV</m> [<m c=24>EVEN_EXISTS</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`w:<m c=2>num</m>`</t> <m c=46>SUBST_ALL_TAC</m>)] <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`a:<m c=2>num</m> <m c=47>&lt;=</m> c`</t> <m c=20>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=48>MATCH_MP_TAC</m>(<m c=49>MESON</m>[<m c=50>EXP_MONO_LE</m>; <m c=51>ARITH_RULE</m> <t>`<m c=6>~</m>(2 = 0)`</t>]
+     <t>`a <m c=7>EXP</m> 2 <m c=47>&lt;=</m> c <m c=7>EXP</m> 2 <m c=5>==&gt;</m> a <m c=47>&lt;=</m> c`</t>) <m c=11>THEN</m>
+    <m c=52>FIRST_ASSUM</m>(<m c=18>SUBST1_TAC</m> <m c=25>o</m> <m c=53>SYM</m>) <m c=11>THEN</m> <m c=12>REWRITE_TAC</m>[<m c=54>LE_ADD</m>];
+    <m c=44>GEN_REWRITE_TAC</m> <m c=45>LAND_CONV</m> [<m c=55>LE_EXISTS</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`d:<m c=2>num</m>`</t> <m c=46>SUBST_ALL_TAC</m>)] <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`<m c=6>~</m><m c=30>EVEN</m> a`</t> <m c=56>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=36>ASM_REWRITE_TAC</m>[<m c=57>NOT_EVEN</m>]; <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`<m c=30>EVEN</m> d`</t> <m c=20>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=52>FIRST_ASSUM</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=29>AP_TERM</m> <t>`<m c=30>EVEN</m>`</t>) <m c=11>THEN</m>
+    <m c=36>ASM_REWRITE_TAC</m>[<m c=31>EVEN_ADD</m>; <m c=35>EVEN_EXP</m>; <m c=32>EVEN_MULT</m>; <m c=33>ARITH</m>] <m c=11>THEN</m>
+    <m c=59>CONV_TAC</m> <m c=60>TAUT</m>;
+    <m c=44>GEN_REWRITE_TAC</m> <m c=45>LAND_CONV</m> [<m c=24>EVEN_EXISTS</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`u:<m c=2>num</m>`</t> <m c=46>SUBST_ALL_TAC</m>)] <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`u <m c=28>*</m> (a <m c=8>+</m> u) = w <m c=7>EXP</m> 2`</t> <m c=56>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=61>UNDISCH_TAC</m> <t>`a <m c=7>EXP</m> 2 <m c=8>+</m> (2 <m c=28>*</m> w) <m c=7>EXP</m> 2 = (a <m c=8>+</m> 2 <m c=28>*</m> u) <m c=7>EXP</m> 2`</t> <m c=11>THEN</m>
+    <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>;
+    <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`<m c=39>coprime</m>(u:<m c=2>num</m>,a <m c=8>+</m> u)`</t> <m c=56>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=62>MAP_EVERY</m> <m c=61>UNDISCH_TAC</m>
+     [<t>`u <m c=28>*</m> (a <m c=8>+</m> u) = w <m c=7>EXP</m> 2`</t>; <t>`<m c=39>coprime</m>(a,2 <m c=28>*</m> w)`</t>] <m c=11>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<m c=63>EXP_2</m>] <m c=11>THEN</m> <m c=59>CONV_TAC</m> <m c=64>NUMBER_RULE</m>;
+    <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`2`</t>; <t>`u:<m c=2>num</m>`</t>; <t>`a <m c=8>+</m> u:<m c=2>num</m>`</t>; <t>`w:<m c=2>num</m>`</t>] <a s=150>COPRIME_POW</a>) <m c=11>THEN</m>
+  <m c=36>ASM_REWRITE_TAC</m>[] <m c=11>THEN</m>
+  <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`n:<m c=2>num</m>`</t> (<m c=17>X_CHOOSE_THEN</m> <t>`m:<m c=2>num</m>`</t>
+   (<k>fun</k> th -&gt; <m c=56>ASSUME_TAC</m>(<m c=66>CONJUNCT2</m> <a href="#L100">th</a>) <m c=11>THEN</m> <m c=46>SUBST_ALL_TAC</m>(<m c=67>CONJUNCT1</m> <a href="#L100">th</a>)))) <m c=11>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=68>EXISTS_TAC</m> [<t>`m:<m c=2>num</m>`</t>; <t>`n:<m c=2>num</m>`</t>] <m c=11>THEN</m> <m c=9>REPEAT</m> <m c=69>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=61>UNDISCH_TAC</m> <t>`<m c=39>coprime</m>(n <m c=7>EXP</m> 2,a <m c=8>+</m> n <m c=7>EXP</m> 2)`</t> <m c=11>THEN</m>
+    <m c=36>ASM_REWRITE_TAC</m>[<a s=159>COPRIME_EXP2</a>; <m c=70>ARITH_EQ</m>] <m c=11>THEN</m> <m c=71>MESON_TAC</m>[<a s=164>COPRIME_SYM</a>];
+    <m c=20>MP_TAC</m>(<m c=29>AP_TERM</m> <t>`<m c=3>ODD</m>`</t> (<m c=72>ASSUME</m> <t>`a <m c=8>+</m> n <m c=7>EXP</m> 2 = m <m c=7>EXP</m> 2`</t>)) <m c=11>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<m c=73>ODD_ADD</m>; <m c=74>ODD_EXP</m>; <m c=70>ARITH_EQ</m>; <m c=72>ASSUME</m> <t>`<m c=3>ODD</m> a`</t>; <m c=37>GSYM</m> <m c=38>NOT_ODD</m>] <m c=11>THEN</m>
+    <m c=59>CONV_TAC</m> <m c=60>TAUT</m>;
+    <m c=36>ASM_REWRITE_TAC</m>[];
+    <m c=75>AP_TERM_TAC</m> <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`w <m c=7>EXP</m> 2 = (m <m c=28>*</m> n) <m c=7>EXP</m> 2`</t> <m c=20>MP_TAC</m> <m c=23>THENL</m>
+     [<m c=61>UNDISCH_TAC</m> <t>`n <m c=7>EXP</m> 2 <m c=28>*</m> (a <m c=8>+</m> n <m c=7>EXP</m> 2) = w <m c=7>EXP</m> 2`</t> <m c=11>THEN</m>
+      <m c=36>ASM_REWRITE_TAC</m>[<m c=76>MULT_EXP</m>] <m c=11>THEN</m> <m c=15>DISCH_THEN</m>(<m c=18>SUBST1_TAC</m> <m c=25>o</m> <m c=53>SYM</m>) <m c=11>THEN</m>
+      <m c=12>REWRITE_TAC</m>[<m c=77>MULT_SYM</m>];
+      <m c=12>REWRITE_TAC</m>[<m c=78>EXP_MONO_EQ</m>; <m c=70>ARITH_EQ</m>]];
+    <m c=79>FIRST_X_ASSUM</m>(<m c=18>SUBST1_TAC</m> <m c=25>o</m> <m c=53>SYM</m>) <m c=11>THEN</m> <m c=80>ARITH_TAC</m>]);;
+
+<c>(* Conversely the three numbers of the formula form a triple.                *)</c>
+<k>let</k> <d s=183>PYTHAGOREAN_TRIPLE_CONVERSE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>a</v> <v>m</v> <v>n</v>:<m c=2>num</m>.
+        <v>a</v> <m c=8>+</m> <v>n</v> <m c=7>EXP</m> 2 = <v>m</v> <m c=7>EXP</m> 2
+        <m c=5>==&gt;</m> <v>a</v> <m c=7>EXP</m> 2 <m c=8>+</m> (2 <m c=28>*</m> <v>m</v> <m c=28>*</m> <v>n</v>) <m c=7>EXP</m> 2 = (<v>m</v> <m c=7>EXP</m> 2 <m c=8>+</m> <v>n</v> <m c=7>EXP</m> 2) <m c=7>EXP</m> 2`</t>,
+  <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Euclid's formula for all Pythagorean triples of natural numbers: up to    *)</c>
+<c>(* the order of a and b they are the multiples of the triples                *)</c>
+<c>(* m^2 - n^2, 2 m n, m^2 + n^2 with n &lt;= m.                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=184>PYTHAGOREAN_TRIPLE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>a</v> <v>b</v> <v>c</v>:<m c=2>num</m>.
+        <v>a</v> <m c=7>EXP</m> 2 <m c=8>+</m> <v>b</v> <m c=7>EXP</m> 2 = <v>c</v> <m c=7>EXP</m> 2 &lt;=&gt;
+        <m c=40>?</m><v>k</v> <v>m</v> <v>n</v>. <v>n</v> <m c=47>&lt;=</m> <v>m</v> <m c=4>/\</m>
+                (<v>a</v> = <v>k</v> <m c=28>*</m> (<v>m</v> <m c=7>EXP</m> 2 <m c=81>-</m> <v>n</v> <m c=7>EXP</m> 2) <m c=4>/\</m> <v>b</v> = <v>k</v> <m c=28>*</m> 2 <m c=28>*</m> <v>m</v> <m c=28>*</m> <v>n</v> <m c=82>\/</m>
+                 <v>a</v> = <v>k</v> <m c=28>*</m> 2 <m c=28>*</m> <v>m</v> <m c=28>*</m> <v>n</v> <m c=4>/\</m> <v>b</v> = <v>k</v> <m c=28>*</m> (<v>m</v> <m c=7>EXP</m> 2 <m c=81>-</m> <v>n</v> <m c=7>EXP</m> 2)) <m c=4>/\</m>
+                <v>c</v> = <v>k</v> <m c=28>*</m> (<v>m</v> <m c=7>EXP</m> 2 <m c=8>+</m> <v>n</v> <m c=7>EXP</m> 2)`</t>,
+  <k>let</k> lemma = <m c=0>prove</m>
+   (<t>`<m c=1>!</m><v>u</v> <v>v</v> <v>w</v> <v>h</v>:<m c=2>num</m>.
+        <m c=39>coprime</m>(<v>u</v>,<v>v</v>) <m c=4>/\</m> <m c=3>ODD</m> <v>u</v> <m c=4>/\</m> <v>u</v> <m c=7>EXP</m> 2 <m c=8>+</m> <v>v</v> <m c=7>EXP</m> 2 = <v>w</v> <m c=7>EXP</m> 2
+        <m c=5>==&gt;</m> <m c=40>?</m><v>m</v> <v>n</v>. <v>n</v> <m c=47>&lt;=</m> <v>m</v> <m c=4>/\</m> <v>u</v> <m c=28>*</m> <v>h</v> = <v>h</v> <m c=28>*</m> (<v>m</v> <m c=7>EXP</m> 2 <m c=81>-</m> <v>n</v> <m c=7>EXP</m> 2) <m c=4>/\</m>
+                  <v>v</v> <m c=28>*</m> <v>h</v> = <v>h</v> <m c=28>*</m> 2 <m c=28>*</m> <v>m</v> <m c=28>*</m> <v>n</v> <m c=4>/\</m> <v>h</v> <m c=28>*</m> <v>w</v> = <v>h</v> <m c=28>*</m> (<v>m</v> <m c=7>EXP</m> 2 <m c=8>+</m> <v>n</v> <m c=7>EXP</m> 2)`</t>,
+    <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=26>MATCH_MP</m> <a s=88>PYTHAGOREAN_TRIPLE_PRIMITIVE</a>) <m c=11>THEN</m>
+    <m c=9>REPEAT</m>(<m c=48>MATCH_MP_TAC</m> <m c=83>MONO_EXISTS</m> <m c=11>THEN</m> <m c=10>GEN_TAC</m>) <m c=11>THEN</m> <m c=41>STRIP_TAC</m> <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`n <m c=47>&lt;=</m> m <m c=4>/\</m> m <m c=7>EXP</m> 2 <m c=81>-</m> n <m c=7>EXP</m> 2 = u`</t> <m c=84>STRIP_ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=69>CONJ_TAC</m> <m c=23>THENL</m>
+       [<m c=48>MATCH_MP_TAC</m>(<m c=49>MESON</m>[<m c=50>EXP_MONO_LE</m>; <m c=51>ARITH_RULE</m> <t>`<m c=6>~</m>(2 = 0)`</t>]
+         <t>`n <m c=7>EXP</m> 2 <m c=47>&lt;=</m> m <m c=7>EXP</m> 2 <m c=5>==&gt;</m> n <m c=47>&lt;=</m> m`</t>);
+        <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+      <m c=61>UNDISCH_TAC</m> <t>`u <m c=8>+</m> n <m c=7>EXP</m> 2 = m <m c=7>EXP</m> 2`</t> <m c=11>THEN</m> <m c=80>ARITH_TAC</m>;
+      <m c=36>ASM_REWRITE_TAC</m>[<m c=85>MULT_AC</m>]]) <k>in</k>
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=86>EQ_TAC</m> <m c=23>THENL</m>
+   [<m c=34>DISCH_TAC</m> <m c=11>THEN</m> <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`a:<m c=2>num</m>`</t>; <t>`b:<m c=2>num</m>`</t>] <a s=202>GCD_COPRIME_EXISTS</a>) <m c=11>THEN</m>
+    <m c=87>SPEC_TAC</m>(<t>`<m c=88>gcd</m>(a:<m c=2>num</m>,b)`</t>,<t>`h:<m c=2>num</m>`</t>) <m c=11>THEN</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`u:<m c=2>num</m>`</t> (<m c=17>X_CHOOSE_THEN</m> <t>`v:<m c=2>num</m>`</t>
+     (<m c=16>CONJUNCTS_THEN2</m> <m c=46>SUBST_ALL_TAC</m>
+       (<m c=16>CONJUNCTS_THEN2</m> <m c=46>SUBST_ALL_TAC</m> <m c=56>ASSUME_TAC</m>)))) <m c=11>THEN</m>
+    <m c=89>ASM_CASES_TAC</m> <t>`h = 0`</t> <m c=23>THENL</m>
+     [<m c=90>UNDISCH_THEN</m> <t>`h = 0`</t> <m c=46>SUBST_ALL_TAC</m> <m c=11>THEN</m>
+      <m c=62>MAP_EVERY</m> <m c=68>EXISTS_TAC</m> [<t>`0`</t>; <t>`0`</t>; <t>`0`</t>] <m c=11>THEN</m>
+      <m c=12>REWRITE_TAC</m>[<m c=91>MULT_CLAUSES</m>; <m c=92>LE_REFL</m>] <m c=11>THEN</m>
+      <m c=79>FIRST_X_ASSUM</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=53>SYM</m> <m c=25>o</m> <m c=93>check</m> (<m c=94>is_eq</m> <m c=25>o</m> <m c=95>concl</m>)) <m c=11>THEN</m>
+      <m c=12>REWRITE_TAC</m>[<m c=91>MULT_CLAUSES</m>; <m c=96>EXP_ZERO</m>; <m c=70>ARITH_EQ</m>; <m c=97>ADD_CLAUSES</m>; <m c=98>EXP_EQ_0</m>];
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`(h:<m c=2>num</m>) <m c=99>divides</m> c`</t> <m c=20>MP_TAC</m> <m c=23>THENL</m>
+     [<m c=48>MATCH_MP_TAC</m> <a s=231>DIVIDES_EXP2_REV</a> <m c=11>THEN</m> <m c=68>EXISTS_TAC</m> <t>`2`</t> <m c=11>THEN</m>
+      <m c=12>REWRITE_TAC</m>[<m c=70>ARITH_EQ</m>] <m c=11>THEN</m>
+      <m c=79>FIRST_X_ASSUM</m>(<m c=18>SUBST1_TAC</m> <m c=25>o</m> <m c=53>SYM</m> <m c=25>o</m> <m c=93>check</m> (<m c=94>is_eq</m> <m c=25>o</m> <m c=95>concl</m>)) <m c=11>THEN</m>
+      <m c=12>REWRITE_TAC</m>[<m c=100>divides</m>] <m c=11>THEN</m> <m c=68>EXISTS_TAC</m> <t>`u <m c=7>EXP</m> 2 <m c=8>+</m> v <m c=7>EXP</m> 2`</t> <m c=11>THEN</m>
+      <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>;
+      <m c=44>GEN_REWRITE_TAC</m> <m c=45>LAND_CONV</m> [<m c=100>divides</m>] <m c=11>THEN</m>
+      <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`w:<m c=2>num</m>`</t> <m c=46>SUBST_ALL_TAC</m>)] <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`u <m c=7>EXP</m> 2 <m c=8>+</m> v <m c=7>EXP</m> 2 = w <m c=7>EXP</m> 2`</t> <m c=56>ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=62>MAP_EVERY</m> <m c=61>UNDISCH_TAC</m>
+       [<t>`(u <m c=28>*</m> h) <m c=7>EXP</m> 2 <m c=8>+</m> (v <m c=28>*</m> h) <m c=7>EXP</m> 2 = (h <m c=28>*</m> w) <m c=7>EXP</m> 2`</t>; <t>`<m c=6>~</m>(h = 0)`</t>] <m c=11>THEN</m>
+      <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>;
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=68>EXISTS_TAC</m> <t>`h:<m c=2>num</m>`</t> <m c=11>THEN</m>
+    <m c=52>FIRST_ASSUM</m>(<m c=101>DISJ_CASES_TAC</m> <m c=25>o</m> <m c=26>MATCH_MP</m> <a s=236>COPRIME_ODD_CASES</a>) <m c=23>THENL</m>
+     [<m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`u:<m c=2>num</m>`</t>; <t>`v:<m c=2>num</m>`</t>; <t>`w:<m c=2>num</m>`</t>; <t>`h:<m c=2>num</m>`</t>] <a href="#L136">lemma</a>);
+      <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`v:<m c=2>num</m>`</t>; <t>`u:<m c=2>num</m>`</t>; <t>`w:<m c=2>num</m>`</t>; <t>`h:<m c=2>num</m>`</t>] <a href="#L136">lemma</a>) <m c=11>THEN</m>
+      <m c=102>ONCE_REWRITE_TAC</m>[<a s=164>COPRIME_SYM</a>; <m c=103>ADD_SYM</m>]] <m c=11>THEN</m>
+    <m c=36>ASM_REWRITE_TAC</m>[] <m c=11>THEN</m> <m c=71>MESON_TAC</m>[];
+    <m c=12>REWRITE_TAC</m>[<m c=104>LEFT_IMP_EXISTS_THM</m>] <m c=11>THEN</m>
+    <m c=62>MAP_EVERY</m> <m c=105>X_GEN_TAC</m> [<t>`k:<m c=2>num</m>`</t>; <t>`m:<m c=2>num</m>`</t>; <t>`n:<m c=2>num</m>`</t>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=16>CONJUNCTS_THEN2</m> <m c=20>MP_TAC</m> (<m c=16>CONJUNCTS_THEN2</m> <m c=20>MP_TAC</m> <m c=18>SUBST1_TAC</m>)) <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=19>DISJ_CASES_THEN</m>(<m c=16>CONJUNCTS_THEN2</m> <m c=18>SUBST1_TAC</m> <m c=18>SUBST1_TAC</m>)) <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=26>MATCH_MP</m> (<m c=49>MESON</m>[<m c=50>EXP_MONO_LE</m>; <m c=55>LE_EXISTS</m>]
+     <t>`n <m c=47>&lt;=</m> m <m c=5>==&gt;</m> <m c=40>?</m><v>d</v>. m <m c=7>EXP</m> 2 = n <m c=7>EXP</m> 2 <m c=8>+</m> <v>d</v>`</t>)) <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`d:<m c=2>num</m>`</t> (<k>fun</k> th -&gt;
+      <m c=18>SUBST1_TAC</m>(<m c=26>MATCH_MP</m> (<m c=51>ARITH_RULE</m> <t>`x:<m c=2>num</m> = y <m c=8>+</m> d <m c=5>==&gt;</m> x <m c=81>-</m> y = d`</t>) <a href="#L189">th</a>) <m c=11>THEN</m>
+      <m c=20>MP_TAC</m> <a href="#L189">th</a>)) <m c=11>THEN</m>
+    <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Fermat's descent: a solution of x^4 + y^4 = z^2 in nonzero coprime x, y   *)</c>
+<c>(* gives another one with a smaller z.                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=245>FERMAT_QUARTIC_DESCENT_STEP</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>x</v> <v>y</v> <v>z</v>:<m c=2>num</m>.
+        <m c=39>coprime</m>(<v>x</v>,<v>y</v>) <m c=4>/\</m> <m c=6>~</m>(<v>x</v> = 0) <m c=4>/\</m> <m c=6>~</m>(<v>y</v> = 0) <m c=4>/\</m> <v>x</v> <m c=7>EXP</m> 4 <m c=8>+</m> <v>y</v> <m c=7>EXP</m> 4 = <v>z</v> <m c=7>EXP</m> 2
+        <m c=5>==&gt;</m> <m c=40>?</m><v>a</v> <v>b</v> <v>c</v>. <m c=6>~</m>(<v>a</v> = 0) <m c=4>/\</m> <m c=6>~</m>(<v>b</v> = 0) <m c=4>/\</m>
+                    <v>a</v> <m c=7>EXP</m> 4 <m c=8>+</m> <v>b</v> <m c=7>EXP</m> 4 = <v>c</v> <m c=7>EXP</m> 2 <m c=4>/\</m> <v>c</v> <m c=106>&lt;</m> <v>z</v>`</t>,
+  <k>let</k> lemma = <m c=0>prove</m>
+   (<t>`<m c=1>!</m><v>x</v> <v>y</v> <v>z</v>:<m c=2>num</m>.
+        <m c=39>coprime</m>(<v>x</v>,<v>y</v>) <m c=4>/\</m> <m c=3>ODD</m> <v>x</v> <m c=4>/\</m> <m c=6>~</m>(<v>y</v> = 0) <m c=4>/\</m> <v>x</v> <m c=7>EXP</m> 4 <m c=8>+</m> <v>y</v> <m c=7>EXP</m> 4 = <v>z</v> <m c=7>EXP</m> 2
+        <m c=5>==&gt;</m> <m c=40>?</m><v>a</v> <v>b</v> <v>c</v>. <m c=6>~</m>(<v>a</v> = 0) <m c=4>/\</m> <m c=6>~</m>(<v>b</v> = 0) <m c=4>/\</m>
+                    <v>a</v> <m c=7>EXP</m> 4 <m c=8>+</m> <v>b</v> <m c=7>EXP</m> 4 = <v>c</v> <m c=7>EXP</m> 2 <m c=4>/\</m> <v>c</v> <m c=106>&lt;</m> <v>z</v>`</t>,
+    <m c=9>REPEAT</m> <m c=41>STRIP_TAC</m> <m c=11>THEN</m>
+    <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`x <m c=7>EXP</m> 2`</t>; <t>`y <m c=7>EXP</m> 2`</t>; <t>`z:<m c=2>num</m>`</t>]
+      <a s=88>PYTHAGOREAN_TRIPLE_PRIMITIVE</a>) <m c=11>THEN</m>
+    <m c=107>ANTS_TAC</m> <m c=23>THENL</m>
+     [<m c=36>ASM_REWRITE_TAC</m>[<a s=159>COPRIME_EXP2</a>; <m c=74>ODD_EXP</m>; <m c=108>EXP_EXP</m>] <m c=11>THEN</m>
+      <m c=59>CONV_TAC</m> <m c=109>NUM_REDUCE_CONV</m> <m c=11>THEN</m> <m c=36>ASM_REWRITE_TAC</m>[];
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`m:<m c=2>num</m>`</t> (<m c=17>X_CHOOSE_THEN</m> <t>`n:<m c=2>num</m>`</t>
+     (<m c=16>CONJUNCTS_THEN2</m> <m c=56>ASSUME_TAC</m> (<m c=16>CONJUNCTS_THEN2</m> (<m c=110>K</m> <m c=58>ALL_TAC</m>)
+       <m c=84>STRIP_ASSUME_TAC</m>)))) <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`0 <m c=106>&lt;</m> n <m c=7>EXP</m> 2`</t> <m c=56>ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=12>REWRITE_TAC</m>[<m c=111>LT_NZ</m>; <m c=98>EXP_EQ_0</m>; <m c=70>ARITH_EQ</m>] <m c=11>THEN</m>
+      <m c=15>DISCH_THEN</m> <m c=46>SUBST_ALL_TAC</m> <m c=11>THEN</m>
+      <m c=61>UNDISCH_TAC</m> <t>`y <m c=7>EXP</m> 2 = 2 <m c=28>*</m> m <m c=28>*</m> 0`</t> <m c=11>THEN</m>
+      <m c=36>ASM_REWRITE_TAC</m>[<m c=91>MULT_CLAUSES</m>; <m c=98>EXP_EQ_0</m>; <m c=70>ARITH_EQ</m>];
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`<m c=30>EVEN</m> y`</t> <m c=20>MP_TAC</m> <m c=23>THENL</m>
+     [<m c=20>MP_TAC</m>(<m c=29>AP_TERM</m> <t>`<m c=30>EVEN</m>`</t> (<m c=72>ASSUME</m> <t>`y <m c=7>EXP</m> 2 = 2 <m c=28>*</m> m <m c=28>*</m> n`</t>)) <m c=11>THEN</m>
+      <m c=12>REWRITE_TAC</m>[<m c=35>EVEN_EXP</m>; <m c=32>EVEN_MULT</m>; <m c=33>ARITH</m>];
+      <m c=44>GEN_REWRITE_TAC</m> <m c=45>LAND_CONV</m> [<m c=24>EVEN_EXISTS</m>] <m c=11>THEN</m>
+      <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`w:<m c=2>num</m>`</t> <m c=46>SUBST_ALL_TAC</m>)] <m c=11>THEN</m>
+    <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`x:<m c=2>num</m>`</t>; <t>`n:<m c=2>num</m>`</t>; <t>`m:<m c=2>num</m>`</t>]
+      <a s=88>PYTHAGOREAN_TRIPLE_PRIMITIVE</a>) <m c=11>THEN</m>
+    <m c=107>ANTS_TAC</m> <m c=23>THENL</m>
+     [<m c=36>ASM_REWRITE_TAC</m>[] <m c=11>THEN</m>
+      <m c=62>MAP_EVERY</m> <m c=61>UNDISCH_TAC</m>
+       [<t>`x <m c=7>EXP</m> 2 <m c=8>+</m> n <m c=7>EXP</m> 2 = m <m c=7>EXP</m> 2`</t>; <t>`<m c=39>coprime</m>(m:<m c=2>num</m>,n)`</t>] <m c=11>THEN</m>
+      <m c=12>REWRITE_TAC</m>[<m c=63>EXP_2</m>] <m c=11>THEN</m> <m c=59>CONV_TAC</m> <m c=64>NUMBER_RULE</m>;
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`r:<m c=2>num</m>`</t> (<m c=17>X_CHOOSE_THEN</m> <t>`s:<m c=2>num</m>`</t>
+     (<m c=16>CONJUNCTS_THEN2</m> <m c=56>ASSUME_TAC</m> (<m c=16>CONJUNCTS_THEN2</m> (<m c=110>K</m> <m c=58>ALL_TAC</m>)
+       (<m c=16>CONJUNCTS_THEN2</m> (<m c=110>K</m> <m c=58>ALL_TAC</m>) <m c=84>STRIP_ASSUME_TAC</m>))))) <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`(r <m c=28>*</m> s) <m c=28>*</m> (r <m c=7>EXP</m> 2 <m c=8>+</m> s <m c=7>EXP</m> 2) = w <m c=7>EXP</m> 2`</t> <m c=56>ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=62>MAP_EVERY</m> <m c=61>UNDISCH_TAC</m>
+       [<t>`(2 <m c=28>*</m> w) <m c=7>EXP</m> 2 = 2 <m c=28>*</m> m <m c=28>*</m> n`</t>; <t>`n = 2 <m c=28>*</m> r <m c=28>*</m> s`</t>;
+        <t>`m = r <m c=7>EXP</m> 2 <m c=8>+</m> s <m c=7>EXP</m> 2`</t>] <m c=11>THEN</m>
+      <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>;
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`<m c=39>coprime</m>(r <m c=28>*</m> s,r <m c=7>EXP</m> 2 <m c=8>+</m> s <m c=7>EXP</m> 2)`</t> <m c=56>ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=61>UNDISCH_TAC</m> <t>`<m c=39>coprime</m>(r:<m c=2>num</m>,s)`</t> <m c=11>THEN</m> <m c=12>REWRITE_TAC</m>[<m c=63>EXP_2</m>] <m c=11>THEN</m>
+      <m c=59>CONV_TAC</m> <m c=64>NUMBER_RULE</m>;
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`2`</t>; <t>`r <m c=28>*</m> s:<m c=2>num</m>`</t>; <t>`r <m c=7>EXP</m> 2 <m c=8>+</m> s <m c=7>EXP</m> 2`</t>; <t>`w:<m c=2>num</m>`</t>]
+      <a s=150>COPRIME_POW</a>) <m c=11>THEN</m>
+    <m c=107>ANTS_TAC</m> <m c=23>THENL</m> [<m c=36>ASM_REWRITE_TAC</m>[]; <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`t:<m c=2>num</m>`</t> (<m c=17>X_CHOOSE_THEN</m> <t>`c:<m c=2>num</m>`</t>
+      <m c=84>STRIP_ASSUME_TAC</m>)) <m c=11>THEN</m>
+    <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`2`</t>; <t>`r:<m c=2>num</m>`</t>; <t>`s:<m c=2>num</m>`</t>; <t>`t:<m c=2>num</m>`</t>] <a s=150>COPRIME_POW</a>) <m c=11>THEN</m>
+    <m c=107>ANTS_TAC</m> <m c=23>THENL</m> [<m c=36>ASM_REWRITE_TAC</m>[]; <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`a:<m c=2>num</m>`</t> (<m c=17>X_CHOOSE_THEN</m> <t>`b:<m c=2>num</m>`</t>
+      <m c=84>STRIP_ASSUME_TAC</m>)) <m c=11>THEN</m>
+    <m c=62>MAP_EVERY</m> <m c=68>EXISTS_TAC</m> [<t>`a:<m c=2>num</m>`</t>; <t>`b:<m c=2>num</m>`</t>; <t>`c:<m c=2>num</m>`</t>] <m c=11>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<m c=112>CONJ_ASSOC</m>] <m c=11>THEN</m> <m c=69>CONJ_TAC</m> <m c=23>THENL</m>
+     [<m c=62>MAP_EVERY</m> <m c=61>UNDISCH_TAC</m>
+       [<t>`0 <m c=106>&lt;</m> n <m c=7>EXP</m> 2`</t>; <t>`n = 2 <m c=28>*</m> r <m c=28>*</m> s`</t>; <t>`r = a <m c=7>EXP</m> 2`</t>; <t>`s = b <m c=7>EXP</m> 2`</t>;
+        <t>`r <m c=7>EXP</m> 2 <m c=8>+</m> s <m c=7>EXP</m> 2 = c <m c=7>EXP</m> 2`</t>] <m c=11>THEN</m>
+      <m c=12>REWRITE_TAC</m>[<m c=111>LT_NZ</m>] <m c=11>THEN</m> <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>;
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=42>SUBGOAL_THEN</m> <t>`z = (c <m c=7>EXP</m> 2) <m c=7>EXP</m> 2 <m c=8>+</m> n <m c=7>EXP</m> 2`</t> <m c=18>SUBST1_TAC</m> <m c=23>THENL</m>
+     [<m c=62>MAP_EVERY</m> <m c=61>UNDISCH_TAC</m>
+       [<t>`z = m <m c=7>EXP</m> 2 <m c=8>+</m> n <m c=7>EXP</m> 2`</t>; <t>`m = r <m c=7>EXP</m> 2 <m c=8>+</m> s <m c=7>EXP</m> 2`</t>;
+        <t>`r <m c=7>EXP</m> 2 <m c=8>+</m> s <m c=7>EXP</m> 2 = c <m c=7>EXP</m> 2`</t>] <m c=11>THEN</m>
+      <m c=71>MESON_TAC</m>[];
+      <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=20>MP_TAC</m>(<m c=21>SPEC</m> <t>`c:<m c=2>num</m>`</t> <m c=113>LE_SQUARE_REFL</m>) <m c=11>THEN</m>
+    <m c=20>MP_TAC</m>(<m c=21>SPEC</m> <t>`c <m c=7>EXP</m> 2`</t> <m c=113>LE_SQUARE_REFL</m>) <m c=11>THEN</m>
+    <m c=61>UNDISCH_TAC</m> <t>`0 <m c=106>&lt;</m> n <m c=7>EXP</m> 2`</t> <m c=11>THEN</m> <m c=12>REWRITE_TAC</m>[<m c=37>GSYM</m> <m c=63>EXP_2</m>] <m c=11>THEN</m>
+    <m c=80>ARITH_TAC</m>) <k>in</k>
+  <m c=9>REPEAT</m> <m c=41>STRIP_TAC</m> <m c=11>THEN</m> <m c=48>MATCH_MP_TAC</m> <a href="#L204">lemma</a> <m c=11>THEN</m>
+  <m c=52>FIRST_ASSUM</m>(<m c=101>DISJ_CASES_TAC</m> <m c=25>o</m> <m c=26>MATCH_MP</m> <a s=236>COPRIME_ODD_CASES</a>) <m c=23>THENL</m>
+   [<m c=62>MAP_EVERY</m> <m c=68>EXISTS_TAC</m> [<t>`x:<m c=2>num</m>`</t>; <t>`y:<m c=2>num</m>`</t>] <m c=11>THEN</m> <m c=36>ASM_REWRITE_TAC</m>[];
+    <m c=62>MAP_EVERY</m> <m c=68>EXISTS_TAC</m> [<t>`y:<m c=2>num</m>`</t>; <t>`x:<m c=2>num</m>`</t>] <m c=11>THEN</m>
+    <m c=102>ONCE_REWRITE_TAC</m>[<a s=164>COPRIME_SYM</a>; <m c=103>ADD_SYM</m>] <m c=11>THEN</m> <m c=36>ASM_REWRITE_TAC</m>[]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The sum of two nonzero fourth powers is not a square: by wellfounded      *)</c>
+<c>(* induction on z, after division of x and y by their greatest common        *)</c>
+<c>(* divisor h (then h^2 divides z).                                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=266>FERMAT_QUARTIC</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>x</v> <v>y</v> <v>z</v>:<m c=2>num</m>. <v>x</v> <m c=7>EXP</m> 4 <m c=8>+</m> <v>y</v> <m c=7>EXP</m> 4 = <v>z</v> <m c=7>EXP</m> 2 <m c=5>==&gt;</m> <v>x</v> = 0 <m c=82>\/</m> <v>y</v> = 0`</t>,
+  <m c=42>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>z</v> <v>x</v> <v>y</v>:<m c=2>num</m>. <m c=6>~</m>(<v>x</v> = 0) <m c=4>/\</m> <m c=6>~</m>(<v>y</v> = 0) <m c=5>==&gt;</m> <m c=6>~</m>(<v>x</v> <m c=7>EXP</m> 4 <m c=8>+</m> <v>y</v> <m c=7>EXP</m> 4 = <v>z</v> <m c=7>EXP</m> 2)`</t>
+   (<k>fun</k> th -&gt; <m c=71>MESON_TAC</m>[<a href="#L293">th</a>]) <m c=11>THEN</m>
+  <m c=48>MATCH_MP_TAC</m> <m c=114>num_WF</m> <m c=11>THEN</m> <m c=105>X_GEN_TAC</m> <t>`z:<m c=2>num</m>`</t> <m c=11>THEN</m> <m c=34>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=105>X_GEN_TAC</m> [<t>`x:<m c=2>num</m>`</t>; <t>`y:<m c=2>num</m>`</t>] <m c=11>THEN</m> <m c=41>STRIP_TAC</m> <m c=11>THEN</m> <m c=34>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`x:<m c=2>num</m>`</t>; <t>`y:<m c=2>num</m>`</t>] <a s=202>GCD_COPRIME_EXISTS</a>) <m c=11>THEN</m>
+  <m c=87>SPEC_TAC</m>(<t>`<m c=88>gcd</m>(x:<m c=2>num</m>,y)`</t>,<t>`h:<m c=2>num</m>`</t>) <m c=11>THEN</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m>
+  <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`u:<m c=2>num</m>`</t> (<m c=17>X_CHOOSE_THEN</m> <t>`v:<m c=2>num</m>`</t>
+   (<m c=16>CONJUNCTS_THEN2</m> <m c=46>SUBST_ALL_TAC</m>
+     (<m c=16>CONJUNCTS_THEN2</m> <m c=46>SUBST_ALL_TAC</m> <m c=56>ASSUME_TAC</m>)))) <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`(h <m c=7>EXP</m> 2) <m c=99>divides</m> z`</t> <m c=20>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=48>MATCH_MP_TAC</m> <a s=231>DIVIDES_EXP2_REV</a> <m c=11>THEN</m> <m c=68>EXISTS_TAC</m> <t>`2`</t> <m c=11>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<m c=70>ARITH_EQ</m>] <m c=11>THEN</m> <m c=79>FIRST_X_ASSUM</m>(<m c=18>SUBST1_TAC</m> <m c=25>o</m> <m c=53>SYM</m>) <m c=11>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<m c=100>divides</m>] <m c=11>THEN</m> <m c=68>EXISTS_TAC</m> <t>`u <m c=7>EXP</m> 4 <m c=8>+</m> v <m c=7>EXP</m> 4`</t> <m c=11>THEN</m>
+    <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>;
+    <m c=44>GEN_REWRITE_TAC</m> <m c=45>LAND_CONV</m> [<m c=100>divides</m>] <m c=11>THEN</m>
+    <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`w:<m c=2>num</m>`</t> <m c=46>SUBST_ALL_TAC</m>)] <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`<m c=6>~</m>(h = 0) <m c=4>/\</m> <m c=6>~</m>(u = 0) <m c=4>/\</m> <m c=6>~</m>(v = 0)`</t> <m c=84>STRIP_ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=62>MAP_EVERY</m> <m c=61>UNDISCH_TAC</m> [<t>`<m c=6>~</m>(u <m c=28>*</m> h = 0)`</t>; <t>`<m c=6>~</m>(v <m c=28>*</m> h = 0)`</t>] <m c=11>THEN</m>
+    <m c=12>REWRITE_TAC</m>[<m c=115>MULT_EQ_0</m>] <m c=11>THEN</m> <m c=59>CONV_TAC</m> <m c=60>TAUT</m>;
+    <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`u <m c=7>EXP</m> 4 <m c=8>+</m> v <m c=7>EXP</m> 4 = w <m c=7>EXP</m> 2`</t> <m c=56>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=62>MAP_EVERY</m> <m c=61>UNDISCH_TAC</m>
+     [<t>`(u <m c=28>*</m> h) <m c=7>EXP</m> 4 <m c=8>+</m> (v <m c=28>*</m> h) <m c=7>EXP</m> 4 = (h <m c=7>EXP</m> 2 <m c=28>*</m> w) <m c=7>EXP</m> 2`</t>;
+      <t>`<m c=6>~</m>(h = 0)`</t>] <m c=11>THEN</m>
+    <m c=59>CONV_TAC</m> <m c=27>NUM_RING</m>;
+    <m c=58>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`u:<m c=2>num</m>`</t>; <t>`v:<m c=2>num</m>`</t>; <t>`w:<m c=2>num</m>`</t>] <a s=245>FERMAT_QUARTIC_DESCENT_STEP</a>) <m c=11>THEN</m>
+  <m c=36>ASM_REWRITE_TAC</m>[] <m c=11>THEN</m>
+  <m c=15>DISCH_THEN</m>(<m c=17>X_CHOOSE_THEN</m> <t>`a:<m c=2>num</m>`</t> (<m c=17>X_CHOOSE_THEN</m> <t>`b:<m c=2>num</m>`</t>
+   (<m c=17>X_CHOOSE_THEN</m> <t>`c:<m c=2>num</m>`</t> <m c=84>STRIP_ASSUME_TAC</m>))) <m c=11>THEN</m>
+  <m c=79>FIRST_X_ASSUM</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=21>SPEC</m> <t>`c:<m c=2>num</m>`</t>) <m c=11>THEN</m> <m c=107>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=20>MP_TAC</m>(<m c=65>SPECL</m> [<t>`1`</t>; <t>`h <m c=7>EXP</m> 2`</t>; <t>`w:<m c=2>num</m>`</t>; <t>`w:<m c=2>num</m>`</t>] <m c=116>LE_MULT2</m>) <m c=11>THEN</m>
+    <m c=36>ASM_REWRITE_TAC</m>[<m c=92>LE_REFL</m>; <m c=91>MULT_CLAUSES</m>; <m c=98>EXP_EQ_0</m>; <m c=70>ARITH_EQ</m>;
+                    <m c=51>ARITH_RULE</m> <t>`1 <m c=47>&lt;=</m> n &lt;=&gt; <m c=6>~</m>(n = 0)`</t>] <m c=11>THEN</m>
+    <m c=61>UNDISCH_TAC</m> <t>`c:<m c=2>num</m> <m c=106>&lt;</m> w`</t> <m c=11>THEN</m> <m c=80>ARITH_TAC</m>;
+    <m c=15>DISCH_THEN</m>(<m c=20>MP_TAC</m> <m c=25>o</m> <m c=65>SPECL</m> [<t>`a:<m c=2>num</m>`</t>; <t>`b:<m c=2>num</m>`</t>]) <m c=11>THEN</m> <m c=36>ASM_REWRITE_TAC</m>[]]);;
+
+<c>(* The same for integers: the fourth power and the square of -n are those of *)</c>
+<c>(* n.                                                                        *)</c>
+<k>let</k> <d s=273>FERMAT_QUARTIC_INT</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>x</v> <v>y</v> <v>z</v>:<m c=117>int</m>. <v>x</v> <m c=118>pow</m> 4 <m c=8>+</m> <v>y</v> <m c=118>pow</m> 4 = <v>z</v> <m c=118>pow</m> 2 <m c=5>==&gt;</m> <v>x</v> = <m c=119>&amp;</m>0 <m c=82>\/</m> <v>y</v> = <m c=119>&amp;</m>0`</t>,
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m>
+  <m c=62>MAP_EVERY</m> (<k>fun</k> t -&gt; <m c=84>STRIP_ASSUME_TAC</m>(<m c=21>SPEC</m> <a href="#L334">t</a> <m c=120>INT_IMAGE</m>))
+   [<t>`x:<m c=117>int</m>`</t>; <t>`y:<m c=117>int</m>`</t>; <t>`z:<m c=117>int</m>`</t>] <m c=11>THEN</m>
+  <m c=36>ASM_REWRITE_TAC</m>[<m c=121>INT_POW_NEG</m>; <m c=122>INT_NEG_EQ_0</m>; <m c=123>ARITH_EVEN</m>] <m c=11>THEN</m>
+  <m c=12>REWRITE_TAC</m>[<m c=124>INT_OF_NUM_POW</m>; <m c=125>INT_OF_NUM_ADD</m>; <m c=126>INT_OF_NUM_EQ</m>;
+              <a s=266>FERMAT_QUARTIC</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Fermat's Last Theorem for the exponent 4: a fourth power is a square.     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=300>FLT4</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>x</v> <v>y</v> <v>z</v>:<m c=2>num</m>. <v>x</v> <m c=7>EXP</m> 4 <m c=8>+</m> <v>y</v> <m c=7>EXP</m> 4 = <v>z</v> <m c=7>EXP</m> 4 <m c=5>==&gt;</m> <v>x</v> = 0 <m c=82>\/</m> <v>y</v> = 0`</t>,
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=34>DISCH_TAC</m> <m c=11>THEN</m> <m c=48>MATCH_MP_TAC</m> <a s=266>FERMAT_QUARTIC</a> <m c=11>THEN</m>
+  <m c=68>EXISTS_TAC</m> <t>`z <m c=7>EXP</m> 2`</t> <m c=11>THEN</m> <m c=36>ASM_REWRITE_TAC</m>[<m c=108>EXP_EXP</m>] <m c=11>THEN</m>
+  <m c=59>CONV_TAC</m> <m c=109>NUM_REDUCE_CONV</m>);;
+
+<k>let</k> <d s=301>FLT4_INT</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>x</v> <v>y</v> <v>z</v>:<m c=117>int</m>. <v>x</v> <m c=118>pow</m> 4 <m c=8>+</m> <v>y</v> <m c=118>pow</m> 4 = <v>z</v> <m c=118>pow</m> 4 <m c=5>==&gt;</m> <v>x</v> = <m c=119>&amp;</m>0 <m c=82>\/</m> <v>y</v> = <m c=119>&amp;</m>0`</t>,
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=34>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=48>MATCH_MP_TAC</m> <a s=273>FERMAT_QUARTIC_INT</a> <m c=11>THEN</m>
+  <m c=68>EXISTS_TAC</m> <t>`(z:<m c=117>int</m>) <m c=118>pow</m> 2`</t> <m c=11>THEN</m> <m c=36>ASM_REWRITE_TAC</m>[<m c=127>INT_POW_POW</m>] <m c=11>THEN</m>
+  <m c=59>CONV_TAC</m> <m c=109>NUM_REDUCE_CONV</m>);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../hol_loader.ml.html"],[2778,""],[2881,"../hol_lib_inlined.ml.html"],[2915,"../tactics.ml.html"],[2862,"../bool.ml.html"],[2900,"../nums.ml.html"],[2859,"../arith.ml.html"],[2888,"../int.ml.html"],[2819,"../Multivariate/vectors.ml.html"],[2445,"../../src/Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2912,"../simp.ml.html"],[2891,"../lib.ml.html"],[2871,"../drule.ml.html"],[2875,"../grobner.ml.html"],[2789,"../Multivariate/complex_algebra.ml.html"],[2788,"../Multivariate/clifford.ml.html"],[2872,"../equal.ml.html"],[2864,"../calc_num.ml.html"],[2896,"../meson.ml.html"],[2807,"../Multivariate/metric.ml.html"],[2868,"../class.ml.html"],[2775,"prime.ml.html"],[2874,"../fusion.ml.html"],[2908,"../realax.ml.html"],[2917,"../theorems.ml.html"],[1471,"../../src/FLT/zsigmondy.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,39,0],[2,6709,747],[3,907,115],[2,4917,6043],[4,244,70],[2,29258,6269],[5,62,38],[6,721,280],[2,30367,6086],[2,4771,6041],[4,98,68],[2,4832,6042],[4,159,69],[2,5102,6047],[4,429,74],[6,219,272],[2,29865,6078],[7,105,570],[6,49,270],[2,29695,6076],[2,44716,6167],[8,2659,1253],[9,52,34],[2,5985,648],[3,183,16],[2,6320,697],[3,518,65],[2,5936,640],[3,134,8],[2,7614,820],[10,666,55],[6,807,128],[2,30453,3151],[6,137,19],[2,29783,3042],[2,6441,711],[3,639,79],[2,6422,707],[3,620,75],[2,6444,712],[3,642,80],[2,6206,685],[3,404,53],[2,6438,710],[3,636,78],[2,6248,690],[3,446,58],[2,4922,576],[4,249,31],[6,732,116],[2,30378,3139],[2,5936,641],[3,134,9],[6,801,127],[2,30447,3150],[2,98,109],[11,28,7],[2,5702,629],[12,501,17],[2,34858,3375],[13,694,4],[7,130,572],[6,146,271],[2,29792,6077],[2,44741,6169],[14,68,376],[15,447,126],[2,4321,503],[16,57,5],[6,717,279],[2,30363,6085],[6,741,118],[2,30387,3141],[6,750,119],[2,30396,3142],[2,32195,3339],[17,196,17],[2,6234,689],[3,432,57],[6,759,120],[2,30405,3143],[2,7623,824],[10,675,59],[2,4637,541],[16,373,43],[6,728,115],[2,30374,3138],[1,62,1],[7,1220,582],[7,2131,587],[2,45831,6179],[2,46742,6184],[2,4999,6044],[4,326,71],[2,6490,721],[3,688,89],[2,6507,724],[3,705,92],[2,11267,1107],[18,979,70],[2,7610,818],[10,662,53],[2,4409,521],[16,145,23],[2,6209,686],[3,407,54],[7,75,564],[6,274,273],[2,29920,6079],[2,44686,6161],[19,44818,2800],[2,6384,705],[3,582,73],[2,11275,1109],[18,987,72],[6,1041,159],[2,30687,3182],[7,2159,492],[2,46770,4800],[2,6075,670],[3,273,38],[2,4330,505],[16,66,7],[6,509,82],[2,30155,3105],[6,477,80],[2,30123,3103],[2,6051,664],[3,249,32],[6,724,114],[2,30370,3137],[2,5979,646],[3,177,14],[2,6152,678],[3,350,46],[2,9088,953],[2,9288,986],[20,171,19],[20,371,52],[2,6260,692],[3,458,60],[2,5994,651],[3,192,19],[6,249,41],[2,29895,3064],[7,2575,526],[2,47186,4834],[2,4936,577],[4,263,32],[21,938,161],[2,4809,559],[4,136,14],[2,4797,558],[4,124,13],[2,6276,696],[3,474,64],[2,6340,699],[3,538,67],[21,512,95],[2,32160,3337],[17,161,15],[2,11269,1108],[18,981,71],[21,406,76],[2,1492,279],[22,541,57],[6,765,121],[2,30411,3144],[6,775,123],[2,30421,3146],[2,6194,682],[3,392,50],[6,253,42],[2,29899,3065],[6,166,24],[2,29812,3047],[6,1051,161],[2,30697,3184],[2,6500,723],[3,698,91],[7,2190,493],[2,46801,4801],[1,117,2],[1,129,3],[7,122,571],[6,842,281],[23,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[8,2662,1254],[2,5046,6045],[4,373,72],[24,366,63],[2,8094,909],[2,6473,717],[3,671,85],[6,182,28],[2,29828,3051],[2,6253,691],[3,451,59],[21,427,81],[2,6268,693],[3,466,61],[7,2134,588],[2,46745,6185],[2,9082,952],[20,165,18],[2,6495,722],[3,693,90],[6,157,23],[2,29803,3046],[6,334,57],[2,29980,3080],[2,165,122],[11,95,20],[2,1603,293],[22,652,71],[2,1443,274],[22,492,52],[6,232,37],[2,29878,3060],[6,60,4],[2,29706,3027],[6,222,35],[2,29868,3058],[7,1184,580],[7,2121,585],[2,45795,6177],[2,46732,6182],[21,568,104],[7,2456,508],[2,47067,4816],[2,6358,702],[3,556,70],[21,2433,287],[2,7618,822],[10,670,57],[6,67,5],[2,29713,3028],[24,333,54],[2,8061,900],[2,6274,694],[3,472,62],[1,199,4],[7,78,565],[6,278,274],[23,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[2,6564,732],[3,762,100],[6,265,44],[2,29911,3067],[2,33477,3362],[17,1478,40],[2,92,106],[11,22,4],[6,459,78],[2,30105,3101],[24,59,8],[2,7787,854],[6,623,102],[2,30269,3125],[1,289,5],[6,657,107],[2,30303,3130],[6,188,29],[2,29834,3052],[6,575,95],[2,30221,3118],[1,331,6],[7,31,592],[2,44642,6279],[7,173,577],[23,1779,260],[2,39863,6153],[2,44784,6174],[14,79,379],[25,1149,233],[7,87,568],[23,397,242],[2,38481,6135],[2,44698,6165],[7,213,34],[2,44824,4342],[7,559,280],[2,45170,4588],[7,497,218],[2,45108,4526],[2,32100,3331],[17,101,9],[7,522,243],[2,45133,4551],[7,511,232],[2,45122,4540],[7,513,234],[2,45124,4542],[1,344,7],[1,350,8],[7,562,283],[2,45173,4591]];window.HOLDOC_SETS=[[2,3],[4,5],[6,7],[8,9],[10,11],[12,13],[14,15],[16,17],[18,19,20,21,22,23],[24,25],[26,27],[28,29],[30,31],[32,33],[34,35],[36,37],[38,39],[40,41],[42,43],[44,45],[46,47],[48,49],[50,51],[52,53],[54,55],[56,57],[58,59],[60,61],[62,63,64,65,66,67],[68,69],[70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[89,90,91,92],[93,94],[95,96],[97,98],[99,100],[101,102],[103,104],[105,106],[107,108,109,110,111],[112,113],[114,115],[116,117],[118,119],[120,121],[122,123],[124,125],[126,127],[128,129],[130,131],[132,133],[134,135],[136,137,138,139],[140,141],[142,143],[144,145],[146,147],[148,149],[151,152],[153,154],[155,156],[157,158],[160,161],[162,163],[165,166],[167,168],[169,170],[171,172],[173,174],[175,176],[177,178],[179,180],[181,182],[185,186,187,188,189,190,191],[192,193],[194,195],[196,197],[198,199],[200,201],[203,204],[205,206],[207,208],[209,210],[211,212],[213,214],[215,216],[217,218],[219,220],[221,222],[223,224],[225,226],[227,228,229,230],[232,233],[234,235],[237,238],[239,240],[241,242],[243,244],[246,247,248,249,250,251],[252,253],[254,255],[256,257],[258,259],[260,261],[262,263],[264,265],[267,268],[269,270],[271,272],[274,275],[276,277,278,279,280,281],[282,283,284,285],[286,287],[288,289],[290,291],[292,293],[294,295],[296,297],[298,299],[302,303]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

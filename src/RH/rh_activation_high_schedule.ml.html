@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_activation_high_schedule.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_activation_high_schedule.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_activation_high_schedule.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (11)</summary><ul class="outline"><li class="k-definition"><a href="#L48" title="rh_activation_high_scale_radius">rh_activation_high_scale_radius</a></li>
+<li class="k-constant"><a href="#L49" title="rh_activation_high_scale_radius">rh_activation_high_scale_radius</a></li>
+<li class="k-theorem"><a href="#L52" title="RH_ACTIVATION_HIGH_SCALE_RADIUS">RH_ACTIVATION_HIGH_SCALE_RADIUS</a></li>
+<li class="k-definition"><a href="#L62" title="rh_activation_high_density">rh_activation_high_density</a></li>
+<li class="k-constant"><a href="#L63" title="rh_activation_high_density">rh_activation_high_density</a></li>
+<li class="k-definition"><a href="#L74" title="rh_activation_high_surplus">rh_activation_high_surplus</a></li>
+<li class="k-constant"><a href="#L75" title="rh_activation_high_surplus">rh_activation_high_surplus</a></li>
+<li class="k-definition"><a href="#L104" title="rh_activation_high_step">rh_activation_high_step</a></li>
+<li class="k-constant"><a href="#L105" title="rh_activation_high_step">rh_activation_high_step</a></li>
+<li class="k-definition"><a href="#L116" title="rh_activation_high_schedules">rh_activation_high_schedules</a></li>
+<li class="k-constant"><a href="#L117" title="rh_activation_high_schedules">rh_activation_high_schedules</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="rh_activation_high_batch.ml.html">RH/rh_activation_high_batch.ml</a></li><li><a href="rh_activation_high_parameters.ml.html">RH/rh_activation_high_parameters.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="rh_activation_high_propagate.ml.html">RH/rh_activation_high_propagate.ml</a></li><li><a href="rh_activation_high_schedule_proof.ml.html">RH/rh_activation_high_schedule_proof.ml</a></li><li><a href="rh_activation_high_seed.ml.html">RH/rh_activation_high_seed.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="132"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Interface for the scheduling theorem of the high sensors: the radius of   *)</c>
+<c>(* the high sensors at given scale parameters                                *)</c>
+<c>(* (rh_activation_high_scale_radius), the density hypothesis on prime        *)</c>
+<c>(* weights near zero (rh_activation_high_density), the surplus situation     *)</c>
+<c>(* for a new block (rh_activation_high_surplus), the cost bound for adding   *)</c>
+<c>(* a block (rh_activation_high_step), and the scheduling property of a       *)</c>
+<c>(* scale (rh_activation_high_schedules).                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding. Radii, batches, histories, backing and coverage are those of    *)</c>
+<c>(* RH/rh_activation_high_batch.ml; scales, scale parameters (pairs           *)</c>
+<c>(* P:num#real), bands and prime weights (functions num-&gt;real, relevant at    *)</c>
+<c>(* primes) those of RH/rh_primes_scale.ml and RH/rh_primes_band.ml; the      *)</c>
+<c>(* budget and height those of RH/rh_activation_high_parameters.ml. A         *)</c>
+<c>(* scale is s:rh_scale (the definitions use only its components).            *)</c>
+<c>(*  - The radius at the scale parameters P is the real                       *)</c>
+<c>(*    rh_activation_high_scale_radius P (rh_activation_high_radius is the    *)</c>
+<c>(*    validity of a radius, RH/rh_activation_high_batch.ml);                 *)</c>
+<c>(*    RH_ACTIVATION_HIGH_SCALE_RADIUS is its validity.                       *)</c>
+<c>(*  - rh_activation_high_density d w: the bands are those with               *)</c>
+<c>(*    rh_primes_band B; near zero is explicit (all x in some interval        *)</c>
+<c>(*    (0,e)).                                                                *)</c>
+<c>(*  - rh_activation_high_surplus P s wa wb h hist blk boost gain lo hi has   *)</c>
+<c>(*    P as an explicit argument (for the radius                              *)</c>
+<c>(*    rh_activation_high_scale_radius P) and rh_primes_band boost as its     *)</c>
+<c>(*    first conjunct.                                                        *)</c>
+<c>(*  - rh_activation_high_step P s wa wb h cost and                           *)</c>
+<c>(*    rh_activation_high_schedules q P s d C have q and P as explicit        *)</c>
+<c>(*    arguments; exp(-gain / 2) is written exp(--(gain / &amp;2)), as in         *)</c>
+<c>(*    RH_ACTIVATION_HIGH_NORMALIZE_BOUND of                                  *)</c>
+<c>(*    RH/rh_activation_high_install.ml, whose conclusion has the form of     *)</c>
+<c>(*    the bound of rh_activation_high_step.                                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Priority: prioritize_real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_activation_high_batch.ml.html"><g>"RH/rh_activation_high_batch.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_activation_high_parameters.ml.html"><g>"RH/rh_activation_high_parameters.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The radius of the high sensors.                                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>rh_activation_high_scale_radius</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>rh_activation_high_scale_radius</d> (P:<m c=4>num</m>#<m c=5>real</m>) =
+        min (<m c=6>&amp;</m>1 <m c=7>/</m> <m c=6>&amp;</m>4) (<a s=24>rh_primes_scale_params_c</a> P <m c=7>/</m> <m c=6>&amp;</m>4)`</t>;;
+
+<k>let</k> <d s=25>RH_ACTIVATION_HIGH_SCALE_RADIUS</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>P</v>. <a s=30>rh_primes_scale_params</a> <v>P</v>
+       <m c=10>==&gt;</m> <a s=33>rh_activation_high_radius</a> (<a s=12>rh_activation_high_scale_radius</a> <v>P</v>)`</t>,
+  <m c=11>ASM_SMT_TAC</m>[<a s=36>rh_primes_scale_params</a>; <a s=37>rh_activation_high_radius</a>;
+    <a s=7>rh_activation_high_scale_radius</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Density of prime weights near zero.                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=38>rh_activation_high_density</d> = <m c=3>new_definition</m>
+ <t>`<d s=39>rh_activation_high_density</d> (d:<m c=4>num</m>) (w:<m c=4>num</m>-&gt;<m c=5>real</m>) &lt;=&gt;
+        <m c=9>!</m><v>B</v> <v>c</v>. <a s=40>rh_primes_band</a> <v>B</v> <m c=12>/\</m> <v>c</v> <m c=13>&lt;</m> <a s=49>rh_primes_band_log_length</a> <v>B</v> <m c=7>/</m> <m c=6>&amp;</m>d
+              <m c=10>==&gt;</m> <m c=14>?</m><v>e</v>. <m c=6>&amp;</m>0 <m c=13>&lt;</m> <v>e</v> <m c=12>/\</m>
+                      <m c=9>!</m><v>x</v>. <m c=6>&amp;</m>0 <m c=13>&lt;</m> <v>x</v> <m c=12>/\</m> <v>x</v> <m c=13>&lt;</m> <v>e</v>
+                          <m c=10>==&gt;</m> <v>c</v> <m c=15>&lt;=</m> <a s=57>rh_primes_band_weight</a> <v>B</v> <v>x</v> w`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The surplus situation, the cost bound for adding a block, the scheduling  *)</c>
+<c>(* property.                                                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=58>rh_activation_high_surplus</d> = <m c=3>new_definition</m>
+ <t>`<d s=59>rh_activation_high_surplus</d> (P:<m c=4>num</m>#<m c=5>real</m>) (s:<a s=60>rh_scale</a>) (wa:<m c=4>num</m>-&gt;<m c=5>real</m>)
+      (wb:<m c=4>num</m>-&gt;<m c=5>real</m>) (h:<m c=5>real</m>) (hist:(<a s=61>rh_activation_high_batch</a> <m c=16>list</m>)<m c=16>list</m>)
+      (blk:<a s=61>rh_activation_high_batch</a> <m c=16>list</m>) (boost:<m c=5>real</m>#<m c=5>real</m>-&gt;<m c=17>bool</m>)
+      (gain:<m c=5>real</m>) (lo:<m c=5>real</m>) (hi:<m c=5>real</m>) &lt;=&gt;
+        <a s=40>rh_primes_band</a> boost <m c=12>/\</m>
+        <m c=6>&amp;</m>2 <m c=15>&lt;=</m> gain <m c=12>/\</m> <m c=6>&amp;</m>0 <m c=13>&lt;</m> lo <m c=12>/\</m> <m c=6>&amp;</m>0 <m c=13>&lt;</m> hi <m c=12>/\</m>
+        (<m c=9>!</m><v>b</v>. <m c=18>MEM</m> <v>b</v> blk
+             <m c=10>==&gt;</m> <a s=68>rh_activation_high_batch_scale</a> <v>b</v> <m c=19>IN</m> real_interval[lo,hi]) <m c=12>/\</m>
+        <m c=20>DISJOINT</m> (<a s=73>rh_primes_band_carrier</a> (<a s=74>rh_primes_scale_core</a> s))
+                 (<a s=73>rh_primes_band_carrier</a> boost) <m c=12>/\</m>
+        (<m c=9>!</m><v>b</v> <v>t</v>. <m c=18>MEM</m> <v>b</v> blk <m c=12>/\</m> <v>t</v> <m c=19>IN</m> <a s=73>rh_primes_band_carrier</a> boost
+               <m c=10>==&gt;</m> <a s=75>rh_activation_high_backed</a> (<a s=12>rh_activation_high_scale_radius</a> P)
+                     hist (<a s=76>rh_activation_high_batch_stage</a> <v>b</v>) <v>t</v>) <m c=12>/\</m>
+        (<m c=9>!</m><v>b</v> <v>x</v> <v>p</v>.
+            <m c=18>MEM</m> <v>b</v> blk <m c=12>/\</m>
+            <v>x</v> <m c=19>IN</m> <a s=77>rh_activation_high_batch_window</a> <v>b</v>
+                   (<a s=12>rh_activation_high_scale_radius</a> P) <m c=12>/\</m>
+            (<v>p</v> <m c=19>IN</m> <a s=78>rh_primes_band_primes</a> (<a s=74>rh_primes_scale_core</a> s) <v>x</v> <m c=21>\/</m>
+             <v>p</v> <m c=19>IN</m> <a s=78>rh_primes_band_primes</a> boost <v>x</v>)
+            <m c=10>==&gt;</m> <a s=81>rh_primes_scale_m</a> s <m c=13>&lt;</m> <v>p</v>) <m c=12>/\</m>
+        (<m c=9>!</m><v>b</v> <v>x</v>.
+            <m c=18>MEM</m> <v>b</v> blk <m c=12>/\</m>
+            <v>x</v> <m c=19>IN</m> <a s=77>rh_activation_high_batch_window</a> <v>b</v>
+                   (<a s=12>rh_activation_high_scale_radius</a> P)
+            <m c=10>==&gt;</m> h <m c=22>+</m> gain <m c=15>&lt;=</m>
+                <m c=6>&amp;</m>(<a s=81>rh_primes_scale_m</a> s) <m c=23>*</m>
+                <a s=57>rh_primes_band_weight</a> (<a s=74>rh_primes_scale_core</a> s) <v>x</v> wa <m c=22>+</m>
+                <a s=57>rh_primes_band_weight</a> boost <v>x</v> wb)`</t>;;
+
+<k>let</k> <d s=94>rh_activation_high_step</d> = <m c=3>new_definition</m>
+ <t>`<d s=95>rh_activation_high_step</d> (P:<m c=4>num</m>#<m c=5>real</m>) (s:<a s=60>rh_scale</a>) (wa:<m c=4>num</m>-&gt;<m c=5>real</m>)
+      (wb:<m c=4>num</m>-&gt;<m c=5>real</m>) (h:<m c=5>real</m>)
+      (cost:(<a s=61>rh_activation_high_batch</a> <m c=16>list</m>)<m c=16>list</m>-&gt;<m c=5>real</m>) &lt;=&gt;
+        <m c=9>!</m><v>hist</v>. <m c=14>?</m><v>U</v>. (<v>hist</v> = [] <m c=10>==&gt;</m> <v>U</v> <m c=15>&lt;=</m> <a s=96>rh_activation_high_budget</a> s) <m c=12>/\</m>
+                   <m c=9>!</m><v>blk</v> <v>boost</v> <v>gain</v> <v>lo</v> <v>hi</v>.
+                     <a s=59>rh_activation_high_surplus</a> P s wa wb h <v>hist</v> <v>blk</v> <v>boost</v>
+                                                <v>gain</v> <v>lo</v> <v>hi</v>
+                     <m c=10>==&gt;</m> cost (CONS <v>blk</v> <v>hist</v>) <m c=15>&lt;=</m>
+                         cost <v>hist</v> <m c=22>+</m> <v>hi</v> <m c=23>*</m> <v>U</v> <m c=22>+</m>
+                         <m c=6>&amp;</m>8 <m c=23>*</m> <a s=97>exp</a>(<m c=24>--</m>(<v>gain</v> <m c=7>/</m> <m c=6>&amp;</m>2)) <m c=23>*</m> <m c=6>&amp;</m>(<m c=25>LENGTH</m> <v>blk</v>) <m c=23>*</m> (<v>hi</v> <m c=7>/</m> <v>lo</v>)`</t>;;
+
+<k>let</k> <d s=103>rh_activation_high_schedules</d> = <m c=3>new_definition</m>
+ <t>`<d s=104>rh_activation_high_schedules</d> (q:<m c=4>num</m>) (P:<m c=4>num</m>#<m c=5>real</m>) (s:<a s=60>rh_scale</a>) (d:<m c=4>num</m>)
+                               (C:<m c=5>real</m>) &lt;=&gt;
+        <m c=9>!</m><v>wa</v> <v>wb</v>.
+          <a s=39>rh_activation_high_density</a> d <v>wa</v> <m c=12>/\</m> <a s=39>rh_activation_high_density</a> d <v>wb</v> <m c=12>/\</m>
+          <a s=105>rh_primes_band_excess</a> (<a s=106>rh_primes_scale_b</a> s) (<a s=81>rh_primes_scale_m</a> s) q
+            (<a s=107>rh_primes_scale_h</a> s) (<a s=74>rh_primes_scale_core</a> s) d <v>wa</v>
+          <m c=10>==&gt;</m> <m c=9>!</m><v>cost</v>.
+                <a s=95>rh_activation_high_step</a> P s <v>wa</v> <v>wb</v>
+                  (<a s=108>rh_activation_high_height</a> q s d C) <v>cost</v>
+                <m c=10>==&gt;</m> <m c=9>!</m><v>ell</v>. <m c=6>&amp;</m>1 <m c=13>&lt;</m> <v>ell</v> <m c=12>/\</m>
+                          <a s=109>log</a> <v>ell</v> <m c=15>&lt;=</m> <m c=6>&amp;</m>2 <m c=23>*</m> <m c=6>&amp;</m>(<a s=81>rh_primes_scale_m</a> s) <m c=26>pow</m> 2
+                          <m c=10>==&gt;</m> <m c=14>?</m><v>hist</v>.
+                                <a s=116>rh_activation_high_covers</a>
+                                  (<a s=12>rh_activation_high_scale_radius</a> P) <v>hist</v>
+                                  <v>ell</v> <m c=12>/\</m>
+                                <v>cost</v> <v>hist</v> <m c=15>&lt;=</m> <v>cost</v> [] <m c=22>+</m> <m c=6>&amp;</m>3`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1794,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2888,"../../hol-light/int.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2105,"rh_primes_scale.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[1786,"rh_activation_high_batch.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2077,"rh_primes_band.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2892,"../../hol-light/lists.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1790,"rh_activation_high_parameters.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[1471,"../FLT/zsigmondy.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,48,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,49,6],[0,29258,6269],[7,62,38],[3,1694,266],[0,39778,6278],[8,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[3,1783,261],[0,39867,6154],[9,76,378],[10,94,36],[4,52,1],[0,6709,747],[11,907,115],[0,4917,6043],[12,244,70],[10,97,37],[0,4832,6042],[12,159,69],[13,45,34],[0,27784,2842],[14,1875,62],[10,96,6],[13,44,0],[4,62,2],[4,63,7],[15,39,15],[0,4771,6041],[12,98,68],[8,78,565],[16,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[15,58,18],[0,4999,6044],[12,326,71],[8,75,564],[16,274,273],[0,29920,6079],[0,44686,6161],[17,44818,2800],[15,164,22],[4,74,3],[4,75,8],[10,106,48],[13,104,49],[0,35880,6273],[18,976,92],[0,1065,6264],[19,114,75],[0,37139,6121],[20,78,162],[13,114,40],[0,47507,6189],[21,39,680],[0,47591,6203],[21,123,694],[15,51,16],[10,122,42],[13,214,46],[13,108,38],[13,126,43],[15,154,21],[0,5046,6045],[12,373,72],[10,113,39],[8,105,570],[16,49,270],[0,29695,6076],[0,44716,6167],[22,2659,1253],[23,52,34],[8,130,572],[16,146,271],[0,29792,6077],[0,44741,6169],[9,68,376],[24,447,126],[4,104,4],[4,105,9],[25,21,2],[26,451,777],[8,95,569],[0,44706,6166],[22,2656,1252],[0,37104,6112],[20,43,153],[4,116,5],[4,117,10],[10,80,34],[10,110,38],[10,125,43],[25,25,3],[26,954,780],[8,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[9,79,379],[27,1149,233],[13,222,47]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[15,16],[17,18,19,20],[21,22,23],[26,27],[28,29],[31,32],[34,35],[41,42],[43,44,45,46,47,48],[50,51],[52,53,54,55,56],[62,63],[64,65],[66,67],[69,70],[71,72],[79,80],[82,83,84,85,86,87],[88,89,90,91,92,93],[98,99,100],[101,102],[110,111,112,113,114,115]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

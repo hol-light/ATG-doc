@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_reflection_probes_forced.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_reflection_probes_forced.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_reflection_probes_forced.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (22)</summary><ul class="outline"><li class="k-theorem"><a href="#L63" title="RH_PROBES_FORCED_REACH_IN">RH_PROBES_FORCED_REACH_IN</a></li>
+<li class="k-theorem"><a href="#L69" title="RH_PROBES_FORCED_C_CARRIER">RH_PROBES_FORCED_C_CARRIER</a></li>
+<li class="k-theorem"><a href="#L77" title="RH_PROBES_FORCED_SUB_C">RH_PROBES_FORCED_SUB_C</a></li>
+<li class="k-theorem"><a href="#L92" title="RH_PROBES_FORCED_RENAME_C">RH_PROBES_FORCED_RENAME_C</a></li>
+<li class="k-theorem"><a href="#L100" title="RH_PROBES_FORCED_FUTURE_FACTS">RH_PROBES_FORCED_FUTURE_FACTS</a></li>
+<li class="k-definition"><a href="#L112" title="rh_probes_based">rh_probes_based</a></li>
+<li class="k-constant"><a href="#L113" title="rh_probes_based">rh_probes_based</a></li>
+<li class="k-definition"><a href="#L123" title="rh_probes_forced">rh_probes_forced</a></li>
+<li class="k-constant"><a href="#L124" title="rh_probes_forced">rh_probes_forced</a></li>
+<li class="k-theorem"><a href="#L136" title="RH_PROBES_BASED_RELAX">RH_PROBES_BASED_RELAX</a></li>
+<li class="k-theorem"><a href="#L142" title="RH_PROBES_BASED_FUTURE">RH_PROBES_BASED_FUTURE</a></li>
+<li class="k-theorem"><a href="#L152" title="RH_PROBES_FORCED_MONO">RH_PROBES_FORCED_MONO</a></li>
+<li class="k-theorem"><a href="#L159" title="RH_PROBES_FORCED_REQUEST">RH_PROBES_FORCED_REQUEST</a></li>
+<li class="k-theorem"><a href="#L165" title="RH_PROBES_FORCED_HOLDS">RH_PROBES_FORCED_HOLDS</a></li>
+<li class="k-theorem"><a href="#L177" title="RH_PROBES_FORCED_BOTTOM">RH_PROBES_FORCED_BOTTOM</a></li>
+<li class="k-definition"><a href="#L191" title="rh_probes_slot">rh_probes_slot</a></li>
+<li class="k-constant"><a href="#L192" title="rh_probes_slot">rh_probes_slot</a></li>
+<li class="k-definition"><a href="#L199" title="rh_probes_slot_filled">rh_probes_slot_filled</a></li>
+<li class="k-constant"><a href="#L200" title="rh_probes_slot_filled">rh_probes_slot_filled</a></li>
+<li class="k-theorem"><a href="#L210" title="RH_PROBES_SLOT_FILLED_RELAX">RH_PROBES_SLOT_FILLED_RELAX</a></li>
+<li class="k-theorem"><a href="#L216" title="RH_PROBES_SLOT_FILLED_RENAME">RH_PROBES_SLOT_FILLED_RENAME</a></li>
+<li class="k-theorem"><a href="#L251" title="RH_PROBES_FILL_MANY">RH_PROBES_FILL_MANY</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="rh_reflection_probes_future.ml.html">RH/rh_reflection_probes_future.ml</a></li><li><a href="rh_reflection_probes_batch.ml.html">RH/rh_reflection_probes_batch.ml</a></li><li><a href="rh_label_holds.ml.html">RH/rh_label_holds.ml</a></li><li><a href="rh_activation_holds.ml.html">RH/rh_activation_holds.ml</a></li><li><a href="rh_reflection_probes_depth.ml.html">RH/rh_reflection_probes_depth.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="rh_reflection_probes_increment.ml.html">RH/rh_reflection_probes_increment.ml</a></li><li><a href="rh_reflection_probes_model.ml.html">RH/rh_reflection_probes_model.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="337"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Forced bounds, the depth semantics on genuine signals (used for cost). A  *)</c>
+<c>(* world is based on the centered view of Tv and reaches all requests of     *)</c>
+<c>(* the batch X within eps; a bound f is forced on a signal x if, in every    *)</c>
+<c>(* sufficiently precise based world, a future extension reaches f to any     *)</c>
+<c>(* given precision. Requests and held linear forms are forced                *)</c>
+<c>(* (RH_PROBES_FORCED_REQUEST, RH_PROBES_FORCED_HOLDS); any finite set of     *)</c>
+<c>(* split tasks (slots) can be filled in some future of every sufficiently    *)</c>
+<c>(* precise based world (RH_PROBES_FILL_MANY).                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   rh_probes_based q Tv X W eps         W is based on Tv and reaches the   *)</c>
+<c>(*                                        requests of X within eps           *)</c>
+<c>(*   rh_probes_forced q Tv X x f          the bound f is forced on x         *)</c>
+<c>(*   rh_probes_slot q Tv X s              s is a slot                        *)</c>
+<c>(*   rh_probes_slot_filled q s W y eps    y fills the slot s in W within eps *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (RH/rh_reflection_probes_future.ml,                              *)</c>
+<c>(* RH/rh_reflection_probes_reach.ml, RH/rh_reflection_probes_batch.ml,       *)</c>
+<c>(* RH/rh_label_holds.ml).                                                    *)</c>
+<c>(* - The view is Tv:(real^2)view (T is a HOL constant); the labels are its   *)</c>
+<c>(*   carrier, a set of idx; a signal is x:idx-&gt;int, in                       *)</c>
+<c>(*   rh_probes_signal_ring q (rh_view_carrier Tv)                            *)</c>
+<c>(*   (RH/rh_reflection_probes_depth.ml) where the typing matters; a batch    *)</c>
+<c>(*   X is a set of pairs (signal, pl). Bose worlds are W:(int)rh_bose over   *)</c>
+<c>(*   integer_mod_ring q whose label set is the carrier of Tv;                *)</c>
+<c>(*   rh_probes_based includes this typing (and rh_bose, the validity), then  *)</c>
+<c>(*   the order of the centered views and the reaches (for z IN X the signal  *)</c>
+<c>(*   and the bound are                                                       *)</c>
+<c>(*   rh_signal_c (integer_mod_ring q) (rh_bose_l W) (FST z) and              *)</c>
+<c>(*   rh_pl_fun (SND z)).                                                     *)</c>
+<c>(* - rh_probes_forced quantifies over all worlds W (Bose worlds have rows    *)</c>
+<c>(*   in idx); the future extension is an existential over V (valid) and      *)</c>
+<c>(*   e:idx-&gt;idx. The two precisions are eps and dl.                          *)</c>
+<c>(* - A slot is the 4-tuple s = (x,f,left,right) of type                      *)</c>
+<c>(*   (idx-&gt;int)#(real^2-&gt;real)#pl#pl with the predicate rh_probes_slot (x    *)</c>
+<c>(*   in the signal ring, f forced on x, and one of left, right nonpositive   *)</c>
+<c>(*   at each point); a finite set of slots is a FINITE set of such tuples    *)</c>
+<c>(*   satisfying the predicate. rh_probes_slot_filled uses only the data of   *)</c>
+<c>(*   s.                                                                      *)</c>
+<c>(* - The carrier is finite, FINITE (rh_view_carrier Tv), in                  *)</c>
+<c>(*   RH_PROBES_FORCED_HOLDS and RH_PROBES_FORCED_BOTTOM; the inner product   *)</c>
+<c>(*   of s and P is s dot P; the bound zero is (\P. &amp;0).                      *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_reflection_probes_future.ml.html"><g>"RH/rh_reflection_probes_future.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_reflection_probes_batch.ml.html"><g>"RH/rh_reflection_probes_batch.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_label_holds.ml.html"><g>"RH/rh_label_holds.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_activation_holds.ml.html"><g>"RH/rh_activation_holds.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_reflection_probes_depth.ml.html"><g>"RH/rh_reflection_probes_depth.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Auxiliary lemmas: reaches lie in the signal ring; coefficients of a       *)</c>
+<c>(* constant signal in the ring; over integer_mod_ring q a difference with a  *)</c>
+<c>(* constant signal only sees the residues of its values; renaming constant   *)</c>
+<c>(* signals; facts about future extensions.                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>RH_PROBES_FORCED_REACH_IN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>W</v>:(A)<a s=13>rh_bose</a>) <v>x</v> <v>f</v> <v>e</v>.
+        <a s=14>rh_bose</a> <v>r</v> <v>W</v> <m c=5>/\</m> <a s=17>rh_probes_reach</a> <v>r</v> <v>W</v> <v>x</v> <v>f</v> <v>e</v>
+        <m c=6>==&gt;</m> <v>x</v> <m c=7>IN</m> <a s=22>ring_carrier</a> (<a s=23>rh_bose_signals</a> <v>r</v> <v>W</v>)`</t>,
+  <m c=8>ASM_SMT_TAC</m>[<a s=26>rh_probes_reach</a>; <a s=27>RING_0</a>; <a s=28>RH_BOSE_READ_SIGNAL</a>]);;
+
+<k>let</k> <d s=29>RH_PROBES_FORCED_C_CARRIER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>Ls</v>:L-&gt;<m c=9>bool</m>) (<v>Xs</v>:X-&gt;<m c=9>bool</m>) (<v>c</v>:L-&gt;A) <v>l</v>.
+        <a s=32>rh_signal_c</a> <v>r</v> <v>Ls</v> <v>c</v> <m c=7>IN</m> <a s=22>ring_carrier</a> (<a s=33>rh_signal_ring</a> <v>r</v> <v>Ls</v> <v>Xs</v>) <m c=5>/\</m> <v>l</v> <m c=7>IN</m> <v>Ls</v>
+        <m c=6>==&gt;</m> <v>c</v> <v>l</v> <m c=7>IN</m> <a s=22>ring_carrier</a> <v>r</v>`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=36>rh_signal_ring</a>; <a s=37>rh_signal_c</a>; <a s=38>PRODUCT_RING</a>; <m c=11>IN_CARTESIAN_PRODUCT</m>;
+              <a s=41>POLY_RING_CLAUSES</a>; <m c=12>IN_ELIM_THM</m>] <m c=13>THEN</m>
+  <m c=8>ASM_SMT_TAC</m>[<m c=14>RESTRICTION</m>; <a s=48>ring_polynomial</a>; <a s=49>ring_powerseries</a>; <a s=50>poly_const</a>]);;
+
+<k>let</k> <d s=51>RH_PROBES_FORCED_SUB_C</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>W</v>:(<m c=15>int</m>)<a s=13>rh_bose</a>) (<v>c</v>:<a s=54>idx</a>-&gt;<m c=15>int</m>) <v>y</v>.
+        <a s=55>ring_sub</a> (<a s=23>rh_bose_signals</a> (<a s=56>integer_mod_ring</a> <v>q</v>) <v>W</v>)
+                 (<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> <v>q</v>) (<a s=57>rh_bose_l</a> <v>W</v>) <v>c</v>) <v>y</v> =
+        <a s=55>ring_sub</a> (<a s=23>rh_bose_signals</a> (<a s=56>integer_mod_ring</a> <v>q</v>) <v>W</v>)
+                 (<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> <v>q</v>) (<a s=57>rh_bose_l</a> <v>W</v>)
+                    (\<v>l</v>. <v>c</v> <v>l</v> rem <m c=16>&amp;</m><v>q</v>)) <v>y</v>`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=62>rh_bose_signals</a>; <a s=63>ring_sub</a>; <a s=36>rh_signal_ring</a>; <a s=38>PRODUCT_RING</a>;
+              <a s=41>POLY_RING_CLAUSES</a>; <a s=37>rh_signal_c</a>; <a s=64>poly_add</a>; <a s=65>poly_neg</a>; <a s=50>poly_const</a>;
+              <a s=66>INTEGER_MOD_RING</a>] <m c=13>THEN</m>
+  <m c=17>REPEAT</m> <m c=18>GEN_TAC</m> <m c=13>THEN</m> <m c=10>REWRITE_TAC</m>[<m c=19>RESTRICTION_EXTENSION</m>] <m c=13>THEN</m>
+  <m c=20>X_GEN_TAC</m> <t>`l:<a s=54>idx</a>`</t> <m c=13>THEN</m> <m c=21>DISCH_TAC</m> <m c=13>THEN</m> <m c=22>ASM_REWRITE_TAC</m>[<m c=14>RESTRICTION</m>; <m c=23>FUN_EQ_THM</m>] <m c=13>THEN</m>
+  <m c=20>X_GEN_TAC</m> <t>`m:<a s=54>idx</a>-&gt;<m c=24>num</m>`</t> <m c=13>THEN</m> <m c=25>COND_CASES_TAC</m> <m c=13>THEN</m> <m c=10>REWRITE_TAC</m>[] <m c=13>THEN</m>
+  <m c=26>CONV_TAC</m> <m c=27>INT_REM_DOWN_CONV</m> <m c=13>THEN</m> <m c=10>REWRITE_TAC</m>[]);;
+
+<k>let</k> <d s=89>RH_PROBES_FORCED_RENAME_C</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>W</v>:(A)<a s=13>rh_bose</a>) (<v>V</v>:(A)<a s=13>rh_bose</a>) <v>e</v> (<v>c</v>:<a s=54>idx</a>-&gt;A).
+        <a s=90>rh_bose_embeds</a> <v>r</v> <v>W</v> <v>V</v> <v>e</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>l</v>. <v>l</v> <m c=7>IN</m> <a s=57>rh_bose_l</a> <v>W</v> <m c=6>==&gt;</m> <v>c</v> <v>l</v> <m c=7>IN</m> <a s=22>ring_carrier</a> <v>r</v>)
+        <m c=6>==&gt;</m> <a s=91>rh_signal_rename</a> <v>r</v> (<a s=57>rh_bose_l</a> <v>W</v>) <v>e</v> (<a s=32>rh_signal_c</a> <v>r</v> (<a s=57>rh_bose_l</a> <v>W</v>) <v>c</v>) =
+            <a s=32>rh_signal_c</a> <v>r</v> (<a s=57>rh_bose_l</a> <v>V</v>) <v>c</v>`</t>,
+  <m c=28>ASM_SIMP_TAC</m>[<a s=94>rh_bose_embeds</a>; <a s=95>RH_SIGNAL_RENAME_C</a>]);;
+
+<k>let</k> <d s=96>RH_PROBES_FORCED_FUTURE_FACTS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>W</v>:(A)<a s=13>rh_bose</a>) (<v>V</v>:(A)<a s=13>rh_bose</a>) <v>e</v>.
+        <a s=14>rh_bose</a> <v>r</v> <v>W</v> <m c=5>/\</m> <a s=97>rh_probes_future</a> <v>r</v> <v>W</v> <v>V</v> <v>e</v>
+        <m c=6>==&gt;</m> <a s=14>rh_bose</a> <v>r</v> <v>V</v> <m c=5>/\</m> <a s=90>rh_bose_embeds</a> <v>r</v> <v>W</v> <v>V</v> <v>e</v> <m c=5>/\</m>
+            <a s=57>rh_bose_l</a> <v>V</v> = <a s=57>rh_bose_l</a> <v>W</v>`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=98>rh_probes_future</a>] <m c=13>THEN</m>
+  <m c=29>MESON_TAC</m>[<a s=101>RH_BOSE_PATH_BOSE</a>; <a s=102>RH_BOSE_PATH_EMBEDS</a>; <a s=103>RH_BOSE_PATH_L</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Based worlds and forced bounds.                                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=104>rh_probes_based</d> = <m c=30>new_definition</m>
+ <t>`<d s=109>rh_probes_based</d> (q:<m c=24>num</m>) (Tv:(<m c=31>real</m>^2)<a s=112>view</a>) (X:((<a s=54>idx</a>-&gt;<m c=15>int</m>)#<a s=113>pl</a>)-&gt;<m c=9>bool</m>)
+                  (W:(<m c=15>int</m>)<a s=13>rh_bose</a>) (eps:<m c=31>real</m>) &lt;=&gt;
+    <a s=14>rh_bose</a> (<a s=56>integer_mod_ring</a> q) W <m c=5>/\</m>
+    <a s=57>rh_bose_l</a> W = <a s=114>rh_view_carrier</a> Tv <m c=5>/\</m>
+    <a s=115>rh_view_le</a> (<a s=116>rh_view_center</a> Tv) (<a s=116>rh_view_center</a> (<a s=117>rh_bose_label</a> W)) <m c=5>/\</m>
+    (<m c=4>!</m><v>z</v>. <v>z</v> <m c=7>IN</m> X
+         <m c=6>==&gt;</m> <a s=17>rh_probes_reach</a> (<a s=56>integer_mod_ring</a> q) W
+               (<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> W) (<m c=32>FST</m> <v>z</v>))
+               (rh_pl_fun (<m c=33>SND</m> <v>z</v>)) eps)`</t>;;
+
+<k>let</k> <d s=122>rh_probes_forced</d> = <m c=30>new_definition</m>
+ <t>`<d s=123>rh_probes_forced</d> (q:<m c=24>num</m>) (Tv:(<m c=31>real</m>^2)<a s=112>view</a>) (X:((<a s=54>idx</a>-&gt;<m c=15>int</m>)#<a s=113>pl</a>)-&gt;<m c=9>bool</m>)
+                   (x:<a s=54>idx</a>-&gt;<m c=15>int</m>) (f:<m c=31>real</m>^2-&gt;<m c=31>real</m>) &lt;=&gt;
+    <m c=4>!</m><v>dl</v>. <m c=16>&amp;</m>0 <m c=34>&lt;</m> <v>dl</v>
+         <m c=6>==&gt;</m> <m c=35>?</m><v>eps</v>. <m c=16>&amp;</m>0 <m c=34>&lt;</m> <v>eps</v> <m c=5>/\</m>
+                   <m c=4>!</m><v>W</v>. <a s=109>rh_probes_based</a> q Tv X <v>W</v> <v>eps</v>
+                       <m c=6>==&gt;</m> <m c=35>?</m><v>V</v> <v>e</v>. <a s=14>rh_bose</a> (<a s=56>integer_mod_ring</a> q) <v>V</v> <m c=5>/\</m>
+                                 <a s=97>rh_probes_future</a> (<a s=56>integer_mod_ring</a> q) <v>W</v> <v>V</v> <v>e</v> <m c=5>/\</m>
+                                 <a s=17>rh_probes_reach</a> (<a s=56>integer_mod_ring</a> q) <v>V</v>
+                                   (<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> q)
+                                      (<a s=57>rh_bose_l</a> <v>V</v>) x)
+                                   f <v>dl</v>`</t>;;
+
+<k>let</k> <d s=132>RH_PROBES_BASED_RELAX</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>Tv</v>:(<m c=31>real</m>^2)<a s=112>view</a>) <v>X</v> (<v>W</v>:(<m c=15>int</m>)<a s=13>rh_bose</a>) <v>eps</v> <v>dl</v>.
+        <a s=109>rh_probes_based</a> <v>q</v> <v>Tv</v> <v>X</v> <v>W</v> <v>eps</v> <m c=5>/\</m> <v>eps</v> <m c=36>&lt;=</m> <v>dl</v>
+        <m c=6>==&gt;</m> <a s=109>rh_probes_based</a> <v>q</v> <v>Tv</v> <v>X</v> <v>W</v> <v>dl</v>`</t>,
+  <m c=8>ASM_SMT_TAC</m>[<a s=104>rh_probes_based</a>; <a s=138>RH_PROBES_REACH_RELAX</a>]);;
+
+<k>let</k> <d s=139>RH_PROBES_BASED_FUTURE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>Tv</v>:(<m c=31>real</m>^2)<a s=112>view</a>) <v>X</v> (<v>W</v>:(<m c=15>int</m>)<a s=13>rh_bose</a>) (<v>V</v>:(<m c=15>int</m>)<a s=13>rh_bose</a>) <v>e</v> <v>eps</v>.
+        <a s=109>rh_probes_based</a> <v>q</v> <v>Tv</v> <v>X</v> <v>W</v> <v>eps</v> <m c=5>/\</m>
+        <a s=97>rh_probes_future</a> (<a s=56>integer_mod_ring</a> <v>q</v>) <v>W</v> <v>V</v> <v>e</v>
+        <m c=6>==&gt;</m> <a s=109>rh_probes_based</a> <v>q</v> <v>Tv</v> <v>X</v> <v>V</v> <v>eps</v>`</t>,
+  <m c=17>REPEAT</m> <m c=18>GEN_TAC</m> <m c=13>THEN</m> <m c=10>REWRITE_TAC</m>[<a s=104>rh_probes_based</a>] <m c=13>THEN</m>
+  <m c=8>ASM_SMT_TAC</m>[<a s=96>RH_PROBES_FORCED_FUTURE_FACTS</a>; <a s=140>RH_VIEW_LE_TRANS</a>; <a s=94>rh_bose_embeds</a>;
+    <a s=89>RH_PROBES_FORCED_RENAME_C</a>; <a s=29>RH_PROBES_FORCED_C_CARRIER</a>; <a s=62>rh_bose_signals</a>;
+    <a s=141>RH_PROBES_REACH_RENAME</a>; <a s=7>RH_PROBES_FORCED_REACH_IN</a>]);;
+
+<k>let</k> <d s=142>RH_PROBES_FORCED_MONO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>Tv</v>:(<m c=31>real</m>^2)<a s=112>view</a>) <v>X</v> <v>Y</v> <v>x</v> <v>f</v>.
+        <a s=123>rh_probes_forced</a> <v>q</v> <v>Tv</v> <v>X</v> <v>x</v> <v>f</v> <m c=5>/\</m> <v>X</v> <m c=37>SUBSET</m> <v>Y</v>
+        <m c=6>==&gt;</m> <a s=123>rh_probes_forced</a> <v>q</v> <v>Tv</v> <v>Y</v> <v>x</v> <v>f</v>`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=122>rh_probes_forced</a>] <m c=13>THEN</m> <m c=17>REPEAT</m> <m c=38>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=39>FIRST_X_ASSUM</m>(<m c=40>MP_TAC</m> <m c=41>o</m> <m c=42>SPEC</m> <t>`dl:<m c=31>real</m>`</t>) <m c=13>THEN</m> <m c=8>ASM_SMT_TAC</m>[<a s=104>rh_probes_based</a>]);;
+
+<k>let</k> <d s=155>RH_PROBES_FORCED_REQUEST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>Tv</v>:(<m c=31>real</m>^2)<a s=112>view</a>) <v>X</v> (<v>x</v>:<a s=54>idx</a>-&gt;<m c=15>int</m>) (<v>f</v>:<a s=113>pl</a>).
+        (<v>x</v>,<v>f</v>) <m c=7>IN</m> <v>X</v> <m c=6>==&gt;</m> <a s=123>rh_probes_forced</a> <v>q</v> <v>Tv</v> <v>X</v> <v>x</v> (rh_pl_fun <v>f</v>)`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=122>rh_probes_forced</a>] <m c=13>THEN</m> <m c=8>ASM_SMT_TAC</m>[<a s=104>rh_probes_based</a>;
+    <a s=156>RH_PROBES_FUTURE_REFL</a>]);;
+
+<k>let</k> <d s=157>RH_PROBES_FORCED_HOLDS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>Tv</v>:(<m c=31>real</m>^2)<a s=112>view</a>) <v>X</v> (<v>x</v>:<a s=54>idx</a>-&gt;<m c=15>int</m>) (<v>s</v>:<m c=31>real</m>^2).
+        <m c=43>FINITE</m> (<a s=114>rh_view_carrier</a> <v>Tv</v>) <m c=5>/\</m>
+        <v>x</v> <m c=7>IN</m> <a s=22>ring_carrier</a> (<a s=160>rh_probes_signal_ring</a> <v>q</v> (<a s=114>rh_view_carrier</a> <v>Tv</v>)) <m c=5>/\</m>
+        <a s=161>rh_view_holds</a> (<a s=116>rh_view_center</a> <v>Tv</v>) <v>s</v> <v>x</v>
+        <m c=6>==&gt;</m> <a s=123>rh_probes_forced</a> <v>q</v> <v>Tv</v> <v>X</v> <v>x</v> (\<v>P</v>. <v>s</v> <a s=162>dot</a> <v>P</v>)`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=122>rh_probes_forced</a>] <m c=13>THEN</m> <m c=17>REPEAT</m> <m c=38>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=44>EXISTS_TAC</m> <t>`dl:<m c=31>real</m>`</t> <m c=13>THEN</m> <m c=8>ASM_SMT_TAC</m>[<a s=104>rh_probes_based</a>; <a s=156>RH_PROBES_FUTURE_REFL</a>;
+    <a s=165>rh_probes_signal_ring</a>; <a s=38>PRODUCT_RING</a>; <m c=11>IN_CARTESIAN_PRODUCT</m>;
+    <a s=166>RH_PROBES_REACH_GENUINE</a>; <a s=167>RH_PAIR_PL_APPLY</a>; <a s=168>RH_PAIR_MK_APPLY</a>; <a s=169>RH_BOSE_READ_RULES</a>;
+    <a s=170>RH_BOSE_TAPS_HOLDS</a>; <a s=171>RH_VIEW_HOLDS_MONO</a>]);;
+
+<k>let</k> <d s=172>RH_PROBES_FORCED_BOTTOM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>Tv</v>:(<m c=31>real</m>^2)<a s=112>view</a>) <v>X</v> (<v>x</v>:<a s=54>idx</a>-&gt;<m c=15>int</m>).
+        <m c=43>FINITE</m> (<a s=114>rh_view_carrier</a> <v>Tv</v>) <m c=5>/\</m>
+        <v>x</v> <m c=7>IN</m> <a s=22>ring_carrier</a> (<a s=160>rh_probes_signal_ring</a> <v>q</v> (<a s=114>rh_view_carrier</a> <v>Tv</v>))
+        <m c=6>==&gt;</m> <a s=123>rh_probes_forced</a> <v>q</v> <v>Tv</v> <v>X</v> <v>x</v> (\<v>P</v>. <m c=16>&amp;</m>0)`</t>,
+  <m c=17>REPEAT</m> <m c=38>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=40>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`q:<m c=24>num</m>`</t>; <t>`Tv:(<m c=31>real</m>^2)<a s=112>view</a>`</t>; <t>`X:((<a s=54>idx</a>-&gt;<m c=15>int</m>)#<a s=113>pl</a>)-&gt;<m c=9>bool</m>`</t>;
+                 <t>`x:<a s=54>idx</a>-&gt;<m c=15>int</m>`</t>; <t>`<a s=175>vec</a> 0:<m c=31>real</m>^2`</t>] <a s=157>RH_PROBES_FORCED_HOLDS</a>) <m c=13>THEN</m>
+  <m c=22>ASM_REWRITE_TAC</m>[<a s=176>RH_VIEW_HOLDS_ZERO</a>; <a s=177>DOT_LZERO</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Slots and filling.                                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=178>rh_probes_slot</d> = <m c=30>new_definition</m>
+ <t>`<d s=179>rh_probes_slot</d> (q:<m c=24>num</m>) (Tv:(<m c=31>real</m>^2)<a s=112>view</a>) (X:((<a s=54>idx</a>-&gt;<m c=15>int</m>)#<a s=113>pl</a>)-&gt;<m c=9>bool</m>)
+                 (s:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>) &lt;=&gt;
+    <m c=32>FST</m> s <m c=7>IN</m> <a s=22>ring_carrier</a> (<a s=160>rh_probes_signal_ring</a> q (<a s=114>rh_view_carrier</a> Tv)) <m c=5>/\</m>
+    <a s=123>rh_probes_forced</a> q Tv X (<m c=32>FST</m> s) (<m c=32>FST</m> (<m c=33>SND</m> s)) <m c=5>/\</m>
+    (<m c=4>!</m><v>P</v>. min (rh_pl_fun (<m c=32>FST</m> (<m c=33>SND</m> (<m c=33>SND</m> s))) <v>P</v>)
+             (rh_pl_fun (<m c=33>SND</m> (<m c=33>SND</m> (<m c=33>SND</m> s))) <v>P</v>) <m c=36>&lt;=</m> <m c=16>&amp;</m>0)`</t>;;
+
+<k>let</k> <d s=180>rh_probes_slot_filled</d> = <m c=30>new_definition</m>
+ <t>`<d s=181>rh_probes_slot_filled</d> (q:<m c=24>num</m>) (s:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>)
+                        (W:(<m c=15>int</m>)<a s=13>rh_bose</a>) (y:<a s=54>idx</a>-&gt;(<a s=54>idx</a>-&gt;<m c=24>num</m>)-&gt;<m c=15>int</m>)
+                        (eps:<m c=31>real</m>) &lt;=&gt;
+    <a s=17>rh_probes_reach</a> (<a s=56>integer_mod_ring</a> q) W y
+      (\<v>P</v>. <m c=32>FST</m> (<m c=33>SND</m> s) <v>P</v> <m c=46>+</m> rh_pl_fun (<m c=32>FST</m> (<m c=33>SND</m> (<m c=33>SND</m> s))) <v>P</v>) eps <m c=5>/\</m>
+    <a s=17>rh_probes_reach</a> (<a s=56>integer_mod_ring</a> q) W
+      (<a s=55>ring_sub</a> (<a s=23>rh_bose_signals</a> (<a s=56>integer_mod_ring</a> q) W)
+         (<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> W) (<m c=32>FST</m> s)) y)
+      (\<v>P</v>. <m c=32>FST</m> (<m c=33>SND</m> s) <v>P</v> <m c=46>+</m> rh_pl_fun (<m c=33>SND</m> (<m c=33>SND</m> (<m c=33>SND</m> s))) <v>P</v>) eps`</t>;;
+
+<k>let</k> <d s=188>RH_PROBES_SLOT_FILLED_RELAX</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q (s:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>) (W:(<m c=15>int</m>)<a s=13>rh_bose</a>) y eps dl.
+        <a s=181>rh_probes_slot_filled</a> q s W y eps <m c=5>/\</m> eps <m c=36>&lt;=</m> dl
+        <m c=6>==&gt;</m> <a s=181>rh_probes_slot_filled</a> q s W y dl`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=180>rh_probes_slot_filled</a>] <m c=13>THEN</m> <m c=29>MESON_TAC</m>[<a s=138>RH_PROBES_REACH_RELAX</a>]);;
+
+<k>let</k> <d s=189>RH_PROBES_SLOT_FILLED_RENAME</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q (s:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>) (W:(<m c=15>int</m>)<a s=13>rh_bose</a>) (V:(<m c=15>int</m>)<a s=13>rh_bose</a>)
+    y e eps.
+        <a s=14>rh_bose</a> (<a s=56>integer_mod_ring</a> q) W <m c=5>/\</m>
+        y <m c=7>IN</m> <a s=22>ring_carrier</a> (<a s=23>rh_bose_signals</a> (<a s=56>integer_mod_ring</a> q) W) <m c=5>/\</m>
+        <a s=181>rh_probes_slot_filled</a> q s W y eps <m c=5>/\</m>
+        <a s=97>rh_probes_future</a> (<a s=56>integer_mod_ring</a> q) W V e
+        <m c=6>==&gt;</m> <a s=181>rh_probes_slot_filled</a> q s V
+              (<a s=91>rh_signal_rename</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> W) e y) eps`</t>,
+  <m c=17>REPEAT</m> <m c=18>GEN_TAC</m> <m c=13>THEN</m> <m c=10>REWRITE_TAC</m>[<a s=180>rh_probes_slot_filled</a>] <m c=13>THEN</m> <m c=38>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=47>CONJ_TAC</m> <m c=48>THENL</m>
+   [<m c=8>ASM_SMT_TAC</m>[<a s=141>RH_PROBES_REACH_RENAME</a>; <a s=96>RH_PROBES_FORCED_FUTURE_FACTS</a>];
+    <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=50>ONCE_REWRITE_TAC</m>[<a s=51>RH_PROBES_FORCED_SUB_C</a>] <m c=13>THEN</m>
+  <m c=39>FIRST_X_ASSUM</m>(<m c=40>MP_TAC</m> <m c=41>o</m> <m c=51>ONCE_REWRITE_RULE</m>[<a s=51>RH_PROBES_FORCED_SUB_C</a>] <m c=41>o</m>
+    <m c=52>check</m> (<k>fun</k> th -&gt; <m c=53>can</m> (<m c=54>find_term</m> (<k>fun</k> t -&gt; <m c=55>is_const</m> <a href="#L231">t</a> &amp;&amp;
+                                       fst(<m c=56>dest_const</m> <a href="#L231">t</a>) = <g>"ring_sub"</g>))
+                         (<m c=57>concl</m> <a href="#L231">th</a>))) <m c=13>THEN</m>
+  <m c=21>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m>
+   <t>`<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> (V:(<m c=15>int</m>)<a s=13>rh_bose</a>))
+       (\<v>l</v>. <m c=32>FST</m> (s:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>) <v>l</v> rem <m c=16>&amp;</m>q) =
+    <a s=91>rh_signal_rename</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> (W:(<m c=15>int</m>)<a s=13>rh_bose</a>))
+      (e:<a s=54>idx</a>-&gt;<a s=54>idx</a>)
+      (<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> W)
+         (\<v>l</v>. <m c=32>FST</m> s <v>l</v> rem <m c=16>&amp;</m>q))`</t>
+  <m c=59>SUBST1_TAC</m> <m c=48>THENL</m>
+   [<m c=8>ASM_SMT_TAC</m>[<a s=89>RH_PROBES_FORCED_RENAME_C</a>; <a s=216>INTEGER_MOD_RING_CARRIER_REM</a>;
+     <a s=96>RH_PROBES_FORCED_FUTURE_FACTS</a>];
+    <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=8>ASM_SMT_TAC</m>[<a s=217>RH_PROBES_REACH_RENAME_HOM</a>; <a s=218>RING_HOMOMORPHISM_SUB</a>;
+    <a s=141>RH_PROBES_REACH_RENAME</a>; <a s=219>RING_SUB</a>; <a s=62>rh_bose_signals</a>;
+    <a s=220>RH_ACTIVATION_HOLDS_SIGNAL_C_IN</a>; <a s=216>INTEGER_MOD_RING_CARRIER_REM</a>;
+      <a s=96>RH_PROBES_FORCED_FUTURE_FACTS</a>]);;
+
+<k>let</k> <d s=221>RH_PROBES_FILL_MANY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q (Tv:(<m c=31>real</m>^2)<a s=112>view</a>) X (sg:((<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>)-&gt;<m c=9>bool</m>) dl.
+        <m c=43>FINITE</m> sg <m c=5>/\</m> (<m c=4>!</m><v>s</v>. <v>s</v> <m c=7>IN</m> sg <m c=6>==&gt;</m> <a s=179>rh_probes_slot</a> q Tv X <v>s</v>) <m c=5>/\</m> <m c=16>&amp;</m>0 <m c=34>&lt;</m> dl
+        <m c=6>==&gt;</m> <m c=35>?</m><v>eps</v>. <m c=16>&amp;</m>0 <m c=34>&lt;</m> <v>eps</v> <m c=5>/\</m>
+                  <m c=4>!</m><v>W</v>. <a s=109>rh_probes_based</a> q Tv X <v>W</v> <v>eps</v>
+                      <m c=6>==&gt;</m> <m c=35>?</m><v>V</v> <v>e</v>. <a s=14>rh_bose</a> (<a s=56>integer_mod_ring</a> q) <v>V</v> <m c=5>/\</m>
+                                <a s=97>rh_probes_future</a> (<a s=56>integer_mod_ring</a> q) <v>W</v> <v>V</v> <v>e</v> <m c=5>/\</m>
+                                <m c=4>!</m><v>s</v>. <v>s</v> <m c=7>IN</m> sg
+                                    <m c=6>==&gt;</m> <m c=35>?</m><v>y</v>. <v>y</v> <m c=7>IN</m> <a s=22>ring_carrier</a>
+                                                 (<a s=23>rh_bose_signals</a>
+                                                    (<a s=56>integer_mod_ring</a> q) <v>V</v>) <m c=5>/\</m>
+                                            <a s=181>rh_probes_slot_filled</a> q <v>s</v> <v>V</v> <v>y</v> dl`</t>,
+  <m c=18>GEN_TAC</m> <m c=13>THEN</m> <m c=18>GEN_TAC</m> <m c=13>THEN</m> <m c=18>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=10>REWRITE_TAC</m>[<m c=60>IMP_CONJ</m>; <m c=61>RIGHT_FORALL_IMP_THM</m>] <m c=13>THEN</m>
+  <m c=62>MATCH_MP_TAC</m> <m c=63>FINITE_INDUCT_STRONG</m> <m c=13>THEN</m> <m c=47>CONJ_TAC</m> <m c=48>THENL</m>
+   [<m c=8>ASM_SMT_TAC</m>[<a s=156>RH_PROBES_FUTURE_REFL</a>; <a s=104>rh_probes_based</a>];
+    <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=64>MAP_EVERY</m> <m c=20>X_GEN_TAC</m> [<t>`s0:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>`</t>;
+                       <t>`sg:((<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>)-&gt;<m c=9>bool</m>`</t>] <m c=13>THEN</m>
+  <m c=65>DISCH_THEN</m>(<m c=66>CONJUNCTS_THEN2</m> (<m c=67>LABEL_TAC</m> <g>"ih"</g>) <m c=68>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=10>REWRITE_TAC</m>[<m c=69>FORALL_IN_INSERT</m>] <m c=13>THEN</m>
+  <m c=65>DISCH_THEN</m>(<m c=66>CONJUNCTS_THEN2</m> (<m c=67>LABEL_TAC</m> <g>"slot"</g>) (<m c=67>LABEL_TAC</m> <g>"slots"</g>)) <m c=13>THEN</m>
+  <m c=20>X_GEN_TAC</m> <t>`dl:<m c=31>real</m>`</t> <m c=13>THEN</m> <m c=21>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=70>USE_THEN</m> <g>"slot"</g> (<m c=68>STRIP_ASSUME_TAC</m> <m c=41>o</m> <m c=71>REWRITE_RULE</m>[<a s=178>rh_probes_slot</a>]) <m c=13>THEN</m>
+  <m c=39>FIRST_X_ASSUM</m>(<m c=40>MP_TAC</m> <m c=41>o</m> <m c=42>SPEC</m> <t>`dl <m c=72>/</m> <m c=16>&amp;</m>2`</t> <m c=41>o</m> <m c=71>REWRITE_RULE</m>[<a s=122>rh_probes_forced</a>]) <m c=13>THEN</m>
+  <m c=73>ANTS_TAC</m> <m c=48>THENL</m> [<m c=74>ASM_REAL_ARITH_TAC</m>; <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=65>DISCH_THEN</m>(<m c=75>X_CHOOSE_THEN</m> <t>`e1:<m c=31>real</m>`</t>
+    (<m c=66>CONJUNCTS_THEN2</m> <m c=76>ASSUME_TAC</m> (<m c=67>LABEL_TAC</m> <g>"hf"</g>))) <m c=13>THEN</m>
+  <m c=70>USE_THEN</m> <g>"slots"</g> (<k>fun</k> sl -&gt; <m c=70>USE_THEN</m> <g>"ih"</g> (<k>fun</k> ih -&gt;
+    <m c=40>MP_TAC</m>(<m c=42>SPEC</m> <t>`dl:<m c=31>real</m>`</t> (<m c=77>MP</m> <a href="#L279">ih</a> <a href="#L279">sl</a>)))) <m c=13>THEN</m>
+  <m c=22>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+  <m c=65>DISCH_THEN</m>(<m c=75>X_CHOOSE_THEN</m> <t>`e2:<m c=31>real</m>`</t>
+    (<m c=66>CONJUNCTS_THEN2</m> <m c=76>ASSUME_TAC</m> (<m c=67>LABEL_TAC</m> <g>"hall"</g>))) <m c=13>THEN</m>
+  <m c=44>EXISTS_TAC</m> <t>`min e1 e2`</t> <m c=13>THEN</m> <m c=22>ASM_REWRITE_TAC</m>[<m c=78>REAL_LT_MIN</m>] <m c=13>THEN</m>
+  <m c=20>X_GEN_TAC</m> <t>`W:(<m c=15>int</m>)<a s=13>rh_bose</a>`</t> <m c=13>THEN</m> <m c=21>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=70>USE_THEN</m> <g>"hf"</g> (<m c=40>MP_TAC</m> <m c=41>o</m> <m c=42>SPEC</m> <t>`W:(<m c=15>int</m>)<a s=13>rh_bose</a>`</t>) <m c=13>THEN</m>
+  <m c=73>ANTS_TAC</m> <m c=48>THENL</m>
+   [<m c=79>ASM_MESON_TAC</m>[<a s=132>RH_PROBES_BASED_RELAX</a>; <m c=80>REAL_MIN_MIN</m>]; <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=65>DISCH_THEN</m>(<m c=75>X_CHOOSE_THEN</m> <t>`V:(<m c=15>int</m>)<a s=13>rh_bose</a>`</t> (<m c=75>X_CHOOSE_THEN</m> <t>`e:<a s=54>idx</a>-&gt;<a s=54>idx</a>`</t>
+    <m c=68>STRIP_ASSUME_TAC</m>)) <m c=13>THEN</m>
+  <m c=40>MP_TAC</m>(<m c=45>ISPECL</m>
+   [<t>`<a s=56>integer_mod_ring</a> q`</t>; <t>`V:(<m c=15>int</m>)<a s=13>rh_bose</a>`</t>;
+    <t>`(<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> (V:(<m c=15>int</m>)<a s=13>rh_bose</a>))
+       (<m c=32>FST</m> (s0:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>)):<a s=54>idx</a>-&gt;(<a s=54>idx</a>-&gt;<m c=24>num</m>)-&gt;<m c=15>int</m>)`</t>;
+    <t>`<m c=32>FST</m>(<m c=33>SND</m>(s0:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>))`</t>; <t>`dl <m c=72>/</m> <m c=16>&amp;</m>2`</t>; <t>`dl:<m c=31>real</m>`</t>;
+    <t>`<m c=32>FST</m>(<m c=33>SND</m>(<m c=33>SND</m>(s0:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>)))`</t>;
+    <t>`<m c=33>SND</m>(<m c=33>SND</m>(<m c=33>SND</m>(s0:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>)))`</t>]
+    <a s=265>RH_PROBES_REACH_SPLIT</a>) <m c=13>THEN</m>
+  <m c=73>ANTS_TAC</m> <m c=48>THENL</m> [<m c=8>ASM_SMT_TAC</m>[<a s=7>RH_PROBES_FORCED_REACH_IN</a>]; <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=65>DISCH_THEN</m>(<m c=75>X_CHOOSE_THEN</m> <t>`U:(<m c=15>int</m>)<a s=13>rh_bose</a>`</t> (<m c=75>X_CHOOSE_THEN</m> <t>`d:<a s=54>idx</a>-&gt;<a s=54>idx</a>`</t>
+    (<m c=66>CONJUNCTS_THEN2</m> <m c=76>ASSUME_TAC</m> (<m c=66>CONJUNCTS_THEN2</m> <m c=76>ASSUME_TAC</m>
+      (<m c=75>X_CHOOSE_THEN</m> <t>`y:<a s=54>idx</a>-&gt;(<a s=54>idx</a>-&gt;<m c=24>num</m>)-&gt;<m c=15>int</m>`</t> <m c=68>STRIP_ASSUME_TAC</m>))))) <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m>
+   <t>`<a s=181>rh_probes_slot_filled</a> q s0 (U:(<m c=15>int</m>)<a s=13>rh_bose</a>) y dl`</t>
+  <m c=76>ASSUME_TAC</m> <m c=48>THENL</m>
+   [<m c=10>REWRITE_TAC</m>[<a s=180>rh_probes_slot_filled</a>] <m c=13>THEN</m>
+    <m c=47>CONJ_TAC</m> <m c=48>THENL</m> [<m c=81>FIRST_ASSUM</m> <m c=82>ACCEPT_TAC</m>; <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+    <m c=58>SUBGOAL_THEN</m>
+     <t>`<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> (U:(<m c=15>int</m>)<a s=13>rh_bose</a>))
+        (<m c=32>FST</m> (s0:(<a s=54>idx</a>-&gt;<m c=15>int</m>)#(<m c=31>real</m>^2-&gt;<m c=31>real</m>)#<a s=113>pl</a>#<a s=113>pl</a>)) =
+      <a s=91>rh_signal_rename</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> (V:(<m c=15>int</m>)<a s=13>rh_bose</a>))
+        (d:<a s=54>idx</a>-&gt;<a s=54>idx</a>)
+        (<a s=32>rh_signal_c</a> (<a s=56>integer_mod_ring</a> q) (<a s=57>rh_bose_l</a> V) (<m c=32>FST</m> s0))`</t>
+    <m c=59>SUBST1_TAC</m> <m c=48>THENL</m>
+     [<m c=8>ASM_SMT_TAC</m>[<a s=89>RH_PROBES_FORCED_RENAME_C</a>; <a s=29>RH_PROBES_FORCED_C_CARRIER</a>;
+       <a s=62>rh_bose_signals</a>; <a s=7>RH_PROBES_FORCED_REACH_IN</a>; <a s=96>RH_PROBES_FORCED_FUTURE_FACTS</a>];
+      <m c=81>FIRST_ASSUM</m> <m c=82>ACCEPT_TAC</m>];
+    <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=58>SUBGOAL_THEN</m>
+   <t>`<a s=97>rh_probes_future</a> (<a s=56>integer_mod_ring</a> q) W (U:(<m c=15>int</m>)<a s=13>rh_bose</a>)
+      ((d:<a s=54>idx</a>-&gt;<a s=54>idx</a>) <m c=83>o</m> (e:<a s=54>idx</a>-&gt;<a s=54>idx</a>))`</t>
+  <m c=76>ASSUME_TAC</m> <m c=48>THENL</m>
+   [<m c=79>ASM_MESON_TAC</m>[<a s=272>RH_PROBES_FUTURE_TRANS</a>; <a s=7>RH_PROBES_FORCED_REACH_IN</a>]; <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=70>USE_THEN</m> <g>"hall"</g> (<m c=40>MP_TAC</m> <m c=41>o</m> <m c=42>SPEC</m> <t>`U:(<m c=15>int</m>)<a s=13>rh_bose</a>`</t>) <m c=13>THEN</m>
+  <m c=73>ANTS_TAC</m> <m c=48>THENL</m>
+   [<m c=79>ASM_MESON_TAC</m>[<a s=139>RH_PROBES_BASED_FUTURE</a>; <a s=132>RH_PROBES_BASED_RELAX</a>; <m c=80>REAL_MIN_MIN</m>;
+     <a s=7>RH_PROBES_FORCED_REACH_IN</a>];
+    <m c=49>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=65>DISCH_THEN</m>(<m c=75>X_CHOOSE_THEN</m> <t>`Z:(<m c=15>int</m>)<a s=13>rh_bose</a>`</t> (<m c=75>X_CHOOSE_THEN</m> <t>`g:<a s=54>idx</a>-&gt;<a s=54>idx</a>`</t>
+    <m c=68>STRIP_ASSUME_TAC</m>)) <m c=13>THEN</m>
+  <m c=64>MAP_EVERY</m> <m c=44>EXISTS_TAC</m>
+   [<t>`Z:(<m c=15>int</m>)<a s=13>rh_bose</a>`</t>; <t>`(g:<a s=54>idx</a>-&gt;<a s=54>idx</a>) <m c=83>o</m> (d:<a s=54>idx</a>-&gt;<a s=54>idx</a>) <m c=83>o</m> (e:<a s=54>idx</a>-&gt;<a s=54>idx</a>)`</t>] <m c=13>THEN</m>
+  <m c=28>ASM_SIMP_TAC</m>[<a s=272>RH_PROBES_FUTURE_TRANS</a>] <m c=13>THEN</m>
+  <m c=44>EXISTS_TAC</m> <t>`<a s=91>rh_signal_rename</a> (<a s=56>integer_mod_ring</a> q)
+                (<a s=57>rh_bose_l</a> (U:(<m c=15>int</m>)<a s=13>rh_bose</a>)) (g:<a s=54>idx</a>-&gt;<a s=54>idx</a>) y`</t> <m c=13>THEN</m>
+  <m c=8>ASM_SMT_TAC</m>[<a s=96>RH_PROBES_FORCED_FUTURE_FACTS</a>; <a s=273>RING_HOMOMORPHISM_IN_CARRIER</a>;
+    <a s=217>RH_PROBES_REACH_RENAME_HOM</a>; <a s=189>RH_PROBES_SLOT_FILLED_RENAME</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2183,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[1952,"rh_pressure_bose_defs.ml.html"],[2190,"rh_reflection_probes_reach.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2913,"../../hol-light/smt.ml.html"],[1949,"rh_pressure_bose_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1966,"rh_pressure_bose_signal.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2888,"../../hol-light/int.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2868,"../../hol-light/class.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2184,"rh_reflection_probes_future.ml.html"],[2896,"../../hol-light/meson.ml.html"],[1777,"rh_activation_gain_path.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2017,"rh_pressure_pl_basic.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2182,"rh_reflection_probes_depth.ml.html"],[1932,"rh_label_holds.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2022,"rh_pressure_pl_pair.ml.html"],[1799,"rh_activation_holds.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[2918,"../../hol-light/trivia.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,63,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[8,83,81],[8,117,66],[0,4771,6041],[6,98,68],[9,31,8],[0,4832,6042],[6,159,69],[0,47507,6189],[10,39,680],[7,45,2851],[8,109,64],[0,27784,2842],[11,1875,62],[9,30,0],[7,92,10],[12,36,0],[4,69,1],[0,1065,6264],[13,114,75],[14,793,83],[14,758,82],[0,7614,820],[15,666,55],[14,757,40],[14,792,43],[7,8884,894],[0,50534,5299],[10,3066,428],[7,24978,1882],[0,47531,4875],[10,63,4],[0,5936,640],[5,134,8],[0,50443,5281],[10,2975,410],[7,24186,1797],[7,24181,1796],[7,24197,1800],[4,77,2],[16,31,592],[0,44642,6279],[17,80,129],[7,69,2857],[7,23052,2932],[8,106,63],[16,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[8,108,9],[7,68,7],[7,24210,1804],[7,24207,1803],[7,23061,1670],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,50466,5287],[10,2998,416],[0,6274,694],[5,472,62],[0,6234,689],[5,432,57],[0,7623,824],[15,675,59],[0,8952,937],[18,35,3],[0,29258,6269],[19,62,38],[0,9322,990],[18,405,56],[0,6152,678],[5,350,46],[16,1883,459],[0,46494,4767],[4,92,3],[8,180,70],[14,829,85],[0,7686,841],[15,738,76],[8,179,19],[14,924,62],[4,100,4],[20,42,12],[20,41,0],[0,11269,1108],[21,981,71],[22,74,5],[22,113,8],[22,67,4],[4,112,5],[0,5776,631],[0,27952,2870],[23,150,27],[24,575,19],[4,113,18],[3,1694,266],[0,39778,6278],[25,62,76],[26,176,93],[25,66,55],[25,169,61],[25,308,68],[8,88,57],[0,27870,6065],[23,68,70],[0,27873,6066],[23,71,71],[4,123,6],[4,124,19],[16,78,565],[27,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,4999,6044],[6,326,71],[4,136,7],[16,75,564],[27,274,273],[0,29920,6079],[0,44686,6161],[28,44818,2800],[20,83,6],[4,142,8],[25,181,22],[9,49,3],[4,152,9],[0,47585,6201],[10,117,692],[0,6490,721],[5,688,89],[0,6500,723],[5,698,91],[0,6248,690],[5,446,58],[0,98,109],[29,28,7],[0,4922,576],[6,249,31],[4,159,10],[20,45,1],[4,165,11],[0,47602,6205],[10,134,696],[30,49,16],[31,66,40],[32,96,1242],[0,6276,696],[5,474,64],[30,48,0],[9,68,5],[26,194,22],[33,110,16],[8,161,15],[34,165,7],[31,184,18],[4,177,12],[0,4967,581],[6,294,36],[32,87,1241],[31,271,26],[32,315,73],[4,191,13],[4,192,20],[4,199,14],[4,200,21],[16,105,570],[27,49,270],[0,29695,6076],[0,44716,6167],[32,2659,1253],[35,52,34],[4,210,15],[4,216,16],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[0,5979,646],[5,177,14],[0,7618,822],[15,670,57],[0,7596,813],[15,648,48],[0,165,122],[29,95,20],[0,163,121],[29,93,19],[0,1908,324],[36,259,27],[0,1198,243],[13,247,21],[0,1233,251],[13,282,29],[0,1443,274],[13,492,52],[0,6507,724],[5,705,92],[0,6206,685],[5,404,53],[7,23110,1674],[9,42,2],[7,6535,666],[7,109,14],[34,25,0],[4,251,17],[37,91,14],[0,7819,860],[37,329,53],[0,8057,899],[0,6384,705],[5,582,73],[0,48742,5101],[10,1274,230],[0,5994,651],[5,192,19],[0,6441,711],[5,639,79],[0,6422,707],[5,620,75],[0,6046,663],[5,244,31],[0,6473,717],[5,671,85],[0,47701,4912],[10,233,41],[0,6087,672],[5,285,40],[0,7592,811],[15,644,46],[3,1783,261],[0,39867,6154],[38,76,378],[0,6564,732],[5,762,100],[0,43762,4289],[39,617,43],[0,6444,712],[5,642,80],[0,6051,664],[5,249,32],[0,4836,564],[6,163,19],[0,41730,4033],[40,545,121],[0,11267,1107],[21,979,70],[0,41706,4027],[40,521,115],[20,193,10],[0,6075,670],[5,273,38],[0,6139,677],[5,337,45],[0,9439,6051],[41,19,17],[20,49,2],[7,6500,660]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[15,16],[18,19],[20,21],[24,25],[30,31],[34,35],[39,40],[42,43],[44,45],[46,47],[52,53],[58,59,60,61],[67,68],[69,70],[71,72],[73,74],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[87,88],[92,93],[99,100],[105,106,107,108],[110,111],[118,119],[120,121],[124,125,126,127,128,129],[130,131],[133,134,135,136,137],[143,144],[145,146],[147,148],[149,150],[151,152],[153,154],[158,159],[163,164],[173,174],[182,183,184,185,186,187],[190,191],[192,193],[194,195],[196,197],[198,199],[200,201],[202,203],[204,205],[206,207],[208,209],[210,211],[212,213],[214,215],[222,223],[224,225],[226,227],[228,229],[230,231],[232,233],[234,235],[236,237],[238,239],[240,241],[242,243],[244,245],[246,247,248],[249,250],[251,252],[253,254],[255,256],[257,258],[259,260],[261,262],[263,264],[266,267],[268,269],[270,271]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

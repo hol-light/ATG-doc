@@ -1,0 +1,1 @@
+HOLDOC.defs(334,[["theorem","BEAL_CAL_SWEEP_UPPER","|- !(k:K ring) P.\n        galois_extension (subfield_generated k {},k) I /\\\n        beal_wp_system (:B) (:I) k P\n        ==> ?g0. !g. beal_rate_le g0 g\n                     ==> beal_cal_sweep_upper k g (beal_wp_system_c P)","Beal/beal_calibration_sweep.ml:60"]]);

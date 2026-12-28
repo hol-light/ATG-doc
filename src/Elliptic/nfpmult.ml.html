@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elliptic/nfpmult.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Elliptic/nfpmult.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Elliptic/nfpmult.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (11)</summary><ul class="outline"><li class="k-value"><a href="#L45" title="ellport_nfpmult_iface">ellport_nfpmult_iface</a></li>
+<li class="k-value"><a href="#L46" title="ellport_nfpmult_tie">ellport_nfpmult_tie</a></li>
+<li class="k-theorem"><a href="#L55" title="NPM_MUL_ONE">NPM_MUL_ONE</a></li>
+<li class="k-theorem"><a href="#L70" title="NF_PINT_ITLIST_MUL">NF_PINT_ITLIST_MUL</a></li>
+<li class="k-theorem"><a href="#L85" title="NF_PMULT_ITLIST_MUL">NF_PMULT_ITLIST_MUL</a></li>
+<li class="k-theorem"><a href="#L97" title="NF_PMULT_ITLIST_MUL_ONE">NF_PMULT_ITLIST_MUL_ONE</a></li>
+<li class="k-theorem"><a href="#L120" title="NPM_VALUATION_ADD_STRICT">NPM_VALUATION_ADD_STRICT</a></li>
+<li class="k-theorem"><a href="#L140" title="NF_VALUATION_DIV_ADD_SQUARE">NF_VALUATION_DIV_ADD_SQUARE</a></li>
+<li class="k-theorem"><a href="#L184" title="NF_PMULT_DIV_ADD_SQUARE">NF_PMULT_DIV_ADD_SQUARE</a></li>
+<li class="k-theorem"><a href="#L206" title="NPM_FIELD_RATIO">NPM_FIELD_RATIO</a></li>
+<li class="k-theorem"><a href="#L214" title="NF_PMULT_DIV_ADD_SQUARE_ONE">NF_PMULT_DIV_ADD_SQUARE_ONE</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="elliptic_base.ml.html">Elliptic/elliptic_base.ml</a></li><li><a href="nfreduce.ml.html">Elliptic/nfreduce.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="../H10/complete.ml.html">H10/complete.ml</a></li><li><a href="../H10/gadget.ml.html">H10/gadget.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="237"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* P-adic levels of products over lists, and the valuation of r / (r + x^2). *)</c>
+<c>(*                                                                           *)</c>
+<c>(* k is a number field and P a nonzero prime ideal of its ring of integers;  *)</c>
+<c>(* nf_pint k P is the set of P-integral elements and nf_pmult k P n the set  *)</c>
+<c>(* of elements that are zero or of valuation at least n at P                 *)</c>
+<c>(* (Elliptic/nfreduce.ml).                                                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - A product f(x1) ... f(xn) over a list, written                          *)</c>
+<c>(*   ITLIST (\x a. ring_mul k (f x) a) l (ring_1 k), is P-integral when all  *)</c>
+<c>(*   its factors are (NF_PINT_ITLIST_MUL); it lies in P^n when moreover one  *)</c>
+<c>(*   factor does (NF_PMULT_ITLIST_MUL); and it is congruent to 1 modulo P^n  *)</c>
+<c>(*   when every factor is (NF_PMULT_ITLIST_MUL_ONE).                         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - Let r be an element whose valuation v(r) at P is odd. Then r + x^2 is   *)</c>
+<c>(*   not zero for any x, since v(r) and v(x^2) = 2 v(x) differ, and for x    *)</c>
+<c>(*   other than 0 the quotient r / (r + x^2) has the valuation               *)</c>
+<c>(*   max(0, v(r) - 2 v(x)) (NF_VALUATION_DIV_ADD_SQUARE). Hence the quotient *)</c>
+<c>(*   is P-integral for every x, and it lies in P^w when v(r) &gt;= w and x is   *)</c>
+<c>(*   not in P (NF_PMULT_DIV_ADD_SQUARE).                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - For r of valuation w, of any parity, and x in P^m with 2 m &gt; w, the     *)</c>
+<c>(*   quotient r / (r + x^2) is congruent to 1 modulo P^(2 m - w)             *)</c>
+<c>(*   (NF_PMULT_DIV_ADD_SQUARE_ONE).                                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* These are the valuations of the function H_R(X) = R / (R + X^2) of        *)</c>
+<c>(* M. Bhargava and A. Burungale, "A Diophantine definition of Z in Q"        *)</c>
+<c>(* (arXiv 2611.16130), section 5.2, formula (5.7): for R of odd valuation w  *)</c>
+<c>(* a product of values of H_R is P-integral, it is divisible by P^w when one *)</c>
+<c>(* of the arguments is not in P, and for w = 1 it is congruent to 1 modulo P *)</c>
+<c>(* when all the arguments are in P.                                          *)</c>
+<c>(* ========================================================================= *)</c>
+
+<c>(* The common needs lines of the files on elliptic curves, and the priority  *)</c>
+<c>(* wrapper below; see Elliptic/elliptic_base.ml.                             *)</c>
+<a s=0>needs</a> <a href="elliptic_base.ml.html"><g>"Elliptic/elliptic_base.ml"</g></a>;;
+
+<a s=0>needs</a> <a href="nfreduce.ml.html"><g>"Elliptic/nfreduce.ml"</g></a>;;
+
+<c>(* This file's body runs under prioritize_real() and type_invention_error := *)</c>
+<c>(* true, with the caller's interface and flag saved here and restored at the *)</c>
+<c>(* end of the file. prioritize_num() comes first, so that num has priority   *)</c>
+<c>(* under real: a symbol without a real instance (divides, coprime, gcd)      *)</c>
+<c>(* takes num whatever the caller's priority.                                 *)</c>
+<k>let</k> <d s=1>ellport_nfpmult_iface</d> = !<m c=0>the_interface</m>;;
+<k>let</k> <d s=4>ellport_nfpmult_tie</d> = !<m c=1>type_invention_error</m>;;
+<m c=2>prioritize_num</m>();;
+<m c=3>prioritize_real</m>();;
+<m c=1>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Congruence to 1 modulo P^n is multiplicative.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=11>NPM_MUL_ONE</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> <v>n</v> <v>x</v> <v>y</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=7>~</m>(<v>P</v> = {<a s=24>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        <v>x</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+        <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>n</v> (<a s=29>ring_sub</a> <v>k</v> <v>x</v> (<a s=30>ring_1</a> <v>k</v>)) <m c=6>/\</m>
+        <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>n</v> (<a s=29>ring_sub</a> <v>k</v> <v>y</v> (<a s=30>ring_1</a> <v>k</v>))
+        <m c=9>==&gt;</m> <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>n</v> (<a s=29>ring_sub</a> <v>k</v> (<a s=33>ring_mul</a> <v>k</v> <v>x</v> <v>y</v>) (<a s=30>ring_1</a> <v>k</v>))`</t>,
+  <m c=10>MATCH_ACCEPT_TAC</m> <a s=36>NF_PMULT_MUL_ONE</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Products over lists: P-integral factors; one factor in P^n; all factors   *)</c>
+<c>(* congruent to 1 modulo P^n.                                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=37>NF_PINT_ITLIST_MUL</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> (<v>f</v>:B-&gt;A) <v>l</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=7>~</m>(<v>P</v> = {<a s=24>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        (<m c=5>!</m><v>x</v>. <m c=11>MEM</m> <v>x</v> <v>l</v> <m c=9>==&gt;</m> <a s=40>nf_pint</a> <v>k</v> <v>P</v> (<v>f</v> <v>x</v>))
+        <m c=9>==&gt;</m> <a s=40>nf_pint</a> <v>k</v> <v>P</v> (<m c=12>ITLIST</m> (\<v>x</v> <v>a</v>. <a s=33>ring_mul</a> <v>k</v> (<v>f</v> <v>x</v>) <v>a</v>) <v>l</v> (<a s=30>ring_1</a> <v>k</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<m c=17>IMP_CONJ</m>] <m c=15>THEN</m>
+  <m c=18>REPLICATE_TAC</m> 3 <m c=19>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=21>SPEC_ALL</m> <a s=61>NFV_PINT_CLOSED</a>) <m c=15>THEN</m>
+  <m c=22>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+  <m c=23>DISCH_THEN</m>(<k>fun</k> th -&gt;
+    <m c=24>ASSUME_TAC</m>(<m c=25>el</m> 1 (<m c=26>CONJUNCTS</m> <a href="#L80">th</a>)) <m c=15>THEN</m> <m c=24>ASSUME_TAC</m>(<m c=25>el</m> 6 (<m c=26>CONJUNCTS</m> <a href="#L80">th</a>))) <m c=15>THEN</m>
+  <m c=27>SPEC_TAC</m>(<t>`l:B <m c=28>list</m>`</t>,<t>`l:B <m c=28>list</m>`</t>) <m c=15>THEN</m> <m c=29>LIST_INDUCT_TAC</m> <m c=15>THEN</m>
+  <m c=22>ASM_REWRITE_TAC</m>[<m c=30>ITLIST</m>; <m c=31>MEM</m>] <m c=15>THEN</m> <m c=32>ASM_MESON_TAC</m>[]);;
+
+<k>let</k> <d s=84>NF_PMULT_ITLIST_MUL</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> <v>n</v> (<v>f</v>:B-&gt;A) <v>l</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=7>~</m>(<v>P</v> = {<a s=24>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        (<m c=5>!</m><v>x</v>. <m c=11>MEM</m> <v>x</v> <v>l</v> <m c=9>==&gt;</m> <a s=40>nf_pint</a> <v>k</v> <v>P</v> (<v>f</v> <v>x</v>)) <m c=6>/\</m>
+        (<m c=33>?</m><v>x</v>. <m c=11>MEM</m> <v>x</v> <v>l</v> <m c=6>/\</m> <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>n</v> (<v>f</v> <v>x</v>))
+        <m c=9>==&gt;</m> <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>n</v> (<m c=12>ITLIST</m> (\<v>x</v> <v>a</v>. <a s=33>ring_mul</a> <v>k</v> (<v>f</v> <v>x</v>) <v>a</v>) <v>l</v> (<a s=30>ring_1</a> <v>k</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<m c=17>IMP_CONJ</m>] <m c=15>THEN</m>
+  <m c=18>REPLICATE_TAC</m> 3 <m c=19>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=27>SPEC_TAC</m>(<t>`l:B <m c=28>list</m>`</t>,<t>`l:B <m c=28>list</m>`</t>) <m c=15>THEN</m> <m c=29>LIST_INDUCT_TAC</m> <m c=15>THEN</m>
+  <m c=34>ASM_SMT_TAC</m>[<m c=30>ITLIST</m>; <m c=31>MEM</m>; <a s=89>NF_PMULT_0</a>; <a s=37>NF_PINT_ITLIST_MUL</a>; <a s=90>NF_PMULT_MUL</a>]);;
+
+<k>let</k> <d s=91>NF_PMULT_ITLIST_MUL_ONE</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> <v>n</v> (<v>f</v>:B-&gt;A) <v>l</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=7>~</m>(<v>P</v> = {<a s=24>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        (<m c=5>!</m><v>x</v>. <m c=11>MEM</m> <v>x</v> <v>l</v>
+             <m c=9>==&gt;</m> <v>f</v> <v>x</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+                 <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>n</v> (<a s=29>ring_sub</a> <v>k</v> (<v>f</v> <v>x</v>) (<a s=30>ring_1</a> <v>k</v>)))
+        <m c=9>==&gt;</m> <m c=12>ITLIST</m> (\<v>x</v> <v>a</v>. <a s=33>ring_mul</a> <v>k</v> (<v>f</v> <v>x</v>) <v>a</v>) <v>l</v> (<a s=30>ring_1</a> <v>k</v>) <m c=8>IN</m>
+            <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+            <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>n</v>
+              (<a s=29>ring_sub</a> <v>k</v> (<m c=12>ITLIST</m> (\<v>x</v> <v>a</v>. <a s=33>ring_mul</a> <v>k</v> (<v>f</v> <v>x</v>) <v>a</v>) <v>l</v> (<a s=30>ring_1</a> <v>k</v>))
+                          (<a s=30>ring_1</a> <v>k</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<m c=17>IMP_CONJ</m>] <m c=15>THEN</m>
+  <m c=18>REPLICATE_TAC</m> 3 <m c=19>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=27>SPEC_TAC</m>(<t>`l:B <m c=28>list</m>`</t>,<t>`l:B <m c=28>list</m>`</t>) <m c=15>THEN</m> <m c=29>LIST_INDUCT_TAC</m> <m c=15>THEN</m>
+  <m c=35>ASM_SIMP_TAC</m>[<m c=30>ITLIST</m>; <m c=31>MEM</m>; <a s=94>RING_1</a>; <a s=95>RING_SUB_REFL</a>; <a s=96>NF_PMULT_ZERO</a>; <a s=97>RING_MUL</a>;
+    <a s=11>NPM_MUL_ONE</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A sum of two elements of different valuations is not zero and has the     *)</c>
+<c>(* smaller valuation.                                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=98>NPM_VALUATION_ADD_STRICT</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> <v>x</v> <v>y</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=7>~</m>(<v>P</v> = {<a s=24>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        <v>x</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m> <m c=7>~</m>(<v>x</v> = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+        <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>x</v> <m c=37>&lt;</m>
+        <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>y</v>
+        <m c=9>==&gt;</m> <m c=7>~</m>(<a s=108>ring_add</a> <v>k</v> <v>x</v> <v>y</v> = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m>
+            <m c=7>~</m>(<a s=108>ring_add</a> <v>k</v> <v>y</v> <v>x</v> = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m>
+            <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> (<a s=108>ring_add</a> <v>k</v> <v>x</v> <v>y</v>) =
+            <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>x</v> <m c=6>/\</m>
+            <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> (<a s=108>ring_add</a> <v>k</v> <v>y</v> <v>x</v>) =
+            <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>x</v>`</t>,
+  <m c=34>ASM_SMT_TAC</m>[<a s=109>RING_ADD_SYM</a>; <a s=110>RING_ADD_EQ_0</a>; <a s=111>NUMBER_FIELD_VALUATION_NEG</a>;
+    <a s=112>NUMBER_FIELD_VALUATION_ADD_STRICT</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The quotient r / (r + x^2) for r of odd valuation.                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=113>NF_VALUATION_DIV_ADD_SQUARE</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> <v>r</v> <v>x</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=7>~</m>(<v>P</v> = {<a s=24>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        <v>r</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m> <m c=7>~</m>(<v>r</v> = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m>
+        <m c=7>~</m>((<m c=38>&amp;</m>2:<m c=39>int</m>) <m c=40>divides</m>
+          <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>r</v>) <m c=6>/\</m>
+        <v>x</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m> <m c=7>~</m>(<v>x</v> = <a s=24>ring_0</a> <v>k</v>)
+        <m c=9>==&gt;</m> <m c=7>~</m>(<a s=108>ring_add</a> <v>k</v> <v>r</v> (<a s=124>ring_pow</a> <v>k</v> <v>x</v> 2) = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m>
+            <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v>
+              (<a s=125>ring_div</a> <v>k</v> <v>r</v> (<a s=108>ring_add</a> <v>k</v> <v>r</v> (<a s=124>ring_pow</a> <v>k</v> <v>x</v> 2))) =
+            max (<m c=38>&amp;</m>0)
+                (<a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>r</v> <m c=41>-</m>
+                 <m c=38>&amp;</m>2 <m c=42>*</m> <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>x</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=43>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=44>FIRST_ASSUM</m>(<m c=24>ASSUME_TAC</m> <m c=45>o</m> <m c=46>MATCH_MP</m> <a s=147>NUMBER_FIELD_IMP_FIELD</a>) <m c=15>THEN</m>
+  <m c=47>SUBGOAL_THEN</m>
+   <t>`<a s=124>ring_pow</a> k (x:A) 2 <m c=8>IN</m> <a s=27>ring_carrier</a> k <m c=6>/\</m>
+    <m c=7>~</m>(<a s=124>ring_pow</a> k x 2 = <a s=24>ring_0</a> k) <m c=6>/\</m>
+    <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=36>I</m> P (<a s=124>ring_pow</a> k x 2) =
+    <m c=38>&amp;</m>2 <m c=42>*</m> <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=36>I</m> P x`</t>
+  <m c=20>MP_TAC</m> <m c=48>THENL</m>
+   [<m c=35>ASM_SIMP_TAC</m>[<a s=152>RING_POW</a>; <a s=153>FIELD_POW_EQ_0</a>; <a s=154>NUMBER_FIELD_VALUATION_POW</a>];
+    <m c=49>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=27>SPEC_TAC</m>(<t>`<a s=124>ring_pow</a> k (x:A) 2`</t>,<t>`s:A`</t>) <m c=15>THEN</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=43>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=47>SUBGOAL_THEN</m>
+   <t>`<a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=36>I</m> P (r:A) <m c=37>&lt;</m>
+    <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=36>I</m> P (s:A) <m c=50>\/</m>
+    <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=36>I</m> P (s:A) <m c=37>&lt;</m>
+    <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=36>I</m> P (r:A)`</t>
+  <m c=20>MP_TAC</m> <m c=48>THENL</m>
+   [<m c=51>MATCH_MP_TAC</m>(<m c=52>INT_ARITH</m> <t>`<m c=7>~</m>(a:<m c=39>int</m> = b) <m c=9>==&gt;</m> a <m c=37>&lt;</m> b <m c=50>\/</m> b <m c=37>&lt;</m> a`</t>) <m c=15>THEN</m>
+    <m c=19>DISCH_TAC</m> <m c=15>THEN</m>
+    <m c=53>UNDISCH_TAC</m>
+     <t>`<m c=7>~</m>((<m c=38>&amp;</m>2:<m c=39>int</m>) <m c=40>divides</m>
+        <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=36>I</m> P (r:A))`</t> <m c=15>THEN</m>
+    <m c=22>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+    <m c=27>SPEC_TAC</m>(<t>`<a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=36>I</m> P (x:A)`</t>,
+             <t>`a:<m c=39>int</m>`</t>) <m c=15>THEN</m>
+    <m c=54>CONV_TAC</m> <m c=55>INTEGER_RULE</m>;
+    <m c=49>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=34>ASM_SMT_TAC</m>[<a s=98>NPM_VALUATION_ADD_STRICT</a>; <a s=173>NUMBER_FIELD_VALUATION_DIV</a>;
+    <a s=174>RING_ADD</a>]);;
+
+<k>let</k> <d s=175>NF_PMULT_DIV_ADD_SQUARE</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> <v>r</v> <v>x</v> <v>w</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=7>~</m>(<v>P</v> = {<a s=24>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        <v>r</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m> <m c=7>~</m>(<v>r</v> = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m>
+        <m c=7>~</m>((<m c=38>&amp;</m>2:<m c=39>int</m>) <m c=40>divides</m>
+          <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>r</v>) <m c=6>/\</m>
+        <v>x</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v>
+        <m c=9>==&gt;</m> <m c=7>~</m>(<a s=108>ring_add</a> <v>k</v> <v>r</v> (<a s=124>ring_pow</a> <v>k</v> <v>x</v> 2) = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m>
+            <a s=40>nf_pint</a> <v>k</v> <v>P</v> (<a s=125>ring_div</a> <v>k</v> <v>r</v> (<a s=108>ring_add</a> <v>k</v> <v>r</v> (<a s=124>ring_pow</a> <v>k</v> <v>x</v> 2))) <m c=6>/\</m>
+            (<m c=38>&amp;</m><v>w</v> <m c=56>&lt;=</m> <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>r</v> <m c=6>/\</m>
+             <m c=7>~</m><a s=28>nf_pmult</a> <v>k</v> <v>P</v> 1 <v>x</v>
+             <m c=9>==&gt;</m> <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>w</v>
+                   (<a s=125>ring_div</a> <v>k</v> <v>r</v> (<a s=108>ring_add</a> <v>k</v> <v>r</v> (<a s=124>ring_pow</a> <v>k</v> <v>x</v> 2))))`</t>,
+  <m c=34>ASM_SMT_TAC</m>[<a s=147>NUMBER_FIELD_IMP_FIELD</a>; <a s=181>RING_POW_ZERO</a>; <a s=182>RING_ADD_RZERO</a>; <a s=183>ring_div</a>;
+    <a s=184>FIELD_MUL_RINV</a>; <a s=61>NFV_PINT_CLOSED</a>; <a s=113>NF_VALUATION_DIV_ADD_SQUARE</a>; <a s=185>nf_pint</a>;
+    <a s=186>nf_pmult</a>; <a s=187>RING_DIV</a>; <a s=174>RING_ADD</a>; <a s=152>RING_POW</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The quotient is congruent to 1 when x^2 has larger valuation than r.      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=188>NPM_FIELD_RATIO</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>f</v>:A <a s=16>ring</a>) <v>r</v> <v>s</v>.
+        <a s=189>field</a> <v>f</v> <m c=6>/\</m> <v>r</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>f</v> <m c=6>/\</m> <v>s</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>f</v> <m c=6>/\</m>
+        <m c=7>~</m>(<a s=108>ring_add</a> <v>f</v> <v>r</v> <v>s</v> = <a s=24>ring_0</a> <v>f</v>)
+        <m c=9>==&gt;</m> <a s=29>ring_sub</a> <v>f</v> (<a s=125>ring_div</a> <v>f</v> <v>r</v> (<a s=108>ring_add</a> <v>f</v> <v>r</v> <v>s</v>)) (<a s=30>ring_1</a> <v>f</v>) =
+            <a s=190>ring_neg</a> <v>f</v> (<a s=125>ring_div</a> <v>f</v> <v>s</v> (<a s=108>ring_add</a> <v>f</v> <v>r</v> <v>s</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=43>STRIP_TAC</m> <m c=15>THEN</m> <a s=191>FIELD_TAC</a>);;
+
+<k>let</k> <d s=192>NF_PMULT_DIV_ADD_SQUARE_ONE</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> <v>r</v> <v>x</v> <v>w</v> <v>m</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=7>~</m>(<v>P</v> = {<a s=24>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        <v>r</v> <m c=8>IN</m> <a s=27>ring_carrier</a> <v>k</v> <m c=6>/\</m> <m c=7>~</m>(<v>r</v> = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m>
+        <a s=99>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=36>I</m> <v>P</v> <v>r</v> = <m c=38>&amp;</m><v>w</v> <m c=6>/\</m>
+        <v>w</v> <m c=37>&lt;</m> 2 <m c=42>*</m> <v>m</v> <m c=6>/\</m> <a s=28>nf_pmult</a> <v>k</v> <v>P</v> <v>m</v> <v>x</v>
+        <m c=9>==&gt;</m> <m c=7>~</m>(<a s=108>ring_add</a> <v>k</v> <v>r</v> (<a s=124>ring_pow</a> <v>k</v> <v>x</v> 2) = <a s=24>ring_0</a> <v>k</v>) <m c=6>/\</m>
+            <a s=28>nf_pmult</a> <v>k</v> <v>P</v> (2 <m c=42>*</m> <v>m</v> <m c=41>-</m> <v>w</v>)
+              (<a s=29>ring_sub</a> <v>k</v> (<a s=125>ring_div</a> <v>k</v> <v>r</v> (<a s=108>ring_add</a> <v>k</v> <v>r</v> (<a s=124>ring_pow</a> <v>k</v> <v>x</v> 2)))
+                          (<a s=30>ring_1</a> <v>k</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=43>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=44>FIRST_ASSUM</m>(<m c=24>ASSUME_TAC</m> <m c=45>o</m> <m c=46>MATCH_MP</m> <a s=147>NUMBER_FIELD_IMP_FIELD</a>) <m c=15>THEN</m>
+  <m c=57>ASM_CASES_TAC</m> <t>`x:A = <a s=24>ring_0</a> k`</t> <m c=48>THENL</m>
+   [<m c=34>ASM_SMT_TAC</m>[<a s=181>RING_POW_ZERO</a>; <a s=182>RING_ADD_RZERO</a>; <a s=183>ring_div</a>;
+     <a s=184>FIELD_MUL_RINV</a>; <a s=95>RING_SUB_REFL</a>; <a s=94>RING_1</a>; <a s=96>NF_PMULT_ZERO</a>];
+    <m c=49>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=34>ASM_SMT_TAC</m>[<a s=186>nf_pmult</a>; <a s=152>RING_POW</a>; <a s=153>FIELD_POW_EQ_0</a>; <a s=154>NUMBER_FIELD_VALUATION_POW</a>;
+    <a s=98>NPM_VALUATION_ADD_STRICT</a>; <a s=188>NPM_FIELD_RATIO</a>; <a s=195>NF_PMULT_NEG</a>; <a s=187>RING_DIV</a>;
+    <a s=174>RING_ADD</a>; <a s=173>NUMBER_FIELD_VALUATION_DIV</a>]);;
+
+<c>(* The caller's interface and type_invention_error again.                    *)</c>
+<m c=0>the_interface</m> := <a s=1>ellport_nfpmult_iface</a>;;
+<m c=1>type_invention_error</m> := <a s=4>ellport_nfpmult_tie</a>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[1195,""],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2904,"../../hol-light/printer.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[2911,"../../hol-light/sets.ml.html"],[1196,"nfreduce.ml.html"],[2892,"../../hol-light/lists.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2615,"../../hol-light/ANT/dedekind_valuation.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2647,"../../hol-light/ANT/nf_valuation.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2868,"../../hol-light/class.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,45,0],[2,2491,400],[3,99,23],[1,46,1],[2,3200,453],[4,27,2],[5,48,0],[2,38132,3598],[5,1757,225],[2,39841,3823],[1,55,2],[2,6709,747],[6,907,115],[2,4917,6043],[7,244,70],[8,37,2976],[9,96,67],[2,4771,6041],[7,98,68],[8,14882,2912],[9,100,68],[2,5102,6047],[7,429,74],[8,49,2852],[2,47507,6189],[10,39,680],[8,45,2851],[11,58,153],[8,69,2857],[8,53,2853],[2,4832,6042],[7,159,69],[8,65,2856],[2,6376,704],[6,574,72],[11,190,20],[1,70,3],[2,37139,6121],[12,78,162],[11,52,152],[2,37135,6120],[12,74,161],[2,5985,648],[6,183,16],[2,6320,697],[6,518,65],[2,5936,640],[6,134,8],[2,7614,820],[13,666,55],[14,91,14],[2,7819,860],[2,6006,654],[6,204,22],[2,6234,689],[6,432,57],[2,6248,690],[6,446,58],[2,4950,579],[7,277,34],[11,545,38],[2,7623,824],[13,675,59],[2,6441,711],[6,639,79],[2,6051,664],[6,249,32],[2,137,117],[15,67,15],[2,4825,561],[7,152,16],[2,6268,693],[6,466,61],[2,35880,6273],[16,976,92],[2,37078,3449],[12,17,0],[2,37134,3462],[12,73,13],[2,37138,3463],[12,77,14],[2,11267,1107],[17,979,70],[1,85,4],[2,4999,6044],[7,326,71],[2,27784,2842],[18,1875,62],[11,126,11],[11,161,17],[1,97,5],[2,7686,841],[13,738,76],[8,96,11],[8,348,51],[11,130,12],[8,114,15],[1,120,6],[19,82,42],[2,9442,6052],[20,22,18],[21,78,565],[22,278,274],[5,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[8,61,2855],[8,119,16],[8,265,38],[23,210,8],[23,240,10],[1,140,7],[21,87,568],[5,397,242],[2,38481,6135],[2,44698,6165],[21,31,592],[2,44642,6279],[21,1184,580],[21,2121,585],[2,45795,6177],[2,46732,6182],[8,718,2862],[8,2445,2873],[21,122,571],[22,842,281],[5,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[24,2662,1254],[21,130,572],[22,146,271],[2,29792,6077],[2,44741,6169],[25,68,376],[26,447,126],[2,6490,721],[6,688,89],[2,6075,670],[6,273,38],[2,98,109],[15,28,7],[2,5702,629],[27,501,17],[9,363,7],[2,6507,724],[6,705,92],[2,5936,641],[6,134,9],[8,721,107],[8,5972,623],[23,193,7],[2,5979,646],[6,177,14],[2,5046,6045],[7,373,72],[2,6384,705],[6,582,73],[21,670,331],[21,2200,495],[2,45281,4639],[2,46811,4803],[2,6260,692],[6,458,60],[2,6152,678],[6,350,46],[21,1333,382],[21,2071,477],[2,45944,4690],[2,46682,4785],[23,176,6],[8,104,13],[1,184,8],[21,75,564],[22,274,273],[2,29920,6079],[2,44686,6161],[28,44818,2800],[8,727,108],[8,165,23],[8,2444,232],[8,5837,612],[11,51,2],[11,57,3],[8,2500,244],[1,206,9],[8,5587,2882],[8,57,2854],[8,41138,2607],[1,214,10],[2,9082,952],[29,165,18],[11,139,14]];window.HOLDOC_SETS=[[2,3],[5,6],[7,8],[9,10],[12,13],[14,15],[18,19],[22,23],[25,26],[31,32],[34,35],[38,39],[41,42],[43,44],[45,46],[47,48],[49,50],[51,52],[53,54],[55,56],[57,58],[59,60],[62,63],[64,65],[66,67],[68,69],[70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[85,86],[87,88],[92,93],[100,101],[102,103,104,105,106,107],[114,115,116,117],[118,119],[120,121,122,123],[126,127,128,129,130,131,132],[133,134,135,136,137,138],[139,140],[141,142],[143,144],[145,146],[148,149],[150,151],[155,156],[157,158],[159,160],[161,162,163,164],[165,166],[167,168],[169,170,171,172],[176,177,178,179,180],[193,194]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

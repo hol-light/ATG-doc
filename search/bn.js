@@ -1,0 +1,1 @@
+HOLDOC.shard("bn",[["bndvar","bndvar","value","hol-light/basics.ml.html#L94","HOL Light: basics.ml"],["bndvar","bndvar","value","hol-light/hol_lib_inlined.ml.html#L1743","HOL Light: hol_lib_inlined.ml"]]);

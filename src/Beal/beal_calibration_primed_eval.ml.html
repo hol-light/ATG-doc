@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_calibration_primed_eval.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_calibration_primed_eval.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_calibration_primed_eval.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (5)</summary><ul class="outline"><li class="k-theorem"><a href="#L86" title="BEAL_CAL_STATE_READ_ASK">BEAL_CAL_STATE_READ_ASK</a></li>
+<li class="k-theorem"><a href="#L107" title="BEAL_CAL_STATE_SEES_ASK">BEAL_CAL_STATE_SEES_ASK</a></li>
+<li class="k-theorem"><a href="#L140" title="BEAL_CAL_STATE_SEES_ASK_SUM">BEAL_CAL_STATE_SEES_ASK_SUM</a></li>
+<li class="k-theorem"><a href="#L187" title="BEAL_CAL_STATE_SEES_TAPS">BEAL_CAL_STATE_SEES_TAPS</a></li>
+<li class="k-theorem"><a href="#L216" title="BEAL_CAL_STATE_SEES_RESERVE">BEAL_CAL_STATE_SEES_RESERVE</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_calibration_primed.ml.html">Beal/beal_calibration_primed.ml</a></li><li><a href="beal_window_price_read.ml.html">Beal/beal_window_price_read.ml</a></li><li><a href="beal_sector_tap_exact.ml.html">Beal/beal_sector_tap_exact.ml</a></li></ul></details>
+<details><summary>Loaded by (5)</summary><ul><li><a href="beal_calibration_polar_proof.ml.html">Beal/beal_calibration_polar_proof.ml</a></li><li><a href="beal_calibration_taper_reserve.ml.html">Beal/beal_calibration_taper_reserve.ml</a></li><li><a href="beal_spectral_bound_evaluation.ml.html">Beal/beal_spectral_bound_evaluation.ml</a></li><li><a href="beal_spectral_bound_local.ml.html">Beal/beal_spectral_bound_local.ml</a></li><li><a href="beal_spectral_bound_warm_comparisons.ml.html">Beal/beal_spectral_bound_warm_comparisons.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="245"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* What a world of a scaled model sees in the readings of the tap tests of a *)</c>
+<c>(* calibration state: the reading of a single tap (beal_cal_state_ask) is    *)</c>
+<c>(* seen at an assignment exactly when the tapped signal has the sector tap   *)</c>
+<c>(* (BEAL_CAL_STATE_SEES_ASK); the readings of the taps and of the reserve of *)</c>
+<c>(* a state exactly when every component of every response has it             *)</c>
+<c>(* (BEAL_CAL_STATE_SEES_TAPS, BEAL_CAL_STATE_SEES_RESERVE).                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_calibration_state.ml, _primed.ml,             *)</c>
+<c>(* Beal/beal_window_price_read.ml and Beal/beal_packet_sees.ml; nothing      *)</c>
+<c>(* new).                                                                     *)</c>
+<c>(* - Everything is at the type complex (a state depends on an input s):      *)</c>
+<c>(*   k:complex ring, s:beal_input, st:beal_cal_state on the index set A; an  *)</c>
+<c>(*   action a is a pair with beal_cal_act k (beal_spectral_input_m s) a (its *)</c>
+<c>(*   type is inferred; the abbreviation beal_cal_act has the type variable   *)</c>
+<c>(*   K). The scaled model is                                                 *)</c>
+<c>(*   Z:(complex-&gt;B)#(I)net#(I-&gt;beal_lm)#(I-&gt;real)#(I-&gt;real) (the             *)</c>
+<c>(*   abbreviation beal_sm has the type variable K) with                      *)</c>
+<c>(*   beal_sm_scaled_model k v kappa Z; W is a world of beal_sm_series Z.     *)</c>
+<c>(* - The environment of the packet of the state is beal_packet_env           *)</c>
+<c>(*   (beal_cal_state_ix s A) (beal_cal_state_p st), its assignments are      *)</c>
+<c>(*   beal_packet_assign of the same arguments, and a world value x on the    *)</c>
+<c>(*   assignments is typed by beal_pc_val (\z. beal_packet_assign ..) x (the  *)</c>
+<c>(*   form of Beal/beal_packet_sees.ml). The reading of a test t on that      *)</c>
+<c>(*   environment is beal_wp_test_read k v kappa Z (beal_packet_env ..) t.    *)</c>
+<c>(* - A function f of a world value x is \z om. f (x z om) (z the total       *)</c>
+<c>(*   index, om the sample; n is the batch coordinate here and w a window     *)</c>
+<c>(*   elsewhere).                                                             *)</c>
+<c>(* - THE ROW INDEX is the pair of arguments (j:idx) (n:num) with j IN A and  *)</c>
+<c>(*   n &lt; q (Beal/beal_calibration_primed.ml); a letter is i IN               *)</c>
+<c>(*   beal_cal_letter (beal_spectral_input_m s). So for all row indices and   *)</c>
+<c>(*   letters is !j n i. j IN A /\ n &lt; q /\ i IN beal_cal_letter .. ==&gt; ..    *)</c>
+<c>(* - A signal is f:idx-&gt;complex, an integer of k on the assignments          *)</c>
+<c>(*   (hypothesis of BEAL_CAL_STATE_SEES_ASK). Its typing is                  *)</c>
+<c>(*   BEAL_PACKET_TYPED.                                                      *)</c>
+<c>(* - BEAL_CAL_STATE_SEES_TAPS and _SEES_RESERVE have the hypotheses          *)</c>
+<c>(*   beal_pc_world (beal_sm_series Z) W and the typing of x;                 *)</c>
+<c>(*   BEAL_CAL_STATE_SEES_ASK has the typing of x only (the left sides are    *)</c>
+<c>(*   normalized; on the right beal_pc_world_assigns is not, and for q = 0 or *)</c>
+<c>(*   A empty nothing else is said; in BEAL_CAL_STATE_SEES_ASK the sector tap *)</c>
+<c>(*   on the right gives the world but not the typing of x). These are the    *)</c>
+<c>(*   forms of BEAL_PACKET_SEES_TAPS and BEAL_WP_TAP_SEES_READ.               *)</c>
+<c>(* - BEAL_CAL_STATE_SEES_ASK, _READ_ASK and _SEES_ASK_SUM are proved without *)</c>
+<c>(*   the validity of the input s (only the state is used), so                *)</c>
+<c>(*   beal_spectral_field k /\ beal_spectral_input k emb s is not among their *)</c>
+<c>(*   hypotheses; BEAL_CAL_STATE_SEES_TAPS and _SEES_RESERVE have the full    *)</c>
+<c>(*   hypothesis set of BEAL_CAL_STATE_TAPS_EQ.                               *)</c>
+<c>(* Two further statements.                                                   *)</c>
+<c>(* - BEAL_CAL_STATE_READ_ASK: the reading of a single tap is the sector tap  *)</c>
+<c>(*   of its signal, beal_pc_read_tap_mod .. cut H m f. The constructor of    *)</c>
+<c>(*   the tap restricts f to the carrier and BEAL_PC_READ_TAP_MOD_AGREE       *)</c>
+<c>(*   removes the restriction. It is what is needed where                     *)</c>
+<c>(*   beal_cal_state_ask is unfolded under a reading                          *)</c>
+<c>(*   (Beal/beal_calibration_polar_proof.ml).                                 *)</c>
+<c>(* - BEAL_CAL_STATE_SEES_ASK_SUM: the common step of                         *)</c>
+<c>(*   BEAL_CAL_STATE_SEES_TAPS and _SEES_RESERVE: what a world sees in the    *)</c>
+<c>(*   reading of a sum over A, over the batch coordinates and over the        *)</c>
+<c>(*   letters of single taps of the responses, at arbitrary depths h j i and  *)</c>
+<c>(*   modulus m.                                                              *)</c>
+<c>(* Inputs: Beal/beal_calibration_primed.ml (beal_cal_state_ask,              *)</c>
+<c>(* beal_cal_state_resp, BEAL_CAL_STATE_TAPS_EQ, _RESERVE_EQ),                *)</c>
+<c>(* Beal/beal_window_price_read.ml (the reading of a test;                    *)</c>
+<c>(* BEAL_WP_TEST_READ_TAP, _READ_SUM), Beal/beal_sector_tap_exact.ml          *)</c>
+<c>(* (BEAL_PC_WORLD_SEES_TAP_MOD; through it the public laws of the probe      *)</c>
+<c>(* calculus: BEAL_PC_WORLD_SEES_FINSET_SUP).                                 *)</c>
+<c>(* Arithmetic priority: real. Natural-number binders (q, m, n) annotated.    *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_primed.ml.html"><g>"Beal/beal_calibration_primed.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_read.ml.html"><g>"Beal/beal_window_price_read.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_sector_tap_exact.ml.html"><g>"Beal/beal_sector_tap_exact.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Single taps.                                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The reading of a single tap is the sector tap of its signal (the          *)</c>
+<c>(* constructor of the tap restricts the signal to the carrier;               *)</c>
+<c>(* BEAL_PC_READ_TAP_MOD_AGREE removes the restriction)                       *)</c>
+<k>let</k> <d s=7>BEAL_CAL_STATE_READ_ASK</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=12>beal_sm_cx</a>)
+    <v>s</v> (<v>q</v>:<m c=5>num</m>) <v>A</v> <v>st</v> <v>f</v> <v>H</v> (<v>m</v>:<m c=5>num</m>).
+        <a s=15>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=6>/\</m> <a s=20>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>y</v>. <v>y</v> <m c=8>IN</m> <a s=23>beal_packet_assign</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                     (<a s=25>beal_cal_state_p</a> <v>st</v>)
+             <m c=9>==&gt;</m> <v>f</v> <v>y</v> <m c=8>IN</m> <a s=28>ring_carrier</a> (<a s=29>ring_of_integers</a> <v>k</v>))
+        <m c=9>==&gt;</m> <a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+              (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>) (<a s=25>beal_cal_state_p</a> <v>st</v>))
+              (<a s=32>beal_cal_state_ask</a> <v>s</v> <v>A</v> <v>st</v> <v>f</v> <v>H</v> <v>m</v>) =
+            <a s=33>beal_pc_read_tap_mod</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>k</v>
+              (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>) (<a s=25>beal_cal_state_p</a> <v>st</v>))
+              (<a s=35>beal_angle_cut</a> (<a s=36>beal_packet_angle</a> (<a s=25>beal_cal_state_p</a> <v>st</v>)))
+              <v>H</v> <v>m</v> <v>f</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=45>beal_cal_state_ask</a>; <a s=46>BEAL_WP_TEST_READ_TAP</a>; <a s=47>BEAL_PACKET_TAP_MK</a>;
+    <a s=48>BEAL_CAL_STATE_IX_FINITE</a>; <a s=49>BEAL_CAL_STATE_ENV_FINITE</a>; <a s=50>beal_wp_tap_read</a>;
+    <a s=51>BEAL_WP_TAP_MK_CLAUSES</a>] <m c=12>THEN</m>
+  <m c=14>MATCH_MP_TAC</m> <a s=54>BEAL_PC_READ_TAP_MOD_AGREE</a> <m c=12>THEN</m> <m c=15>SIMP_TAC</m>[<m c=16>RESTRICTION</m>]);;
+
+<k>let</k> <d s=59>BEAL_CAL_STATE_SEES_ASK</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=12>beal_sm_cx</a>)
+    <v>W</v> <v>s</v> (<v>q</v>:<m c=5>num</m>) <v>A</v> <v>st</v> <v>x</v> <v>f</v> <v>H</v> (<v>m</v>:<m c=5>num</m>).
+        <a s=15>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=6>/\</m> <a s=20>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>y</v>. <v>y</v> <m c=8>IN</m> <a s=23>beal_packet_assign</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                     (<a s=25>beal_cal_state_p</a> <v>st</v>)
+             <m c=9>==&gt;</m> <v>f</v> <v>y</v> <m c=8>IN</m> <a s=28>ring_carrier</a> (<a s=29>ring_of_integers</a> <v>k</v>)) <m c=6>/\</m>
+        <a s=60>beal_pc_val</a> (\<v>z</v>. <a s=23>beal_packet_assign</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                            (<a s=25>beal_cal_state_p</a> <v>st</v>)) <v>x</v>
+        <m c=9>==&gt;</m> (<a s=61>beal_pc_world_sees</a> <v>W</v>
+               (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                  (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                   (<a s=25>beal_cal_state_p</a> <v>st</v>))
+                  (<a s=32>beal_cal_state_ask</a> <v>s</v> <v>A</v> <v>st</v> <v>f</v> <v>H</v> <v>m</v>)) <v>x</v> &lt;=&gt;
+             <a s=62>beal_pc_world_assigns</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                    (<a s=25>beal_cal_state_p</a> <v>st</v>)) <v>x</v> <m c=6>/\</m>
+             <a s=63>beal_pc_world_has_tap_mod</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>W</v>
+               (<a s=35>beal_angle_cut</a> (<a s=36>beal_packet_angle</a> (<a s=25>beal_cal_state_p</a> <v>st</v>)))
+               <v>H</v> <v>m</v> (\<v>z</v> <v>om</v>. <v>f</v> (<v>x</v> <v>z</v> <v>om</v>)))`</t>,
+  <m c=13>ASM_SIMP_TAC</m>[<a s=7>BEAL_CAL_STATE_READ_ASK</a>; <a s=49>BEAL_CAL_STATE_ENV_FINITE</a>;
+    <a s=64>BEAL_PC_WORLD_SEES_TAP_MOD</a>; <a s=65>BEAL_SM_SERIES_U</a>; <a s=66>BEAL_PACKET_ENV_CARRIER</a>;
+    <a s=48>BEAL_CAL_STATE_IX_FINITE</a>; <a s=67>BEAL_ANGLE_CUT_I</a>; <a s=68>BEAL_PACKET_TYPED</a>;
+    <a s=69>BEAL_SM_SERIES</a>; <a s=70>BEAL_SM_NUMBER_FIELD</a>; <a s=71>BEAL_SM_COUNTABLY_INCOMPLETE</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Sums of single taps of the responses.                                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The common step of BEAL_CAL_STATE_SEES_TAPS and                           *)</c>
+<c>(* BEAL_CAL_STATE_SEES_RESERVE; the depths h j i and the modulus m are       *)</c>
+<c>(* arbitrary                                                                 *)</c>
+<k>let</k> <d s=72>BEAL_CAL_STATE_SEES_ASK_SUM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=12>beal_sm_cx</a>)
+    <v>W</v> <v>s</v> (<v>q</v>:<m c=5>num</m>) <v>A</v> <v>st</v> <v>x</v> <v>a</v> <v>h</v> (<v>m</v>:<m c=5>num</m>).
+        <a s=15>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=6>/\</m> <a s=20>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=6>/\</m>
+        <a s=73>beal_pc_world</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>W</v> <m c=6>/\</m>
+        <a s=60>beal_pc_val</a> (\<v>z</v>. <a s=23>beal_packet_assign</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                            (<a s=25>beal_cal_state_p</a> <v>st</v>)) <v>x</v>
+        <m c=9>==&gt;</m> (<a s=61>beal_pc_world_sees</a> <v>W</v>
+               (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                  (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                   (<a s=25>beal_cal_state_p</a> <v>st</v>))
+                  (<a s=74>beal_wp_test_sum</a> <v>k</v>
+                     (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                      (<a s=25>beal_cal_state_p</a> <v>st</v>))
+                     <v>A</v>
+                     (\<v>j</v>. <a s=74>beal_wp_test_sum</a> <v>k</v>
+                            (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                             (<a s=25>beal_cal_state_p</a> <v>st</v>))
+                            {n | n <m c=17>&lt;</m> <v>q</v>}
+                            (\<v>n</v>. <a s=74>beal_wp_test_sum</a> <v>k</v>
+                                   (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                                    (<a s=25>beal_cal_state_p</a> <v>st</v>))
+                                   (<a s=81>beal_cal_letter</a> (<a s=82>beal_spectral_input_m</a> <v>s</v>))
+                                   (\<v>i</v>. <a s=32>beal_cal_state_ask</a> <v>s</v> <v>A</v> <v>st</v>
+                                          (\<v>y</v>. <a s=83>beal_cal_state_resp</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>
+                                                 <v>a</v> <v>j</v> <v>n</v> <v>y</v> <v>i</v>)
+                                          (<v>h</v> <v>j</v> <v>i</v>) <v>m</v>))))) <v>x</v> &lt;=&gt;
+             <a s=62>beal_pc_world_assigns</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                    (<a s=25>beal_cal_state_p</a> <v>st</v>)) <v>x</v> <m c=6>/\</m>
+             <m c=4>!</m><v>j</v> (<v>n</v>:<m c=5>num</m>) <v>i</v>.
+                <v>j</v> <m c=8>IN</m> <v>A</v> <m c=6>/\</m> <v>n</v> <m c=17>&lt;</m> <v>q</v> <m c=6>/\</m>
+                <v>i</v> <m c=8>IN</m> <a s=81>beal_cal_letter</a> (<a s=82>beal_spectral_input_m</a> <v>s</v>)
+                <m c=9>==&gt;</m> <a s=63>beal_pc_world_has_tap_mod</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>W</v>
+                      (<a s=35>beal_angle_cut</a>
+                         (<a s=36>beal_packet_angle</a> (<a s=25>beal_cal_state_p</a> <v>st</v>)))
+                      (<v>h</v> <v>j</v> <v>i</v>) <v>m</v>
+                      (\<v>z</v> <v>om</v>. <a s=83>beal_cal_state_resp</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v> <v>j</v> <v>n</v>
+                                (<v>x</v> <v>z</v> <v>om</v>) <v>i</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>ASM_SIMP_TAC</m>[<a s=84>BEAL_WP_TEST_READ_SUM</a>; <a s=85>BEAL_WP_TEST_SUM</a>; <m c=18>FINITE_NUMSEG_LT</m>;
+               <a s=88>BEAL_CAL_LETTER_FINITE</a>; <a s=89>BEAL_CAL_STATE_ASK</a>; <a s=90>BEAL_CAL_STATE_RESP</a>;
+               <a s=91>BEAL_PC_WORLD_SEES_FINSET_SUP</a>; <a s=66>BEAL_PACKET_ENV_CARRIER</a>;
+               <a s=48>BEAL_CAL_STATE_IX_FINITE</a>; <a s=59>BEAL_CAL_STATE_SEES_ASK</a>] <m c=12>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=94>BEAL_CAL_STATE_SEES_TAPS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=12>beal_sm_cx</a>)
+    <v>W</v> <v>emb</v> <v>s</v> (<v>q</v>:<m c=5>num</m>) <v>A</v> <v>st</v> <v>x</v> <v>a</v>.
+        <a s=15>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <a s=95>beal_spectral_field</a> <v>k</v> <m c=6>/\</m> <a s=96>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=6>/\</m> <a s=20>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=6>/\</m>
+        <a s=97>beal_cal_act</a> <v>k</v> (<a s=82>beal_spectral_input_m</a> <v>s</v>) <v>a</v> <m c=6>/\</m>
+        <a s=73>beal_pc_world</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>W</v> <m c=6>/\</m>
+        <a s=60>beal_pc_val</a> (\<v>z</v>. <a s=23>beal_packet_assign</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                            (<a s=25>beal_cal_state_p</a> <v>st</v>)) <v>x</v>
+        <m c=9>==&gt;</m> (<a s=61>beal_pc_world_sees</a> <v>W</v>
+               (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                  (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                   (<a s=25>beal_cal_state_p</a> <v>st</v>))
+                  (<a s=98>beal_cal_state_taps</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v>)) <v>x</v> &lt;=&gt;
+             <a s=62>beal_pc_world_assigns</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                    (<a s=25>beal_cal_state_p</a> <v>st</v>)) <v>x</v> <m c=6>/\</m>
+             <m c=4>!</m><v>j</v> (<v>n</v>:<m c=5>num</m>) <v>i</v>.
+                <v>j</v> <m c=8>IN</m> <v>A</v> <m c=6>/\</m> <v>n</v> <m c=17>&lt;</m> <v>q</v> <m c=6>/\</m>
+                <v>i</v> <m c=8>IN</m> <a s=81>beal_cal_letter</a> (<a s=82>beal_spectral_input_m</a> <v>s</v>)
+                <m c=9>==&gt;</m> <a s=63>beal_pc_world_has_tap_mod</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>W</v>
+                      (<a s=35>beal_angle_cut</a>
+                         (<a s=36>beal_packet_angle</a> (<a s=25>beal_cal_state_p</a> <v>st</v>)))
+                      (<a s=99>beal_cal_state_d</a> <v>st</v> <v>j</v> <m c=20>+</m> <a s=106>beal_cal_act_h</a> <v>a</v> <v>i</v>) 0
+                      (\<v>z</v> <v>om</v>. <a s=83>beal_cal_state_resp</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v> <v>j</v> <v>n</v>
+                                (<v>x</v> <v>z</v> <v>om</v>) <v>i</v>))`</t>,
+  <m c=13>ASM_SIMP_TAC</m>[<a s=107>BEAL_CAL_STATE_TAPS_EQ</a>; <a s=72>BEAL_CAL_STATE_SEES_ASK_SUM</a>]);;
+
+<k>let</k> <d s=108>BEAL_CAL_STATE_SEES_RESERVE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v> <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=12>beal_sm_cx</a>)
+    <v>W</v> <v>emb</v> <v>s</v> (<v>q</v>:<m c=5>num</m>) <v>A</v> <v>st</v> <v>x</v> <v>a</v> (<v>m</v>:<m c=5>num</m>) <v>H</v>.
+        <a s=15>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=6>/\</m>
+        <a s=95>beal_spectral_field</a> <v>k</v> <m c=6>/\</m> <a s=96>beal_spectral_input</a> <v>k</v> <v>emb</v> <v>s</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=6>/\</m> <a s=20>beal_cal_state</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=6>/\</m>
+        <a s=97>beal_cal_act</a> <v>k</v> (<a s=82>beal_spectral_input_m</a> <v>s</v>) <v>a</v> <m c=6>/\</m>
+        <a s=73>beal_pc_world</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>W</v> <m c=6>/\</m>
+        <a s=60>beal_pc_val</a> (\<v>z</v>. <a s=23>beal_packet_assign</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                            (<a s=25>beal_cal_state_p</a> <v>st</v>)) <v>x</v>
+        <m c=9>==&gt;</m> (<a s=61>beal_pc_world_sees</a> <v>W</v>
+               (<a s=30>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                  (<a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                   (<a s=25>beal_cal_state_p</a> <v>st</v>))
+                  (<a s=109>beal_cal_state_reserve</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v> <v>m</v> <v>H</v>)) <v>x</v> &lt;=&gt;
+             <a s=62>beal_pc_world_assigns</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>W</v>
+               (\<v>z</v>. <a s=31>beal_packet_env</a> (<a s=24>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                    (<a s=25>beal_cal_state_p</a> <v>st</v>)) <v>x</v> <m c=6>/\</m>
+             <m c=4>!</m><v>j</v> (<v>n</v>:<m c=5>num</m>) <v>i</v>.
+                <v>j</v> <m c=8>IN</m> <v>A</v> <m c=6>/\</m> <v>n</v> <m c=17>&lt;</m> <v>q</v> <m c=6>/\</m>
+                <v>i</v> <m c=8>IN</m> <a s=81>beal_cal_letter</a> (<a s=82>beal_spectral_input_m</a> <v>s</v>)
+                <m c=9>==&gt;</m> <a s=63>beal_pc_world_has_tap_mod</a> (<a s=34>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>W</v>
+                      (<a s=35>beal_angle_cut</a>
+                         (<a s=36>beal_packet_angle</a> (<a s=25>beal_cal_state_p</a> <v>st</v>)))
+                      <v>H</v> <v>m</v>
+                      (\<v>z</v> <v>om</v>. <a s=83>beal_cal_state_resp</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>a</v> <v>j</v> <v>n</v>
+                                (<v>x</v> <v>z</v> <v>om</v>) <v>i</v>))`</t>,
+  <m c=13>ASM_SIMP_TAC</m>[<a s=110>BEAL_CAL_STATE_RESERVE_EQ</a>; <a s=72>BEAL_CAL_STATE_SEES_ASK_SUM</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[329,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[632,"beal_local_model.ml.html"],[2900,"../../hol-light/nums.ml.html"],[847,"beal_scaled_model.ml.html"],[2911,"../../hol-light/sets.ml.html"],[330,"beal_calibration_state.ml.html"],[684,"beal_packet.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[985,"beal_window_price_read.ml.html"],[328,"beal_calibration_primed.ml.html"],[859,"beal_sector_tap_definitions.ml.html"],[853,"beal_scaled_model_series.ml.html"],[2912,"../../hol-light/simp.ml.html"],[993,"beal_window_price_test.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[860,"beal_sector_tap_exact.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[319,"beal_calibration_move.ml.html"],[929,"beal_spectral.ml.html"],[787,"beal_probe_calculus_reading_laws_c.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,86,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,235,77],[0,29258,6269],[8,62,38],[9,134,46],[0,4771,6041],[6,98,68],[0,47602,6205],[10,134,696],[11,155,59],[0,47507,6189],[10,39,680],[12,541,114],[11,149,58],[11,123,52],[0,4832,6042],[6,159,69],[13,45,2851],[14,100,68],[15,147,24],[12,557,117],[16,238,39],[17,211,17],[18,60,5],[12,220,94],[12,329,101],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,7686,841],[19,738,76],[16,237,13],[15,240,14],[12,858,79],[11,213,14],[11,229,16],[15,118,3],[20,237,12],[0,6384,705],[5,582,73],[17,273,14],[0,7680,838],[19,732,73],[0,50443,5281],[10,2975,410],[4,107,1],[21,81,16],[22,127,60],[22,119,58],[17,112,15],[23,490,6],[18,68,1],[12,646,56],[12,224,2],[12,752,67],[18,79,3],[9,197,13],[9,333,34],[4,140,2],[22,100,54],[20,414,131],[24,78,565],[25,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[26,111,49],[27,443,84],[16,226,38],[15,263,16],[20,436,42],[0,51064,5352],[10,3596,481],[26,126,5],[16,275,18],[16,267,17],[28,609,50],[0,27784,2842],[29,1875,62],[4,187,3],[27,285,71],[27,456,87],[26,187,52],[11,347,68],[11,131,54],[24,105,570],[25,49,270],[0,29695,6076],[0,44716,6167],[30,2659,1253],[31,52,34],[26,182,51],[16,401,24],[4,216,4],[11,356,69],[16,426,25]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[16,17],[18,19],[21,22],[26,27],[37,38],[39,40],[41,42],[43,44],[52,53],[55,56],[57,58],[75,76,77,78,79,80],[86,87],[92,93],[100,101,102,103,104,105]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

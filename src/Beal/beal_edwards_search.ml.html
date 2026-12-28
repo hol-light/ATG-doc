@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_edwards_search.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_edwards_search.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_edwards_search.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (6)</summary><ul class="outline"><li class="k-definition"><a href="#L114" title="beal_edwards_search_squares">beal_edwards_search_squares</a></li>
+<li class="k-constant"><a href="#L115" title="beal_edwards_search_squares">beal_edwards_search_squares</a></li>
+<li class="k-definition"><a href="#L182" title="beal_edwards_search_forms">beal_edwards_search_forms</a></li>
+<li class="k-constant"><a href="#L183" title="beal_edwards_search_forms">beal_edwards_search_forms</a></li>
+<li class="k-definition"><a href="#L701" title="beal_edwards_search_box_forms">beal_edwards_search_box_forms</a></li>
+<li class="k-constant"><a href="#L702" title="beal_edwards_search_box_forms">beal_edwards_search_box_forms</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_edwards_form.ml.html">Beal/beal_edwards_form.ml</a></li></ul></details>
+<details><summary>Loaded by (6)</summary><ul><li><a href="beal_edwards_search_box.ml.html">Beal/beal_edwards_search_box.ml</a></li><li><a href="beal_edwards_search_last.ml.html">Beal/beal_edwards_search_last.ml</a></li><li><a href="beal_edwards_search_shear.ml.html">Beal/beal_edwards_search_shear.ml</a></li><li><a href="beal_edwards_search_sieve.ml.html">Beal/beal_edwards_search_sieve.ml</a></li><li><a href="beal_edwards_search_sieve_lemmas.ml.html">Beal/beal_edwards_search_sieve_lemmas.ml</a></li><li><a href="beal_edwards_sound.ml.html">Beal/beal_edwards_sound.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="756"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Beal's conjecture, signature (3,4,5): the finite verification that no     *)</c>
+<c>(* obstruction exists, by inference. This file: the plan of the computation  *)</c>
+<c>(* and its data (three explicit lists).                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Definitions only (no theorem).                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The verification is stated in five statements marked COMPUTATION, which   *)</c>
+<c>(* chain to BEAL_EDWARDS_SEARCH_IMPOSSIBLE (Beal/beal_edwards_sound.ml):     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* C1 BEAL_EDWARDS_SEARCH_SQUARES (Beal/beal_edwards_search_sieve.ml). The   *)</c>
+<c>(*    sieve. All integers z, y, x with z nonzero, |z| &lt;= 768, |y| &lt;= 90000,  *)</c>
+<c>(*    x &gt;= 0 and z^5 + y^3 + x^2 = 0 are in the list                         *)</c>
+<c>(*    beal_edwards_search_squares (152 triples (z,y,x)).                     *)</c>
+<c>(* C2 BEAL_EDWARDS_SEARCH_FORMS_NONZERO (Beal/beal_edwards_search_shear.ml). *)</c>
+<c>(*    The shears, z nonzero. For (z,y,x) in that list, every form v with     *)</c>
+<c>(*    beal_edwards_candidate v x y z is in beal_edwards_search_forms (283    *)</c>
+<c>(*    forms, 255 of them with a0 = z nonzero).                               *)</c>
+<c>(* C3 BEAL_EDWARDS_SEARCH_FORMS_ZERO (same file). The shears, z = 0. Every   *)</c>
+<c>(*    form v with beal_edwards_candidate v x y (&amp;0) is in                    *)</c>
+<c>(*    beal_edwards_search_forms (28 of the 283 forms have a0 = 0).           *)</c>
+<c>(* C4 BEAL_EDWARDS_SEARCH_CHEAP_TESTS (Beal/beal_edwards_search_last.ml).    *)</c>
+<c>(*    The integral forms. A form of beal_edwards_search_forms that satisfies *)</c>
+<c>(*    beal_edwards_last is in beal_edwards_search_box_forms (33 forms): of   *)</c>
+<c>(*    the other 250, 162 have a common factor of their thirteen coefficients *)</c>
+<c>(*    and 88 fail one of the three comparisons of heights.                   *)</c>
+<c>(* C5 BEAL_EDWARDS_SEARCH_BOX (Beal/beal_edwards_search_box.ml). The boxes.  *)</c>
+<c>(*    For a form v of beal_edwards_search_box_forms and coprime (m,n) with   *)</c>
+<c>(*    |m| &lt;= 25, 0 &lt;= n &lt;= 15, the pair beal_edwards_eval_int v m n is not   *)</c>
+<c>(*    bad (33 forms, 481 coprime points each: 15873 points).                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The three lists.                                                          *)</c>
+<c>(* - beal_edwards_search_squares: the triples (z,y,x) of C1, sorted. They    *)</c>
+<c>(*   were found by direct enumeration of the 768 * 180001 = 138,240,768      *)</c>
+<c>(*   pairs (|z|, y) with 63-bit machine integers. 18 triples have x = 0      *)</c>
+<c>(*   (z^5 = -y^3: nine pairs, both signs of z), 134 have x &gt; 0; 19 have      *)</c>
+<c>(*   gcd(z,y) = 1; 86 values of |z| occur.                                   *)</c>
+<c>(* - beal_edwards_search_forms: the 283 forms, sorted. This is exactly the   *)</c>
+<c>(*   set of all forms v for which beal_edwards_candidate v x y z holds for   *)</c>
+<c>(*   some x, y, z (every form of the list satisfies all the conditions; they *)</c>
+<c>(*   are pairwise different). Largest coefficient: 48 bits.                  *)</c>
+<c>(* - beal_edwards_search_box_forms: the 33 forms of the list with coprime    *)</c>
+<c>(*   coefficients that pass the three comparisons of heights. Largest        *)</c>
+<c>(*   coefficient: 17 bits.                                                   *)</c>
+<c>(* The lists were computed outside HOL Light and inserted here.              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Sizes of the computations, and what a certificate is.                     *)</c>
+<c>(* C1. 138,240,768 pairs (z0,y'), z0 = |z| in 1..768, y' in -90000..90000    *)</c>
+<c>(*   (y' = y for z &lt; 0, y' = -y for z &gt; 0; then z0^5 - y'^3 = x^2 for z &lt; 0  *)</c>
+<c>(*   and = -x^2 for z &gt; 0). For a pair outside the list a certificate is a   *)</c>
+<c>(*   modulus q such that z0^5 - y'^3 is not a square (resp. not minus a      *)</c>
+<c>(*   square) modulo q. A sieve with the 22 moduli 32, 25, 13, 17, 29, 37,    *)</c>
+<c>(*   41, 53, 61, 73, 89, 97, 101, 109, 113, 137, 149, 157, 173, 181, 193,    *)</c>
+<c>(*   197 and the condition plus or minus a square leaves 185 pairs: 143 of   *)</c>
+<c>(*   them are the pairs of the list (|z0^5 - y'^3| is a square), the other   *)</c>
+<c>(*   42 are excluded by x^2 &lt; d &lt; (x+1)^2 or by one more modulus. Survivors  *)</c>
+<c>(*   after the first j moduli, j = 0..22, summed over z0: 138240768,         *)</c>
+<c>(*   60480576, 28530345, 15353375, 8128276, 4203963, 2161890, 1107568,       *)</c>
+<c>(*   564237, 286454, 145000, 72924, 36878, 18573, 9416, 4837, 2499, 1328,    *)</c>
+<c>(*   757, 449, 307, 220, 185. As a tree of residue classes of y' in this     *)</c>
+<c>(*   order of moduli (classes while the product of the moduli is at most     *)</c>
+<c>(*   180001, single values afterwards) the sieve has 33,767,576 leaf tests;  *)</c>
+<c>(*   the residue tables have 274,405 entries (sum of q^2). For the 152       *)</c>
+<c>(*   triples of the list the certificate is the root x itself.               *)</c>
+<c>(*   A row is a value of z0; the search is of the kind: for all y in a       *)</c>
+<c>(*   range, z0^5 - y^3 is not plus or minus a square unless ..., done with   *)</c>
+<c>(*   residue classes as in Beal/pbeal_search_tools.ml.                       *)</c>
+<c>(* C2. For the 152 triples: 62,667 values b &gt;= 0 of |a1| with                *)</c>
+<c>(*   2 b &lt;= 600 + |z|; 6,080 of them have |z| dividing y + b^2 (the Hessian  *)</c>
+<c>(*   condition); 2,162 also have |y + b^2| &lt;= |z| (b + 2 |z|) (the bound on  *)</c>
+<c>(*   a2); with both signs of a1 = b this makes 4,229 shears                  *)</c>
+<c>(*   w = shear (chartz x y z) a1, and v must be w with slot i divided by     *)</c>
+<c>(*   z^i: slot 11 is not divisible in 3,906 cases, slot 12 in 68 more, and   *)</c>
+<c>(*   in the remaining 255 cases all slots are divisible and v is a form of   *)</c>
+<c>(*   the list. Operands: chart 122 bits, a1 10 bits, sheared form 129 bits,  *)</c>
+<c>(*   z^12 115 bits. A certificate for a shear is the remainder of slot 11    *)</c>
+<c>(*   or 12, or the quotient form.                                            *)</c>
+<c>(* C3. z = 0 forces y = -b^2, x = b^3 with b = a1 in 1..300, c = a2 with     *)</c>
+<c>(*   |c| &lt;= b and 4 b dividing 3 c^2 (the transvectant condition), and v is  *)</c>
+<c>(*   w = shear (scale (charty (b^3) (-b^2) 0) 2) (-(b c)) with slot i        *)</c>
+<c>(*   divided by (-2 b^2)^i. 45,450 pairs (b,c) with 0 &lt;= c &lt;= b, 701 with    *)</c>
+<c>(*   4 b | 3 c^2, 1,102 shears with both signs of c: slot 11 is not          *)</c>
+<c>(*   divisible in 1,074 cases, the other 28 give forms of the list.          *)</c>
+<c>(*   Operands: chart 199 bits, shear parameter 17 bits, sheared form 219     *)</c>
+<c>(*   bits, (2 b^2)^12 210 bits.                                              *)</c>
+<c>(* C4. 283 forms: 162 with a common prime factor of the coefficients         *)</c>
+<c>(*   (BEAL_EDWARDS_SEARCH_CONTENT), 7 failing the first comparison of        *)</c>
+<c>(*   heights, 38 the second, 43 the third (2 to 4 evaluations of the form    *)</c>
+<c>(*   each, heights up to 250 bits), 33 left.                                 *)</c>
+<c>(* C5. 15,873 evaluations of a form with coefficients of at most 17 bits at  *)</c>
+<c>(*   (m,n) (values z' up to 70 bits, y' up to 117 bits). 9,265 points have   *)</c>
+<c>(*   a common prime factor of z' and y' (always 2, 3 or 5), 2 have z' = 0,   *)</c>
+<c>(*   2 have y' = 0, 4 have -(z'^5 + y'^3) &lt;= 0, and at 6,600 points          *)</c>
+<c>(*   d = -(z'^5 + y'^3) &gt; 0 (up to 350 bits) is not a fourth power: a        *)</c>
+<c>(*   certificate is r with r^4 &lt; d &lt; (r+1)^4 (r up to 88 bits); cheaper      *)</c>
+<c>(*   certificates: d is not a fourth power modulo one of 16, 5, 13, 17, 29,  *)</c>
+<c>(*   37, 41 at 6,429 of the 6,600 points.                                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Needs: Beal/beal_edwards_form.ml (the type of forms).                     *)</c>
+<c>(* Priority: num (the entries of the lists are integers).                    *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_edwards_form.ml.html"><g>"Beal/beal_edwards_form.ml"</g></a>;;
+
+<m c=0>prioritize_real</m>();;
+<m c=1>prioritize_num</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The 152 triples (z,y,x) with z nonzero, |z| &lt;= 768, |y| &lt;= 90000, x &gt;= 0  *)</c>
+<c>(* and z^5 + y^3 + x^2 = 0.                                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=5>beal_edwards_search_squares</d> = <m c=2>new_definition</m>
+ <t>`<d s=10>beal_edwards_search_squares</d>:(<m c=3>int</m>#<m c=3>int</m>#<m c=3>int</m>)<m c=4>list</m> =
+   [(<m c=5>--</m> <m c=6>&amp;</m>729,<m c=6>&amp;</m>0,<m c=6>&amp;</m>14348907); (<m c=5>--</m> <m c=6>&amp;</m>729,<m c=6>&amp;</m>59049,<m c=6>&amp;</m>0); (<m c=5>--</m> <m c=6>&amp;</m>710,<m c=6>&amp;</m>53831,<m c=6>&amp;</m>4942947);
+    (<m c=5>--</m> <m c=6>&amp;</m>701,<m c=6>&amp;</m>51701,<m c=6>&amp;</m>5574720); (<m c=5>--</m> <m c=6>&amp;</m>676,<m c=6>&amp;</m>0,<m c=6>&amp;</m>11881376);
+    (<m c=5>--</m> <m c=6>&amp;</m>648,<m c=5>--</m> <m c=6>&amp;</m>53217,<m c=6>&amp;</m>16277841); (<m c=5>--</m> <m c=6>&amp;</m>648,<m c=6>&amp;</m>23328,<m c=6>&amp;</m>10077696);
+    (<m c=5>--</m> <m c=6>&amp;</m>640,<m c=5>--</m> <m c=6>&amp;</m>41984,<m c=6>&amp;</m>13467648); (<m c=5>--</m> <m c=6>&amp;</m>625,<m c=6>&amp;</m>0,<m c=6>&amp;</m>9765625);
+    (<m c=5>--</m> <m c=6>&amp;</m>576,<m c=6>&amp;</m>0,<m c=6>&amp;</m>7962624); (<m c=5>--</m> <m c=6>&amp;</m>537,<m c=6>&amp;</m>29396,<m c=6>&amp;</m>4387861); (<m c=5>--</m> <m c=6>&amp;</m>529,<m c=6>&amp;</m>0,<m c=6>&amp;</m>6436343);
+    (<m c=5>--</m> <m c=6>&amp;</m>513,<m c=5>--</m> <m c=6>&amp;</m>3402,<m c=6>&amp;</m>5963949); (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>32768,<m c=6>&amp;</m>8388608);
+    (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>16384,<m c=6>&amp;</m>6291456); (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=6>&amp;</m>28672,<m c=6>&amp;</m>3407872);
+    (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=6>&amp;</m>32768,<m c=6>&amp;</m>0); (<m c=5>--</m> <m c=6>&amp;</m>500,<m c=5>--</m> <m c=6>&amp;</m>50000,<m c=6>&amp;</m>12500000);
+    (<m c=5>--</m> <m c=6>&amp;</m>500,<m c=6>&amp;</m>10000,<m c=6>&amp;</m>5500000); (<m c=5>--</m> <m c=6>&amp;</m>484,<m c=6>&amp;</m>0,<m c=6>&amp;</m>5153632);
+    (<m c=5>--</m> <m c=6>&amp;</m>468,<m c=6>&amp;</m>28188,<m c=6>&amp;</m>231336); (<m c=5>--</m> <m c=6>&amp;</m>441,<m c=6>&amp;</m>0,<m c=6>&amp;</m>4084101);
+    (<m c=5>--</m> <m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>42768,<m c=6>&amp;</m>9657792); (<m c=5>--</m> <m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>31104,<m c=6>&amp;</m>6718464);
+    (<m c=5>--</m> <m c=6>&amp;</m>432,<m c=6>&amp;</m>10368,<m c=6>&amp;</m>3732480); (<m c=5>--</m> <m c=6>&amp;</m>432,<m c=6>&amp;</m>15552,<m c=6>&amp;</m>3359232);
+    (<m c=5>--</m> <m c=6>&amp;</m>400,<m c=6>&amp;</m>0,<m c=6>&amp;</m>3200000); (<m c=5>--</m> <m c=6>&amp;</m>395,<m c=6>&amp;</m>12931,<m c=6>&amp;</m>2730128);
+    (<m c=5>--</m> <m c=6>&amp;</m>392,<m c=5>--</m> <m c=6>&amp;</m>76832,<m c=6>&amp;</m>21512960); (<m c=5>--</m> <m c=6>&amp;</m>369,<m c=6>&amp;</m>2124,<m c=6>&amp;</m>2613735);
+    (<m c=5>--</m> <m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>20368,<m c=6>&amp;</m>3898560); (<m c=5>--</m> <m c=6>&amp;</m>361,<m c=6>&amp;</m>0,<m c=6>&amp;</m>2476099);
+    (<m c=5>--</m> <m c=6>&amp;</m>360,<m c=5>--</m> <m c=6>&amp;</m>33696,<m c=6>&amp;</m>6656256); (<m c=5>--</m> <m c=6>&amp;</m>343,<m c=5>--</m> <m c=6>&amp;</m>50421,<m c=6>&amp;</m>11529602);
+    (<m c=5>--</m> <m c=6>&amp;</m>343,<m c=6>&amp;</m>16807,<m c=6>&amp;</m>0); (<m c=5>--</m> <m c=6>&amp;</m>328,<m c=6>&amp;</m>12144,<m c=6>&amp;</m>1416128); (<m c=5>--</m> <m c=6>&amp;</m>324,<m c=6>&amp;</m>0,<m c=6>&amp;</m>1889568);
+    (<m c=5>--</m> <m c=6>&amp;</m>297,<m c=5>--</m> <m c=6>&amp;</m>10044,<m c=6>&amp;</m>1823229); (<m c=5>--</m> <m c=6>&amp;</m>289,<m c=5>--</m> <m c=6>&amp;</m>12138,<m c=6>&amp;</m>1950461);
+    (<m c=5>--</m> <m c=6>&amp;</m>289,<m c=6>&amp;</m>0,<m c=6>&amp;</m>1419857); (<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>0,<m c=6>&amp;</m>1048576); (<m c=5>--</m> <m c=6>&amp;</m>250,<m c=6>&amp;</m>9375,<m c=6>&amp;</m>390625);
+    (<m c=5>--</m> <m c=6>&amp;</m>243,<m c=5>--</m> <m c=6>&amp;</m>6561,<m c=6>&amp;</m>1062882); (<m c=5>--</m> <m c=6>&amp;</m>225,<m c=5>--</m> <m c=6>&amp;</m>22500,<m c=6>&amp;</m>3459375);
+    (<m c=5>--</m> <m c=6>&amp;</m>225,<m c=6>&amp;</m>0,<m c=6>&amp;</m>759375); (<m c=5>--</m> <m c=6>&amp;</m>225,<m c=6>&amp;</m>8100,<m c=6>&amp;</m>212625); (<m c=5>--</m> <m c=6>&amp;</m>224,<m c=6>&amp;</m>1280,<m c=6>&amp;</m>749568);
+    (<m c=5>--</m> <m c=6>&amp;</m>216,<m c=6>&amp;</m>7776,<m c=6>&amp;</m>0); (<m c=5>--</m> <m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>5600,<m c=6>&amp;</m>704000); (<m c=5>--</m> <m c=6>&amp;</m>196,<m c=6>&amp;</m>0,<m c=6>&amp;</m>537824);
+    (<m c=5>--</m> <m c=6>&amp;</m>185,<m c=5>--</m> <m c=6>&amp;</m>5879,<m c=6>&amp;</m>647992); (<m c=5>--</m> <m c=6>&amp;</m>176,<m c=6>&amp;</m>640,<m c=6>&amp;</m>410624); (<m c=5>--</m> <m c=6>&amp;</m>169,<m c=6>&amp;</m>0,<m c=6>&amp;</m>371293);
+    (<m c=5>--</m> <m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>729,<m c=6>&amp;</m>334611); (<m c=5>--</m> <m c=6>&amp;</m>152,<m c=5>--</m> <m c=6>&amp;</m>1184,<m c=6>&amp;</m>287744);
+    (<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>248832); (<m c=5>--</m> <m c=6>&amp;</m>136,<m c=6>&amp;</m>2928,<m c=6>&amp;</m>146368);
+    (<m c=5>--</m> <m c=6>&amp;</m>135,<m c=5>--</m> <m c=6>&amp;</m>1701,<m c=6>&amp;</m>223074); (<m c=5>--</m> <m c=6>&amp;</m>125,<m c=6>&amp;</m>3125,<m c=6>&amp;</m>0); (<m c=5>--</m> <m c=6>&amp;</m>121,<m c=6>&amp;</m>0,<m c=6>&amp;</m>161051);
+    (<m c=5>--</m> <m c=6>&amp;</m>116,<m c=5>--</m> <m c=6>&amp;</m>1840,<m c=6>&amp;</m>165024); (<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>0,<m c=6>&amp;</m>100000);
+    (<m c=5>--</m> <m c=6>&amp;</m>98,<m c=5>--</m> <m c=6>&amp;</m>2401,<m c=6>&amp;</m>151263); (<m c=5>--</m> <m c=6>&amp;</m>96,<m c=6>&amp;</m>1280,<m c=6>&amp;</m>77824); (<m c=5>--</m> <m c=6>&amp;</m>88,<m c=6>&amp;</m>1008,<m c=6>&amp;</m>65216);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>29160,<m c=6>&amp;</m>4979799); (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>4374,<m c=6>&amp;</m>295245);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>2187,<m c=6>&amp;</m>118098); (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=6>&amp;</m>59049); (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>1458,<m c=6>&amp;</m>19683);
+    (<m c=5>--</m> <m c=6>&amp;</m>75,<m c=6>&amp;</m>275,<m c=6>&amp;</m>48500); (<m c=5>--</m> <m c=6>&amp;</m>68,<m c=5>--</m> <m c=6>&amp;</m>1376,<m c=6>&amp;</m>63712); (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>2048,<m c=6>&amp;</m>98304);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=6>&amp;</m>32768); (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>1024,<m c=6>&amp;</m>0); (<m c=5>--</m> <m c=6>&amp;</m>57,<m c=5>--</m> <m c=6>&amp;</m>52684,<m c=6>&amp;</m>12092581);
+    (<m c=5>--</m> <m c=6>&amp;</m>52,<m c=5>--</m> <m c=6>&amp;</m>2064,<m c=6>&amp;</m>95776); (<m c=5>--</m> <m c=6>&amp;</m>49,<m c=5>--</m> <m c=6>&amp;</m>735,<m c=6>&amp;</m>26068); (<m c=5>--</m> <m c=6>&amp;</m>49,<m c=6>&amp;</m>0,<m c=6>&amp;</m>16807);
+    (<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>2592,<m c=6>&amp;</m>132192); (<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>324,<m c=6>&amp;</m>9720); (<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>0,<m c=6>&amp;</m>7776);
+    (<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>288,<m c=6>&amp;</m>6048); (<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>1088,<m c=6>&amp;</m>36352); (<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>256,<m c=6>&amp;</m>4096);
+    (<m c=5>--</m> <m c=6>&amp;</m>28,<m c=6>&amp;</m>124,<m c=6>&amp;</m>3912); (<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>243,<m c=6>&amp;</m>0); (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>1875,<m c=6>&amp;</m>81250);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>150,<m c=6>&amp;</m>3625); (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=6>&amp;</m>3125); (<m c=5>--</m> <m c=6>&amp;</m>24,<m c=6>&amp;</m>32,<m c=6>&amp;</m>2816);
+    (<m c=5>--</m> <m c=6>&amp;</m>19,<m c=6>&amp;</m>127,<m c=6>&amp;</m>654); (<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>0,<m c=6>&amp;</m>1024); (<m c=5>--</m> <m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>41,<m c=6>&amp;</m>411);
+    (<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>0,<m c=6>&amp;</m>243); (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>736,<m c=6>&amp;</m>19968); (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>256);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>192); (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>28,<m c=6>&amp;</m>104); (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>32,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>7,<m c=5>--</m> <m c=6>&amp;</m>393,<m c=6>&amp;</m>7792); (<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>0,<m c=6>&amp;</m>32); (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>3); (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>1);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=6>&amp;</m>0); (<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0); (<m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>7,<m c=6>&amp;</m>10); (<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>1153,<m c=6>&amp;</m>39151);
+    (<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>0); (<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>117,<m c=6>&amp;</m>1242); (<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>320,<m c=6>&amp;</m>5632);
+    (<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>1024); (<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>1120,<m c=6>&amp;</m>37376); (<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>243,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>768,<m c=6>&amp;</m>20480); (<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>6948,<m c=6>&amp;</m>579096); (<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>832,<m c=6>&amp;</m>17920);
+    (<m c=6>&amp;</m>55,<m c=5>--</m> <m c=6>&amp;</m>1226,<m c=6>&amp;</m>36599); (<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>1024,<m c=6>&amp;</m>0); (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>23652,<m c=6>&amp;</m>3637224);
+    (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>13968,<m c=6>&amp;</m>1650240); (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>7776,<m c=6>&amp;</m>684288); (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>3168,<m c=6>&amp;</m>172800);
+    (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>2592,<m c=6>&amp;</m>124416); (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>1377,<m c=6>&amp;</m>26001); (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>1296,<m c=6>&amp;</m>15552);
+    (<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>10625,<m c=6>&amp;</m>1090625); (<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>2500,<m c=6>&amp;</m>75000);
+    (<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>3888,<m c=6>&amp;</m>209952); (<m c=6>&amp;</m>112,<m c=5>--</m> <m c=6>&amp;</m>2816,<m c=6>&amp;</m>68608); (<m c=6>&amp;</m>125,<m c=5>--</m> <m c=6>&amp;</m>3125,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>5760,<m c=6>&amp;</m>359424); (<m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>6561,<m c=6>&amp;</m>413343);
+    (<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>7168,<m c=6>&amp;</m>327680); (<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>42768,<m c=6>&amp;</m>8817984);
+    (<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>12960,<m c=6>&amp;</m>1306368); (<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>7776,<m c=6>&amp;</m>0); (<m c=6>&amp;</m>295,<m c=5>--</m> <m c=6>&amp;</m>16514,<m c=6>&amp;</m>1506463);
+    (<m c=6>&amp;</m>300,<m c=5>--</m> <m c=6>&amp;</m>60100,<m c=6>&amp;</m>14651000); (<m c=6>&amp;</m>343,<m c=5>--</m> <m c=6>&amp;</m>67228,<m c=6>&amp;</m>17294403);
+    (<m c=6>&amp;</m>343,<m c=5>--</m> <m c=6>&amp;</m>33614,<m c=6>&amp;</m>5764801); (<m c=6>&amp;</m>343,<m c=5>--</m> <m c=6>&amp;</m>19208,<m c=6>&amp;</m>1529437);
+    (<m c=6>&amp;</m>343,<m c=5>--</m> <m c=6>&amp;</m>16807,<m c=6>&amp;</m>0); (<m c=6>&amp;</m>351,<m c=5>--</m> <m c=6>&amp;</m>19926,<m c=6>&amp;</m>1607445);
+    (<m c=6>&amp;</m>359,<m c=5>--</m> <m c=6>&amp;</m>20240,<m c=6>&amp;</m>1525899); (<m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>24384,<m c=6>&amp;</m>2783744);
+    (<m c=6>&amp;</m>400,<m c=5>--</m> <m c=6>&amp;</m>80000,<m c=6>&amp;</m>22400000); (<m c=6>&amp;</m>423,<m c=5>--</m> <m c=6>&amp;</m>29158,<m c=6>&amp;</m>3353687);
+    (<m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>32768,<m c=6>&amp;</m>0); (<m c=6>&amp;</m>625,<m c=5>--</m> <m c=6>&amp;</m>78125,<m c=6>&amp;</m>19531250);
+    (<m c=6>&amp;</m>648,<m c=5>--</m> <m c=6>&amp;</m>69984,<m c=6>&amp;</m>15116544); (<m c=6>&amp;</m>729,<m c=5>--</m> <m c=6>&amp;</m>59049,<m c=6>&amp;</m>0)]`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The 283 integral forms that satisfy beal_edwards_candidate for some       *)</c>
+<c>(* invariants.                                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=22>beal_edwards_search_forms</d> = <m c=2>new_definition</m>
+ <t>`<d s=23>beal_edwards_search_forms</d>:(<a s=24>beal_edwards_form_int</a>)<m c=4>list</m> =
+   [(<m c=5>--</m> <m c=6>&amp;</m>729,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>125);
+    (<m c=5>--</m> <m c=6>&amp;</m>710,<m c=5>--</m> <m c=6>&amp;</m>617,<m c=5>--</m> <m c=6>&amp;</m>612,<m c=5>--</m> <m c=6>&amp;</m>644,<m c=5>--</m> <m c=6>&amp;</m>656,<m c=5>--</m> <m c=6>&amp;</m>600,<m c=5>--</m> <m c=6>&amp;</m>3056,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>384,
+     <m c=6>&amp;</m>1216,<m c=6>&amp;</m>2560,<m c=6>&amp;</m>4608,<m c=6>&amp;</m>7168);
+    (<m c=5>--</m> <m c=6>&amp;</m>710,<m c=6>&amp;</m>93,<m c=5>--</m> <m c=6>&amp;</m>88,<m c=6>&amp;</m>51,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>18,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>162);
+    (<m c=5>--</m> <m c=6>&amp;</m>701,<m c=5>--</m> <m c=6>&amp;</m>553,<m c=5>--</m> <m c=6>&amp;</m>510,<m c=5>--</m> <m c=6>&amp;</m>496,<m c=5>--</m> <m c=6>&amp;</m>452,<m c=5>--</m> <m c=6>&amp;</m>348,<m c=5>--</m> <m c=6>&amp;</m>1208,<m c=6>&amp;</m>80,<m c=6>&amp;</m>432,<m c=6>&amp;</m>944,
+     <m c=6>&amp;</m>1696,<m c=6>&amp;</m>2688,<m c=6>&amp;</m>3520);
+    (<m c=5>--</m> <m c=6>&amp;</m>701,<m c=6>&amp;</m>148,<m c=5>--</m> <m c=6>&amp;</m>105,<m c=6>&amp;</m>76,<m c=5>--</m> <m c=6>&amp;</m>17,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=6>&amp;</m>157,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>44,<m c=6>&amp;</m>31,<m c=6>&amp;</m>12,
+     <m c=5>--</m> <m c=6>&amp;</m>185);
+    (<m c=5>--</m> <m c=6>&amp;</m>648,<m c=5>--</m> <m c=6>&amp;</m>351,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=6>&amp;</m>108,<m c=6>&amp;</m>288,<m c=6>&amp;</m>432,<m c=6>&amp;</m>3888,<m c=6>&amp;</m>672,<m c=6>&amp;</m>768,<m c=6>&amp;</m>768,<m c=6>&amp;</m>512,
+     <m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>2048);
+    (<m c=5>--</m> <m c=6>&amp;</m>648,<m c=6>&amp;</m>297,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>270,<m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>125,
+     <m c=6>&amp;</m>100);
+    (<m c=5>--</m> <m c=6>&amp;</m>640,<m c=5>--</m> <m c=6>&amp;</m>288,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>96,<m c=6>&amp;</m>192,<m c=6>&amp;</m>240,<m c=6>&amp;</m>1872,<m c=6>&amp;</m>288,<m c=6>&amp;</m>288,<m c=6>&amp;</m>216,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>432,
+     <m c=5>--</m> <m c=6>&amp;</m>1296);
+    (<m c=5>--</m> <m c=6>&amp;</m>640,<m c=6>&amp;</m>352,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>592,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>80,
+     <m c=5>--</m> <m c=6>&amp;</m>232,<m c=6>&amp;</m>368);
+    (<m c=5>--</m> <m c=6>&amp;</m>537,<m c=5>--</m> <m c=6>&amp;</m>332,<m c=5>--</m> <m c=6>&amp;</m>260,<m c=5>--</m> <m c=6>&amp;</m>198,<m c=5>--</m> <m c=6>&amp;</m>112,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>528,<m c=6>&amp;</m>160,<m c=6>&amp;</m>256,<m c=6>&amp;</m>384,<m c=6>&amp;</m>512,
+     <m c=6>&amp;</m>512,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>537,<m c=6>&amp;</m>205,<m c=5>--</m> <m c=6>&amp;</m>133,<m c=6>&amp;</m>123,<m c=5>--</m> <m c=6>&amp;</m>89,<m c=6>&amp;</m>41,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>41,<m c=6>&amp;</m>71,<m c=5>--</m> <m c=6>&amp;</m>123,<m c=6>&amp;</m>187,
+     <m c=5>--</m> <m c=6>&amp;</m>205,<m c=5>--</m> <m c=6>&amp;</m>57);
+    (<m c=5>--</m> <m c=6>&amp;</m>513,<m c=5>--</m> <m c=6>&amp;</m>189,<m c=5>--</m> <m c=6>&amp;</m>63,<m c=6>&amp;</m>27,<m c=6>&amp;</m>63,<m c=6>&amp;</m>63,<m c=6>&amp;</m>423,<m c=6>&amp;</m>63,<m c=6>&amp;</m>63,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>63,<m c=5>--</m> <m c=6>&amp;</m>189,
+     <m c=5>--</m> <m c=6>&amp;</m>513);
+    (<m c=5>--</m> <m c=6>&amp;</m>513,<m c=6>&amp;</m>324,<m c=5>--</m> <m c=6>&amp;</m>198,<m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>180,<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>1656,<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>288,
+     <m c=5>--</m> <m c=6>&amp;</m>864,<m c=6>&amp;</m>1728);
+    (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=6>&amp;</m>32,<m c=6>&amp;</m>304,<m c=6>&amp;</m>48,<m c=6>&amp;</m>64,<m c=6>&amp;</m>80,<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>52,
+     <m c=5>--</m> <m c=6>&amp;</m>368);
+    (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>0,<m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=6>&amp;</m>48,<m c=6>&amp;</m>304,<m c=6>&amp;</m>40,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>26,<m c=5>--</m> <m c=6>&amp;</m>92,<m c=5>--</m> <m c=6>&amp;</m>153,
+     <m c=5>--</m> <m c=6>&amp;</m>395);
+    (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=6>&amp;</m>320,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>224,<m c=5>--</m> <m c=6>&amp;</m>1040,<m c=6>&amp;</m>32,<m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>368,<m c=6>&amp;</m>752,
+     <m c=5>--</m> <m c=6>&amp;</m>1300,<m c=6>&amp;</m>1696);
+    (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=6>&amp;</m>384,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>240,<m c=5>--</m> <m c=6>&amp;</m>2160,<m c=6>&amp;</m>360,<m c=5>--</m> <m c=6>&amp;</m>360,<m c=6>&amp;</m>270,<m c=6>&amp;</m>0,
+     <m c=5>--</m> <m c=6>&amp;</m>675,<m c=6>&amp;</m>2025);
+    (<m c=5>--</m> <m c=6>&amp;</m>400,<m c=5>--</m> <m c=6>&amp;</m>400,<m c=5>--</m> <m c=6>&amp;</m>400,<m c=5>--</m> <m c=6>&amp;</m>360,<m c=5>--</m> <m c=6>&amp;</m>240,<m c=6>&amp;</m>0,<m c=6>&amp;</m>2880,<m c=6>&amp;</m>1080,<m c=6>&amp;</m>2160,<m c=6>&amp;</m>3888,
+     <m c=6>&amp;</m>6480,<m c=6>&amp;</m>9720,<m c=6>&amp;</m>11664);
+    (<m c=5>--</m> <m c=6>&amp;</m>400,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>40,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>256);
+    (<m c=5>--</m> <m c=6>&amp;</m>400,<m c=6>&amp;</m>400,<m c=5>--</m> <m c=6>&amp;</m>400,<m c=6>&amp;</m>440,<m c=5>--</m> <m c=6>&amp;</m>560,<m c=6>&amp;</m>800,<m c=5>--</m> <m c=6>&amp;</m>8320,<m c=6>&amp;</m>1720,<m c=5>--</m> <m c=6>&amp;</m>2320,<m c=6>&amp;</m>2768,
+     <m c=5>--</m> <m c=6>&amp;</m>2480,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=6>&amp;</m>8144);
+    (<m c=5>--</m> <m c=6>&amp;</m>395,<m c=5>--</m> <m c=6>&amp;</m>153,<m c=5>--</m> <m c=6>&amp;</m>92,<m c=5>--</m> <m c=6>&amp;</m>26,<m c=6>&amp;</m>24,<m c=6>&amp;</m>40,<m c=6>&amp;</m>304,<m c=6>&amp;</m>48,<m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>128,
+     <m c=5>--</m> <m c=6>&amp;</m>512);
+    (<m c=5>--</m> <m c=6>&amp;</m>395,<m c=6>&amp;</m>242,<m c=5>--</m> <m c=6>&amp;</m>181,<m c=6>&amp;</m>186,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=6>&amp;</m>210,<m c=5>--</m> <m c=6>&amp;</m>1215,<m c=6>&amp;</m>90,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>270,<m c=6>&amp;</m>675,
+     <m c=5>--</m> <m c=6>&amp;</m>1350,<m c=6>&amp;</m>2025);
+    (<m c=5>--</m> <m c=6>&amp;</m>369,<m c=5>--</m> <m c=6>&amp;</m>294,<m c=5>--</m> <m c=6>&amp;</m>240,<m c=5>--</m> <m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>96,<m c=6>&amp;</m>1872,<m c=6>&amp;</m>480,<m c=6>&amp;</m>768,<m c=6>&amp;</m>1152,<m c=6>&amp;</m>1536,
+     <m c=6>&amp;</m>1536,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>369,<m c=6>&amp;</m>75,<m c=5>--</m> <m c=6>&amp;</m>21,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>33,<m c=6>&amp;</m>15,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=6>&amp;</m>15,<m c=5>--</m> <m c=6>&amp;</m>45,<m c=6>&amp;</m>75,<m c=5>--</m> <m c=6>&amp;</m>75,
+     <m c=5>--</m> <m c=6>&amp;</m>225);
+    (<m c=5>--</m> <m c=6>&amp;</m>369,<m c=6>&amp;</m>444,<m c=5>--</m> <m c=6>&amp;</m>540,<m c=6>&amp;</m>702,<m c=5>--</m> <m c=6>&amp;</m>1008,<m c=6>&amp;</m>1584,<m c=5>--</m> <m c=6>&amp;</m>18288,<m c=6>&amp;</m>4320,<m c=5>--</m> <m c=6>&amp;</m>6912,
+     <m c=6>&amp;</m>10368,<m c=5>--</m> <m c=6>&amp;</m>13824,<m c=6>&amp;</m>13824,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>420,<m c=5>--</m> <m c=6>&amp;</m>424,<m c=5>--</m> <m c=6>&amp;</m>300,<m c=6>&amp;</m>96,<m c=6>&amp;</m>1020,<m c=6>&amp;</m>20520,<m c=6>&amp;</m>6660,<m c=6>&amp;</m>13680,<m c=6>&amp;</m>26460,
+     <m c=6>&amp;</m>48600,<m c=6>&amp;</m>83700,<m c=6>&amp;</m>129600);
+    (<m c=5>--</m> <m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>52,<m c=6>&amp;</m>48,<m c=6>&amp;</m>80,<m c=6>&amp;</m>64,<m c=6>&amp;</m>48,<m c=6>&amp;</m>304,<m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>192,
+     <m c=5>--</m> <m c=6>&amp;</m>512);
+    (<m c=5>--</m> <m c=6>&amp;</m>368,<m c=6>&amp;</m>316,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=6>&amp;</m>148,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>156,<m c=5>--</m> <m c=6>&amp;</m>1544,<m c=6>&amp;</m>292,<m c=5>--</m> <m c=6>&amp;</m>336,<m c=6>&amp;</m>316,
+     <m c=5>--</m> <m c=6>&amp;</m>152,<m c=5>--</m> <m c=6>&amp;</m>396,<m c=6>&amp;</m>1696);
+    (<m c=5>--</m> <m c=6>&amp;</m>328,<m c=5>--</m> <m c=6>&amp;</m>388,<m c=5>--</m> <m c=6>&amp;</m>496,<m c=5>--</m> <m c=6>&amp;</m>648,<m c=5>--</m> <m c=6>&amp;</m>816,<m c=5>--</m> <m c=6>&amp;</m>936,<m c=5>--</m> <m c=6>&amp;</m>6192,<m c=5>--</m> <m c=6>&amp;</m>432,<m c=6>&amp;</m>864,
+     <m c=6>&amp;</m>3888,<m c=6>&amp;</m>10368,<m c=6>&amp;</m>23328,<m c=6>&amp;</m>46656);
+    (<m c=5>--</m> <m c=6>&amp;</m>328,<m c=5>--</m> <m c=6>&amp;</m>60,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>4,<m c=6>&amp;</m>24,<m c=6>&amp;</m>12,<m c=6>&amp;</m>80,<m c=6>&amp;</m>12,<m c=6>&amp;</m>24,<m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>60,<m c=5>--</m> <m c=6>&amp;</m>328);
+    (<m c=5>--</m> <m c=6>&amp;</m>328,<m c=6>&amp;</m>268,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>296,<m c=5>--</m> <m c=6>&amp;</m>368,<m c=6>&amp;</m>440,<m c=5>--</m> <m c=6>&amp;</m>3280,<m c=6>&amp;</m>400,<m c=5>--</m> <m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>400,
+     <m c=6>&amp;</m>1600,<m c=5>--</m> <m c=6>&amp;</m>4000,<m c=6>&amp;</m>8000);
+    (<m c=5>--</m> <m c=6>&amp;</m>297,<m c=5>--</m> <m c=6>&amp;</m>252,<m c=5>--</m> <m c=6>&amp;</m>180,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=6>&amp;</m>144,<m c=6>&amp;</m>432,<m c=6>&amp;</m>5904,<m c=6>&amp;</m>1440,<m c=6>&amp;</m>2304,<m c=6>&amp;</m>3456,<m c=6>&amp;</m>4608,
+     <m c=6>&amp;</m>4608,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>297,<m c=6>&amp;</m>45,<m c=6>&amp;</m>27,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>9,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>297);
+    (<m c=5>--</m> <m c=6>&amp;</m>297,<m c=6>&amp;</m>342,<m c=5>--</m> <m c=6>&amp;</m>360,<m c=6>&amp;</m>378,<m c=5>--</m> <m c=6>&amp;</m>432,<m c=6>&amp;</m>576,<m c=5>--</m> <m c=6>&amp;</m>6192,<m c=6>&amp;</m>1440,<m c=5>--</m> <m c=6>&amp;</m>2304,<m c=6>&amp;</m>3456,
+     <m c=5>--</m> <m c=6>&amp;</m>4608,<m c=6>&amp;</m>4608,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>224,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>64,<m c=6>&amp;</m>2768,<m c=6>&amp;</m>944,<m c=6>&amp;</m>1856,<m c=6>&amp;</m>3352,
+     <m c=6>&amp;</m>5584,<m c=6>&amp;</m>8104,<m c=6>&amp;</m>8144);
+    (<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>400);
+    (<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>288,<m c=5>--</m> <m c=6>&amp;</m>384,<m c=6>&amp;</m>576,<m c=5>--</m> <m c=6>&amp;</m>6192,<m c=6>&amp;</m>1296,<m c=5>--</m> <m c=6>&amp;</m>1728,<m c=6>&amp;</m>1944,
+     <m c=5>--</m> <m c=6>&amp;</m>1296,<m c=5>--</m> <m c=6>&amp;</m>1944,<m c=6>&amp;</m>11664);
+    (<m c=5>--</m> <m c=6>&amp;</m>225,<m c=5>--</m> <m c=6>&amp;</m>375,<m c=5>--</m> <m c=6>&amp;</m>525,<m c=5>--</m> <m c=6>&amp;</m>405,<m c=6>&amp;</m>975,<m c=6>&amp;</m>6765,<m c=6>&amp;</m>184005,<m c=6>&amp;</m>85935,<m c=6>&amp;</m>258207,
+     <m c=6>&amp;</m>737361,<m c=6>&amp;</m>2031699,<m c=6>&amp;</m>5435763,<m c=6>&amp;</m>14132367);
+    (<m c=5>--</m> <m c=6>&amp;</m>225,<m c=5>--</m> <m c=6>&amp;</m>150,<m c=6>&amp;</m>0,<m c=6>&amp;</m>270,<m c=6>&amp;</m>720,<m c=6>&amp;</m>1440,<m c=6>&amp;</m>18000,<m c=6>&amp;</m>4320,<m c=6>&amp;</m>6912,<m c=6>&amp;</m>10368,<m c=6>&amp;</m>13824,
+     <m c=6>&amp;</m>13824,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>225,<m c=6>&amp;</m>75,<m c=6>&amp;</m>75,<m c=6>&amp;</m>45,<m c=6>&amp;</m>15,<m c=6>&amp;</m>15,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=5>--</m> <m c=6>&amp;</m>33,<m c=5>--</m> <m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>21,<m c=5>--</m> <m c=6>&amp;</m>75,
+     <m c=5>--</m> <m c=6>&amp;</m>369);
+    (<m c=5>--</m> <m c=6>&amp;</m>225,<m c=6>&amp;</m>300,<m c=5>--</m> <m c=6>&amp;</m>300,<m c=6>&amp;</m>270,<m c=5>--</m> <m c=6>&amp;</m>240,<m c=6>&amp;</m>240,<m c=5>--</m> <m c=6>&amp;</m>2160,<m c=6>&amp;</m>480,<m c=5>--</m> <m c=6>&amp;</m>768,<m c=6>&amp;</m>1152,
+     <m c=5>--</m> <m c=6>&amp;</m>1536,<m c=6>&amp;</m>1536,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>185,<m c=5>--</m> <m c=6>&amp;</m>197,<m c=5>--</m> <m c=6>&amp;</m>178,<m c=5>--</m> <m c=6>&amp;</m>84,<m c=6>&amp;</m>156,<m c=6>&amp;</m>660,<m c=6>&amp;</m>11448,<m c=6>&amp;</m>3456,<m c=6>&amp;</m>6768,<m c=6>&amp;</m>12528,
+     <m c=6>&amp;</m>21600,<m c=6>&amp;</m>32832,<m c=6>&amp;</m>36288);
+    (<m c=5>--</m> <m c=6>&amp;</m>185,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=6>&amp;</m>31,<m c=6>&amp;</m>44,<m c=6>&amp;</m>27,<m c=6>&amp;</m>20,<m c=6>&amp;</m>157,<m c=6>&amp;</m>12,<m c=5>--</m> <m c=6>&amp;</m>17,<m c=5>--</m> <m c=6>&amp;</m>76,<m c=5>--</m> <m c=6>&amp;</m>105,<m c=5>--</m> <m c=6>&amp;</m>148,
+     <m c=5>--</m> <m c=6>&amp;</m>701);
+    (<m c=5>--</m> <m c=6>&amp;</m>185,<m c=6>&amp;</m>173,<m c=5>--</m> <m c=6>&amp;</m>130,<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>140,<m c=5>--</m> <m c=6>&amp;</m>1544,<m c=6>&amp;</m>320,<m c=5>--</m> <m c=6>&amp;</m>400,<m c=6>&amp;</m>400,
+     <m c=5>--</m> <m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>832,<m c=6>&amp;</m>3520);
+    (<m c=5>--</m> <m c=6>&amp;</m>185,<m c=6>&amp;</m>358,<m c=5>--</m> <m c=6>&amp;</m>661,<m c=6>&amp;</m>1194,<m c=5>--</m> <m c=6>&amp;</m>2157,<m c=6>&amp;</m>3990,<m c=5>--</m> <m c=6>&amp;</m>54135,<m c=6>&amp;</m>15930,<m c=5>--</m> <m c=6>&amp;</m>34785,
+     <m c=6>&amp;</m>79110,<m c=5>--</m> <m c=6>&amp;</m>182925,<m c=6>&amp;</m>419850,<m c=5>--</m> <m c=6>&amp;</m>933525);
+    (<m c=5>--</m> <m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>189,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>72,<m c=6>&amp;</m>3888,<m c=6>&amp;</m>1536,<m c=6>&amp;</m>3456,<m c=6>&amp;</m>7104,
+     <m c=6>&amp;</m>13568,<m c=6>&amp;</m>23296,<m c=6>&amp;</m>31744);
+    (<m c=5>--</m> <m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=6>&amp;</m>27,<m c=6>&amp;</m>18,<m c=6>&amp;</m>9,<m c=6>&amp;</m>108,<m c=6>&amp;</m>15,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>51,<m c=5>--</m> <m c=6>&amp;</m>88,<m c=5>--</m> <m c=6>&amp;</m>93,<m c=5>--</m> <m c=6>&amp;</m>710);
+    (<m c=5>--</m> <m c=6>&amp;</m>162,<m c=6>&amp;</m>135,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>2160,<m c=6>&amp;</m>384,<m c=5>--</m> <m c=6>&amp;</m>384,<m c=6>&amp;</m>192,<m c=6>&amp;</m>512,
+     <m c=5>--</m> <m c=6>&amp;</m>2560,<m c=6>&amp;</m>7168);
+    (<m c=5>--</m> <m c=6>&amp;</m>162,<m c=6>&amp;</m>297,<m c=5>--</m> <m c=6>&amp;</m>540,<m c=6>&amp;</m>999,<m c=5>--</m> <m c=6>&amp;</m>1926,<m c=6>&amp;</m>3933,<m c=5>--</m> <m c=6>&amp;</m>59616,<m c=6>&amp;</m>19275,<m c=5>--</m> <m c=6>&amp;</m>44586,
+     <m c=6>&amp;</m>103089,<m c=5>--</m> <m c=6>&amp;</m>233572,<m c=6>&amp;</m>507727,<m c=5>--</m> <m c=6>&amp;</m>1024910);
+    (<m c=5>--</m> <m c=6>&amp;</m>136,<m c=5>--</m> <m c=6>&amp;</m>212,<m c=5>--</m> <m c=6>&amp;</m>352,<m c=5>--</m> <m c=6>&amp;</m>600,<m c=5>--</m> <m c=6>&amp;</m>1008,<m c=5>--</m> <m c=6>&amp;</m>1608,<m c=5>--</m> <m c=6>&amp;</m>16272,<m c=5>--</m> <m c=6>&amp;</m>2736,
+     <m c=5>--</m> <m c=6>&amp;</m>1440,<m c=6>&amp;</m>5616,<m c=6>&amp;</m>29376,<m c=6>&amp;</m>97632,<m c=6>&amp;</m>274752);
+    (<m c=5>--</m> <m c=6>&amp;</m>136,<m c=5>--</m> <m c=6>&amp;</m>76,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>44,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>28,<m c=6>&amp;</m>416,<m c=6>&amp;</m>92,<m c=6>&amp;</m>152,<m c=6>&amp;</m>244,<m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>44,
+     <m c=5>--</m> <m c=6>&amp;</m>1576);
+    (<m c=5>--</m> <m c=6>&amp;</m>136,<m c=6>&amp;</m>60,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>56,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>24,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>208,<m c=6>&amp;</m>384,<m c=5>--</m> <m c=6>&amp;</m>480,
+     <m c=5>--</m> <m c=6>&amp;</m>448);
+    (<m c=5>--</m> <m c=6>&amp;</m>136,<m c=6>&amp;</m>196,<m c=5>--</m> <m c=6>&amp;</m>304,<m c=6>&amp;</m>516,<m c=5>--</m> <m c=6>&amp;</m>936,<m c=6>&amp;</m>1740,<m c=5>--</m> <m c=6>&amp;</m>22320,<m c=6>&amp;</m>5580,<m c=5>--</m> <m c=6>&amp;</m>9000,<m c=6>&amp;</m>12420,
+     <m c=5>--</m> <m c=6>&amp;</m>10800,<m c=5>--</m> <m c=6>&amp;</m>13500,<m c=6>&amp;</m>113400);
+    (<m c=5>--</m> <m c=6>&amp;</m>125,<m c=5>--</m> <m c=6>&amp;</m>125,<m c=5>--</m> <m c=6>&amp;</m>150,<m c=5>--</m> <m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>260,<m c=5>--</m> <m c=6>&amp;</m>300,<m c=5>--</m> <m c=6>&amp;</m>1880,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=6>&amp;</m>432,
+     <m c=6>&amp;</m>1648,<m c=6>&amp;</m>4384,<m c=6>&amp;</m>9984,<m c=6>&amp;</m>18880);
+    (<m c=5>--</m> <m c=6>&amp;</m>125,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>729);
+    (<m c=5>--</m> <m c=6>&amp;</m>125,<m c=6>&amp;</m>125,<m c=5>--</m> <m c=6>&amp;</m>150,<m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>260,<m c=6>&amp;</m>300,<m c=5>--</m> <m c=6>&amp;</m>1880,<m c=6>&amp;</m>80,<m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>1648,<m c=6>&amp;</m>4384,
+     <m c=5>--</m> <m c=6>&amp;</m>9984,<m c=6>&amp;</m>18880);
+    (<m c=5>--</m> <m c=6>&amp;</m>116,<m c=5>--</m> <m c=6>&amp;</m>164,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>236,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>336,<m c=6>&amp;</m>11728,<m c=6>&amp;</m>5056,<m c=6>&amp;</m>13056,<m c=6>&amp;</m>31168,
+     <m c=6>&amp;</m>70144,<m c=6>&amp;</m>147456,<m c=6>&amp;</m>277504);
+    (<m c=5>--</m> <m c=6>&amp;</m>116,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>36,<m c=6>&amp;</m>60,<m c=6>&amp;</m>72,<m c=6>&amp;</m>612,<m c=6>&amp;</m>108,<m c=6>&amp;</m>108,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>324,<m c=5>--</m> <m c=6>&amp;</m>972,
+     <m c=5>--</m> <m c=6>&amp;</m>2916);
+    (<m c=5>--</m> <m c=6>&amp;</m>116,<m c=6>&amp;</m>68,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=6>&amp;</m>20,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>368,<m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>768,
+     <m c=6>&amp;</m>1024);
+    (<m c=5>--</m> <m c=6>&amp;</m>116,<m c=6>&amp;</m>184,<m c=5>--</m> <m c=6>&amp;</m>276,<m c=6>&amp;</m>412,<m c=5>--</m> <m c=6>&amp;</m>644,<m c=6>&amp;</m>1104,<m c=5>--</m> <m c=6>&amp;</m>14732,<m c=6>&amp;</m>4324,<m c=5>--</m> <m c=6>&amp;</m>9108,<m c=6>&amp;</m>18856,
+     <m c=5>--</m> <m c=6>&amp;</m>37076,<m c=6>&amp;</m>65964,<m c=5>--</m> <m c=6>&amp;</m>93476);
+    (<m c=5>--</m> <m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>400,<m c=5>--</m> <m c=6>&amp;</m>780,<m c=5>--</m> <m c=6>&amp;</m>1440,<m c=5>--</m> <m c=6>&amp;</m>2400,<m c=5>--</m> <m c=6>&amp;</m>22320,<m c=5>--</m> <m c=6>&amp;</m>1440,
+     <m c=6>&amp;</m>11520,<m c=6>&amp;</m>63936,<m c=6>&amp;</m>241920,<m c=6>&amp;</m>794880,<m c=6>&amp;</m>2405376);
+    (<m c=5>--</m> <m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=6>&amp;</m>100,<m c=6>&amp;</m>2180,<m c=6>&amp;</m>680,<m c=6>&amp;</m>1340,<m c=6>&amp;</m>2476,<m c=6>&amp;</m>4060,
+     <m c=6>&amp;</m>4960,<m c=5>--</m> <m c=6>&amp;</m>244);
+    (<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>20,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1024);
+    (<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>120,<m c=5>--</m> <m c=6>&amp;</m>180,<m c=6>&amp;</m>300,<m c=5>--</m> <m c=6>&amp;</m>3420,<m c=6>&amp;</m>720,<m c=5>--</m> <m c=6>&amp;</m>900,<m c=6>&amp;</m>756,<m c=6>&amp;</m>540,
+     <m c=5>--</m> <m c=6>&amp;</m>5400,<m c=6>&amp;</m>19116);
+    (<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>400,<m c=6>&amp;</m>820,<m c=5>--</m> <m c=6>&amp;</m>1760,<m c=6>&amp;</m>4000,<m c=5>--</m> <m c=6>&amp;</m>67120,<m c=6>&amp;</m>23840,<m c=5>--</m> <m c=6>&amp;</m>60160,
+     <m c=6>&amp;</m>150976,<m c=5>--</m> <m c=6>&amp;</m>369920,<m c=6>&amp;</m>866560,<m c=5>--</m> <m c=6>&amp;</m>1874944);
+    (<m c=5>--</m> <m c=6>&amp;</m>88,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>188,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>180,<m c=6>&amp;</m>80,<m c=6>&amp;</m>540,<m c=6>&amp;</m>1800,<m c=6>&amp;</m>4660,
+     <m c=6>&amp;</m>10800,<m c=6>&amp;</m>22500,<m c=6>&amp;</m>38600);
+    (<m c=5>--</m> <m c=6>&amp;</m>88,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=6>&amp;</m>80,<m c=6>&amp;</m>16,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>160,
+     <m c=5>--</m> <m c=6>&amp;</m>1216);
+    (<m c=5>--</m> <m c=6>&amp;</m>88,<m c=6>&amp;</m>68,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>84,<m c=5>--</m> <m c=6>&amp;</m>120,<m c=6>&amp;</m>156,<m c=5>--</m> <m c=6>&amp;</m>1152,<m c=6>&amp;</m>108,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>540,<m c=6>&amp;</m>1728,
+     <m c=5>--</m> <m c=6>&amp;</m>4428,<m c=6>&amp;</m>8424);
+    (<m c=5>--</m> <m c=6>&amp;</m>88,<m c=6>&amp;</m>156,<m c=5>--</m> <m c=6>&amp;</m>288,<m c=6>&amp;</m>568,<m c=5>--</m> <m c=6>&amp;</m>1200,<m c=6>&amp;</m>2664,<m c=5>--</m> <m c=6>&amp;</m>42256,<m c=6>&amp;</m>13584,<m c=5>--</m> <m c=6>&amp;</m>29664,
+     <m c=6>&amp;</m>61360,<m c=5>--</m> <m c=6>&amp;</m>115392,<m c=6>&amp;</m>176544,<m c=5>--</m> <m c=6>&amp;</m>114112);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=6>&amp;</m>2862,<m c=6>&amp;</m>32256,<m c=6>&amp;</m>242784,<m c=6>&amp;</m>11081808,<m c=6>&amp;</m>9583104,
+     <m c=6>&amp;</m>55421952,<m c=6>&amp;</m>310763136,<m c=6>&amp;</m>1703911424,<m c=6>&amp;</m>9184354304,<m c=6>&amp;</m>48837914624);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>135,<m c=5>--</m> <m c=6>&amp;</m>243,<m c=5>--</m> <m c=6>&amp;</m>459,<m c=5>--</m> <m c=6>&amp;</m>873,<m c=5>--</m> <m c=6>&amp;</m>1611,<m c=5>--</m> <m c=6>&amp;</m>19485,<m c=5>--</m> <m c=6>&amp;</m>4263,
+     <m c=5>--</m> <m c=6>&amp;</m>4929,<m c=5>--</m> <m c=6>&amp;</m>303,<m c=6>&amp;</m>24509,<m c=6>&amp;</m>114525,<m c=6>&amp;</m>393767);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>135,<m c=6>&amp;</m>135,<m c=6>&amp;</m>2943,<m c=6>&amp;</m>20295,<m c=6>&amp;</m>111285,<m c=6>&amp;</m>3856905,<m c=6>&amp;</m>2574075,<m c=6>&amp;</m>11581695,
+     <m c=6>&amp;</m>50748465,<m c=6>&amp;</m>217990775,<m c=6>&amp;</m>921707575,<m c=6>&amp;</m>3845813975);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>0,<m c=6>&amp;</m>360,<m c=6>&amp;</m>120,<m c=6>&amp;</m>240,<m c=6>&amp;</m>480,<m c=6>&amp;</m>800,<m c=6>&amp;</m>800,
+     <m c=5>--</m> <m c=6>&amp;</m>1600);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>171,<m c=5>--</m> <m c=6>&amp;</m>33,<m c=6>&amp;</m>63,<m c=5>--</m> <m c=6>&amp;</m>141,<m c=6>&amp;</m>149,<m c=6>&amp;</m>67,
+     <m c=5>--</m> <m c=6>&amp;</m>1657);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>162,<m c=6>&amp;</m>270,<m c=5>--</m> <m c=6>&amp;</m>468,<m c=6>&amp;</m>792,<m c=5>--</m> <m c=6>&amp;</m>8712,<m c=6>&amp;</m>1704,<m c=5>--</m> <m c=6>&amp;</m>1680,<m c=5>--</m> <m c=6>&amp;</m>384,
+     <m c=6>&amp;</m>9056,<m c=5>--</m> <m c=6>&amp;</m>36768,<m c=6>&amp;</m>112832);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>108,<m c=6>&amp;</m>216,<m c=6>&amp;</m>270,<m c=6>&amp;</m>288,<m c=6>&amp;</m>288,<m c=6>&amp;</m>1872,<m c=6>&amp;</m>192,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>384,<m c=5>--</m> <m c=6>&amp;</m>1024,<m c=5>--</m> <m c=6>&amp;</m>2048,
+     <m c=5>--</m> <m c=6>&amp;</m>4096);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>189,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=6>&amp;</m>39,<m c=5>--</m> <m c=6>&amp;</m>33,<m c=6>&amp;</m>21,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>141,
+     <m c=6>&amp;</m>359);
+    (<m c=5>--</m> <m c=6>&amp;</m>68,<m c=5>--</m> <m c=6>&amp;</m>132,<m c=5>--</m> <m c=6>&amp;</m>236,<m c=5>--</m> <m c=6>&amp;</m>352,<m c=5>--</m> <m c=6>&amp;</m>276,<m c=6>&amp;</m>836,<m c=6>&amp;</m>41548,<m c=6>&amp;</m>24552,<m c=6>&amp;</m>86044,
+     <m c=6>&amp;</m>277772,<m c=6>&amp;</m>851028,<m c=6>&amp;</m>2498672,<m c=6>&amp;</m>7013836);
+    (<m c=5>--</m> <m c=6>&amp;</m>68,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=6>&amp;</m>28,<m c=6>&amp;</m>176,<m c=6>&amp;</m>464,<m c=6>&amp;</m>7024,<m c=6>&amp;</m>2000,<m c=6>&amp;</m>3776,<m c=6>&amp;</m>6592,<m c=6>&amp;</m>9728,<m c=6>&amp;</m>8384,
+     <m c=5>--</m> <m c=6>&amp;</m>16640);
+    (<m c=5>--</m> <m c=6>&amp;</m>68,<m c=6>&amp;</m>4,<m c=6>&amp;</m>20,<m c=6>&amp;</m>24,<m c=6>&amp;</m>12,<m c=6>&amp;</m>12,<m c=6>&amp;</m>108,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>216,
+     <m c=5>--</m> <m c=6>&amp;</m>1620);
+    (<m c=5>--</m> <m c=6>&amp;</m>68,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>56,<m c=6>&amp;</m>44,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>1040,<m c=6>&amp;</m>240,<m c=5>--</m> <m c=6>&amp;</m>320,<m c=6>&amp;</m>320,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1600,
+     <m c=6>&amp;</m>6400);
+    (<m c=5>--</m> <m c=6>&amp;</m>68,<m c=6>&amp;</m>140,<m c=5>--</m> <m c=6>&amp;</m>268,<m c=6>&amp;</m>496,<m c=5>--</m> <m c=6>&amp;</m>916,<m c=6>&amp;</m>1748,<m c=5>--</m> <m c=6>&amp;</m>24980,<m c=6>&amp;</m>7928,<m c=5>--</m> <m c=6>&amp;</m>18916,<m c=6>&amp;</m>46876,
+     <m c=5>--</m> <m c=6>&amp;</m>116428,<m c=6>&amp;</m>280640,<m c=5>--</m> <m c=6>&amp;</m>631988);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>496,<m c=5>--</m> <m c=6>&amp;</m>896,<m c=5>--</m> <m c=6>&amp;</m>1408,<m c=5>--</m> <m c=6>&amp;</m>10672,<m c=6>&amp;</m>928,<m c=6>&amp;</m>13568,
+     <m c=6>&amp;</m>60848,<m c=6>&amp;</m>217024,<m c=6>&amp;</m>696128,<m c=6>&amp;</m>2073536);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>224,<m c=5>--</m> <m c=6>&amp;</m>272,<m c=6>&amp;</m>176,<m c=6>&amp;</m>2960,<m c=6>&amp;</m>103400,<m c=6>&amp;</m>58420,<m c=6>&amp;</m>208540,
+     <m c=6>&amp;</m>701920,<m c=6>&amp;</m>2268650,<m c=6>&amp;</m>7088075,<m c=6>&amp;</m>21390275);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>288,<m c=5>--</m> <m c=6>&amp;</m>528,<m c=5>--</m> <m c=6>&amp;</m>936,<m c=5>--</m> <m c=6>&amp;</m>10728,<m c=5>--</m> <m c=6>&amp;</m>2160,
+     <m c=5>--</m> <m c=6>&amp;</m>2052,<m c=6>&amp;</m>1458,<m c=6>&amp;</m>16686,<m c=6>&amp;</m>67554,<m c=6>&amp;</m>215055);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>0,<m c=6>&amp;</m>96,<m c=6>&amp;</m>1872,<m c=6>&amp;</m>576,<m c=6>&amp;</m>1152,<m c=6>&amp;</m>2160,<m c=6>&amp;</m>3456,<m c=6>&amp;</m>3456,
+     <m c=5>--</m> <m c=6>&amp;</m>5184);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>80,<m c=6>&amp;</m>368,<m c=6>&amp;</m>1024,<m c=6>&amp;</m>17048,<m c=6>&amp;</m>5372,<m c=6>&amp;</m>11260,<m c=6>&amp;</m>22292,<m c=6>&amp;</m>40166,
+     <m c=6>&amp;</m>59161,<m c=6>&amp;</m>38663);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=6>&amp;</m>248,<m c=6>&amp;</m>64,<m c=6>&amp;</m>124,<m c=6>&amp;</m>262,<m c=6>&amp;</m>374,<m c=6>&amp;</m>122,
+     <m c=5>--</m> <m c=6>&amp;</m>2353);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>16,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1600);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=6>&amp;</m>32,<m c=6>&amp;</m>48,<m c=6>&amp;</m>48,<m c=6>&amp;</m>48,<m c=6>&amp;</m>360,<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>486,<m c=5>--</m> <m c=6>&amp;</m>945,
+     <m c=5>--</m> <m c=6>&amp;</m>2997);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>248,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>124,<m c=5>--</m> <m c=6>&amp;</m>262,<m c=6>&amp;</m>374,
+     <m c=5>--</m> <m c=6>&amp;</m>122,<m c=5>--</m> <m c=6>&amp;</m>2353);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>224,<m c=5>--</m> <m c=6>&amp;</m>2608,<m c=6>&amp;</m>544,<m c=5>--</m> <m c=6>&amp;</m>640,<m c=6>&amp;</m>368,<m c=6>&amp;</m>1216,
+     <m c=5>--</m> <m c=6>&amp;</m>6976,<m c=6>&amp;</m>22976);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>424,<m c=6>&amp;</m>76,<m c=5>--</m> <m c=6>&amp;</m>68,<m c=6>&amp;</m>28,<m c=6>&amp;</m>134,<m c=5>--</m> <m c=6>&amp;</m>859,
+     <m c=6>&amp;</m>2207);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>160,<m c=6>&amp;</m>288,<m c=5>--</m> <m c=6>&amp;</m>528,<m c=6>&amp;</m>936,<m c=5>--</m> <m c=6>&amp;</m>10728,<m c=6>&amp;</m>2160,<m c=5>--</m> <m c=6>&amp;</m>2052,<m c=5>--</m> <m c=6>&amp;</m>1458,
+     <m c=6>&amp;</m>16686,<m c=5>--</m> <m c=6>&amp;</m>67554,<m c=6>&amp;</m>215055);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>528,<m c=5>--</m> <m c=6>&amp;</m>1152,<m c=6>&amp;</m>2688,<m c=5>--</m> <m c=6>&amp;</m>46512,<m c=6>&amp;</m>16992,<m c=5>--</m> <m c=6>&amp;</m>43776,
+     <m c=6>&amp;</m>111024,<m c=5>--</m> <m c=6>&amp;</m>271296,<m c=6>&amp;</m>620352,<m c=5>--</m> <m c=6>&amp;</m>1249344);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>224,<m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>592,<m c=6>&amp;</m>976,<m c=5>--</m> <m c=6>&amp;</m>12184,<m c=6>&amp;</m>3476,<m c=5>--</m> <m c=6>&amp;</m>7652,<m c=6>&amp;</m>17648,
+     <m c=5>--</m> <m c=6>&amp;</m>40534,<m c=6>&amp;</m>88723,<m c=5>--</m> <m c=6>&amp;</m>174349);
+    (<m c=5>--</m> <m c=6>&amp;</m>57,<m c=5>--</m> <m c=6>&amp;</m>251,<m c=5>--</m> <m c=6>&amp;</m>181,<m c=6>&amp;</m>14787,<m c=6>&amp;</m>262183,<m c=6>&amp;</m>3369665,<m c=6>&amp;</m>267269565,<m c=6>&amp;</m>404279935,
+     <m c=6>&amp;</m>4102861415,<m c=6>&amp;</m>40444530045,<m c=6>&amp;</m>390327164875,<m c=6>&amp;</m>3706720214075,<m c=6>&amp;</m>34756314416775);
+    (<m c=5>--</m> <m c=6>&amp;</m>57,<m c=5>--</m> <m c=6>&amp;</m>194,<m c=6>&amp;</m>264,<m c=6>&amp;</m>14634,<m c=6>&amp;</m>202896,<m c=6>&amp;</m>2207232,<m c=6>&amp;</m>151193808,<m c=6>&amp;</m>199116576,
+     <m c=6>&amp;</m>1766520576,<m c=6>&amp;</m>15258409344,<m c=6>&amp;</m>129219245568,<m c=6>&amp;</m>1077843718656,<m c=6>&amp;</m>8882932137984);
+    (<m c=5>--</m> <m c=6>&amp;</m>57,<m c=6>&amp;</m>205,<m c=6>&amp;</m>187,<m c=6>&amp;</m>123,<m c=6>&amp;</m>71,<m c=6>&amp;</m>41,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>41,<m c=5>--</m> <m c=6>&amp;</m>89,<m c=5>--</m> <m c=6>&amp;</m>123,<m c=5>--</m> <m c=6>&amp;</m>133,<m c=5>--</m> <m c=6>&amp;</m>205,
+     <m c=5>--</m> <m c=6>&amp;</m>537);
+    (<m c=5>--</m> <m c=6>&amp;</m>57,<m c=6>&amp;</m>262,<m c=5>--</m> <m c=6>&amp;</m>280,<m c=6>&amp;</m>234,<m c=5>--</m> <m c=6>&amp;</m>176,<m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>816,<m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>384,<m c=5>--</m> <m c=6>&amp;</m>512,
+     <m c=6>&amp;</m>512,<m c=6>&amp;</m>0);
+    (<m c=5>--</m> <m c=6>&amp;</m>52,<m c=5>--</m> <m c=6>&amp;</m>84,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=6>&amp;</m>44,<m c=6>&amp;</m>816,<m c=6>&amp;</m>3792,<m c=6>&amp;</m>96848,<m c=6>&amp;</m>45456,<m c=6>&amp;</m>140736,<m c=6>&amp;</m>418304,
+     <m c=6>&amp;</m>1200768,<m c=6>&amp;</m>3320256,<m c=6>&amp;</m>8739584);
+    (<m c=5>--</m> <m c=6>&amp;</m>52,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>20,<m c=6>&amp;</m>132,<m c=6>&amp;</m>348,<m c=6>&amp;</m>744,<m c=6>&amp;</m>10188,<m c=6>&amp;</m>2700,<m c=6>&amp;</m>4716,<m c=6>&amp;</m>7344,<m c=6>&amp;</m>8532,<m c=5>--</m> <m c=6>&amp;</m>108,
+     <m c=5>--</m> <m c=6>&amp;</m>46980);
+    (<m c=5>--</m> <m c=6>&amp;</m>52,<m c=6>&amp;</m>20,<m c=6>&amp;</m>32,<m c=6>&amp;</m>28,<m c=6>&amp;</m>16,<m c=6>&amp;</m>16,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>320,
+     <m c=5>--</m> <m c=6>&amp;</m>1792);
+    (<m c=5>--</m> <m c=6>&amp;</m>52,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>60,<m c=6>&amp;</m>44,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>676,<m c=6>&amp;</m>180,<m c=5>--</m> <m c=6>&amp;</m>276,<m c=6>&amp;</m>344,<m c=5>--</m> <m c=6>&amp;</m>252,
+     <m c=5>--</m> <m c=6>&amp;</m>708,<m c=6>&amp;</m>4220);
+    (<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>432,<m c=6>&amp;</m>1728,<m c=6>&amp;</m>5184,
+     <m c=6>&amp;</m>13824,<m c=6>&amp;</m>32832,<m c=6>&amp;</m>62208);
+    (<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=6>&amp;</m>0,<m c=6>&amp;</m>12,<m c=6>&amp;</m>12,<m c=6>&amp;</m>108,<m c=6>&amp;</m>24,<m c=6>&amp;</m>60,<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>204,<m c=5>--</m> <m c=6>&amp;</m>528,
+     <m c=5>--</m> <m c=6>&amp;</m>3348);
+    (<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>576,<m c=6>&amp;</m>1536,
+     <m c=5>--</m> <m c=6>&amp;</m>3264,<m c=6>&amp;</m>2304);
+    (<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>60,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>468,<m c=6>&amp;</m>1044,<m c=5>--</m> <m c=6>&amp;</m>16020,<m c=6>&amp;</m>4752,<m c=5>--</m> <m c=6>&amp;</m>8964,<m c=6>&amp;</m>13932,
+     <m c=5>--</m> <m c=6>&amp;</m>10476,<m c=5>--</m> <m c=6>&amp;</m>44280,<m c=6>&amp;</m>312012);
+    (<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>960,<m c=6>&amp;</m>6992,<m c=6>&amp;</m>248944,<m c=6>&amp;</m>158208,<m c=6>&amp;</m>655744,
+     <m c=6>&amp;</m>2599520,<m c=6>&amp;</m>9978048,<m c=6>&amp;</m>37280288,<m c=6>&amp;</m>135661312);
+    (<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>136,<m c=6>&amp;</m>704,<m c=6>&amp;</m>2504,<m c=6>&amp;</m>54400,<m c=6>&amp;</m>22472,<m c=6>&amp;</m>62048,<m c=6>&amp;</m>164632,
+     <m c=6>&amp;</m>416912,<m c=6>&amp;</m>985160,<m c=6>&amp;</m>2051776);
+    (<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>32,<m c=6>&amp;</m>96,<m c=6>&amp;</m>192,<m c=6>&amp;</m>336,<m c=6>&amp;</m>3888,<m c=6>&amp;</m>864,<m c=6>&amp;</m>1152,<m c=6>&amp;</m>864,<m c=5>--</m> <m c=6>&amp;</m>1728,<m c=5>--</m> <m c=6>&amp;</m>11232,
+     <m c=5>--</m> <m c=6>&amp;</m>41472);
+    (<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>24,<m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=6>&amp;</m>0,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>376,
+     <m c=5>--</m> <m c=6>&amp;</m>1664);
+    (<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>56,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>1040,<m c=6>&amp;</m>320,<m c=5>--</m> <m c=6>&amp;</m>640,<m c=6>&amp;</m>1120,<m c=5>--</m> <m c=6>&amp;</m>1600,
+     <m c=6>&amp;</m>800,<m c=6>&amp;</m>6400);
+    (<m c=5>--</m> <m c=6>&amp;</m>28,<m c=5>--</m> <m c=6>&amp;</m>46,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>136,<m c=5>--</m> <m c=6>&amp;</m>208,<m c=5>--</m> <m c=6>&amp;</m>248,<m c=5>--</m> <m c=6>&amp;</m>592,<m c=6>&amp;</m>800,<m c=6>&amp;</m>3904,<m c=6>&amp;</m>13472,
+     <m c=6>&amp;</m>40832,<m c=6>&amp;</m>112384,<m c=6>&amp;</m>270080);
+    (<m c=5>--</m> <m c=6>&amp;</m>28,<m c=5>--</m> <m c=6>&amp;</m>18,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>6,<m c=6>&amp;</m>12,<m c=6>&amp;</m>30,<m c=6>&amp;</m>360,<m c=6>&amp;</m>90,<m c=6>&amp;</m>180,<m c=6>&amp;</m>270,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1350,
+     <m c=5>--</m> <m c=6>&amp;</m>8100);
+    (<m c=5>--</m> <m c=6>&amp;</m>28,<m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>224,<m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>640,
+     <m c=5>--</m> <m c=6>&amp;</m>3328);
+    (<m c=5>--</m> <m c=6>&amp;</m>28,<m c=6>&amp;</m>38,<m c=5>--</m> <m c=6>&amp;</m>56,<m c=6>&amp;</m>98,<m c=5>--</m> <m c=6>&amp;</m>196,<m c=6>&amp;</m>406,<m c=5>--</m> <m c=6>&amp;</m>5632,<m c=6>&amp;</m>1442,<m c=5>--</m> <m c=6>&amp;</m>2156,<m c=6>&amp;</m>1862,<m c=6>&amp;</m>4088,
+     <m c=5>--</m> <m c=6>&amp;</m>32798,<m c=6>&amp;</m>136556);
+    (<m c=5>--</m> <m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>144,<m c=6>&amp;</m>576,<m c=6>&amp;</m>1728,<m c=6>&amp;</m>4608,
+     <m c=6>&amp;</m>10368,<m c=6>&amp;</m>13824);
+    (<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>0,<m c=6>&amp;</m>9,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>225,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>3375);
+    (<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>576,<m c=5>--</m> <m c=6>&amp;</m>1728,<m c=6>&amp;</m>4608,
+     <m c=5>--</m> <m c=6>&amp;</m>10368,<m c=6>&amp;</m>13824);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>190,<m c=5>--</m> <m c=6>&amp;</m>320,<m c=5>--</m> <m c=6>&amp;</m>400,<m c=6>&amp;</m>80,<m c=6>&amp;</m>2560,<m c=6>&amp;</m>12800,<m c=6>&amp;</m>48512,
+     <m c=6>&amp;</m>163840,<m c=6>&amp;</m>512000,<m c=6>&amp;</m>1470464);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>510,<m c=6>&amp;</m>4155,<m c=6>&amp;</m>23910,<m c=6>&amp;</m>844245,<m c=6>&amp;</m>567270,<m c=6>&amp;</m>2554191,
+     <m c=6>&amp;</m>11156670,<m c=6>&amp;</m>47615391,<m c=6>&amp;</m>199290510,<m c=6>&amp;</m>819045027);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=6>&amp;</m>15,<m c=6>&amp;</m>75,<m c=6>&amp;</m>1305,<m c=6>&amp;</m>405,<m c=6>&amp;</m>855,<m c=6>&amp;</m>1647,<m c=6>&amp;</m>2295,<m c=5>--</m> <m c=6>&amp;</m>135,
+     <m c=5>--</m> <m c=6>&amp;</m>19521);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>50,<m c=6>&amp;</m>460,<m c=6>&amp;</m>2140,<m c=6>&amp;</m>8260,<m c=6>&amp;</m>204200,<m c=6>&amp;</m>97760,<m c=6>&amp;</m>316016,<m c=6>&amp;</m>992176,
+     <m c=6>&amp;</m>3027616,<m c=6>&amp;</m>8935744,<m c=6>&amp;</m>25201088);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>10,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>4096);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>35,<m c=5>--</m> <m c=6>&amp;</m>65,<m c=6>&amp;</m>125,<m c=5>--</m> <m c=6>&amp;</m>1495,<m c=6>&amp;</m>295,<m c=5>--</m> <m c=6>&amp;</m>265,<m c=5>--</m> <m c=6>&amp;</m>223,<m c=6>&amp;</m>2455,
+     <m c=5>--</m> <m c=6>&amp;</m>10645,<m c=6>&amp;</m>32399);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>25,<m c=6>&amp;</m>50,<m c=6>&amp;</m>60,<m c=6>&amp;</m>60,<m c=6>&amp;</m>60,<m c=6>&amp;</m>360,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>864,<m c=5>--</m> <m c=6>&amp;</m>1728,
+     <m c=5>--</m> <m c=6>&amp;</m>5184);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>210,<m c=5>--</m> <m c=6>&amp;</m>480,<m c=6>&amp;</m>1200,<m c=5>--</m> <m c=6>&amp;</m>22320,<m c=6>&amp;</m>8640,<m c=5>--</m> <m c=6>&amp;</m>23040,<m c=6>&amp;</m>58752,
+     <m c=5>--</m> <m c=6>&amp;</m>138240,<m c=6>&amp;</m>276480,<m c=5>--</m> <m c=6>&amp;</m>331776);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>5,<m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>235,<m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>49,<m c=6>&amp;</m>34,<m c=6>&amp;</m>31,<m c=5>--</m> <m c=6>&amp;</m>614,
+     <m c=6>&amp;</m>1763);
+    (<m c=5>--</m> <m c=6>&amp;</m>19,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>37,<m c=5>--</m> <m c=6>&amp;</m>60,<m c=5>--</m> <m c=6>&amp;</m>87,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=6>&amp;</m>252,<m c=6>&amp;</m>1125,<m c=6>&amp;</m>3672,
+     <m c=6>&amp;</m>10611,<m c=6>&amp;</m>26676,<m c=6>&amp;</m>48033);
+    (<m c=5>--</m> <m c=6>&amp;</m>19,<m c=5>--</m> <m c=6>&amp;</m>5,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>8,<m c=6>&amp;</m>8,<m c=6>&amp;</m>80,<m c=6>&amp;</m>16,<m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>640,
+     <m c=5>--</m> <m c=6>&amp;</m>5632);
+    (<m c=5>--</m> <m c=6>&amp;</m>19,<m c=6>&amp;</m>14,<m c=5>--</m> <m c=6>&amp;</m>17,<m c=6>&amp;</m>26,<m c=5>--</m> <m c=6>&amp;</m>31,<m c=6>&amp;</m>22,<m c=6>&amp;</m>101,<m c=5>--</m> <m c=6>&amp;</m>94,<m c=6>&amp;</m>277,<m c=5>--</m> <m c=6>&amp;</m>802,<m c=6>&amp;</m>2039,
+     <m c=5>--</m> <m c=6>&amp;</m>3734,<m c=5>--</m> <m c=6>&amp;</m>1783);
+    (<m c=5>--</m> <m c=6>&amp;</m>19,<m c=6>&amp;</m>33,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>138,<m c=5>--</m> <m c=6>&amp;</m>312,<m c=6>&amp;</m>696,<m c=5>--</m> <m c=6>&amp;</m>10224,<m c=6>&amp;</m>2736,<m c=5>--</m> <m c=6>&amp;</m>4032,<m c=6>&amp;</m>1728,
+     <m c=6>&amp;</m>20736,<m c=5>--</m> <m c=6>&amp;</m>127872,<m c=6>&amp;</m>539136);
+    (<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>120,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>1872,<m c=6>&amp;</m>2592,<m c=6>&amp;</m>11520,<m c=6>&amp;</m>42336,
+     <m c=6>&amp;</m>141696,<m c=6>&amp;</m>438912,<m c=6>&amp;</m>1223424);
+    (<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>16,<m c=6>&amp;</m>64,<m c=6>&amp;</m>1088,<m c=6>&amp;</m>344,<m c=6>&amp;</m>752,<m c=6>&amp;</m>1456,<m c=6>&amp;</m>1744,<m c=5>--</m> <m c=6>&amp;</m>2216,
+     <m c=5>--</m> <m c=6>&amp;</m>29296);
+    (<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>8,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>160,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>6400);
+    (<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>1152,<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>432,<m c=6>&amp;</m>3024,
+     <m c=5>--</m> <m c=6>&amp;</m>12744,<m c=6>&amp;</m>37584);
+    (<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>136,<m c=5>--</m> <m c=6>&amp;</m>320,<m c=6>&amp;</m>832,<m c=5>--</m> <m c=6>&amp;</m>16048,<m c=6>&amp;</m>6368,<m c=5>--</m> <m c=6>&amp;</m>17152,<m c=6>&amp;</m>43360,
+     <m c=5>--</m> <m c=6>&amp;</m>97664,<m c=6>&amp;</m>166528,<m c=5>--</m> <m c=6>&amp;</m>15616);
+    (<m c=5>--</m> <m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>19,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>37,<m c=6>&amp;</m>26,<m c=6>&amp;</m>385,<m c=6>&amp;</m>12764,<m c=6>&amp;</m>6911,<m c=6>&amp;</m>23806,<m c=6>&amp;</m>77237,<m c=6>&amp;</m>235880,
+     <m c=6>&amp;</m>657859,<m c=6>&amp;</m>1525922);
+    (<m c=5>--</m> <m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>12,<m c=6>&amp;</m>48,<m c=6>&amp;</m>120,<m c=6>&amp;</m>1872,<m c=6>&amp;</m>576,<m c=6>&amp;</m>1152,<m c=6>&amp;</m>1728,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>13824,
+     <m c=5>--</m> <m c=6>&amp;</m>82944);
+    (<m c=5>--</m> <m c=6>&amp;</m>10,<m c=6>&amp;</m>1,<m c=6>&amp;</m>4,<m c=6>&amp;</m>7,<m c=6>&amp;</m>2,<m c=6>&amp;</m>5,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>5,<m c=5>--</m> <m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>215,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>625,
+     <m c=5>--</m> <m c=6>&amp;</m>10150);
+    (<m c=5>--</m> <m c=6>&amp;</m>10,<m c=6>&amp;</m>11,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>592,<m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>1280,
+     <m c=5>--</m> <m c=6>&amp;</m>7424,<m c=6>&amp;</m>23552);
+    (<m c=5>--</m> <m c=6>&amp;</m>10,<m c=6>&amp;</m>21,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=6>&amp;</m>75,<m c=5>--</m> <m c=6>&amp;</m>150,<m c=6>&amp;</m>345,<m c=5>--</m> <m c=6>&amp;</m>6444,<m c=6>&amp;</m>2655,<m c=5>--</m> <m c=6>&amp;</m>7650,<m c=6>&amp;</m>20925,
+     <m c=5>--</m> <m c=6>&amp;</m>51840,<m c=6>&amp;</m>103059,<m c=5>--</m> <m c=6>&amp;</m>73710);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>14,<m c=5>--</m> <m c=6>&amp;</m>28,<m c=5>--</m> <m c=6>&amp;</m>58,<m c=5>--</m> <m c=6>&amp;</m>112,<m c=5>--</m> <m c=6>&amp;</m>182,<m c=5>--</m> <m c=6>&amp;</m>1292,<m c=6>&amp;</m>238,<m c=6>&amp;</m>2408,<m c=6>&amp;</m>11042,
+     <m c=6>&amp;</m>41972,<m c=6>&amp;</m>141526,<m c=6>&amp;</m>401152);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=6>&amp;</m>24,<m c=6>&amp;</m>156,<m c=6>&amp;</m>3888,<m c=6>&amp;</m>1692,<m c=6>&amp;</m>4824,<m c=6>&amp;</m>12852,<m c=6>&amp;</m>29808,
+     <m c=6>&amp;</m>47412,<m c=5>--</m> <m c=6>&amp;</m>47304);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>0,<m c=6>&amp;</m>16,<m c=6>&amp;</m>304,<m c=6>&amp;</m>96,<m c=6>&amp;</m>256,<m c=6>&amp;</m>640,<m c=6>&amp;</m>768,<m c=5>--</m> <m c=6>&amp;</m>1664,
+     <m c=5>--</m> <m c=6>&amp;</m>23552);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>0,<m c=6>&amp;</m>8,<m c=6>&amp;</m>16,<m c=6>&amp;</m>24,<m c=6>&amp;</m>304,<m c=6>&amp;</m>80,<m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>208,<m c=5>--</m> <m c=6>&amp;</m>1472,<m c=5>--</m> <m c=6>&amp;</m>4896,
+     <m c=5>--</m> <m c=6>&amp;</m>25280);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>6,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>6,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>18,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>270,<m c=6>&amp;</m>108,<m c=6>&amp;</m>918,<m c=5>--</m> <m c=6>&amp;</m>14256);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>4,<m c=6>&amp;</m>0,<m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>12,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>188,<m c=6>&amp;</m>832,<m c=5>--</m> <m c=6>&amp;</m>2556,
+     <m c=5>--</m> <m c=6>&amp;</m>6440);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>112,<m c=5>--</m> <m c=6>&amp;</m>1040,<m c=6>&amp;</m>64,<m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>2944,<m c=6>&amp;</m>12032,
+     <m c=5>--</m> <m c=6>&amp;</m>41600,<m c=6>&amp;</m>108544);
+    (<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>12,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>120,<m c=5>--</m> <m c=6>&amp;</m>2160,<m c=6>&amp;</m>720,<m c=5>--</m> <m c=6>&amp;</m>1440,<m c=6>&amp;</m>2160,<m c=6>&amp;</m>0,
+     <m c=5>--</m> <m c=6>&amp;</m>21600,<m c=6>&amp;</m>129600);
+    (<m c=5>--</m> <m c=6>&amp;</m>7,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>636,<m c=6>&amp;</m>7269,<m c=6>&amp;</m>62124,<m c=6>&amp;</m>3301245,<m c=6>&amp;</m>3355452,<m c=6>&amp;</m>22914513,
+     <m c=6>&amp;</m>152095212,<m c=6>&amp;</m>988425207,<m c=6>&amp;</m>6317417340,<m c=6>&amp;</m>39819417021);
+    (<m c=5>--</m> <m c=6>&amp;</m>7,<m c=6>&amp;</m>15,<m c=6>&amp;</m>24,<m c=6>&amp;</m>26,<m c=6>&amp;</m>24,<m c=6>&amp;</m>24,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>448,<m c=5>--</m> <m c=6>&amp;</m>768,<m c=5>--</m> <m c=6>&amp;</m>1920,
+     <m c=5>--</m> <m c=6>&amp;</m>8704);
+    (<m c=5>--</m> <m c=6>&amp;</m>7,<m c=6>&amp;</m>22,<m c=5>--</m> <m c=6>&amp;</m>13,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>3,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>63,<m c=6>&amp;</m>54,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>1242,<m c=6>&amp;</m>4293);
+    (<m c=5>--</m> <m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>28,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>32,<m c=6>&amp;</m>2768,<m c=6>&amp;</m>1888,<m c=6>&amp;</m>7424,<m c=6>&amp;</m>26816,<m c=6>&amp;</m>89344,
+     <m c=6>&amp;</m>259328,<m c=6>&amp;</m>521216);
+    (<m c=5>--</m> <m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>0,<m c=6>&amp;</m>12,<m c=6>&amp;</m>36,<m c=6>&amp;</m>612,<m c=6>&amp;</m>216,<m c=6>&amp;</m>540,<m c=6>&amp;</m>972,<m c=5>--</m> <m c=6>&amp;</m>324,<m c=5>--</m> <m c=6>&amp;</m>11664,
+     <m c=5>--</m> <m c=6>&amp;</m>84564);
+    (<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>4,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>320,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>25600);
+    (<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=6>&amp;</m>44,<m c=5>--</m> <m c=6>&amp;</m>508,<m c=6>&amp;</m>64,<m c=6>&amp;</m>92,<m c=5>--</m> <m c=6>&amp;</m>940,<m c=6>&amp;</m>5116,<m c=5>--</m> <m c=6>&amp;</m>22216,
+     <m c=6>&amp;</m>54476);
+    (<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=6>&amp;</m>288,<m c=5>--</m> <m c=6>&amp;</m>6192,<m c=6>&amp;</m>2592,<m c=5>--</m> <m c=6>&amp;</m>6912,<m c=6>&amp;</m>15552,
+     <m c=5>--</m> <m c=6>&amp;</m>20736,<m c=5>--</m> <m c=6>&amp;</m>62208,<m c=6>&amp;</m>746496);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>6,<m c=6>&amp;</m>0,<m c=6>&amp;</m>48,<m c=6>&amp;</m>1872,<m c=6>&amp;</m>1152,<m c=6>&amp;</m>4608,<m c=6>&amp;</m>17280,<m c=6>&amp;</m>55296,<m c=6>&amp;</m>110592,
+     <m c=5>--</m> <m c=6>&amp;</m>331776);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>10,<m c=6>&amp;</m>92,<m c=6>&amp;</m>512,<m c=6>&amp;</m>17048,<m c=6>&amp;</m>10744,<m c=6>&amp;</m>45040,<m c=6>&amp;</m>178336,<m c=6>&amp;</m>642656,
+     <m c=6>&amp;</m>1893152,<m c=6>&amp;</m>2474432);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>4,<m c=6>&amp;</m>248,<m c=6>&amp;</m>128,<m c=6>&amp;</m>496,<m c=6>&amp;</m>2096,<m c=6>&amp;</m>5984,<m c=6>&amp;</m>3904,
+     <m c=5>--</m> <m c=6>&amp;</m>150592);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=6>&amp;</m>7,<m c=6>&amp;</m>19,<m c=6>&amp;</m>353,<m c=6>&amp;</m>149,<m c=6>&amp;</m>431,<m c=6>&amp;</m>487,<m c=5>--</m> <m c=6>&amp;</m>3761,<m c=5>--</m> <m c=6>&amp;</m>29591,
+     <m c=5>--</m> <m c=6>&amp;</m>232201);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=6>&amp;</m>11,<m c=6>&amp;</m>47,<m c=6>&amp;</m>163,<m c=6>&amp;</m>3671,<m c=6>&amp;</m>1607,<m c=6>&amp;</m>4447,<m c=6>&amp;</m>8999,<m c=5>--</m> <m c=6>&amp;</m>2719,<m c=5>--</m> <m c=6>&amp;</m>170909,
+     <m c=5>--</m> <m c=6>&amp;</m>1388401);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>3,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=6>&amp;</m>135,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>2025,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>91125);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>2,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>640,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>102400);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>2,<m c=6>&amp;</m>6,<m c=6>&amp;</m>12,<m c=6>&amp;</m>24,<m c=6>&amp;</m>360,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>1728,<m c=5>--</m> <m c=6>&amp;</m>7776,<m c=5>--</m> <m c=6>&amp;</m>30240,
+     <m c=5>--</m> <m c=6>&amp;</m>191808);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>248,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>496,<m c=5>--</m> <m c=6>&amp;</m>2096,<m c=6>&amp;</m>5984,<m c=5>--</m> <m c=6>&amp;</m>3904,
+     <m c=5>--</m> <m c=6>&amp;</m>150592);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>21,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>207,<m c=5>--</m> <m c=6>&amp;</m>1431,<m c=6>&amp;</m>8559,<m c=5>--</m> <m c=6>&amp;</m>40149,
+     <m c=6>&amp;</m>48519);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>5,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>35,<m c=5>--</m> <m c=6>&amp;</m>65,<m c=5>--</m> <m c=6>&amp;</m>215,<m c=6>&amp;</m>1025,<m c=5>--</m> <m c=6>&amp;</m>7975,
+     <m c=5>--</m> <m c=6>&amp;</m>57025);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>112,<m c=5>--</m> <m c=6>&amp;</m>2608,<m c=6>&amp;</m>1088,<m c=5>--</m> <m c=6>&amp;</m>2560,<m c=6>&amp;</m>2944,<m c=6>&amp;</m>19456,
+     <m c=5>--</m> <m c=6>&amp;</m>223232,<m c=6>&amp;</m>1470464);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>424,<m c=6>&amp;</m>152,<m c=5>--</m> <m c=6>&amp;</m>272,<m c=6>&amp;</m>224,<m c=6>&amp;</m>2144,<m c=5>--</m> <m c=6>&amp;</m>27488,
+     <m c=6>&amp;</m>141248);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>20736,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>2,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>10368,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>3,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>6912,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>4,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>5184,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>6,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>3456,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>8,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>2592,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>9,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>2304,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>12,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1728,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>16,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1296,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>18,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1152,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>24,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>864,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>768,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>648,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>36,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>576,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>48,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>432,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>54,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>384,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>324,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>72,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>288,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>96,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>108,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>128,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>162,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>162,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>192,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>216,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>256,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>288,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>11,<m c=6>&amp;</m>78,<m c=5>--</m> <m c=6>&amp;</m>2447,<m c=6>&amp;</m>1294,<m c=5>--</m> <m c=6>&amp;</m>4311,<m c=6>&amp;</m>14302,<m c=5>--</m> <m c=6>&amp;</m>55541,
+     <m c=6>&amp;</m>280542,<m c=5>--</m> <m c=6>&amp;</m>1576163);
+    (<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>368,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>1088,<m c=5>--</m> <m c=6>&amp;</m>7424,<m c=6>&amp;</m>42624,
+     <m c=5>--</m> <m c=6>&amp;</m>104960);
+    (<m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>3,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>135,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>2025,<m c=6>&amp;</m>0,<m c=6>&amp;</m>91125);
+    (<m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>1088,<m c=5>--</m> <m c=6>&amp;</m>7424,
+     <m c=5>--</m> <m c=6>&amp;</m>42624,<m c=5>--</m> <m c=6>&amp;</m>104960);
+    (<m c=6>&amp;</m>1,<m c=6>&amp;</m>2,<m c=6>&amp;</m>3,<m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>11,<m c=5>--</m> <m c=6>&amp;</m>78,<m c=5>--</m> <m c=6>&amp;</m>2447,<m c=5>--</m> <m c=6>&amp;</m>1294,<m c=5>--</m> <m c=6>&amp;</m>4311,<m c=5>--</m> <m c=6>&amp;</m>14302,
+     <m c=5>--</m> <m c=6>&amp;</m>55541,<m c=5>--</m> <m c=6>&amp;</m>280542,<m c=5>--</m> <m c=6>&amp;</m>1576163);
+    (<m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>5,<m c=6>&amp;</m>6,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>180,<m c=5>--</m> <m c=6>&amp;</m>4680,<m c=6>&amp;</m>2160,<m c=5>--</m> <m c=6>&amp;</m>6480,<m c=6>&amp;</m>19440,<m c=5>--</m> <m c=6>&amp;</m>64800,
+     <m c=6>&amp;</m>259200,<m c=5>--</m> <m c=6>&amp;</m>1166400);
+    (<m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>17,<m c=6>&amp;</m>38,<m c=5>--</m> <m c=6>&amp;</m>459,<m c=6>&amp;</m>94,<m c=5>--</m> <m c=6>&amp;</m>229,<m c=6>&amp;</m>1038,<m c=5>--</m> <m c=6>&amp;</m>5177,<m c=6>&amp;</m>21878,
+     <m c=5>--</m> <m c=6>&amp;</m>45561);
+    (<m c=6>&amp;</m>3,<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>24,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>928,<m c=5>--</m> <m c=6>&amp;</m>2176,
+     <m c=6>&amp;</m>27072);
+    (<m c=6>&amp;</m>3,<m c=6>&amp;</m>4,<m c=6>&amp;</m>3,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>711,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>405,<m c=5>--</m> <m c=6>&amp;</m>972,<m c=5>--</m> <m c=6>&amp;</m>4293,
+     <m c=5>--</m> <m c=6>&amp;</m>24624,<m c=5>--</m> <m c=6>&amp;</m>99873);
+    (<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>35,<m c=6>&amp;</m>12,<m c=6>&amp;</m>4347,<m c=5>--</m> <m c=6>&amp;</m>101502,<m c=6>&amp;</m>1758897,<m c=5>--</m> <m c=6>&amp;</m>189155880,<m c=6>&amp;</m>388797759,
+     <m c=5>--</m> <m c=6>&amp;</m>5367505986,<m c=6>&amp;</m>72021158181,<m c=5>--</m> <m c=6>&amp;</m>946490391036,<m c=6>&amp;</m>12242950088355,
+     <m c=5>--</m> <m c=6>&amp;</m>156399191893062);
+    (<m c=6>&amp;</m>6,<m c=6>&amp;</m>31,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>256,
+     <m c=6>&amp;</m>3072);
+    (<m c=6>&amp;</m>6,<m c=6>&amp;</m>37,<m c=6>&amp;</m>36,<m c=6>&amp;</m>27,<m c=6>&amp;</m>18,<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>243,<m c=5>--</m> <m c=6>&amp;</m>324,<m c=5>--</m> <m c=6>&amp;</m>1053,
+     <m c=5>--</m> <m c=6>&amp;</m>4374);
+    (<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=6>&amp;</m>12,<m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>408,<m c=6>&amp;</m>1896,<m c=5>--</m> <m c=6>&amp;</m>52560,<m c=6>&amp;</m>27408,<m c=5>--</m> <m c=6>&amp;</m>95424,<m c=6>&amp;</m>324288,
+     <m c=5>--</m> <m c=6>&amp;</m>1099776,<m c=6>&amp;</m>3811200,<m c=5>--</m> <m c=6>&amp;</m>13782528);
+    (<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>171,<m c=6>&amp;</m>450,<m c=5>--</m> <m c=6>&amp;</m>7515,<m c=6>&amp;</m>2430,<m c=5>--</m> <m c=6>&amp;</m>5535,<m c=6>&amp;</m>13770,
+     <m c=5>--</m> <m c=6>&amp;</m>39825,<m c=6>&amp;</m>130950,<m c=5>--</m> <m c=6>&amp;</m>443475);
+    (<m c=6>&amp;</m>9,<m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=6>&amp;</m>18,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>576,<m c=5>--</m> <m c=6>&amp;</m>1536,<m c=6>&amp;</m>2688,
+     <m c=6>&amp;</m>4608);
+    (<m c=6>&amp;</m>9,<m c=6>&amp;</m>12,<m c=6>&amp;</m>3,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>309,<m c=5>--</m> <m c=6>&amp;</m>2352,
+     <m c=5>--</m> <m c=6>&amp;</m>3483);
+    (<m c=6>&amp;</m>9,<m c=6>&amp;</m>21,<m c=6>&amp;</m>36,<m c=6>&amp;</m>54,<m c=6>&amp;</m>72,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>1728,<m c=5>--</m> <m c=6>&amp;</m>5184,<m c=5>--</m> <m c=6>&amp;</m>13824,
+     <m c=5>--</m> <m c=6>&amp;</m>38016,<m c=5>--</m> <m c=6>&amp;</m>124416);
+    (<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=6>&amp;</m>16,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>528,<m c=6>&amp;</m>2216,<m c=5>--</m> <m c=6>&amp;</m>55808,<m c=6>&amp;</m>26496,<m c=5>--</m> <m c=6>&amp;</m>84080,<m c=6>&amp;</m>260552,
+     <m c=5>--</m> <m c=6>&amp;</m>805584,<m c=6>&amp;</m>2542736,<m c=5>--</m> <m c=6>&amp;</m>8363024);
+    (<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>6192,<m c=6>&amp;</m>1728,<m c=5>--</m> <m c=6>&amp;</m>3456,<m c=6>&amp;</m>7776,
+     <m c=5>--</m> <m c=6>&amp;</m>20736,<m c=6>&amp;</m>62208,<m c=5>--</m> <m c=6>&amp;</m>186624);
+    (<m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>112,<m c=6>&amp;</m>232,<m c=5>--</m> <m c=6>&amp;</m>496,<m c=6>&amp;</m>272,<m c=6>&amp;</m>4336);
+    (<m c=6>&amp;</m>16,<m c=6>&amp;</m>24,<m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>384,
+     <m c=5>--</m> <m c=6>&amp;</m>2176,<m c=5>--</m> <m c=6>&amp;</m>7424);
+    (<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=6>&amp;</m>99,<m c=5>--</m> <m c=6>&amp;</m>162,<m c=6>&amp;</m>207,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>6759,<m c=6>&amp;</m>5022,<m c=5>--</m> <m c=6>&amp;</m>18621,<m c=6>&amp;</m>60426,
+     <m c=5>--</m> <m c=6>&amp;</m>183717,<m c=6>&amp;</m>547614,<m c=5>--</m> <m c=6>&amp;</m>1670409);
+    (<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>18,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>1656,<m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>720,<m c=6>&amp;</m>1296,<m c=5>--</m> <m c=6>&amp;</m>3168,
+     <m c=6>&amp;</m>10368,<m c=5>--</m> <m c=6>&amp;</m>32832);
+    (<m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>225,<m c=6>&amp;</m>0,<m c=6>&amp;</m>3375);
+    (<m c=6>&amp;</m>27,<m c=6>&amp;</m>27,<m c=6>&amp;</m>18,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>1656,<m c=5>--</m> <m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>720,<m c=5>--</m> <m c=6>&amp;</m>1296,
+     <m c=5>--</m> <m c=6>&amp;</m>3168,<m c=5>--</m> <m c=6>&amp;</m>10368,<m c=5>--</m> <m c=6>&amp;</m>32832);
+    (<m c=6>&amp;</m>27,<m c=6>&amp;</m>54,<m c=6>&amp;</m>99,<m c=6>&amp;</m>162,<m c=6>&amp;</m>207,<m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>6759,<m c=5>--</m> <m c=6>&amp;</m>5022,<m c=5>--</m> <m c=6>&amp;</m>18621,<m c=5>--</m> <m c=6>&amp;</m>60426,
+     <m c=5>--</m> <m c=6>&amp;</m>183717,<m c=5>--</m> <m c=6>&amp;</m>547614,<m c=5>--</m> <m c=6>&amp;</m>1670409);
+    (<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>114,<m c=6>&amp;</m>168,<m c=6>&amp;</m>1584,<m c=5>--</m> <m c=6>&amp;</m>22416,<m c=6>&amp;</m>198168,<m c=5>--</m> <m c=6>&amp;</m>10493424,<m c=6>&amp;</m>10480224,
+     <m c=5>--</m> <m c=6>&amp;</m>69855168,<m c=6>&amp;</m>450955872,<m c=5>--</m> <m c=6>&amp;</m>2845314816,<m c=6>&amp;</m>17648237184,<m c=5>--</m> <m c=6>&amp;</m>108035751168);
+    (<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>78,<m c=5>--</m> <m c=6>&amp;</m>24,<m c=6>&amp;</m>1782,<m c=5>--</m> <m c=6>&amp;</m>15492,<m c=6>&amp;</m>103074,<m c=5>--</m> <m c=6>&amp;</m>4289184,<m c=6>&amp;</m>3421974,
+     <m c=5>--</m> <m c=6>&amp;</m>18366252,<m c=6>&amp;</m>95909202,<m c=5>--</m> <m c=6>&amp;</m>490986984,<m c=6>&amp;</m>2476578102,<m c=5>--</m> <m c=6>&amp;</m>12354282324);
+    (<m c=6>&amp;</m>36,<m c=6>&amp;</m>66,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=6>&amp;</m>18,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=6>&amp;</m>54,
+     <m c=6>&amp;</m>972);
+    (<m c=6>&amp;</m>36,<m c=6>&amp;</m>102,<m c=6>&amp;</m>96,<m c=6>&amp;</m>72,<m c=6>&amp;</m>48,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>288,<m c=5>--</m> <m c=6>&amp;</m>384,<m c=5>--</m> <m c=6>&amp;</m>768,
+     <m c=5>--</m> <m c=6>&amp;</m>2304);
+    (<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>56,<m c=6>&amp;</m>48,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>504,<m c=5>--</m> <m c=6>&amp;</m>9216,<m c=6>&amp;</m>3024,<m c=5>--</m> <m c=6>&amp;</m>6480,<m c=6>&amp;</m>13608,<m c=5>--</m> <m c=6>&amp;</m>29808,
+     <m c=6>&amp;</m>72576,<m c=5>--</m> <m c=6>&amp;</m>198288);
+    (<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>512,<m c=6>&amp;</m>992,
+     <m c=6>&amp;</m>384);
+    (<m c=6>&amp;</m>48,<m c=6>&amp;</m>40,<m c=6>&amp;</m>16,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>480,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>120,<m c=5>--</m> <m c=6>&amp;</m>400,
+     <m c=5>--</m> <m c=6>&amp;</m>1600,<m c=5>--</m> <m c=6>&amp;</m>3600);
+    (<m c=6>&amp;</m>48,<m c=6>&amp;</m>88,<m c=6>&amp;</m>144,<m c=6>&amp;</m>216,<m c=6>&amp;</m>288,<m c=6>&amp;</m>288,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>1296,<m c=5>--</m> <m c=6>&amp;</m>5184,<m c=5>--</m> <m c=6>&amp;</m>15552,
+     <m c=5>--</m> <m c=6>&amp;</m>41472,<m c=5>--</m> <m c=6>&amp;</m>106272,<m c=5>--</m> <m c=6>&amp;</m>279936);
+    (<m c=6>&amp;</m>55,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>97,<m c=5>--</m> <m c=6>&amp;</m>53,<m c=5>--</m> <m c=6>&amp;</m>201,<m c=6>&amp;</m>1075,<m c=5>--</m> <m c=6>&amp;</m>25337,<m c=6>&amp;</m>10407,<m c=5>--</m> <m c=6>&amp;</m>27593,<m c=6>&amp;</m>70039,
+     <m c=5>--</m> <m c=6>&amp;</m>175455,<m c=6>&amp;</m>448099,<m c=5>--</m> <m c=6>&amp;</m>1202633);
+    (<m c=6>&amp;</m>55,<m c=5>--</m> <m c=6>&amp;</m>26,<m c=5>--</m> <m c=6>&amp;</m>10,<m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>1544,<m c=6>&amp;</m>280,<m c=5>--</m> <m c=6>&amp;</m>400,<m c=6>&amp;</m>800,<m c=5>--</m> <m c=6>&amp;</m>2080,
+     <m c=6>&amp;</m>5536,<m c=5>--</m> <m c=6>&amp;</m>11840);
+    (<m c=6>&amp;</m>55,<m c=6>&amp;</m>29,<m c=5>--</m> <m c=6>&amp;</m>7,<m c=5>--</m> <m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>135,<m c=5>--</m> <m c=6>&amp;</m>459,
+     <m c=6>&amp;</m>567);
+    (<m c=6>&amp;</m>55,<m c=6>&amp;</m>84,<m c=6>&amp;</m>106,<m c=6>&amp;</m>118,<m c=6>&amp;</m>108,<m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>1208,<m c=5>--</m> <m c=6>&amp;</m>696,<m c=5>--</m> <m c=6>&amp;</m>1808,<m c=5>--</m> <m c=6>&amp;</m>3968,<m c=5>--</m> <m c=6>&amp;</m>8160,
+     <m c=5>--</m> <m c=6>&amp;</m>17696,<m c=5>--</m> <m c=6>&amp;</m>44864);
+    (<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=6>&amp;</m>128,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>96,<m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>6192,<m c=6>&amp;</m>2808,<m c=5>--</m> <m c=6>&amp;</m>7344,<m c=6>&amp;</m>17496,
+     <m c=5>--</m> <m c=6>&amp;</m>40176,<m c=6>&amp;</m>94284,<m c=5>--</m> <m c=6>&amp;</m>239112);
+    (<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>368,<m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>136,<m c=5>--</m> <m c=6>&amp;</m>464,<m c=6>&amp;</m>1332,
+     <m c=5>--</m> <m c=6>&amp;</m>1640);
+    (<m c=6>&amp;</m>64,<m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>136,<m c=5>--</m> <m c=6>&amp;</m>464,
+     <m c=5>--</m> <m c=6>&amp;</m>1332,<m c=5>--</m> <m c=6>&amp;</m>1640);
+    (<m c=6>&amp;</m>64,<m c=6>&amp;</m>96,<m c=6>&amp;</m>128,<m c=6>&amp;</m>144,<m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>6192,<m c=5>--</m> <m c=6>&amp;</m>2808,<m c=5>--</m> <m c=6>&amp;</m>7344,<m c=5>--</m> <m c=6>&amp;</m>17496,
+     <m c=5>--</m> <m c=6>&amp;</m>40176,<m c=5>--</m> <m c=6>&amp;</m>94284,<m c=5>--</m> <m c=6>&amp;</m>239112);
+    (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>132,<m c=6>&amp;</m>48,<m c=6>&amp;</m>1260,<m c=5>--</m> <m c=6>&amp;</m>9336,<m c=6>&amp;</m>49668,<m c=5>--</m> <m c=6>&amp;</m>1627056,<m c=6>&amp;</m>1015572,<m c=5>--</m> <m c=6>&amp;</m>4251480,
+     <m c=6>&amp;</m>17289756,<m c=5>--</m> <m c=6>&amp;</m>68888208,<m c=6>&amp;</m>270500748,<m c=5>--</m> <m c=6>&amp;</m>1051589592);
+    (<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>60,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>1080,<m c=5>--</m> <m c=6>&amp;</m>4464,<m c=6>&amp;</m>15480,<m c=5>--</m> <m c=6>&amp;</m>344880,<m c=6>&amp;</m>149040,<m c=5>--</m> <m c=6>&amp;</m>436320,
+     <m c=6>&amp;</m>1250640,<m c=5>--</m> <m c=6>&amp;</m>3542400,<m c=6>&amp;</m>10000800,<m c=5>--</m> <m c=6>&amp;</m>28382400);
+    (<m c=6>&amp;</m>72,<m c=6>&amp;</m>84,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>96,<m c=6>&amp;</m>576);
+    (<m c=6>&amp;</m>72,<m c=6>&amp;</m>156,<m c=6>&amp;</m>144,<m c=6>&amp;</m>108,<m c=6>&amp;</m>72,<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>324,<m c=5>--</m> <m c=6>&amp;</m>432,
+     <m c=5>--</m> <m c=6>&amp;</m>756,<m c=5>--</m> <m c=6>&amp;</m>1944);
+    (<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>175,<m c=6>&amp;</m>200,<m c=6>&amp;</m>240,<m c=5>--</m> <m c=6>&amp;</m>2880,<m c=6>&amp;</m>14160,<m c=5>--</m> <m c=6>&amp;</m>395280,<m c=6>&amp;</m>204480,<m c=5>--</m> <m c=6>&amp;</m>700416,
+     <m c=6>&amp;</m>2315520,<m c=5>--</m> <m c=6>&amp;</m>7478784,<m c=6>&amp;</m>23811840,<m c=5>--</m> <m c=6>&amp;</m>75313152);
+    (<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>150,<m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>210,<m c=6>&amp;</m>60,<m c=6>&amp;</m>570,<m c=5>--</m> <m c=6>&amp;</m>17280,<m c=6>&amp;</m>7470,<m c=5>--</m> <m c=6>&amp;</m>19692,<m c=6>&amp;</m>48330,
+     <m c=5>--</m> <m c=6>&amp;</m>114696,<m c=6>&amp;</m>272430,<m c=5>--</m> <m c=6>&amp;</m>670356);
+    (<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>75,<m c=5>--</m> <m c=6>&amp;</m>50,<m c=6>&amp;</m>415,<m c=5>--</m> <m c=6>&amp;</m>1320,<m c=6>&amp;</m>3385,<m c=5>--</m> <m c=6>&amp;</m>55010,<m c=6>&amp;</m>17235,<m c=5>--</m> <m c=6>&amp;</m>36596,
+     <m c=6>&amp;</m>76861,<m c=5>--</m> <m c=6>&amp;</m>163434,<m c=6>&amp;</m>360391,<m c=5>--</m> <m c=6>&amp;</m>838016);
+    (<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>50,<m c=6>&amp;</m>0,<m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=6>&amp;</m>120,<m c=5>--</m> <m c=6>&amp;</m>1040,<m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>352,<m c=5>--</m> <m c=6>&amp;</m>896,<m c=6>&amp;</m>2304,
+     <m c=5>--</m> <m c=6>&amp;</m>4352);
+    (<m c=6>&amp;</m>100,<m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=6>&amp;</m>140,<m c=5>--</m> <m c=6>&amp;</m>160,<m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>1040,<m c=6>&amp;</m>160,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>1024,
+     <m c=6>&amp;</m>1792,<m c=5>--</m> <m c=6>&amp;</m>2048);
+    (<m c=6>&amp;</m>100,<m c=6>&amp;</m>50,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=5>--</m> <m c=6>&amp;</m>30,<m c=5>--</m> <m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=5>--</m> <m c=6>&amp;</m>46,<m c=5>--</m> <m c=6>&amp;</m>176,
+     <m c=5>--</m> <m c=6>&amp;</m>522,<m c=5>--</m> <m c=6>&amp;</m>260);
+    (<m c=6>&amp;</m>100,<m c=6>&amp;</m>125,<m c=6>&amp;</m>50,<m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=5>--</m> <m c=6>&amp;</m>270,<m c=5>--</m> <m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>297,
+     <m c=5>--</m> <m c=6>&amp;</m>648);
+    (<m c=6>&amp;</m>100,<m c=6>&amp;</m>150,<m c=6>&amp;</m>200,<m c=6>&amp;</m>240,<m c=6>&amp;</m>240,<m c=6>&amp;</m>120,<m c=5>--</m> <m c=6>&amp;</m>2160,<m c=5>--</m> <m c=6>&amp;</m>1440,<m c=5>--</m> <m c=6>&amp;</m>4032,<m c=5>--</m> <m c=6>&amp;</m>9504,
+     <m c=5>--</m> <m c=6>&amp;</m>20736,<m c=5>--</m> <m c=6>&amp;</m>44928,<m c=5>--</m> <m c=6>&amp;</m>103680);
+    (<m c=6>&amp;</m>100,<m c=6>&amp;</m>225,<m c=6>&amp;</m>400,<m c=6>&amp;</m>640,<m c=6>&amp;</m>960,<m c=6>&amp;</m>1360,<m c=6>&amp;</m>12400,<m c=6>&amp;</m>1920,<m c=6>&amp;</m>1024,<m c=5>--</m> <m c=6>&amp;</m>2816,<m c=5>--</m> <m c=6>&amp;</m>13824,
+     <m c=5>--</m> <m c=6>&amp;</m>41216,<m c=5>--</m> <m c=6>&amp;</m>106496);
+    (<m c=6>&amp;</m>112,<m c=5>--</m> <m c=6>&amp;</m>192,<m c=6>&amp;</m>304,<m c=5>--</m> <m c=6>&amp;</m>424,<m c=6>&amp;</m>432,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>16160,<m c=6>&amp;</m>9480,<m c=5>--</m> <m c=6>&amp;</m>29840,<m c=6>&amp;</m>83840,
+     <m c=5>--</m> <m c=6>&amp;</m>222000,<m c=6>&amp;</m>572600,<m c=5>--</m> <m c=6>&amp;</m>1480400);
+    (<m c=6>&amp;</m>112,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=6>&amp;</m>32,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>96,<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>2160,<m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>576,<m c=6>&amp;</m>864,<m c=5>--</m> <m c=6>&amp;</m>1728,
+     <m c=6>&amp;</m>4320,<m c=5>--</m> <m c=6>&amp;</m>10368);
+    (<m c=6>&amp;</m>112,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>112,
+     <m c=5>--</m> <m c=6>&amp;</m>232,<m c=6>&amp;</m>496);
+    (<m c=6>&amp;</m>112,<m c=6>&amp;</m>144,<m c=6>&amp;</m>160,<m c=6>&amp;</m>152,<m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>3056,<m c=5>--</m> <m c=6>&amp;</m>1200,<m c=5>--</m> <m c=6>&amp;</m>2624,<m c=5>--</m> <m c=6>&amp;</m>5152,
+     <m c=5>--</m> <m c=6>&amp;</m>9792,<m c=5>--</m> <m c=6>&amp;</m>19744,<m c=5>--</m> <m c=6>&amp;</m>45440);
+    (<m c=6>&amp;</m>125,<m c=5>--</m> <m c=6>&amp;</m>250,<m c=6>&amp;</m>475,<m c=5>--</m> <m c=6>&amp;</m>850,<m c=6>&amp;</m>1385,<m c=5>--</m> <m c=6>&amp;</m>1850,<m c=6>&amp;</m>7745,<m c=6>&amp;</m>4910,<m c=5>--</m> <m c=6>&amp;</m>28907,<m c=6>&amp;</m>107846,
+     <m c=5>--</m> <m c=6>&amp;</m>344941,<m c=6>&amp;</m>1023982,<m c=5>--</m> <m c=6>&amp;</m>2932735);
+    (<m c=6>&amp;</m>125,<m c=5>--</m> <m c=6>&amp;</m>125,<m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>3280,<m c=6>&amp;</m>880,<m c=5>--</m> <m c=6>&amp;</m>1472,<m c=6>&amp;</m>2368,
+     <m c=5>--</m> <m c=6>&amp;</m>4096,<m c=6>&amp;</m>8576,<m c=5>--</m> <m c=6>&amp;</m>20992);
+    (<m c=6>&amp;</m>125,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=6>&amp;</m>729);
+    (<m c=6>&amp;</m>125,<m c=6>&amp;</m>125,<m c=6>&amp;</m>100,<m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>200,<m c=5>--</m> <m c=6>&amp;</m>3280,<m c=5>--</m> <m c=6>&amp;</m>880,<m c=5>--</m> <m c=6>&amp;</m>1472,<m c=5>--</m> <m c=6>&amp;</m>2368,
+     <m c=5>--</m> <m c=6>&amp;</m>4096,<m c=5>--</m> <m c=6>&amp;</m>8576,<m c=5>--</m> <m c=6>&amp;</m>20992);
+    (<m c=6>&amp;</m>125,<m c=6>&amp;</m>250,<m c=6>&amp;</m>475,<m c=6>&amp;</m>850,<m c=6>&amp;</m>1385,<m c=6>&amp;</m>1850,<m c=6>&amp;</m>7745,<m c=5>--</m> <m c=6>&amp;</m>4910,<m c=5>--</m> <m c=6>&amp;</m>28907,<m c=5>--</m> <m c=6>&amp;</m>107846,
+     <m c=5>--</m> <m c=6>&amp;</m>344941,<m c=5>--</m> <m c=6>&amp;</m>1023982,<m c=5>--</m> <m c=6>&amp;</m>2932735);
+    (<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>352,<m c=6>&amp;</m>608,<m c=5>--</m> <m c=6>&amp;</m>960,<m c=6>&amp;</m>1264,<m c=5>--</m> <m c=6>&amp;</m>872,<m c=5>--</m> <m c=6>&amp;</m>16776,<m c=6>&amp;</m>15032,<m c=5>--</m> <m c=6>&amp;</m>55060,
+     <m c=6>&amp;</m>170466,<m c=5>--</m> <m c=6>&amp;</m>486098,<m c=6>&amp;</m>1325488,<m c=5>--</m> <m c=6>&amp;</m>3540297);
+    (<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>160,<m c=6>&amp;</m>96,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>360,<m c=5>--</m> <m c=6>&amp;</m>4680,<m c=6>&amp;</m>1080,<m c=5>--</m> <m c=6>&amp;</m>1620,<m c=6>&amp;</m>2430,<m c=5>--</m> <m c=6>&amp;</m>4050,
+     <m c=6>&amp;</m>8100,<m c=5>--</m> <m c=6>&amp;</m>18225);
+    (<m c=6>&amp;</m>192,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>24,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=5>--</m> <m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>58,<m c=5>--</m> <m c=6>&amp;</m>68,<m c=6>&amp;</m>423);
+    (<m c=6>&amp;</m>192,<m c=6>&amp;</m>224,<m c=6>&amp;</m>224,<m c=6>&amp;</m>192,<m c=6>&amp;</m>112,<m c=5>--</m> <m c=6>&amp;</m>56,<m c=5>--</m> <m c=6>&amp;</m>2664,<m c=5>--</m> <m c=6>&amp;</m>952,<m c=5>--</m> <m c=6>&amp;</m>1876,<m c=5>--</m> <m c=6>&amp;</m>3306,
+     <m c=5>--</m> <m c=6>&amp;</m>5642,<m c=5>--</m> <m c=6>&amp;</m>10304,<m c=5>--</m> <m c=6>&amp;</m>21729);
+    (<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>324,<m c=6>&amp;</m>288,<m c=6>&amp;</m>540,<m c=5>--</m> <m c=6>&amp;</m>4392,<m c=6>&amp;</m>18324,<m c=5>--</m> <m c=6>&amp;</m>444672,<m c=6>&amp;</m>201492,<m c=5>--</m> <m c=6>&amp;</m>606600,
+     <m c=6>&amp;</m>1765692,<m c=5>--</m> <m c=6>&amp;</m>5026464,<m c=6>&amp;</m>14113116,<m c=5>--</m> <m c=6>&amp;</m>39369672);
+    (<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>648,<m c=5>--</m> <m c=6>&amp;</m>1584,<m c=6>&amp;</m>3240,<m c=5>--</m> <m c=6>&amp;</m>42480,<m c=6>&amp;</m>10800,<m c=5>--</m> <m c=6>&amp;</m>18720,
+     <m c=6>&amp;</m>32400,<m c=5>--</m> <m c=6>&amp;</m>57600,<m c=6>&amp;</m>108000,<m c=5>--</m> <m c=6>&amp;</m>216000);
+    (<m c=6>&amp;</m>216,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>72,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>108,
+     <m c=6>&amp;</m>216);
+    (<m c=6>&amp;</m>216,<m c=6>&amp;</m>324,<m c=6>&amp;</m>288,<m c=6>&amp;</m>216,<m c=6>&amp;</m>144,<m c=6>&amp;</m>72,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>288,<m c=5>--</m> <m c=6>&amp;</m>432,<m c=5>--</m> <m c=6>&amp;</m>576,
+     <m c=5>--</m> <m c=6>&amp;</m>864,<m c=5>--</m> <m c=6>&amp;</m>1728);
+    (<m c=6>&amp;</m>295,<m c=5>--</m> <m c=6>&amp;</m>278,<m c=6>&amp;</m>206,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>228,<m c=6>&amp;</m>720,<m c=5>--</m> <m c=6>&amp;</m>10728,<m c=6>&amp;</m>2808,<m c=5>--</m> <m c=6>&amp;</m>4752,<m c=6>&amp;</m>7776,
+     <m c=5>--</m> <m c=6>&amp;</m>12960,<m c=6>&amp;</m>23328,<m c=5>--</m> <m c=6>&amp;</m>46656);
+    (<m c=6>&amp;</m>295,<m c=6>&amp;</m>17,<m c=5>--</m> <m c=6>&amp;</m>55,<m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>5,<m c=6>&amp;</m>31,<m c=6>&amp;</m>5,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>55,<m c=6>&amp;</m>17,<m c=6>&amp;</m>295);
+    (<m c=6>&amp;</m>295,<m c=6>&amp;</m>312,<m c=6>&amp;</m>274,<m c=6>&amp;</m>206,<m c=6>&amp;</m>108,<m c=5>--</m> <m c=6>&amp;</m>40,<m c=5>--</m> <m c=6>&amp;</m>1880,<m c=5>--</m> <m c=6>&amp;</m>600,<m c=5>--</m> <m c=6>&amp;</m>1040,<m c=5>--</m> <m c=6>&amp;</m>1600,
+     <m c=5>--</m> <m c=6>&amp;</m>2400,<m c=5>--</m> <m c=6>&amp;</m>4000,<m c=5>--</m> <m c=6>&amp;</m>8000);
+    (<m c=6>&amp;</m>359,<m c=5>--</m> <m c=6>&amp;</m>218,<m c=6>&amp;</m>76,<m c=6>&amp;</m>46,<m c=5>--</m> <m c=6>&amp;</m>160,<m c=6>&amp;</m>272,<m c=5>--</m> <m c=6>&amp;</m>2608,<m c=6>&amp;</m>448,<m c=5>--</m> <m c=6>&amp;</m>512,<m c=6>&amp;</m>640,<m c=5>--</m> <m c=6>&amp;</m>1024,
+     <m c=6>&amp;</m>2048,<m c=5>--</m> <m c=6>&amp;</m>4096);
+    (<m c=6>&amp;</m>359,<m c=6>&amp;</m>141,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>21,<m c=5>--</m> <m c=6>&amp;</m>33,<m c=5>--</m> <m c=6>&amp;</m>39,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>81,
+     <m c=5>--</m> <m c=6>&amp;</m>189,<m c=5>--</m> <m c=6>&amp;</m>81);
+    (<m c=6>&amp;</m>368,<m c=5>--</m> <m c=6>&amp;</m>136,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>96,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>168,<m c=5>--</m> <m c=6>&amp;</m>1152,<m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>432,
+     <m c=6>&amp;</m>864,<m c=5>--</m> <m c=6>&amp;</m>1296);
+    (<m c=6>&amp;</m>368,<m c=6>&amp;</m>232,<m c=6>&amp;</m>80,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>592,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>128,
+     <m c=5>--</m> <m c=6>&amp;</m>352,<m c=5>--</m> <m c=6>&amp;</m>640);
+    (<m c=6>&amp;</m>423,<m c=5>--</m> <m c=6>&amp;</m>355,<m c=6>&amp;</m>229,<m c=5>--</m> <m c=6>&amp;</m>39,<m c=5>--</m> <m c=6>&amp;</m>241,<m c=6>&amp;</m>649,<m c=5>--</m> <m c=6>&amp;</m>8565,<m c=6>&amp;</m>1997,<m c=5>--</m> <m c=6>&amp;</m>3017,<m c=6>&amp;</m>4437,
+     <m c=5>--</m> <m c=6>&amp;</m>6763,<m c=6>&amp;</m>11425,<m c=5>--</m> <m c=6>&amp;</m>21729);
+    (<m c=6>&amp;</m>423,<m c=6>&amp;</m>68,<m c=5>--</m> <m c=6>&amp;</m>58,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>24,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>192);
+    (<m c=6>&amp;</m>423,<m c=6>&amp;</m>491,<m c=6>&amp;</m>501,<m c=6>&amp;</m>459,<m c=6>&amp;</m>351,<m c=6>&amp;</m>135,<m c=5>--</m> <m c=6>&amp;</m>1845,<m c=5>--</m> <m c=6>&amp;</m>945,<m c=5>--</m> <m c=6>&amp;</m>2025,<m c=5>--</m> <m c=6>&amp;</m>3645,
+     <m c=5>--</m> <m c=6>&amp;</m>6075,<m c=5>--</m> <m c=6>&amp;</m>10125,<m c=5>--</m> <m c=6>&amp;</m>18225);
+    (<m c=6>&amp;</m>729,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=6>&amp;</m>125)]`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The 33 of them that reach the box.                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=25>beal_edwards_search_box_forms</d> = <m c=2>new_definition</m>
+ <t>`<d s=26>beal_edwards_search_box_forms</d>:(<a s=24>beal_edwards_form_int</a>)<m c=4>list</m> =
+   [(<m c=5>--</m> <m c=6>&amp;</m>537,<m c=6>&amp;</m>205,<m c=5>--</m> <m c=6>&amp;</m>133,<m c=6>&amp;</m>123,<m c=5>--</m> <m c=6>&amp;</m>89,<m c=6>&amp;</m>41,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>41,<m c=6>&amp;</m>71,<m c=5>--</m> <m c=6>&amp;</m>123,<m c=6>&amp;</m>187,
+     <m c=5>--</m> <m c=6>&amp;</m>205,<m c=5>--</m> <m c=6>&amp;</m>57);
+    (<m c=5>--</m> <m c=6>&amp;</m>512,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>0,<m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=6>&amp;</m>48,<m c=6>&amp;</m>304,<m c=6>&amp;</m>40,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>26,<m c=5>--</m> <m c=6>&amp;</m>92,<m c=5>--</m> <m c=6>&amp;</m>153,
+     <m c=5>--</m> <m c=6>&amp;</m>395);
+    (<m c=5>--</m> <m c=6>&amp;</m>395,<m c=5>--</m> <m c=6>&amp;</m>153,<m c=5>--</m> <m c=6>&amp;</m>92,<m c=5>--</m> <m c=6>&amp;</m>26,<m c=6>&amp;</m>24,<m c=6>&amp;</m>40,<m c=6>&amp;</m>304,<m c=6>&amp;</m>48,<m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>128,
+     <m c=5>--</m> <m c=6>&amp;</m>512);
+    (<m c=5>--</m> <m c=6>&amp;</m>185,<m c=5>--</m> <m c=6>&amp;</m>12,<m c=6>&amp;</m>31,<m c=6>&amp;</m>44,<m c=6>&amp;</m>27,<m c=6>&amp;</m>20,<m c=6>&amp;</m>157,<m c=6>&amp;</m>12,<m c=5>--</m> <m c=6>&amp;</m>17,<m c=5>--</m> <m c=6>&amp;</m>76,<m c=5>--</m> <m c=6>&amp;</m>105,<m c=5>--</m> <m c=6>&amp;</m>148,
+     <m c=5>--</m> <m c=6>&amp;</m>701);
+    (<m c=5>--</m> <m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=6>&amp;</m>27,<m c=6>&amp;</m>18,<m c=6>&amp;</m>9,<m c=6>&amp;</m>108,<m c=6>&amp;</m>15,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>51,<m c=5>--</m> <m c=6>&amp;</m>88,<m c=5>--</m> <m c=6>&amp;</m>93,<m c=5>--</m> <m c=6>&amp;</m>710);
+    (<m c=5>--</m> <m c=6>&amp;</m>125,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>729);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>171,<m c=5>--</m> <m c=6>&amp;</m>33,<m c=6>&amp;</m>63,<m c=5>--</m> <m c=6>&amp;</m>141,<m c=6>&amp;</m>149,<m c=6>&amp;</m>67,
+     <m c=5>--</m> <m c=6>&amp;</m>1657);
+    (<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>189,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=6>&amp;</m>39,<m c=5>--</m> <m c=6>&amp;</m>33,<m c=6>&amp;</m>21,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>141,
+     <m c=6>&amp;</m>359);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=6>&amp;</m>248,<m c=6>&amp;</m>64,<m c=6>&amp;</m>124,<m c=6>&amp;</m>262,<m c=6>&amp;</m>374,<m c=6>&amp;</m>122,
+     <m c=5>--</m> <m c=6>&amp;</m>2353);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>0,<m c=6>&amp;</m>32,<m c=6>&amp;</m>48,<m c=6>&amp;</m>48,<m c=6>&amp;</m>48,<m c=6>&amp;</m>360,<m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>216,<m c=5>--</m> <m c=6>&amp;</m>486,<m c=5>--</m> <m c=6>&amp;</m>945,
+     <m c=5>--</m> <m c=6>&amp;</m>2997);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>248,<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>124,<m c=5>--</m> <m c=6>&amp;</m>262,<m c=6>&amp;</m>374,
+     <m c=5>--</m> <m c=6>&amp;</m>122,<m c=5>--</m> <m c=6>&amp;</m>2353);
+    (<m c=5>--</m> <m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>424,<m c=6>&amp;</m>76,<m c=5>--</m> <m c=6>&amp;</m>68,<m c=6>&amp;</m>28,<m c=6>&amp;</m>134,<m c=5>--</m> <m c=6>&amp;</m>859,
+     <m c=6>&amp;</m>2207);
+    (<m c=5>--</m> <m c=6>&amp;</m>57,<m c=6>&amp;</m>205,<m c=6>&amp;</m>187,<m c=6>&amp;</m>123,<m c=6>&amp;</m>71,<m c=6>&amp;</m>41,<m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>41,<m c=5>--</m> <m c=6>&amp;</m>89,<m c=5>--</m> <m c=6>&amp;</m>123,<m c=5>--</m> <m c=6>&amp;</m>133,<m c=5>--</m> <m c=6>&amp;</m>205,
+     <m c=5>--</m> <m c=6>&amp;</m>537);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>10,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>4096);
+    (<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>5,<m c=6>&amp;</m>10,<m c=5>--</m> <m c=6>&amp;</m>235,<m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>49,<m c=6>&amp;</m>34,<m c=6>&amp;</m>31,<m c=5>--</m> <m c=6>&amp;</m>614,
+     <m c=6>&amp;</m>1763);
+    (<m c=5>--</m> <m c=6>&amp;</m>19,<m c=5>--</m> <m c=6>&amp;</m>5,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>8,<m c=6>&amp;</m>8,<m c=6>&amp;</m>80,<m c=6>&amp;</m>16,<m c=6>&amp;</m>64,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>640,
+     <m c=5>--</m> <m c=6>&amp;</m>5632);
+    (<m c=5>--</m> <m c=6>&amp;</m>10,<m c=6>&amp;</m>1,<m c=6>&amp;</m>4,<m c=6>&amp;</m>7,<m c=6>&amp;</m>2,<m c=6>&amp;</m>5,<m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>5,<m c=5>--</m> <m c=6>&amp;</m>50,<m c=5>--</m> <m c=6>&amp;</m>215,<m c=5>--</m> <m c=6>&amp;</m>100,<m c=5>--</m> <m c=6>&amp;</m>625,
+     <m c=5>--</m> <m c=6>&amp;</m>10150);
+    (<m c=5>--</m> <m c=6>&amp;</m>7,<m c=6>&amp;</m>22,<m c=5>--</m> <m c=6>&amp;</m>13,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>3,<m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>63,<m c=6>&amp;</m>54,<m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>1242,<m c=6>&amp;</m>4293);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>3,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=6>&amp;</m>135,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>2025,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>91125);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>2,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>80,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>640,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>102400);
+    (<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>5,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>35,<m c=5>--</m> <m c=6>&amp;</m>65,<m c=5>--</m> <m c=6>&amp;</m>215,<m c=6>&amp;</m>1025,<m c=5>--</m> <m c=6>&amp;</m>7975,
+     <m c=5>--</m> <m c=6>&amp;</m>57025);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>20736,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>0,<m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=6>&amp;</m>0);
+    (<m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>3,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>135,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>2025,<m c=6>&amp;</m>0,<m c=6>&amp;</m>91125);
+    (<m c=6>&amp;</m>3,<m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>2,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=5>--</m> <m c=6>&amp;</m>4,<m c=6>&amp;</m>24,<m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>80,<m c=5>--</m> <m c=6>&amp;</m>48,<m c=5>--</m> <m c=6>&amp;</m>928,<m c=5>--</m> <m c=6>&amp;</m>2176,
+     <m c=6>&amp;</m>27072);
+    (<m c=6>&amp;</m>6,<m c=6>&amp;</m>31,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>24,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=6>&amp;</m>64,<m c=5>--</m> <m c=6>&amp;</m>128,<m c=6>&amp;</m>192,<m c=5>--</m> <m c=6>&amp;</m>256,<m c=5>--</m> <m c=6>&amp;</m>256,
+     <m c=6>&amp;</m>3072);
+    (<m c=6>&amp;</m>6,<m c=6>&amp;</m>37,<m c=6>&amp;</m>36,<m c=6>&amp;</m>27,<m c=6>&amp;</m>18,<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>144,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=5>--</m> <m c=6>&amp;</m>162,<m c=5>--</m> <m c=6>&amp;</m>243,<m c=5>--</m> <m c=6>&amp;</m>324,<m c=5>--</m> <m c=6>&amp;</m>1053,
+     <m c=5>--</m> <m c=6>&amp;</m>4374);
+    (<m c=6>&amp;</m>55,<m c=6>&amp;</m>29,<m c=5>--</m> <m c=6>&amp;</m>7,<m c=5>--</m> <m c=6>&amp;</m>3,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>135,<m c=5>--</m> <m c=6>&amp;</m>459,
+     <m c=6>&amp;</m>567);
+    (<m c=6>&amp;</m>100,<m c=6>&amp;</m>125,<m c=6>&amp;</m>50,<m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=5>--</m> <m c=6>&amp;</m>270,<m c=5>--</m> <m c=6>&amp;</m>45,<m c=5>--</m> <m c=6>&amp;</m>36,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>54,<m c=5>--</m> <m c=6>&amp;</m>297,
+     <m c=5>--</m> <m c=6>&amp;</m>648);
+    (<m c=6>&amp;</m>125,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>15,<m c=6>&amp;</m>0,<m c=6>&amp;</m>45,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>81,<m c=6>&amp;</m>0,<m c=6>&amp;</m>729);
+    (<m c=6>&amp;</m>192,<m c=6>&amp;</m>32,<m c=5>--</m> <m c=6>&amp;</m>32,<m c=6>&amp;</m>0,<m c=5>--</m> <m c=6>&amp;</m>16,<m c=5>--</m> <m c=6>&amp;</m>8,<m c=6>&amp;</m>24,<m c=6>&amp;</m>8,<m c=5>--</m> <m c=6>&amp;</m>20,<m c=5>--</m> <m c=6>&amp;</m>6,<m c=5>--</m> <m c=6>&amp;</m>58,<m c=5>--</m> <m c=6>&amp;</m>68,<m c=6>&amp;</m>423);
+    (<m c=6>&amp;</m>295,<m c=6>&amp;</m>17,<m c=5>--</m> <m c=6>&amp;</m>55,<m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>5,<m c=6>&amp;</m>31,<m c=6>&amp;</m>5,<m c=5>--</m> <m c=6>&amp;</m>25,<m c=6>&amp;</m>25,<m c=5>--</m> <m c=6>&amp;</m>55,<m c=6>&amp;</m>17,<m c=6>&amp;</m>295);
+    (<m c=6>&amp;</m>359,<m c=6>&amp;</m>141,<m c=5>--</m> <m c=6>&amp;</m>1,<m c=5>--</m> <m c=6>&amp;</m>21,<m c=5>--</m> <m c=6>&amp;</m>33,<m c=5>--</m> <m c=6>&amp;</m>39,<m c=5>--</m> <m c=6>&amp;</m>207,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>9,<m c=5>--</m> <m c=6>&amp;</m>27,<m c=5>--</m> <m c=6>&amp;</m>81,
+     <m c=5>--</m> <m c=6>&amp;</m>189,<m c=5>--</m> <m c=6>&amp;</m>81)]`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[469,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2888,"../../hol-light/int.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[465,"beal_edwards_form.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,1757,225],[2,39841,3823],[1,48,0],[2,38132,3598],[3,114,0],[2,5776,631],[2,27952,2870],[4,150,27],[5,575,19],[3,115,3],[6,31,592],[2,44642,6279],[2,35880,6273],[7,976,92],[6,95,569],[2,44706,6166],[8,2656,1252],[6,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[3,182,1],[3,183,4],[9,42,34],[3,701,2],[3,702,5]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7,8,9],[11,12],[13,14],[15,16,17],[18,19,20,21]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

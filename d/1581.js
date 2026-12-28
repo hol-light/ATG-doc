@@ -1,0 +1,1 @@
+HOLDOC.defs(1581,[["theorem","KLEIN_J_SUB_1728","|- !z. z IN upper_halfplane\n       ==> klein_j z - Cx(&1728) =\n           eisenstein_e 6 z pow 2 / modular_discriminant z","Modular/valence.ml:26"]]);

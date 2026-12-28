@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_rational_assembly.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_rational_assembly.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_rational_assembly.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (7)</summary><ul class="outline"><li class="k-theorem"><a href="#L52" title="ABC_RATIONAL_ASSEMBLY_CODE">ABC_RATIONAL_ASSEMBLY_CODE</a></li>
+<li class="k-theorem"><a href="#L85" title="ABC_RATIONAL_ASSEMBLY_INJ_IDX">ABC_RATIONAL_ASSEMBLY_INJ_IDX</a></li>
+<li class="k-theorem"><a href="#L92" title="ABC_RATIONAL_ASSEMBLY_FINITE_AXIS">ABC_RATIONAL_ASSEMBLY_FINITE_AXIS</a></li>
+<li class="k-theorem"><a href="#L98" title="ABC_RATIONAL_ASSEMBLY_CERTIFICATE">ABC_RATIONAL_ASSEMBLY_CERTIFICATE</a></li>
+<li class="k-theorem"><a href="#L172" title="ABC_RATIONAL_ASSEMBLY_SEED">ABC_RATIONAL_ASSEMBLY_SEED</a></li>
+<li class="k-theorem"><a href="#L233" title="ABC_RATIONAL_ASSEMBLY_ROW_COL">ABC_RATIONAL_ASSEMBLY_ROW_COL</a></li>
+<li class="k-theorem"><a href="#L243" title="ABC_RATIONAL_FORBIDDEN">ABC_RATIONAL_FORBIDDEN</a></li></ul></details>
+<details open><summary>Loads (9)</summary><ul><li><a href="abc_rational_selection.ml.html">ABC/abc_rational_selection.ml</a></li><li><a href="abc_rational_probe.ml.html">ABC/abc_rational_probe.ml</a></li><li><a href="abc_rational_integer_obstruction.ml.html">ABC/abc_rational_integer_obstruction.ml</a></li><li><a href="abc_rational_residual_lemma.ml.html">ABC/abc_rational_residual_lemma.ml</a></li><li><a href="abc_rational_splitting.ml.html">ABC/abc_rational_splitting.ml</a></li><li><a href="abc_rational_probes_main.ml.html">ABC/abc_rational_probes_main.ml</a></li><li><a href="abc_rational_split.ml.html">ABC/abc_rational_split.ml</a></li><li><a href="abc_rational_residual.ml.html">ABC/abc_rational_residual.ml</a></li><li><a href="abc_rational_transfer.ml.html">ABC/abc_rational_transfer.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="abc_rational_deduction.ml.html">ABC/abc_rational_deduction.ml</a></li><li><a href="abc_rational_reduction.ml.html">ABC/abc_rational_reduction.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="416"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The finite-list reduction (section 4): ABC_RATIONAL_FORBIDDEN, that no    *)</c>
+<c>(* list of abc_rational_param_length P bad triples is spaced, follows from   *)</c>
+<c>(* the integer obstruction, the target lemma of section 3, the probe lemma,  *)</c>
+<c>(* the residual lemma and the split lemma. Encode each bad triple by a code  *)</c>
+<c>(* and a point, keep a sublist with constant code, select simultaneous       *)</c>
+<c>(* targets, build a seed from the selected list, and contradict the          *)</c>
+<c>(* obstruction with the integral probes and the certificates from the        *)</c>
+<c>(* residuals.                                                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - The interfaces as in ABC/abc_rational_integer_obstruction.ml,           *)</c>
+<c>(*   ABC/abc_vanishing_statement.ml, ABC/abc_rational_probe.ml,              *)</c>
+<c>(*   ABC/abc_rational_residual.ml, ABC/abc_rational_split.ml. The lemmas     *)</c>
+<c>(*   are used at the types of the axis and the labels: the target lemma at   *)</c>
+<c>(*   the index type num and the field type int (the indices l &lt; 3, the       *)</c>
+<c>(*   field integer_mod_ring p), the residual lemma and the split lemma at    *)</c>
+<c>(*   V = idx, I = num (variables of the axis, labels i &lt; N).                 *)</c>
+<c>(* - None of the five lemmas is an antecedent of ABC_RATIONAL_FORBIDDEN (no  *)</c>
+<c>(*   constant names its statement; encoding:                                 *)</c>
+<c>(*   ABC/abc_rational_list_bound.ml). The lemmas are cited as theorems:      *)</c>
+<c>(*   the integer obstruction                                                 *)</c>
+<c>(*   ABC_RATIONAL_INTEGER_OBSTRUCTION_OF_FINITE_OBSTRUCTION of               *)</c>
+<c>(*   ABC/abc_rational_transfer.ml (which this file therefore also needs)     *)</c>
+<c>(*   and ABC_RATIONAL_PROBE_LEMMA (both in ABC_RATIONAL_FORBIDDEN),          *)</c>
+<c>(*   ABC_RATIONAL_RESIDUAL_OF_STABILITY and ABC_RATIONAL_SPLIT_LEMMA (both   *)</c>
+<c>(*   in ABC_RATIONAL_ASSEMBLY_CERTIFICATE; the file also needs               *)</c>
+<c>(*   ABC/abc_rational_probes_main.ml, ABC/abc_rational_split.ml and          *)</c>
+<c>(*   ABC/abc_rational_residual.ml), and the target lemma inside              *)</c>
+<c>(*   ABC_RATIONAL_PARAM_SELECT_TARGETS of ABC/abc_rational_selection.ml.     *)</c>
+<c>(* - Internal: ABC_RATIONAL_ASSEMBLY_CERTIFICATE (the certificates from the  *)</c>
+<c>(*   residuals) and ABC_RATIONAL_ASSEMBLY_SEED (the seed of the selected     *)</c>
+<c>(*   list: Witt length s, axis abc_rational_param_axis P, Q = k^3, digit     *)</c>
+<c>(*   parameter k, heights H of the triples).                                 *)</c>
+<c>(* Priority: real.                                                           *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="abc_rational_selection.ml.html"><g>"ABC/abc_rational_selection.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_rational_probe.ml.html"><g>"ABC/abc_rational_probe.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_rational_integer_obstruction.ml.html"><g>"ABC/abc_rational_integer_obstruction.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_rational_residual_lemma.ml.html"><g>"ABC/abc_rational_residual_lemma.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_rational_splitting.ml.html"><g>"ABC/abc_rational_splitting.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_rational_probes_main.ml.html"><g>"ABC/abc_rational_probes_main.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_rational_split.ml.html"><g>"ABC/abc_rational_split.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_rational_residual.ml.html"><g>"ABC/abc_rational_residual.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_rational_transfer.ml.html"><g>"ABC/abc_rational_transfer.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>ABC_RATIONAL_ASSEMBLY_CODE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>P</v>. <m c=5>FINITE</m> (<a s=14>abc_rational_param_code</a> <v>P</v>) <m c=6>/\</m>
+       <m c=7>~</m>(<a s=14>abc_rational_param_code</a> <v>P</v> = {}) <m c=6>/\</m>
+       <m c=8>CARD</m> (<a s=14>abc_rational_param_code</a> <v>P</v>) <m c=9>&lt;=</m>
+       (<a s=26>abc_rational_param_k</a> <v>P</v> <m c=10>+</m> 1) <m c=11>EXP</m> (3 <m c=12>*</m> <a s=41>abc_rational_param_e</a> <v>P</v>)`</t>,
+  <m c=13>GEN_TAC</m> <m c=14>THEN</m>
+  <m c=15>ABBREV_TAC</m> <t>`D = {l:<m c=16>num</m> | l <m c=17>&lt;</m> 3} <m c=18>CROSS</m> {x:<m c=16>num</m> | x <m c=17>&lt;</m> <a s=41>abc_rational_param_e</a> P}`</t> <m c=14>THEN</m>
+  <m c=15>ABBREV_TAC</m>
+   <t>`FS = {g:<m c=16>num</m>#<m c=16>num</m>-&gt;<m c=16>num</m> | (<m c=4>!</m><v>q</v>. <v>q</v> <m c=19>IN</m> D <m c=20>==&gt;</m> g <v>q</v> <m c=19>IN</m> {j | j <m c=17>&lt;</m> <a s=26>abc_rational_param_k</a> P <m c=10>+</m> 1}) <m c=6>/\</m>
+                           (<m c=4>!</m><v>q</v>. <m c=7>~</m>(<v>q</v> <m c=19>IN</m> D) <m c=20>==&gt;</m> g <v>q</v> = 0)}`</t> <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`(FS:(<m c=16>num</m>#<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;<m c=22>bool</m>) <m c=23>HAS_SIZE</m> (<a s=26>abc_rational_param_k</a> P <m c=10>+</m> 1) <m c=11>EXP</m> (3 <m c=12>*</m> <a s=41>abc_rational_param_e</a> P)`</t>
+  <m c=24>ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=26>EXPAND_TAC</m> <g>"FS"</g> <m c=14>THEN</m> <m c=27>MATCH_MP_TAC</m> <m c=28>HAS_SIZE_FUNSPACE</m> <m c=14>THEN</m>
+    <m c=29>REWRITE_TAC</m>[<m c=30>HAS_SIZE_NUMSEG_LT</m>] <m c=14>THEN</m> <m c=26>EXPAND_TAC</m> <g>"D"</g> <m c=14>THEN</m>
+    <m c=27>MATCH_MP_TAC</m> <m c=31>HAS_SIZE_CROSS</m> <m c=14>THEN</m> <m c=29>REWRITE_TAC</m>[<m c=30>HAS_SIZE_NUMSEG_LT</m>];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<a s=14>abc_rational_param_code</a> P = <m c=33>IMAGE</m> (\<v>g</v> <v>l</v> <v>x</v>. <v>g</v> (<v>l</v>,<v>x</v>)) (FS:(<m c=16>num</m>#<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;<m c=22>bool</m>)`</t>
+  <m c=34>SUBST1_TAC</m> <m c=25>THENL</m>
+   [<m c=29>REWRITE_TAC</m>[<m c=35>EXTENSION</m>; <m c=36>IN_IMAGE</m>; <a s=94>abc_rational_param_code</a>; <m c=37>IN_ELIM_THM</m>] <m c=14>THEN</m>
+    <m c=38>X_GEN_TAC</m> <t>`c:<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>`</t> <m c=14>THEN</m> <m c=39>EQ_TAC</m> <m c=25>THENL</m>
+     [<m c=40>DISCH_TAC</m> <m c=14>THEN</m> <m c=41>EXISTS_TAC</m> <t>`\q:<m c=16>num</m>#<m c=16>num</m>. (c:<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>) (<m c=42>FST</m> q) (<m c=43>SND</m> q)`</t> <m c=14>THEN</m>
+      <m c=29>REWRITE_TAC</m>[<m c=44>FUN_EQ_THM</m>] <m c=14>THEN</m> <m c=26>EXPAND_TAC</m> <g>"FS"</g> <m c=14>THEN</m> <m c=45>ASM_SMT_TAC</m>[<m c=46>IN_CROSS</m>];
+      <m c=47>DISCH_THEN</m>(<m c=48>X_CHOOSE_THEN</m> <t>`g:<m c=16>num</m>#<m c=16>num</m>-&gt;<m c=16>num</m>`</t> <m c=49>STRIP_ASSUME_TAC</m>) <m c=14>THEN</m>
+      <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=51>REPEAT</m> <m c=13>GEN_TAC</m> <m c=14>THEN</m>
+      <m c=52>UNDISCH_TAC</m> <t>`(g:<m c=16>num</m>#<m c=16>num</m>-&gt;<m c=16>num</m>) <m c=19>IN</m> (FS:(<m c=16>num</m>#<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;<m c=22>bool</m>)`</t> <m c=14>THEN</m> <m c=26>EXPAND_TAC</m> <g>"FS"</g> <m c=14>THEN</m>
+      <m c=45>ASM_SMT_TAC</m>[<m c=46>IN_CROSS</m>]];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=53>FIRST_ASSUM</m>(<m c=49>STRIP_ASSUME_TAC</m> <m c=54>o</m> <m c=55>REWRITE_RULE</m>[<m c=56>HAS_SIZE</m>]) <m c=14>THEN</m>
+  <m c=57>ASM_SIMP_TAC</m>[<m c=58>FINITE_IMAGE</m>; <m c=59>IMAGE_EQ_EMPTY</m>] <m c=14>THEN</m> <m c=60>CONJ_TAC</m> <m c=25>THENL</m>
+   [<m c=29>REWRITE_TAC</m>[<m c=61>GSYM</m> <m c=62>MEMBER_NOT_EMPTY</m>] <m c=14>THEN</m> <m c=41>EXISTS_TAC</m> <t>`\q:<m c=16>num</m>#<m c=16>num</m>. 0`</t> <m c=14>THEN</m>
+    <m c=26>EXPAND_TAC</m> <g>"FS"</g> <m c=14>THEN</m> <m c=63>SIMP_TAC</m>[<m c=37>IN_ELIM_THM</m>; <m c=64>ARITH_RULE</m> <t>`0 <m c=17>&lt;</m> k <m c=10>+</m> 1`</t>];
+    <m c=65>FIRST_X_ASSUM</m>(<m c=34>SUBST1_TAC</m> <m c=54>o</m> <m c=66>SYM</m>) <m c=14>THEN</m> <m c=57>ASM_SIMP_TAC</m>[<m c=67>CARD_IMAGE_LE</m>]]);;
+
+<k>let</k> <d s=157>ABC_RATIONAL_ASSEMBLY_INJ_IDX</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>s</v>:A-&gt;<m c=22>bool</m>. <m c=5>FINITE</m> <v>s</v> <m c=20>==&gt;</m> <m c=68>?</m><v>f</v>:A-&gt;<a s=160>idx</a>. <m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=19>IN</m> <v>s</v> <m c=6>/\</m> <v>y</v> <m c=19>IN</m> <v>s</v> <m c=6>/\</m> <v>f</v> <v>x</v> = <v>f</v> <v>y</v> <m c=20>==&gt;</m> <v>x</v> = <v>y</v>`</t>,
+  <m c=51>REPEAT</m> <m c=69>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=71>ISPECL</m> [<t>`s:A-&gt;<m c=22>bool</m>`</t>; <t>`<a s=167>ixnums</a> (<m c=8>CARD</m>(s:A-&gt;<m c=22>bool</m>))`</t>] <m c=72>CARD_LE_INJ</m>) <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[<a s=170>TR_BASIC_FINITE_IXNUMS</a>; <a s=171>TR_BASIC_CARD_IXNUMS</a>; <m c=73>LE_REFL</m>] <m c=14>THEN</m>
+  <m c=74>MESON_TAC</m>[]);;
+
+<k>let</k> <d s=176>ABC_RATIONAL_ASSEMBLY_FINITE_AXIS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>P</v>. <m c=5>FINITE</m> (<a s=177>abc_rational_param_axis</a> <v>P</v>) <m c=6>/\</m>
+       <m c=7>~</m>(<a s=177>abc_rational_param_axis</a> <v>P</v> = {})`</t>,
+  <m c=45>ASM_SMT_TAC</m>[<a s=178>abc_rational_param_axis</a>; <a s=179>TR_BASIC_FINITE_IXOPTION</a>; <a s=180>TR_BASIC_FINITE_IXPROD</a>;
+    <a s=170>TR_BASIC_FINITE_IXNUMS</a>; <a s=181>ixoption</a>]);;
+
+<k>let</k> <d s=182>ABC_RATIONAL_ASSEMBLY_CERTIFICATE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>P p Fm (labs:<m c=16>num</m>-&gt;<m c=22>bool</m>) (t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>) (z:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>) i0 Td.
+        <a s=185>abc_rational_param</a> P <m c=6>/\</m> <m c=76>prime</m> p <m c=6>/\</m> <m c=7>~</m>(p = 2) <m c=6>/\</m>
+        <a s=41>abc_rational_param_e</a> P <m c=17>&lt;</m> p <m c=6>/\</m>
+        <a s=188>abc_rational_form</a> (<a s=177>abc_rational_param_axis</a> P) (<a s=41>abc_rational_param_e</a> P) Fm <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>i</v> <m c=19>IN</m> labs
+             <m c=20>==&gt;</m> <m c=4>!</m><v>l</v>. <v>l</v> <m c=17>&lt;</m> 3
+                     <m c=20>==&gt;</m> <a s=189>poly_evaluate</a> <a s=190>integer_ring</a>
+                           (<a s=191>abc_rational_form_a</a> (<a s=41>abc_rational_param_e</a> P) Fm <v>l</v>) (z <v>i</v>) =
+                         <m c=77>&amp;</m>(<a s=196>abc_rational_triple_val</a> (t <v>i</v>) <v>l</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>i</v> <m c=19>IN</m> labs <m c=20>==&gt;</m> <a s=197>abc_rational_triple</a> (t <v>i</v>)) <m c=6>/\</m>
+        i0 <m c=19>IN</m> labs <m c=6>/\</m>
+        <a s=198>abc_rational_param_ready</a> P p
+          (<a s=199>abc_rational_from_dir</a> (<a s=200>abc_witt_w</a> p (<a s=201>abc_rational_param_s</a> P)
+                                    (<a s=202>integer_mod_ring</a> p))) (t i0) <m c=6>/\</m>
+        <m c=8>CARD</m> (<a s=177>abc_rational_param_axis</a> P) <m c=9>&lt;=</m> Td <m c=6>/\</m>
+        (<a s=201>abc_rational_param_s</a> P <m c=11>EXP</m> 6) <m c=78>divides</m> Td
+        <m c=20>==&gt;</m> <a s=207>abc_has_cert</a> (<a s=202>integer_mod_ring</a> p) p (<a s=201>abc_rational_param_s</a> P)
+              (<a s=177>abc_rational_param_axis</a> P) labs {l | l <m c=17>&lt;</m> 3}
+              (<a s=208>abc_rational_form_row</a> (<a s=177>abc_rational_param_axis</a> P)
+                 (<a s=41>abc_rational_param_e</a> P) Fm (<a s=209>abc_rational_param_eps</a> P) Td
+                 (<a s=210>abc_rational_param_j</a> P Td))
+              (<a s=211>tr_poly_action_mon</a> (<a s=177>abc_rational_param_axis</a> P)
+                 (<a s=210>abc_rational_param_j</a> P Td))
+              (\<v>i</v> <v>j</v>. <a s=212>ring_of_int</a> (<a s=200>abc_witt_w</a> p (<a s=201>abc_rational_param_s</a> P)
+                                    (<a s=202>integer_mod_ring</a> p)) (z <v>i</v> <v>j</v>))
+              (\<v>i</v> <v>l</v> <v>r</v> <v>c</v>. <a s=212>ring_of_int</a> (<a s=202>integer_mod_ring</a> p)
+                           (<a s=213>abc_rational_form_s</a> (<a s=41>abc_rational_param_e</a> P) Fm
+                              (<a s=209>abc_rational_param_eps</a> P) Td
+                              (<a s=210>abc_rational_param_j</a> P Td) (z <v>i</v>) <v>l</v> <v>r</v> <v>c</v>))
+              0 i0
+              (<m c=77>&amp;</m>(<a s=201>abc_rational_param_s</a> P) <m c=79>pow</m> 2 <m c=12>*</m>
+               (<m c=77>&amp;</m>Td <m c=12>*</m> <m c=77>&amp;</m>p <m c=79>pow</m> (<a s=201>abc_rational_param_s</a> P <m c=80>-</m> 1)))
+              (<a s=227>abc_rational_param_rho</a> P <m c=12>*</m>
+               (<m c=77>&amp;</m>Td <m c=12>*</m> <m c=77>&amp;</m>p <m c=79>pow</m> (<a s=201>abc_rational_param_s</a> P <m c=80>-</m> 1)))`</t>,
+  <m c=51>REPEAT</m> <m c=69>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=7>~</m>(<a s=201>abc_rational_param_s</a> P = 0) <m c=6>/\</m> 3 <m c=9>&lt;=</m> <a s=201>abc_rational_param_s</a> P`</t>
+  <m c=49>STRIP_ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[<a s=228>ABC_RATIONAL_PARAM_S_LOWER</a>];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<m c=77>&amp;</m>0 <m c=9>&lt;=</m> <a s=227>abc_rational_param_rho</a> P <m c=6>/\</m> <a s=227>abc_rational_param_rho</a> P <m c=9>&lt;=</m> <m c=77>&amp;</m>1 <m c=6>/\</m>
+    <m c=77>&amp;</m>(<a s=201>abc_rational_param_s</a> P) <m c=12>*</m> <a s=227>abc_rational_param_rho</a> P <m c=9>&lt;=</m>
+    <a s=209>abc_rational_param_eps</a> P <m c=81>/</m> <m c=77>&amp;</m>2`</t>
+  <m c=49>STRIP_ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[<a s=232>ABC_RATIONAL_PARAM_RHO_SMALL</a>; <a s=233>ABC_RATIONAL_PARAM_RHO_LE</a>; <a s=234>ABC_RATIONAL_PARAM_RHO_POS</a>;
+     <a s=235>abc_rational_param</a>];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=82>INST_TYPE</m> [<t>`:<a s=160>idx</a>`</t>,<t>`:V`</t>; <t>`:<m c=16>num</m>`</t>,<t>`:I`</t>] <a s=238>ABC_RATIONAL_SPLIT_LEMMA</a>) <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=83>SPECL</m>
+   [<t>`p:<m c=16>num</m>`</t>; <t>`<a s=201>abc_rational_param_s</a> P`</t>; <t>`<a s=177>abc_rational_param_axis</a> P`</t>;
+    <t>`labs:<m c=16>num</m>-&gt;<m c=22>bool</m>`</t>; <t>`<a s=41>abc_rational_param_e</a> P`</t>; <t>`Fm:(<a s=160>idx</a>)<a s=241>abc_rational_form</a>`</t>;
+    <t>`<a s=209>abc_rational_param_eps</a> P`</t>; <t>`<a s=227>abc_rational_param_rho</a> P`</t>; <t>`Td:<m c=16>num</m>`</t>;
+    <t>`z:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>`</t>; <t>`i0:<m c=16>num</m>`</t>]) <m c=14>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<m c=61>GSYM</m> <a s=242>abc_rational_param_j</a>] <m c=14>THEN</m> <m c=47>DISCH_THEN</m> <m c=27>MATCH_MP_TAC</m> <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[<a s=176>ABC_RATIONAL_ASSEMBLY_FINITE_AXIS</a>] <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=82>INST_TYPE</m> [<t>`:<a s=160>idx</a>`</t>,<t>`:V`</t>; <t>`:<m c=16>num</m>`</t>,<t>`:I`</t>]
+    <a s=243>ABC_RATIONAL_RESIDUAL_OF_STABILITY</a>) <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=83>SPECL</m> [<t>`p:<m c=16>num</m>`</t>; <t>`<a s=201>abc_rational_param_s</a> P`</t>;
+                             <t>`<a s=209>abc_rational_param_eps</a> P`</t>; <t>`<a s=227>abc_rational_param_rho</a> P`</t>]) <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=83>SPECL</m> [<t>`<a s=177>abc_rational_param_axis</a> P`</t>; <t>`labs:<m c=16>num</m>-&gt;<m c=22>bool</m>`</t>;
+                             <t>`<a s=41>abc_rational_param_e</a> P`</t>; <t>`Td:<m c=16>num</m>`</t>;
+                             <t>`Fm:(<a s=160>idx</a>)<a s=241>abc_rational_form</a>`</t>]) <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=83>SPECL</m> [<t>`z:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>`</t>; <t>`i0:<m c=16>num</m>`</t>]) <m c=14>THEN</m>
+  <m c=84>ANTS_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[<a s=246>abc_rational_triple</a>; <a s=247>abc_rational_triple_val</a>];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=52>UNDISCH_TAC</m> <t>`<a s=198>abc_rational_param_ready</a> P p
+          (<a s=199>abc_rational_from_dir</a> (<a s=200>abc_witt_w</a> p (<a s=201>abc_rational_param_s</a> P)
+                                    (<a s=202>integer_mod_ring</a> p))) (t (i0:<m c=16>num</m>))`</t> <m c=14>THEN</m>
+  <m c=57>ASM_SIMP_TAC</m>[<a s=248>abc_rational_param_ready</a>; <m c=85>ARITH</m>; <a s=251>RING_OF_INT_OF_NUM</a>; <a s=247>abc_rational_triple_val</a>]);;
+
+<k>let</k> <d s=252>ABC_RATIONAL_ASSEMBLY_SEED</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>P (t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>) (z:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>).
+        <a s=185>abc_rational_param</a> P <m c=6>/\</m> <a s=253>abc_rational_param_in_scale</a> P <m c=6>/\</m>
+        <m c=8>CARD</m> (<a s=177>abc_rational_param_axis</a> P) <m c=9>&lt;=</m> <a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 2 <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>i</v> <m c=17>&lt;</m> <a s=254>abc_scale_big_n</a> (<a s=255>abc_rational_param_scale</a> P)
+             <m c=20>==&gt;</m> <a s=197>abc_rational_triple</a> (t <v>i</v>) <m c=6>/\</m> <a s=256>abc_rational_param_bad</a> P (t <v>i</v>)) <m c=6>/\</m>
+        <a s=257>abc_rational_param_spaced</a> P
+          (<a s=254>abc_scale_big_n</a> (<a s=255>abc_rational_param_scale</a> P)) t <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v> <v>x</v>. <v>i</v> <m c=17>&lt;</m> <a s=254>abc_scale_big_n</a> (<a s=255>abc_rational_param_scale</a> P) <m c=6>/\</m>
+               <v>x</v> <m c=19>IN</m> <a s=177>abc_rational_param_axis</a> P
+               <m c=20>==&gt;</m> <m c=86>abs</m>(real_of_int(z <v>i</v> <v>x</v>)) <m c=9>&lt;=</m>
+                   <a s=262>exp</a>(<m c=77>&amp;</m>2 <m c=12>*</m> <a s=263>abc_rational_triple_h</a> (t <v>i</v>) <m c=81>/</m>
+                       <m c=77>&amp;</m>(<a s=26>abc_rational_param_k</a> P)))
+        <m c=20>==&gt;</m> <a s=264>abc_seed</a> (<a s=255>abc_rational_param_scale</a> P)
+              (abc_seed_mk (<a s=201>abc_rational_param_s</a> P) (<a s=177>abc_rational_param_axis</a> P)
+                 (<a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 3) (<m c=77>&amp;</m>(<a s=26>abc_rational_param_k</a> P)) z
+                 (\<v>i</v>. <a s=263>abc_rational_triple_h</a> (t <v>i</v>)))`</t>,
+  <m c=51>REPEAT</m> <m c=69>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=87>RULE_ASSUM_TAC</m>(<m c=55>REWRITE_RULE</m>[<a s=267>abc_rational_param_scale</a>]) <m c=14>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=268>abc_seed</a>; <a s=269>abc_seed_s</a>; <a s=270>abc_seed_axis</a>; <a s=271>abc_seed_q</a>; <a s=272>abc_seed_k</a>; <a s=273>abc_seed_z</a>; <a s=274>abc_seed_h</a>;
+    <a s=267>abc_rational_param_scale</a>; <a s=275>abc_scale_s</a>; <a s=276>abc_scale_n</a>; <a s=176>ABC_RATIONAL_ASSEMBLY_FINITE_AXIS</a>;
+    <m c=88>REAL_LE_REFL</m>] <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=89>SPEC_ALL</m> <a s=228>ABC_RATIONAL_PARAM_S_LOWER</a>) <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=89>SPEC_ALL</m> <a s=281>ABC_RATIONAL_PARAM_K_LOWER</a>) <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=51>REPEAT</m> <m c=40>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`10 <m c=11>EXP</m> 6 <m c=9>&lt;=</m> <a s=201>abc_rational_param_s</a> P <m c=6>/\</m> 10 <m c=9>&lt;=</m> <a s=26>abc_rational_param_k</a> P`</t>
+  <m c=49>STRIP_ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=90>ASSUME</m> <t>`<a s=253>abc_rational_param_in_scale</a> P`</t>) <m c=14>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=284>abc_rational_param_in_scale</a>] <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=91>CONJUNCTS_THEN</m> <m c=24>ASSUME_TAC</m>) <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 2 <m c=9>&lt;=</m> <a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 3`</t>
+  <m c=24>ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=29>REWRITE_TAC</m>[<m c=92>LE_EXP</m>] <m c=14>THEN</m> <m c=93>ASM_ARITH_TAC</m>; <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=51>REPEAT</m> <m c=60>CONJ_TAC</m> <m c=25>THENL</m>
+   [<m c=94>TRANS_TAC</m> <m c=95>LE_TRANS</m> <t>`10 <m c=11>EXP</m> 3`</t> <m c=14>THEN</m> <m c=96>CONV_TAC</m>(<m c=97>LAND_CONV</m> <m c=98>NUM_REDUCE_CONV</m>) <m c=14>THEN</m>
+    <m c=29>REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=27>MATCH_MP_TAC</m> <m c=99>EXP_MONO_LE_IMP</m> <m c=14>THEN</m> <m c=93>ASM_ARITH_TAC</m>;
+    <m c=45>ASM_SMT_TAC</m>[<m c=100>EXP_EXP</m>];
+    <m c=93>ASM_ARITH_TAC</m>;
+    <m c=29>REWRITE_TAC</m>[<m c=100>EXP_EXP</m>; <m c=85>ARITH</m>; <a s=305>DIVIDES_REFL</a>];
+    <m c=45>ASM_SMT_TAC</m>[<a s=306>abc_rational_param_bad</a>; <m c=101>REAL_OF_NUM_POW</m>];
+    <m c=38>X_GEN_TAC</m> <t>`i:<m c=16>num</m>`</t> <m c=14>THEN</m> <m c=40>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=65>FIRST_X_ASSUM</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=102>SPEC</m> <t>`i:<m c=16>num</m>`</t> <m c=54>o</m> <m c=103>check</m> (<k>fun</k> th -&gt;
+      <m c=104>can</m> (<m c=105>find_term</m> (<k>fun</k> t -&gt; <m c=106>is_const</m> <a href="#L217">t</a> &amp;&amp;
+        fst(<m c=107>dest_const</m> <a href="#L217">t</a>) = <g>"abc_rational_param_bad"</g>)) (<m c=108>concl</m> <a href="#L216">th</a>))) <m c=14>THEN</m>
+    <m c=50>ASM_REWRITE_TAC</m>[<a s=306>abc_rational_param_bad</a>] <m c=14>THEN</m> <m c=69>STRIP_TAC</m> <m c=14>THEN</m>
+    <m c=94>TRANS_TAC</m> <m c=109>REAL_LE_TRANS</m> <t>`<m c=77>&amp;</m>(<a s=26>abc_rational_param_k</a> P) <m c=79>pow</m> 3`</t> <m c=14>THEN</m>
+    <m c=50>ASM_REWRITE_TAC</m>[<m c=110>REAL_ARITH</m> <t>`k <m c=79>pow</m> 3 = k <m c=12>*</m> k <m c=79>pow</m> 2`</t>] <m c=14>THEN</m>
+    <m c=27>MATCH_MP_TAC</m> <m c=111>REAL_LE_LMUL</m> <m c=14>THEN</m> <m c=29>REWRITE_TAC</m>[<m c=112>REAL_POS</m>] <m c=14>THEN</m>
+    <m c=94>TRANS_TAC</m> <m c=109>REAL_LE_TRANS</m> <t>`<m c=77>&amp;</m>(<m c=8>CARD</m> (<a s=177>abc_rational_param_axis</a> P))`</t> <m c=14>THEN</m>
+    <m c=60>CONJ_TAC</m> <m c=25>THENL</m>
+     [<m c=21>SUBGOAL_THEN</m> <t>`<m c=77>&amp;</m>0 <m c=17>&lt;</m> <m c=77>&amp;</m>(<m c=8>CARD</m> (<a s=177>abc_rational_param_axis</a> P))`</t> <m c=24>ASSUME_TAC</m> <m c=25>THENL</m>
+       [<m c=63>SIMP_TAC</m>[<m c=113>REAL_OF_NUM_LT</m>; <m c=64>ARITH_RULE</m> <t>`0 <m c=17>&lt;</m> n &lt;=&gt; <m c=7>~</m>(n = 0)`</t>; <m c=114>CARD_EQ_0</m>;
+          <a s=176>ABC_RATIONAL_ASSEMBLY_FINITE_AXIS</a>];
+        <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+      <m c=45>ASM_SMT_TAC</m>[<a s=339>REAL_EXP_LE_X</a>; <a s=340>EXP_LOG</a>];
+      <m c=50>ASM_REWRITE_TAC</m>[<m c=101>REAL_OF_NUM_POW</m>; <m c=115>REAL_OF_NUM_LE</m>]];
+    <m c=45>ASM_SMT_TAC</m>[<a s=343>abc_rational_param_spaced</a>; <a s=267>abc_rational_param_scale</a>]]);;
+
+<k>let</k> <d s=344>ABC_RATIONAL_ASSEMBLY_ROW_COL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>vs</v>:V-&gt;<m c=22>bool</m>) <v>E</v> <v>Fm</v> <v>eps</v> <v>Td</v> <v>J</v>.
+        <m c=5>FINITE</m> <v>vs</v>
+        <m c=20>==&gt;</m> <m c=5>FINITE</m> (<a s=208>abc_rational_form_row</a> <v>vs</v> <v>E</v> <v>Fm</v> <v>eps</v> <v>Td</v> <v>J</v>) <m c=6>/\</m>
+            <m c=7>~</m>(<a s=208>abc_rational_form_row</a> <v>vs</v> <v>E</v> <v>Fm</v> <v>eps</v> <v>Td</v> <v>J</v> = {}) <m c=6>/\</m>
+            <m c=5>FINITE</m> (<a s=211>tr_poly_action_mon</a> <v>vs</v> <v>J</v>) <m c=6>/\</m>
+            <m c=7>~</m>(<a s=211>tr_poly_action_mon</a> <v>vs</v> <v>J</v> = {})`</t>,
+  <m c=45>ASM_SMT_TAC</m>[<a s=345>TR_POLY_ACTION_MON_FINITE</a>; <a s=346>ABC_RATIONAL_PROBES_ROW_FINITE</a>;
+    <a s=347>ABC_RATIONAL_PROBES_MON_CARD_POS</a>; <m c=114>CARD_EQ_0</m>]);;
+
+<k>let</k> <d s=348>ABC_RATIONAL_FORBIDDEN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>P</v>. <a s=185>abc_rational_param</a> <v>P</v> <m c=6>/\</m> <a s=253>abc_rational_param_in_scale</a> <v>P</v>
+        <m c=20>==&gt;</m> <m c=4>!</m>t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>.
+              (<m c=4>!</m><v>i</v>. <v>i</v> <m c=17>&lt;</m> <a s=349>abc_rational_param_length</a> <v>P</v>
+                   <m c=20>==&gt;</m> <a s=197>abc_rational_triple</a> (t <v>i</v>) <m c=6>/\</m>
+                       <a s=256>abc_rational_param_bad</a> <v>P</v> (t <v>i</v>))
+             <m c=20>==&gt;</m> <m c=7>~</m><a s=257>abc_rational_param_spaced</a> <v>P</v> (<a s=349>abc_rational_param_length</a> <v>P</v>) t`</t>,
+  <m c=38>X_GEN_TAC</m> <t>`P:<m c=116>real</m>#<m c=16>num</m>#<m c=16>num</m>`</t> <m c=14>THEN</m> <m c=69>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>`</t> <m c=14>THEN</m> <m c=51>REPEAT</m> <m c=40>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=70>MP_TAC</m> <a s=352>ABC_RATIONAL_PROBE_LEMMA</a> <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=102>SPEC</m> <t>`P:<m c=116>real</m>#<m c=16>num</m>#<m c=16>num</m>`</t>) <m c=14>THEN</m> <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=117>CONJUNCTS_THEN2</m> <m c=24>ASSUME_TAC</m>
+   (<m c=48>X_CHOOSE_THEN</m> <t>`Fs:(<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;(<a s=160>idx</a>)<a s=241>abc_rational_form</a>`</t>
+     <m c=49>STRIP_ASSUME_TAC</m>)) <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>i</v>. <m c=68>?</m><v>cd</v> (<v>zz</v>:<a s=160>idx</a>-&gt;<m c=75>int</m>).
+        <v>i</v> <m c=17>&lt;</m> <a s=349>abc_rational_param_length</a> P
+        <m c=20>==&gt;</m> <v>cd</v> <m c=19>IN</m> <a s=14>abc_rational_param_code</a> P <m c=6>/\</m>
+            <a s=355>abc_rational_param_encodes</a> P (Fs <v>cd</v>) <v>zz</v> (t <v>i</v>)`</t>
+  <m c=70>MP_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[];
+    <m c=29>REWRITE_TAC</m>[<m c=118>SKOLEM_THM</m>] <m c=14>THEN</m>
+    <m c=47>DISCH_THEN</m>(<m c=48>X_CHOOSE_THEN</m> <t>`code:<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>`</t>
+      (<m c=119>X_CHOOSE_TAC</m> <t>`zz:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>`</t>))] <m c=14>THEN</m>
+  <m c=15>ABBREV_TAC</m> <t>`N = <a s=254>abc_scale_big_n</a> (<a s=255>abc_rational_param_scale</a> P)`</t> <m c=14>THEN</m>
+  <m c=15>ABBREV_TAC</m> <t>`X = <a s=360>abc_rational_param_exclusions</a> P`</t> <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=71>ISPECL</m> [<t>`<a s=14>abc_rational_param_code</a> P`</t>; <t>`<a s=349>abc_rational_param_length</a> P`</t>;
+                 <t>`N <m c=10>+</m> X:<m c=16>num</m>`</t>; <t>`code:<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>`</t>]
+    <a s=361>ABC_RATIONAL_CONST_SUBLIST</a>) <m c=14>THEN</m>
+  <m c=84>ANTS_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[<a s=7>ABC_RATIONAL_ASSEMBLY_CODE</a>; <a s=362>abc_rational_param_length</a>; <m c=120>LE_MULT_RCANCEL</m>];
+    <m c=47>DISCH_THEN</m>(<m c=48>X_CHOOSE_THEN</m> <t>`e:<m c=16>num</m>-&gt;<m c=16>num</m>`</t> (<m c=48>X_CHOOSE_THEN</m> <t>`c0:<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>`</t>
+      <m c=49>STRIP_ASSUME_TAC</m>))] <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=71>ISPECL</m> [<t>`P:<m c=116>real</m>#<m c=16>num</m>#<m c=16>num</m>`</t>; <t>`N:<m c=16>num</m>`</t>; <t>`\<v>i</v>:<m c=16>num</m>. (t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>)`</t>;
+                 <t>`\<v>p</v>:<m c=16>num</m>. <a s=199>abc_rational_from_dir</a>
+                            (<a s=200>abc_witt_w</a> <v>p</v> (<a s=201>abc_rational_param_s</a> P) (<a s=202>integer_mod_ring</a> <v>p</v>))`</t>]
+    <a s=365>ABC_RATIONAL_PARAM_SELECT_TARGETS</a>) <m c=14>THEN</m>
+  <m c=84>ANTS_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[<a s=366>ABC_RATIONAL_FROM_DIR_IN</a>; <a s=343>abc_rational_param_spaced</a>;
+     <a s=367>ABC_RATIONAL_FROM_DIR_RIGHT_INVERSE</a>];
+    <m c=47>DISCH_THEN</m>(<m c=48>X_CHOOSE_THEN</m> <t>`g:<m c=16>num</m>-&gt;<m c=16>num</m>`</t> <m c=49>STRIP_ASSUME_TAC</m>)] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>i</v>. <v>i</v> <m c=17>&lt;</m> N
+        <m c=20>==&gt;</m> <a s=197>abc_rational_triple</a> ((t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>) (e((g:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>))) <m c=6>/\</m>
+            <a s=256>abc_rational_param_bad</a> P (t (e (g <v>i</v>))) <m c=6>/\</m>
+            <a s=355>abc_rational_param_encodes</a> P (Fs (c0:<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>))
+              ((zz:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>) (e (g <v>i</v>))) (t (e (g <v>i</v>)))`</t>
+  <m c=24>ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=83>SPECL</m> [<t>`P:<m c=116>real</m>#<m c=16>num</m>#<m c=16>num</m>`</t>;
+                <t>`\<v>i</v>. (t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) ((g:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>))`</t>;
+                <t>`\<v>i</v>. (zz:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) ((g:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>))`</t>]
+    <a s=252>ABC_RATIONAL_ASSEMBLY_SEED</a>) <m c=14>THEN</m>
+  <m c=84>ANTS_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[<a s=368>abc_rational_param_encodes</a>; <a s=343>abc_rational_param_spaced</a>];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=29>REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=40>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=70>MP_TAC</m> <a s=369>ABC_RATIONAL_INTEGER_OBSTRUCTION_OF_FINITE_OBSTRUCTION</a> <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=83>SPECL</m>
+   [<t>`<a s=255>abc_rational_param_scale</a> P`</t>;
+    <t>`abc_seed_mk (<a s=201>abc_rational_param_s</a> P) (<a s=177>abc_rational_param_axis</a> P)
+       (<a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 3) (<m c=77>&amp;</m>(<a s=26>abc_rational_param_k</a> P))
+       (\<v>i</v>. (zz:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) ((g:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>)))
+       (\<v>i</v>. <a s=263>abc_rational_triple_h</a> ((t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>) (e (g <v>i</v>))))`</t>]) <m c=14>THEN</m>
+  <m c=57>ASM_SIMP_TAC</m>[<a s=370>ABC_RATIONAL_PARAM_SCALE</a>; <a s=269>abc_seed_s</a>; <a s=270>abc_seed_axis</a>; <a s=273>abc_seed_z</a>; <a s=274>abc_seed_h</a>] <m c=14>THEN</m>
+  <m c=41>EXISTS_TAC</m> <t>`<a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 5`</t> <m c=14>THEN</m> <m c=38>X_GEN_TAC</m> <t>`N0:<m c=16>num</m>`</t> <m c=14>THEN</m>
+  <m c=41>EXISTS_TAC</m> <t>`<a s=201>abc_rational_param_s</a> P <m c=11>EXP</m> 6 <m c=12>*</m>
+              (N0 <m c=10>+</m> <a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 2 <m c=10>+</m> 1)`</t> <m c=14>THEN</m>
+  <m c=15>ABBREV_TAC</m> <t>`Td = <a s=201>abc_rational_param_s</a> P <m c=11>EXP</m> 6 <m c=12>*</m>
+                   (N0 <m c=10>+</m> <a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 2 <m c=10>+</m> 1)`</t> <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`N0 <m c=9>&lt;=</m> Td <m c=6>/\</m> <a s=26>abc_rational_param_k</a> P <m c=11>EXP</m> 2 <m c=9>&lt;=</m> Td <m c=6>/\</m>
+    (<a s=201>abc_rational_param_s</a> P <m c=11>EXP</m> 6) <m c=78>divides</m> Td`</t>
+  <m c=49>STRIP_ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=26>EXPAND_TAC</m> <g>"Td"</g> <m c=14>THEN</m>
+    <m c=29>REWRITE_TAC</m>[<m c=121>NUMBER_RULE</m> <t>`<m c=4>!</m><v>a</v> <v>x</v>:<m c=16>num</m>. <v>a</v> <m c=78>divides</m> <v>a</v> <m c=12>*</m> <v>x</v>`</t>] <m c=14>THEN</m>
+    <m c=27>MATCH_MP_TAC</m>(<m c=64>ARITH_RULE</m>
+     <t>`1 <m c=12>*</m> (n <m c=10>+</m> k <m c=10>+</m> 1) <m c=9>&lt;=</m> a <m c=12>*</m> (n <m c=10>+</m> k <m c=10>+</m> 1)
+      <m c=20>==&gt;</m> n <m c=9>&lt;=</m> a <m c=12>*</m> (n <m c=10>+</m> k <m c=10>+</m> 1) <m c=6>/\</m> k <m c=9>&lt;=</m> a <m c=12>*</m> (n <m c=10>+</m> k <m c=10>+</m> 1)`</t>) <m c=14>THEN</m>
+    <m c=45>ASM_SMT_TAC</m>[<m c=120>LE_MULT_RCANCEL</m>; <m c=122>EXP_EQ_0</m>; <a s=375>ABC_RATIONAL_PARAM_S_POS</a>];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<a s=376>abc_rational_param_fits</a> P (Fs (c0:<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>)) Td`</t> <m c=70>MP_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=377>abc_rational_param_fits</a>] <m c=14>THEN</m> <m c=69>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=71>ISPECL</m> [<t>`<a s=177>abc_rational_param_axis</a> P`</t>; <t>`<a s=41>abc_rational_param_e</a> P`</t>;
+                 <t>`(Fs:(<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;(<a s=160>idx</a>)<a s=241>abc_rational_form</a>) c0`</t>;
+                 <t>`<a s=209>abc_rational_param_eps</a> P`</t>; <t>`Td:<m c=16>num</m>`</t>; <t>`<a s=210>abc_rational_param_j</a> P Td`</t>]
+    <a s=344>ABC_RATIONAL_ASSEMBLY_ROW_COL</a>) <m c=14>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=176>ABC_RATIONAL_ASSEMBLY_FINITE_AXIS</a>] <m c=14>THEN</m> <m c=69>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=15>ABBREV_TAC</m> <t>`R0 = <a s=208>abc_rational_form_row</a> (<a s=177>abc_rational_param_axis</a> P)
+                     (<a s=41>abc_rational_param_e</a> P) ((Fs:(<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;(<a s=160>idx</a>)<a s=241>abc_rational_form</a>) c0)
+                     (<a s=209>abc_rational_param_eps</a> P) Td (<a s=210>abc_rational_param_j</a> P Td)`</t> <m c=14>THEN</m>
+  <m c=15>ABBREV_TAC</m> <t>`C0 = <a s=211>tr_poly_action_mon</a> (<a s=177>abc_rational_param_axis</a> P)
+                     (<a s=210>abc_rational_param_j</a> P Td)`</t> <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=123>ISPEC</m> <t>`R0:<m c=16>num</m>#(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<m c=22>bool</m>`</t> <a s=157>ABC_RATIONAL_ASSEMBLY_INJ_IDX</a>) <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=47>DISCH_THEN</m>(<m c=119>X_CHOOSE_TAC</m> <t>`fr:<m c=16>num</m>#(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>`</t>) <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=123>ISPEC</m> <t>`C0:(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<m c=22>bool</m>`</t> <a s=157>ABC_RATIONAL_ASSEMBLY_INJ_IDX</a>) <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=47>DISCH_THEN</m>(<m c=119>X_CHOOSE_TAC</m> <t>`fc:(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>`</t>) <m c=14>THEN</m>
+  <m c=41>EXISTS_TAC</m> <t>`<m c=33>IMAGE</m> (fr:<m c=16>num</m>#(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>) R0`</t> <m c=14>THEN</m>
+  <m c=41>EXISTS_TAC</m> <t>`<m c=33>IMAGE</m> (fc:(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>) C0`</t> <m c=14>THEN</m>
+  <m c=41>EXISTS_TAC</m>
+   <t>`\<v>i</v> <v>l</v> (<v>r'</v>:<a s=160>idx</a>) (<v>c'</v>:<a s=160>idx</a>).
+      <a s=213>abc_rational_form_s</a> (<a s=41>abc_rational_param_e</a> P)
+        ((Fs:(<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;(<a s=160>idx</a>)<a s=241>abc_rational_form</a>) c0)
+        (<a s=209>abc_rational_param_eps</a> P) Td (<a s=210>abc_rational_param_j</a> P Td)
+        ((zz:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) ((g:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>))) <v>l</v>
+        (@<v>r</v>. <v>r</v> <m c=19>IN</m> R0 <m c=6>/\</m> (fr:<m c=16>num</m>#(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>) <v>r</v> = <v>r'</v>)
+        (@<v>c</v>. <v>c</v> <m c=19>IN</m> C0 <m c=6>/\</m> (fc:(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>) <v>c</v> = <v>c'</v>)`</t> <m c=14>THEN</m>
+  <m c=57>ASM_SIMP_TAC</m>[<m c=58>FINITE_IMAGE</m>; <m c=59>IMAGE_EQ_EMPTY</m>] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>r</v> <v>c</v>. <v>r</v> <m c=19>IN</m> R0 <m c=6>/\</m> <v>c</v> <m c=19>IN</m> C0
+          <m c=20>==&gt;</m> (@<v>r'</v>. <v>r'</v> <m c=19>IN</m> R0 <m c=6>/\</m> (fr:<m c=16>num</m>#(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>) <v>r'</v> = fr <v>r</v>) = <v>r</v> <m c=6>/\</m>
+              (@<v>c'</v>. <v>c'</v> <m c=19>IN</m> C0 <m c=6>/\</m> (fc:(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>) <v>c'</v> = fc <v>c</v>) = <v>c</v>`</t>
+  <m c=24>ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=8>CARD</m> (<m c=33>IMAGE</m> (fr:<m c=16>num</m>#(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>) R0) = <m c=8>CARD</m> R0 <m c=6>/\</m>
+                <m c=8>CARD</m> (<m c=33>IMAGE</m> (fc:(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<a s=160>idx</a>) C0) = <m c=8>CARD</m> C0`</t>
+  (<m c=91>CONJUNCTS_THEN</m> <m c=34>SUBST1_TAC</m>) <m c=25>THENL</m>
+   [<m c=60>CONJ_TAC</m> <m c=14>THEN</m> <m c=27>MATCH_MP_TAC</m> <m c=124>CARD_IMAGE_INJ</m> <m c=14>THEN</m> <m c=50>ASM_REWRITE_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=60>CONJ_TAC</m> <m c=25>THENL</m>
+   [<m c=94>TRANS_TAC</m> <m c=109>REAL_LE_TRANS</m>
+     <t>`<m c=77>&amp;</m>(<a s=26>abc_rational_param_k</a> P) <m c=79>pow</m> 5 <m c=10>+</m> <a s=382>log</a>(<m c=77>&amp;</m>(<m c=8>CARD</m>(C0:(<a s=160>idx</a>-&gt;<m c=16>num</m>)-&gt;<m c=22>bool</m>)))`</t> <m c=14>THEN</m>
+    <m c=50>ASM_REWRITE_TAC</m>[<m c=125>REAL_LE_RADD</m>; <a s=267>abc_rational_param_scale</a>; <a s=276>abc_scale_n</a>; <m c=101>REAL_OF_NUM_POW</m>;
+      <m c=115>REAL_OF_NUM_LE</m>; <m c=92>LE_EXP</m>; <m c=85>ARITH</m>; <m c=126>COND_ID</m>];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=60>CONJ_TAC</m> <m c=25>THENL</m>
+   [<m c=38>X_GEN_TAC</m> <t>`i:<m c=16>num</m>`</t> <m c=14>THEN</m> <m c=40>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=27>MATCH_MP_TAC</m> <a s=387>ABC_RATIONAL_GOOD_PROBE_RELABEL</a> <m c=14>THEN</m>
+    <m c=41>EXISTS_TAC</m>
+     <t>`\<v>l</v> <v>r</v> <v>c</v>. <a s=213>abc_rational_form_s</a> (<a s=41>abc_rational_param_e</a> P)
+                ((Fs:(<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;(<a s=160>idx</a>)<a s=241>abc_rational_form</a>) c0)
+                (<a s=209>abc_rational_param_eps</a> P) Td (<a s=210>abc_rational_param_j</a> P Td)
+                ((zz:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) ((g:<m c=16>num</m>-&gt;<m c=16>num</m>) i))) <v>l</v> <v>r</v> <v>c</v>`</t> <m c=14>THEN</m>
+    <m c=60>CONJ_TAC</m> <m c=25>THENL</m>
+     [<m c=57>ASM_SIMP_TAC</m>[];
+      <m c=65>FIRST_X_ASSUM</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=102>SPEC</m> <t>`i:<m c=16>num</m>`</t> <m c=54>o</m> <m c=103>check</m> (<k>fun</k> th -&gt;
+        <m c=104>can</m> (<m c=105>find_term</m> (<k>fun</k> t -&gt; <m c=106>is_const</m> <a href="#L384">t</a> &amp;&amp;
+          fst(<m c=107>dest_const</m> <a href="#L384">t</a>) = <g>"abc_rational_param_encodes"</g>)) (<m c=108>concl</m> <a href="#L383">th</a>) &amp;&amp;
+        <m c=104>can</m> (<m c=105>find_term</m> ((=) <t>`c0:<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>`</t>)) (<m c=108>concl</m> <a href="#L383">th</a>))) <m c=14>THEN</m>
+      <m c=50>ASM_REWRITE_TAC</m>[<a s=368>abc_rational_param_encodes</a>] <m c=14>THEN</m>
+      <m c=47>DISCH_THEN</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=102>SPEC</m> <t>`Td:<m c=16>num</m>`</t> <m c=54>o</m> <m c=127>CONJUNCT2</m> <m c=54>o</m> <m c=127>CONJUNCT2</m> <m c=54>o</m> <m c=127>CONJUNCT2</m> <m c=54>o</m>
+                 <m c=127>CONJUNCT2</m>) <m c=14>THEN</m>
+      <m c=50>ASM_REWRITE_TAC</m>[<a s=390>abc_scale_zeta</a>; <a s=267>abc_rational_param_scale</a>; <a s=275>abc_scale_s</a>]];
+    <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`N1:<m c=16>num</m>`</t> <m c=14>THEN</m>
+  <m c=65>FIRST_X_ASSUM</m>(<m c=70>MP_TAC</m> <m c=54>o</m> <m c=102>SPEC</m> <t>`N1 <m c=10>+</m> <a s=41>abc_rational_param_e</a> P <m c=10>+</m> 1`</t> <m c=54>o</m>
+    <m c=103>check</m> (<k>fun</k> th -&gt; <m c=104>can</m> (<m c=105>find_term</m> (<k>fun</k> t -&gt; <m c=106>is_const</m> <a href="#L394">t</a> &amp;&amp;
+      fst(<m c=107>dest_const</m> <a href="#L394">t</a>) = <g>"abc_rational_param_ready"</g>)) (<m c=108>concl</m> <a href="#L394">th</a>) &amp;&amp;
+      <m c=128>is_forall</m> (<m c=108>concl</m> <a href="#L394">th</a>))) <m c=14>THEN</m>
+  <m c=47>DISCH_THEN</m>(<m c=48>X_CHOOSE_THEN</m> <t>`p:<m c=16>num</m>`</t> <m c=49>STRIP_ASSUME_TAC</m>) <m c=14>THEN</m>
+  <m c=41>EXISTS_TAC</m> <t>`p:<m c=16>num</m>`</t> <m c=14>THEN</m> <m c=50>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=60>CONJ_TAC</m> <m c=25>THENL</m> [<m c=93>ASM_ARITH_TAC</m>; <m c=32>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`target:<m c=16>num</m>`</t> <m c=14>THEN</m> <m c=40>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=27>MATCH_MP_TAC</m> <a s=393>ABC_RATIONAL_HAS_CERT_RELABEL_RC</a> <m c=14>THEN</m>
+  <m c=41>EXISTS_TAC</m>
+   <t>`\<v>i</v> <v>l</v> <v>r</v> <v>c</v>. <a s=212>ring_of_int</a> (<a s=202>integer_mod_ring</a> p)
+                (<a s=213>abc_rational_form_s</a> (<a s=41>abc_rational_param_e</a> P)
+                   ((Fs:(<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;(<a s=160>idx</a>)<a s=241>abc_rational_form</a>) c0)
+                   (<a s=209>abc_rational_param_eps</a> P) Td (<a s=210>abc_rational_param_j</a> P Td)
+                   ((zz:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) ((g:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>))) <v>l</v> <v>r</v> <v>c</v>)`</t> <m c=14>THEN</m>
+  <m c=57>ASM_SIMP_TAC</m>[<m c=37>IN_ELIM_THM</m>; <m c=85>ARITH</m>; <a s=394>abc_scale_cstar</a>; <a s=395>abc_scale_rho</a>; <a s=267>abc_rational_param_scale</a>;
+    <a s=275>abc_scale_s</a>; <m c=61>GSYM</m> <a s=396>abc_rational_param_rho</a>] <m c=14>THEN</m>
+  <m c=70>MP_TAC</m>(<m c=71>ISPECL</m> [<t>`P:<m c=116>real</m>#<m c=16>num</m>#<m c=16>num</m>`</t>; <t>`p:<m c=16>num</m>`</t>;
+                 <t>`(Fs:(<m c=16>num</m>-&gt;<m c=16>num</m>-&gt;<m c=16>num</m>)-&gt;(<a s=160>idx</a>)<a s=241>abc_rational_form</a>) c0`</t>;
+                 <t>`{i:<m c=16>num</m> | i <m c=17>&lt;</m> N}`</t>;
+                 <t>`\<v>i</v>. (t:<m c=16>num</m>-&gt;<m c=16>num</m>#<m c=16>num</m>#<m c=16>num</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) ((g:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>))`</t>;
+                 <t>`\<v>i</v>. (zz:<m c=16>num</m>-&gt;<a s=160>idx</a>-&gt;<m c=75>int</m>) ((e:<m c=16>num</m>-&gt;<m c=16>num</m>) ((g:<m c=16>num</m>-&gt;<m c=16>num</m>) <v>i</v>))`</t>;
+                 <t>`target:<m c=16>num</m>`</t>; <t>`Td:<m c=16>num</m>`</t>] <a s=182>ABC_RATIONAL_ASSEMBLY_CERTIFICATE</a>) <m c=14>THEN</m>
+  <m c=45>ASM_SMT_TAC</m>[<a s=368>abc_rational_param_encodes</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[141,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[150,"abc_rational_probe.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[142,"abc_rational_base.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2868,"../../hol-light/class.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2896,"../../hol-light/meson.ml.html"],[146,"abc_rational_form.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[167,"abc_rational_selection.ml.html"],[145,"abc_rational_directions.ml.html"],[232,"abc_witt_vec.ml.html"],[17,"abc_certificate.ml.html"],[2447,"../Tensor/tr_shared_poly_action_defs.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[143,"abc_rational_base_bounds.ml.html"],[168,"abc_rational_split.ml.html"],[162,"abc_rational_residual.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[149,"abc_rational_list_bound.ml.html"],[177,"abc_scale.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[181,"abc_seed.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[155,"abc_rational_probes_dimensions.ml.html"],[158,"abc_rational_probes_main.ml.html"],[170,"abc_rational_transfer.ml.html"],[147,"abc_rational_integer_obstruction.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,52,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[0,47602,6205],[7,134,696],[8,51,5],[0,4771,6041],[6,98,68],[0,5102,6047],[6,429,74],[0,49485,6215],[7,2017,706],[9,75,564],[10,274,273],[0,29920,6079],[0,44686,6161],[11,44818,2800],[12,104,28],[9,105,570],[10,49,270],[0,29695,6076],[0,44716,6167],[13,2659,1253],[14,52,34],[10,219,272],[0,29865,6078],[9,130,572],[10,146,271],[0,29792,6077],[0,44741,6169],[15,68,376],[16,447,126],[12,126,31],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,7696,844],[17,748,79],[0,29258,6269],[18,62,38],[9,78,565],[10,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,50211,6217],[7,2743,708],[0,47507,6189],[7,39,680],[0,4832,6042],[6,159,69],[0,6507,724],[5,705,92],[0,1065,6264],[19,114,75],[0,49587,6216],[7,2119,707],[0,6051,664],[5,249,32],[0,5936,641],[5,134,9],[0,7714,845],[17,766,80],[0,6384,705],[5,582,73],[0,50806,5328],[7,3338,457],[0,7614,820],[17,666,55],[0,51054,5350],[7,3586,479],[0,50221,5244],[7,2753,373],[0,5979,646],[5,177,14],[0,47613,6207],[7,145,698],[0,6206,685],[5,404,53],[0,47513,4872],[7,45,1],[0,47693,4910],[7,225,39],[8,50,0],[0,47531,4875],[7,63,4],[0,6274,694],[5,472,62],[0,6253,691],[5,451,59],[0,6234,689],[5,432,57],[0,6276,696],[5,474,64],[0,27870,6065],[20,68,70],[0,27873,6066],[20,71,71],[0,8952,937],[21,35,3],[0,27784,2842],[22,1875,62],[0,50213,5242],[7,2745,371],[0,6441,711],[5,639,79],[0,6444,712],[5,642,80],[0,6473,717],[5,671,85],[0,7623,824],[17,675,59],[0,5985,648],[5,183,16],[0,6260,692],[5,458,60],[0,6075,670],[5,273,38],[0,98,109],[23,28,7],[0,7592,811],[17,644,46],[0,49586,5190],[7,2118,319],[0,7686,841],[17,738,76],[0,48975,5131],[7,1507,260],[0,48493,5062],[7,1025,191],[0,6340,699],[5,538,67],[0,4637,541],[24,373,43],[0,47842,4930],[7,374,59],[0,7680,838],[17,732,73],[9,2159,492],[0,46770,4800],[0,6500,723],[5,698,91],[0,4330,505],[24,66,7],[0,49891,5216],[7,2423,345],[4,85,1],[0,4999,6044],[6,326,71],[25,80,129],[0,6490,721],[5,688,89],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[25,378,126],[0,52083,5454],[7,4615,583],[25,395,69],[25,399,70],[10,334,57],[0,29980,3080],[0,11269,1108],[26,981,71],[4,92,2],[8,58,6],[8,57,1],[25,349,58],[25,149,18],[25,342,56],[4,98,3],[9,31,592],[0,44642,6279],[12,107,29],[9,2621,590],[0,47232,6187],[27,96,29],[28,29685,2963],[28,22868,2931],[27,126,32],[9,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[12,67,23],[12,51,22],[29,97,7],[30,44,7],[31,59,24],[12,101,27],[28,23052,2932],[9,1184,580],[9,2121,585],[0,45795,6177],[0,46732,6182],[32,43,1],[27,185,38],[12,98,26],[8,64,7],[33,29,5],[28,508,2861],[27,191,39],[9,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[15,79,379],[34,1149,233],[9,122,571],[10,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[13,2662,1254],[12,122,30],[35,48,3],[3,1783,261],[0,39867,6154],[15,76,378],[35,90,9],[35,114,10],[35,85,8],[12,106,14],[0,1510,282],[19,559,60],[36,622,18],[0,4936,577],[6,263,32],[27,80,40],[8,63,2],[37,117,2],[0,6564,732],[5,762,100],[12,50,3],[12,66,5],[29,96,2],[0,32195,3339],[38,196,17],[28,522,79],[4,172,4],[39,31,6],[40,76,27],[39,36,7],[12,130,32],[39,55,10],[9,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[41,451,777],[12,73,24],[42,52,15],[0,6078,671],[5,276,39],[39,35,1],[42,51,8],[42,33,2],[42,36,3],[42,39,4],[42,42,5],[42,45,6],[42,48,7],[40,36,0],[40,39,1],[3,1723,213],[0,39807,3811],[0,4950,579],[6,277,34],[35,65,5],[0,1492,279],[19,541,57],[39,30,0],[0,6431,708],[5,629,76],[10,1011,155],[0,30657,3178],[9,2192,494],[0,46803,4802],[0,6405,706],[5,603,74],[10,372,64],[0,30018,3087],[0,6152,678],[5,350,46],[0,4409,521],[24,145,23],[0,33477,3362],[38,1478,40],[10,1027,157],[0,30673,3180],[10,265,44],[0,29911,3067],[43,23,3],[12,129,18],[0,40203,3858],[44,152,21],[0,4922,576],[6,249,31],[0,165,122],[23,95,20],[0,163,121],[23,93,19],[0,1908,324],[45,259,27],[0,1198,243],[19,247,21],[0,1233,251],[19,282,29],[0,1443,274],[19,492,52],[3,1723,215],[0,39807,3813],[46,536,31],[46,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[47,557,40],[0,41824,4048],[48,639,136],[46,145,26],[0,40616,3904],[0,41202,3912],[48,17,0],[0,49543,5184],[7,2075,313],[41,515,66],[41,956,138],[3,1726,222],[0,39810,3820],[39,54,5],[4,233,5],[33,41,2],[49,180,11],[49,168,9],[4,243,6],[39,49,9],[3,1694,266],[0,39778,6278],[50,266,7],[0,6422,707],[5,620,75],[8,85,9],[0,9335,991],[21,418,57],[0,6275,695],[5,473,63],[39,45,8],[29,59,1],[39,48,4],[10,598,98],[0,30244,3121],[29,179,6],[30,63,2],[30,67,3],[8,84,4],[51,211,7],[39,39,2],[9,2575,526],[0,47186,4834],[10,222,35],[0,29868,3058],[35,17,0],[8,68,8],[8,67,3],[0,4959,580],[6,286,35],[0,49874,5214],[7,2406,343],[41,954,780],[0,41384,3949],[48,199,37],[0,9264,981],[21,347,47],[52,46,0],[0,4809,559],[6,136,14],[40,61,6],[0,1979,339],[45,330,42],[52,116,2],[40,55,4],[40,58,5],[12,121,16]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[12,13],[15,16],[17,18],[19,20],[21,22,23,24,25],[27,28,29,30,31,32],[33,34],[35,36,37,38,39,40],[42,43],[44,45],[46,47],[48,49],[50,51,52,53,54,55],[56,57],[58,59],[60,61],[62,63],[64,65],[66,67],[68,69],[70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[92,93],[95,96],[97,98],[99,100],[101,102],[103,104],[105,106],[107,108],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[123,124],[125,126],[127,128],[129,130],[131,132],[133,134],[135,136],[137,138],[139,140],[141,142],[143,144],[145,146],[147,148],[149,150],[151,152],[153,154],[155,156],[158,159],[161,162],[163,164],[165,166],[168,169],[172,173],[174,175],[183,184],[186,187],[192,193,194,195],[203,204,205,206],[214,215,216,217,218,219],[220,221,222,223,224,225,226],[229,230,231],[236,237],[239,240],[244,245],[249,250],[258,259,260,261],[265,266],[277,278],[279,280],[282,283],[285,286],[287,288],[289,290],[291,292],[293,294],[295,296],[297,298],[299,300],[301,302],[303,304],[307,308],[309,310],[311,312],[313,314],[315,316],[317,318],[319,320],[321,322],[323,324],[325,326,327,328,329,330],[331,332],[333,334],[335,336],[337,338],[341,342],[350,351],[353,354],[356,357],[358,359],[363,364],[371,372],[373,374],[378,379],[380,381],[383,384],[385,386],[388,389],[391,392]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

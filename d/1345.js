@@ -1,0 +1,1 @@
+HOLDOC.defs(1345,[["theorem","NONARCHIMEDEAN_ABSOLUTE_VALUE_POLY_EVAL_LE_GAUSS","|- !(r:A ring) (v:A->real) c p z b.\n        nonarchimedean_absolute_value r v /\\ &0 <= c /\\\n        p IN ring_carrier(poly_ring r (:1)) /\\ z IN ring_carrier r /\\\n        v z <= c /\\ (!n. v(coeff n p) * c pow n <= b)\n        ==> v(poly_eval r p z) <= b","FLT/localfield_l2g.ml:21"]]);

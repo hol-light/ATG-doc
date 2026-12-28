@@ -1,0 +1,1 @@
+HOLDOC.defs(1368,[["value","mf_eis2_saved_interface","","FLT/mf_eis2.ml:11"],["theorem","USUMS_VSUM","|- !(k:B->bool) s (f:B->A->complex) l.\n        FINITE k /\\ (!i. i IN k ==> ((f i) family_sums (l i)) s)\n        ==> ((\\x. vsum k (\\i. f i x)) family_sums (vsum k l)) s","FLT/mf_eis2.ml:20"]]);

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HOL Light: Baker/bridge.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">HOL Light: Baker/bridge.ml</span> <a class="upstream" href="https://github.com/jrh13/hol-light/blob/c5a0d88b2d138039a37a7656c879bacaaab98c5c/Baker/bridge.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (19)</summary><ul class="outline"><li class="k-theorem"><a href="#L34" title="CX_IN_ZINC">CX_IN_ZINC</a></li>
+<li class="k-theorem"><a href="#L39" title="ZINC_CX_RE">ZINC_CX_RE</a></li>
+<li class="k-theorem"><a href="#L49" title="ALGEBRAIC_NUMBER_IMP_EXPLICIT">ALGEBRAIC_NUMBER_IMP_EXPLICIT</a></li>
+<li class="k-theorem"><a href="#L110" title="EXPLICIT_IMP_ALGEBRAIC_NUMBER">EXPLICIT_IMP_ALGEBRAIC_NUMBER</a></li>
+<li class="k-theorem"><a href="#L129" title="ALGEBRAIC_NUMBER_EXPLICIT">ALGEBRAIC_NUMBER_EXPLICIT</a></li>
+<li class="k-theorem"><a href="#L142" title="ALGEBRAIC_NUMBER_EXPLICIT_HEIGHT">ALGEBRAIC_NUMBER_EXPLICIT_HEIGHT</a></li>
+<li class="k-theorem"><a href="#L170" title="ALGEBRAIC_NUMBER_EXPLICIT_HEIGHT_1">ALGEBRAIC_NUMBER_EXPLICIT_HEIGHT_1</a></li>
+<li class="k-theorem"><a href="#L184" title="COMPLEX_POLYFUN_EXACT_DEGREE">COMPLEX_POLYFUN_EXACT_DEGREE</a></li>
+<li class="k-theorem"><a href="#L211" title="EXPLICIT_POLY_EXACT_DEGREE">EXPLICIT_POLY_EXACT_DEGREE</a></li>
+<li class="k-theorem"><a href="#L231" title="ALGEBRAIC_NUMBER_CX_INTEGER">ALGEBRAIC_NUMBER_CX_INTEGER</a></li>
+<li class="k-theorem"><a href="#L235" title="ALGEBRAIC_NUMBER_CX_NUM">ALGEBRAIC_NUMBER_CX_NUM</a></li>
+<li class="k-theorem"><a href="#L239" title="ALGEBRAIC_NUMBER_CX_SQRT">ALGEBRAIC_NUMBER_CX_SQRT</a></li>
+<li class="k-theorem"><a href="#L253" title="ALGEBRAIC_NUMBER_ADD">ALGEBRAIC_NUMBER_ADD</a></li>
+<li class="k-theorem"><a href="#L258" title="ALGEBRAIC_NUMBER_MUL">ALGEBRAIC_NUMBER_MUL</a></li>
+<li class="k-theorem"><a href="#L263" title="ALGEBRAIC_NUMBER_SUB">ALGEBRAIC_NUMBER_SUB</a></li>
+<li class="k-theorem"><a href="#L269" title="ALGEBRAIC_NUMBER_POW">ALGEBRAIC_NUMBER_POW</a></li>
+<li class="k-theorem"><a href="#L274" title="ALGEBRAIC_NUMBER_VSUM">ALGEBRAIC_NUMBER_VSUM</a></li>
+<li class="k-theorem"><a href="#L282" title="ALGEBRAIC_NUMBER_DIV">ALGEBRAIC_NUMBER_DIV</a></li>
+<li class="k-theorem"><a href="#L291" title="ALGEBRAIC_NUMBER_INV">ALGEBRAIC_NUMBER_INV</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="lemmas.ml.html">Baker/lemmas.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="../../src/Baker/weierstrass_third_kind.ml.html">Baker/weierstrass_third_kind.ml</a></li><li><a href="algint.ml.html">HOL Light: Baker/algint.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="294"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Bridge between algebraic_number and explicit integer polynomials.         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Purpose: algebraic_number of 100/transcendence.ml (root of a nonzero      *)</c>
+<c>(* ring_polynomial over ZinC_ring, evaluated with poly_eval) means being a   *)</c>
+<c>(* root of an explicit integer polynomial vsum(0..d) (\i. Cx(a i) * z pow i) *)</c>
+<c>(* with real integer coefficients a : num-&gt;real and a d &lt;&gt; 0; variants with  *)</c>
+<c>(* exact degree d &gt;= 1 and a height bound H &gt;= 1. Closure of the algebraic   *)</c>
+<c>(* numbers under the field operations, powers, vsum and inverses (the        *)</c>
+<c>(* library has algebraic_number_add, _mul and _neg in curried form;          *)</c>
+<c>(* ALGEBRAIC_NUMBER_ADD, _MUL and _NEG restate them for their users).        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Main results: ALGEBRAIC_NUMBER_EXPLICIT (the characterization),           *)</c>
+<c>(*   ALGEBRAIC_NUMBER_IMP_EXPLICIT, EXPLICIT_IMP_ALGEBRAIC_NUMBER,           *)</c>
+<c>(*   ALGEBRAIC_NUMBER_EXPLICIT_HEIGHT_1, EXPLICIT_POLY_EXACT_DEGREE;         *)</c>
+<c>(*   ALGEBRAIC_NUMBER_CX_INTEGER, _CX_NUM, _CX_SQRT (square roots of natural *)</c>
+<c>(*   numbers), _ADD, _SUB, _MUL, _NEG, _POW, _VSUM, _INV, _DIV.              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Uses: 100/transcendence.ml (algebraic_number, ZinC, algebraic_number_add, *)</c>
+<c>(* algebraic_number_mul, algebraic_number_neg, algebraic_number_sum,         *)</c>
+<c>(* ALGEBRAIC_OVER_QINC_COMPLEX), Library/fieldtheory.ml (ALGEBRAIC_OVER_DIV) *)</c>
+<c>(* and Baker/lemmas.ml (COMPLEX_POLYFUN_POLY).                               *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="lemmas.ml.html"><g>"Baker/lemmas.ml"</g></a>;;
+
+<m c=0>prioritize_real</m>();;
+<m c=1>prioritize_num</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Integers inside the complex numbers.                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=5>CX_IN_ZINC</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>x</v>. <a s=10>Cx</a> <v>x</v> <m c=4>IN</m> <a s=13>ZinC</a> &lt;=&gt; <m c=5>integer</m> <v>x</v>`</t>,
+  <m c=6>REWRITE_TAC</m>[<a s=18>ZinC</a>; <m c=7>IN_ELIM_THM</m>; <a s=21>CX_INJ</a>] <m c=8>THEN</m>
+  <m c=9>MESON_TAC</m>[<m c=10>int_tybij</m>; <m c=11>INTEGER_REAL_OF_INT</m>]);;
+
+<k>let</k> <d s=30>ZINC_CX_RE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <v>z</v> <m c=4>IN</m> <a s=13>ZinC</a> <m c=12>==&gt;</m> <m c=5>integer</m>(<a s=33>Re</a> <v>z</v>) <m c=13>/\</m> <a s=10>Cx</a>(<a s=33>Re</a> <v>z</v>) = <v>z</v>`</t>,
+  <m c=6>REWRITE_TAC</m>[<a s=18>ZinC</a>; <m c=7>IN_ELIM_THM</m>] <m c=8>THEN</m>
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m> <m c=16>ASM_REWRITE_TAC</m>[<a s=42>RE_CX</a>; <m c=11>INTEGER_REAL_OF_INT</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* From algebraic_number to an explicit integer polynomial of exact degree   *)</c>
+<c>(* d &gt;= 1, with coefficients vanishing beyond d.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=43>ALGEBRAIC_NUMBER_IMP_EXPLICIT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <a s=44>algebraic_number</a> <v>z</v>
+       <m c=12>==&gt;</m> <m c=17>?</m><v>d</v> <v>a</v>. 1 <m c=18>&lt;=</m> <v>d</v> <m c=13>/\</m> (<m c=3>!</m><v>i</v>. <m c=5>integer</m>(<v>a</v> <v>i</v>)) <m c=13>/\</m> (<m c=3>!</m><v>i</v>. <v>d</v> <m c=19>&lt;</m> <v>i</v> <m c=12>==&gt;</m> <v>a</v> <v>i</v> = <m c=20>&amp;</m>0) <m c=13>/\</m>
+                 <m c=21>~</m>(<v>a</v> <v>d</v> = <m c=20>&amp;</m>0) <m c=13>/\</m>
+                 <a s=64>vsum</a>(0<m c=22>..</m><v>d</v>) (\<v>i</v>. <a s=10>Cx</a>(<v>a</v> <v>i</v>) <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t>,
+  <m c=25>GEN_TAC</m> <m c=8>THEN</m> <m c=6>REWRITE_TAC</m>[<a s=81>algebraic_number</a>] <m c=8>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=27>X_CHOOSE_THEN</m> <t>`p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>`</t> <m c=30>STRIP_ASSUME_TAC</m>) <m c=8>THEN</m>
+  <m c=31>ABBREV_TAC</m> <t>`d = <a s=95>poly_deg</a> <a s=96>ZinC_ring</a> (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>)`</t> <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<a s=95>poly_deg</a> <a s=99>complex_ring</a> (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>) = d`</t>
+  <m c=33>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=35>EXPAND_TAC</m> <g>"d"</g> <m c=8>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<a s=106>poly_deg</a>; <a s=107>ZinC_ring_clauses</a>; <a s=108>COMPLEX_RING_CLAUSES</a>];
+    <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=3>!</m><v>i</v>. <a s=111>coeff</a> <v>i</v> (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>) <m c=4>IN</m> <a s=13>ZinC</a>`</t> <m c=33>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=37>X_GEN_TAC</m> <t>`i:<m c=29>num</m>`</t> <m c=8>THEN</m>
+    <m c=38>MP_TAC</m>(<m c=39>ISPECL</m> [<t>`<a s=96>ZinC_ring</a>`</t>; <t>`p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>`</t>; <t>`i:<m c=29>num</m>`</t>]
+      <a s=118>COEFF_IN_CARRIER_ALT</a>) <m c=8>THEN</m>
+    <m c=16>ASM_REWRITE_TAC</m>[<a s=107>ZinC_ring_clauses</a>];
+    <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=21>~</m>(<a s=111>coeff</a> d (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0))`</t> <m c=33>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=38>MP_TAC</m>(<m c=39>ISPECL</m> [<t>`<a s=96>ZinC_ring</a>`</t>; <t>`p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>`</t>] <a s=119>POLY_TOP_EQ_0</a>) <m c=8>THEN</m>
+    <m c=16>ASM_REWRITE_TAC</m>[<a s=107>ZinC_ring_clauses</a>];
+    <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=3>!</m><v>i</v>. d <m c=19>&lt;</m> <v>i</v> <m c=12>==&gt;</m> <a s=111>coeff</a> <v>i</v> (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t>
+  <m c=33>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=37>X_GEN_TAC</m> <t>`i:<m c=29>num</m>`</t> <m c=8>THEN</m> <m c=40>DISCH_TAC</m> <m c=8>THEN</m>
+    <m c=38>MP_TAC</m>(<m c=39>ISPECL</m> [<t>`<a s=96>ZinC_ring</a>`</t>; <t>`p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>`</t>; <t>`i:<m c=29>num</m>`</t>]
+      <a s=122>COEFF_NONZERO_LE_DEG</a>) <m c=8>THEN</m>
+    <m c=16>ASM_REWRITE_TAC</m>[<a s=107>ZinC_ring_clauses</a>] <m c=8>THEN</m>
+    <m c=41>ASM_MESON_TAC</m>[<m c=42>NOT_LE</m>];
+    <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=64>vsum</a>(0<m c=22>..</m>d) (\<v>i</v>. <a s=111>coeff</a> <v>i</v> (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>) <m c=23>*</m> z <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t>
+  <m c=33>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=38>MP_TAC</m>(<m c=39>ISPECL</m> [<t>`p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>`</t>; <t>`z:<a s=90>complex</a>`</t>; <t>`d:<m c=29>num</m>`</t>]
+      <a s=127>poly_eval_vsum</a>) <m c=8>THEN</m>
+    <m c=43>ASM_SIMP_TAC</m>[<a s=130>poly_complex_if_poly_ZinC</a>; <m c=44>LE_REFL</m>];
+    <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=21>~</m>(d = 0)`</t> <m c=33>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=26>DISCH_THEN</m> <m c=45>SUBST_ALL_TAC</m> <m c=8>THEN</m>
+    <m c=46>UNDISCH_TAC</m>
+     <t>`<a s=64>vsum</a>(0<m c=22>..</m>0) (\<v>i</v>. <a s=111>coeff</a> <v>i</v> (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>) <m c=23>*</m> z <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t> <m c=8>THEN</m>
+    <m c=16>ASM_REWRITE_TAC</m>[<a s=137>VSUM_SING_NUMSEG</a>; <a s=138>complex_pow</a>; <a s=139>COMPLEX_MUL_RID</a>];
+    <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=3>!</m><v>i</v>. <a s=10>Cx</a>(<a s=33>Re</a>(<a s=111>coeff</a> <v>i</v> (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>))) = <a s=111>coeff</a> <v>i</v> p <m c=13>/\</m>
+                    <m c=5>integer</m>(<a s=33>Re</a>(<a s=111>coeff</a> <v>i</v> p))`</t>
+  <m c=33>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=41>ASM_MESON_TAC</m>[<a s=30>ZINC_CX_RE</a>]; <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=47>EXISTS_TAC</m> <t>`d:<m c=29>num</m>`</t> <m c=8>THEN</m>
+  <m c=47>EXISTS_TAC</m> <t>`\<v>i</v>. <a s=33>Re</a>(<a s=111>coeff</a> <v>i</v> (p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>))`</t> <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=14>REPEAT</m> <m c=48>CONJ_TAC</m> <m c=34>THENL</m>
+   [<m c=49>ASM_ARITH_TAC</m>;
+    <m c=43>ASM_SIMP_TAC</m>[<a s=42>RE_CX</a>];
+    <m c=16>ASM_REWRITE_TAC</m>[<m c=50>GSYM</m> <a s=21>CX_INJ</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Conversely, a root of an explicit integer polynomial with nonzero top     *)</c>
+<c>(* coefficient is an algebraic number (the polynomial of                     *)</c>
+<c>(* COMPLEX_POLYFUN_POLY has coefficients in ZinC).                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=148>EXPLICIT_IMP_ALGEBRAIC_NUMBER</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v> <v>d</v> <v>a</v>. (<m c=3>!</m><v>i</v>. <m c=5>integer</m>(<v>a</v> <v>i</v>)) <m c=13>/\</m> <m c=21>~</m>(<v>a</v> <v>d</v> = <m c=20>&amp;</m>0) <m c=13>/\</m>
+           <a s=64>vsum</a>(0<m c=22>..</m><v>d</v>) (\<v>i</v>. <a s=10>Cx</a>(<v>a</v> <v>i</v>) <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)
+           <m c=12>==&gt;</m> <a s=44>algebraic_number</a> <v>z</v>`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m> <m c=6>REWRITE_TAC</m>[<a s=81>algebraic_number</a>] <m c=8>THEN</m>
+  <m c=38>MP_TAC</m>(<m c=51>SPECL</m> [<t>`d:<m c=29>num</m>`</t>; <t>`\<v>i</v>. <a s=10>Cx</a>((a:<m c=29>num</m>-&gt;<m c=52>real</m>) <v>i</v>)`</t>] <a s=153>COMPLEX_POLYFUN_POLY</a>) <m c=8>THEN</m>
+  <m c=53>MATCH_MP_TAC</m> <m c=54>MONO_EXISTS</m> <m c=8>THEN</m> <m c=37>X_GEN_TAC</m> <t>`p:(<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>`</t> <m c=8>THEN</m>
+  <m c=15>STRIP_TAC</m> <m c=8>THEN</m> <m c=16>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=48>CONJ_TAC</m> <m c=34>THENL</m>
+   [<m c=53>MATCH_MP_TAC</m> <a s=158>RING_POLYNOMIAL_COEFF_BOUND</a> <m c=8>THEN</m> <m c=47>EXISTS_TAC</m> <t>`d:<m c=29>num</m>`</t> <m c=8>THEN</m>
+    <m c=16>ASM_REWRITE_TAC</m>[<a s=159>RING_POWERSERIES_COEFF</a>; <a s=107>ZinC_ring_clauses</a>] <m c=8>THEN</m>
+    <m c=48>CONJ_TAC</m> <m c=8>THEN</m> <m c=25>GEN_TAC</m> <m c=8>THEN</m> <m c=55>COND_CASES_TAC</m> <m c=8>THEN</m>
+    <m c=16>ASM_REWRITE_TAC</m>[<a s=5>CX_IN_ZINC</a>; <a s=162>ZinC_0</a>];
+    <m c=26>DISCH_THEN</m>(<m c=38>MP_TAC</m> <m c=56>o</m> <m c=57>AP_TERM</m> <t>`<a s=111>coeff</a> d:((<m c=28>1</m>-&gt;<m c=29>num</m>)-&gt;<a s=90>complex</a>)-&gt;<a s=90>complex</a>`</t>) <m c=8>THEN</m>
+    <m c=16>ASM_REWRITE_TAC</m>[<a s=167>COEFF_POLY_0</a>; <a s=107>ZinC_ring_clauses</a>; <m c=44>LE_REFL</m>; <a s=21>CX_INJ</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The explicit characterization.                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=168>ALGEBRAIC_NUMBER_EXPLICIT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <a s=44>algebraic_number</a> <v>z</v> &lt;=&gt;
+       <m c=17>?</m><v>d</v> <v>a</v>. (<m c=3>!</m><v>i</v>. <m c=5>integer</m>(<v>a</v> <v>i</v>)) <m c=13>/\</m> <m c=21>~</m>(<v>a</v> <v>d</v> = <m c=20>&amp;</m>0) <m c=13>/\</m>
+             <a s=64>vsum</a>(0<m c=22>..</m><v>d</v>) (\<v>i</v>. <a s=10>Cx</a>(<v>a</v> <v>i</v>) <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t>,
+  <m c=25>GEN_TAC</m> <m c=8>THEN</m> <m c=58>EQ_TAC</m> <m c=34>THENL</m>
+   [<m c=26>DISCH_THEN</m>(<m c=38>MP_TAC</m> <m c=56>o</m> <m c=59>MATCH_MP</m> <a s=43>ALGEBRAIC_NUMBER_IMP_EXPLICIT</a>) <m c=8>THEN</m>
+    <m c=9>MESON_TAC</m>[];
+    <m c=9>MESON_TAC</m>[<a s=148>EXPLICIT_IMP_ALGEBRAIC_NUMBER</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Explicit degree d &gt;= 1 and a uniform bound H for all coefficients.        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=173>ALGEBRAIC_NUMBER_EXPLICIT_HEIGHT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <a s=44>algebraic_number</a> <v>z</v>
+       <m c=12>==&gt;</m> <m c=17>?</m><v>d</v> <v>a</v> <v>H</v>. 1 <m c=18>&lt;=</m> <v>d</v> <m c=13>/\</m> (<m c=3>!</m><v>i</v>. <m c=5>integer</m>(<v>a</v> <v>i</v>) <m c=13>/\</m> <m c=60>abs</m>(<v>a</v> <v>i</v>) <m c=18>&lt;=</m> <v>H</v>) <m c=13>/\</m>
+                   <m c=21>~</m>(<v>a</v> <v>d</v> = <m c=20>&amp;</m>0) <m c=13>/\</m>
+                   <a s=64>vsum</a>(0<m c=22>..</m><v>d</v>) (\<v>i</v>. <a s=10>Cx</a>(<v>a</v> <v>i</v>) <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t>,
+  <m c=25>GEN_TAC</m> <m c=8>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=38>MP_TAC</m> <m c=56>o</m> <m c=59>MATCH_MP</m> <a s=43>ALGEBRAIC_NUMBER_IMP_EXPLICIT</a>) <m c=8>THEN</m>
+  <m c=6>REWRITE_TAC</m>[<m c=61>LEFT_IMP_EXISTS_THM</m>] <m c=8>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=37>X_GEN_TAC</m> [<t>`d:<m c=29>num</m>`</t>; <t>`a:<m c=29>num</m>-&gt;<m c=52>real</m>`</t>] <m c=8>THEN</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=47>EXISTS_TAC</m>
+   [<t>`d:<m c=29>num</m>`</t>; <t>`a:<m c=29>num</m>-&gt;<m c=52>real</m>`</t>; <t>`<m c=63>sum</m>(0<m c=22>..</m>d) (\<v>i</v>. <m c=60>abs</m>((a:<m c=29>num</m>-&gt;<m c=52>real</m>) <v>i</v>))`</t>] <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=37>X_GEN_TAC</m> <t>`i:<m c=29>num</m>`</t> <m c=8>THEN</m>
+  <m c=64>ASM_CASES_TAC</m> <t>`i <m c=18>&lt;=</m> d`</t> <m c=34>THENL</m>
+   [<m c=38>MP_TAC</m>(<m c=39>ISPECL</m> [<t>`\<v>i</v>. <m c=60>abs</m>((a:<m c=29>num</m>-&gt;<m c=52>real</m>) <v>i</v>)`</t>;
+                   <t>`<m c=63>sum</m>(0<m c=22>..</m>d) (\<v>i</v>. <m c=60>abs</m>((a:<m c=29>num</m>-&gt;<m c=52>real</m>) <v>i</v>))`</t>; <t>`0<m c=22>..</m>d`</t>]
+      <m c=65>SUM_POS_BOUND</m>) <m c=8>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<m c=66>FINITE_NUMSEG</m>; <m c=67>REAL_ABS_POS</m>; <m c=68>REAL_LE_REFL</m>; <m c=69>IN_NUMSEG</m>] <m c=8>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=38>MP_TAC</m> <m c=56>o</m> <m c=70>SPEC</m> <t>`i:<m c=29>num</m>`</t>) <m c=8>THEN</m> <m c=16>ASM_REWRITE_TAC</m>[<m c=71>LE_0</m>];
+    <m c=32>SUBGOAL_THEN</m> <t>`(a:<m c=29>num</m>-&gt;<m c=52>real</m>) i = <m c=20>&amp;</m>0`</t> <m c=72>SUBST1_TAC</m> <m c=34>THENL</m>
+     [<m c=73>FIRST_X_ASSUM</m> <m c=53>MATCH_MP_TAC</m> <m c=8>THEN</m> <m c=49>ASM_ARITH_TAC</m>; <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<m c=74>REAL_ABS_0</m>] <m c=8>THEN</m> <m c=53>MATCH_MP_TAC</m> <m c=75>SUM_POS_LE_NUMSEG</m> <m c=8>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<m c=67>REAL_ABS_POS</m>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Passing from degree &lt;= d (not all coefficients zero) to the exact degree: *)</c>
+<c>(* cut at the largest index with a nonzero coefficient.                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=208>ALGEBRAIC_NUMBER_EXPLICIT_HEIGHT_1</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <a s=44>algebraic_number</a> <v>z</v>
+       <m c=12>==&gt;</m> <m c=17>?</m><v>d</v> <v>a</v> <v>H</v>. 1 <m c=18>&lt;=</m> <v>d</v> <m c=13>/\</m> <m c=20>&amp;</m>1 <m c=18>&lt;=</m> <v>H</v> <m c=13>/\</m> (<m c=3>!</m><v>i</v>. <m c=5>integer</m>(<v>a</v> <v>i</v>) <m c=13>/\</m> <m c=60>abs</m>(<v>a</v> <v>i</v>) <m c=18>&lt;=</m> <v>H</v>) <m c=13>/\</m>
+                   <m c=21>~</m>(<v>a</v> <v>d</v> = <m c=20>&amp;</m>0) <m c=13>/\</m>
+                   <a s=64>vsum</a>(0<m c=22>..</m><v>d</v>) (\<v>i</v>. <a s=10>Cx</a>(<v>a</v> <v>i</v>) <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t>,
+  <m c=25>GEN_TAC</m> <m c=8>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=38>MP_TAC</m> <m c=56>o</m> <m c=59>MATCH_MP</m> <a s=173>ALGEBRAIC_NUMBER_EXPLICIT_HEIGHT</a>) <m c=8>THEN</m>
+  <m c=6>REWRITE_TAC</m>[<m c=61>LEFT_IMP_EXISTS_THM</m>] <m c=8>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=37>X_GEN_TAC</m> [<t>`d:<m c=29>num</m>`</t>; <t>`a:<m c=29>num</m>-&gt;<m c=52>real</m>`</t>; <t>`H:<m c=52>real</m>`</t>] <m c=8>THEN</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=47>EXISTS_TAC</m> [<t>`d:<m c=29>num</m>`</t>; <t>`a:<m c=29>num</m>-&gt;<m c=52>real</m>`</t>; <t>`max (<m c=20>&amp;</m>1) H`</t>] <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[<m c=76>REAL_LE_MAX</m>; <m c=68>REAL_LE_REFL</m>] <m c=8>THEN</m>
+  <m c=37>X_GEN_TAC</m> <t>`i:<m c=29>num</m>`</t> <m c=8>THEN</m> <m c=16>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=77>DISJ2_TAC</m> <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[]);;
+
+<k>let</k> <d s=213>COMPLEX_POLYFUN_EXACT_DEGREE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>c</v> <v>d</v>. <m c=21>~</m>(<m c=3>!</m><v>i</v>. <v>i</v> <m c=18>&lt;=</m> <v>d</v> <m c=12>==&gt;</m> <v>c</v> <v>i</v> = <a s=10>Cx</a>(<m c=20>&amp;</m>0))
+         <m c=12>==&gt;</m> <m c=17>?</m><v>d'</v>. <v>d'</v> <m c=18>&lt;=</m> <v>d</v> <m c=13>/\</m> <m c=21>~</m>(<v>c</v> <v>d'</v> = <a s=10>Cx</a>(<m c=20>&amp;</m>0)) <m c=13>/\</m>
+                  (<m c=3>!</m><v>i</v>. <v>d'</v> <m c=19>&lt;</m> <v>i</v> <m c=13>/\</m> <v>i</v> <m c=18>&lt;=</m> <v>d</v> <m c=12>==&gt;</m> <v>c</v> <v>i</v> = <a s=10>Cx</a>(<m c=20>&amp;</m>0)) <m c=13>/\</m>
+                  <m c=3>!</m><v>z</v>. <a s=64>vsum</a>(0<m c=22>..</m><v>d'</v>) (\<v>i</v>. <v>c</v> <v>i</v> <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>) =
+                      <a s=64>vsum</a>(0<m c=22>..</m><v>d</v>) (\<v>i</v>. <v>c</v> <v>i</v> <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>)`</t>,
+  <m c=14>REPEAT</m> <m c=25>GEN_TAC</m> <m c=8>THEN</m> <m c=40>DISCH_TAC</m> <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<m c=17>?</m><v>m</v>. (<v>m</v> <m c=18>&lt;=</m> d <m c=13>/\</m> <m c=21>~</m>((c:<m c=29>num</m>-&gt;<a s=90>complex</a>) <v>m</v> = <a s=10>Cx</a>(<m c=20>&amp;</m>0))) <m c=13>/\</m>
+        (<m c=3>!</m><v>x</v>. <v>x</v> <m c=18>&lt;=</m> d <m c=13>/\</m> <m c=21>~</m>(c <v>x</v> = <a s=10>Cx</a>(<m c=20>&amp;</m>0)) <m c=12>==&gt;</m> <v>x</v> <m c=18>&lt;=</m> <v>m</v>)`</t>
+  <m c=30>STRIP_ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=6>REWRITE_TAC</m>[<m c=50>GSYM</m>(<m c=78>BETA_RULE</m>(<m c=79>ISPEC</m>
+      <t>`\<v>i</v>. <v>i</v> <m c=18>&lt;=</m> d <m c=13>/\</m> <m c=21>~</m>((c:<m c=29>num</m>-&gt;<a s=90>complex</a>) <v>i</v> = <a s=10>Cx</a>(<m c=20>&amp;</m>0))`</t> <m c=80>num_MAX</m>))] <m c=8>THEN</m>
+    <m c=41>ASM_MESON_TAC</m>[];
+    <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=3>!</m><v>i</v>. m <m c=19>&lt;</m> <v>i</v> <m c=13>/\</m> <v>i</v> <m c=18>&lt;=</m> d <m c=12>==&gt;</m> (c:<m c=29>num</m>-&gt;<a s=90>complex</a>) <v>i</v> = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t>
+  <m c=33>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=41>ASM_MESON_TAC</m>[<m c=42>NOT_LE</m>]; <m c=36>ALL_TAC</m>] <m c=8>THEN</m>
+  <m c=47>EXISTS_TAC</m> <t>`m:<m c=29>num</m>`</t> <m c=8>THEN</m> <m c=16>ASM_REWRITE_TAC</m>[] <m c=8>THEN</m>
+  <m c=37>X_GEN_TAC</m> <t>`z:<a s=90>complex</a>`</t> <m c=8>THEN</m>
+  <m c=81>CONV_TAC</m> <m c=82>SYM_CONV</m> <m c=8>THEN</m> <m c=53>MATCH_MP_TAC</m> <a s=224>VSUM_SUPERSET</a> <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[<m c=83>SUBSET_NUMSEG</m>; <m c=69>IN_NUMSEG</m>; <m c=71>LE_0</m>; <a s=227>COMPLEX_VEC_0</a>] <m c=8>THEN</m>
+  <m c=37>X_GEN_TAC</m> <t>`j:<m c=29>num</m>`</t> <m c=8>THEN</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`(c:<m c=29>num</m>-&gt;<a s=90>complex</a>) j = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t> <m c=72>SUBST1_TAC</m> <m c=34>THENL</m>
+   [<m c=73>FIRST_X_ASSUM</m> <m c=53>MATCH_MP_TAC</m> <m c=8>THEN</m> <m c=49>ASM_ARITH_TAC</m>;
+    <m c=6>REWRITE_TAC</m>[<a s=228>COMPLEX_MUL_LZERO</a>]]);;
+
+<k>let</k> <d s=229>EXPLICIT_POLY_EXACT_DEGREE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v> <v>d</v> <v>a</v> <v>B</v>. (<m c=3>!</m><v>i</v>. <m c=5>integer</m>(<v>a</v> <v>i</v>) <m c=13>/\</m> <m c=60>abs</m>(<v>a</v> <v>i</v>) <m c=18>&lt;=</m> <v>B</v>) <m c=13>/\</m>
+             <m c=21>~</m>(<m c=3>!</m><v>i</v>. <v>i</v> <m c=18>&lt;=</m> <v>d</v> <m c=12>==&gt;</m> <v>a</v> <v>i</v> = <m c=20>&amp;</m>0) <m c=13>/\</m>
+             <a s=64>vsum</a>(0<m c=22>..</m><v>d</v>) (\<v>i</v>. <a s=10>Cx</a>(<v>a</v> <v>i</v>) <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)
+             <m c=12>==&gt;</m> <m c=17>?</m><v>d'</v>. <v>d'</v> <m c=18>&lt;=</m> <v>d</v> <m c=13>/\</m> <m c=21>~</m>(<v>a</v> <v>d'</v> = <m c=20>&amp;</m>0) <m c=13>/\</m>
+                      <a s=64>vsum</a>(0<m c=22>..</m><v>d'</v>) (\<v>i</v>. <a s=10>Cx</a>(<v>a</v> <v>i</v>) <m c=23>*</m> <v>z</v> <m c=24>pow</m> <v>i</v>) = <a s=10>Cx</a>(<m c=20>&amp;</m>0)`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=38>MP_TAC</m>(<m c=39>ISPECL</m> [<t>`\<v>i</v>. <a s=10>Cx</a>((a:<m c=29>num</m>-&gt;<m c=52>real</m>) <v>i</v>)`</t>; <t>`d:<m c=29>num</m>`</t>]
+    <a s=213>COMPLEX_POLYFUN_EXACT_DEGREE</a>) <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[<a s=21>CX_INJ</a>] <m c=8>THEN</m>
+  <m c=53>MATCH_MP_TAC</m> <m c=54>MONO_EXISTS</m> <m c=8>THEN</m> <m c=37>X_GEN_TAC</m> <t>`e:<m c=29>num</m>`</t> <m c=8>THEN</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Closure properties. The library has algebraic_number_add, _mul, _neg      *)</c>
+<c>(* (curried), _ZinC, _QinC and _sum (over ring_sum); here the first ones in  *)</c>
+<c>(* conjunctive form, plus subtraction, powers, vsum, quotients (from         *)</c>
+<c>(* ALGEBRAIC_OVER_DIV of Library/fieldtheory.ml) and inverses.               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=230>ALGEBRAIC_NUMBER_CX_INTEGER</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>x</v>. <m c=5>integer</m> <v>x</v> <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<a s=10>Cx</a> <v>x</v>)`</t>,
+  <m c=9>MESON_TAC</m>[<a s=231>algebraic_number_ZinC</a>; <a s=5>CX_IN_ZINC</a>]);;
+
+<k>let</k> <d s=232>ALGEBRAIC_NUMBER_CX_NUM</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>n</v>. <a s=44>algebraic_number</a>(<a s=10>Cx</a>(<m c=20>&amp;</m><v>n</v>))`</t>,
+  <m c=9>MESON_TAC</m>[<a s=231>algebraic_number_ZinC</a>; <a s=233>num_in_ZinC</a>]);;
+
+<k>let</k> <d s=234>ALGEBRAIC_NUMBER_CX_SQRT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>n</v>. <a s=44>algebraic_number</a>(<a s=10>Cx</a>(<m c=84>sqrt</m>(<m c=20>&amp;</m><v>n</v>)))`</t>,
+  <m c=25>GEN_TAC</m> <m c=8>THEN</m> <m c=53>MATCH_MP_TAC</m> <a s=148>EXPLICIT_IMP_ALGEBRAIC_NUMBER</a> <m c=8>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=47>EXISTS_TAC</m>
+   [<t>`2`</t>; <t>`\<v>i</v>. if <v>i</v> = 0 then <m c=85>--</m>(<m c=20>&amp;</m>n) else if <v>i</v> = 1 then <m c=20>&amp;</m>0 else <m c=20>&amp;</m>1`</t>] <m c=8>THEN</m>
+  <m c=6>REWRITE_TAC</m>[] <m c=8>THEN</m> <m c=81>CONV_TAC</m> <m c=86>NUM_REDUCE_CONV</m> <m c=8>THEN</m> <m c=14>REPEAT</m> <m c=48>CONJ_TAC</m> <m c=34>THENL</m>
+   [<m c=25>GEN_TAC</m> <m c=8>THEN</m> <m c=14>REPEAT</m> <m c=55>COND_CASES_TAC</m> <m c=8>THEN</m> <m c=87>SIMP_TAC</m>[<a s=244>INTEGER_CLOSED</a>];
+    <m c=81>CONV_TAC</m> <m c=88>REAL_RAT_REDUCE_CONV</m>;
+    <m c=87>SIMP_TAC</m>[<a s=247>VSUM_CLAUSES_LEFT</a>; <m c=71>LE_0</m>] <m c=8>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<m c=89>ARITH</m>; <a s=250>VSUM_2</a>] <m c=8>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<m c=50>GSYM</m> <a s=251>CX_POW</a>; <m c=50>GSYM</m> <a s=252>CX_MUL</a>; <m c=50>GSYM</m> <a s=253>CX_ADD</a>; <a s=21>CX_INJ</a>] <m c=8>THEN</m>
+    <m c=87>SIMP_TAC</m>[<m c=90>SQRT_POW_2</m>; <m c=91>REAL_POS</m>; <m c=92>real_pow</m>; <m c=93>REAL_POW_1</m>] <m c=8>THEN</m>
+    <m c=94>REAL_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=266>ALGEBRAIC_NUMBER_ADD</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>y</v> <v>z</v>. <a s=44>algebraic_number</a> <v>y</v> <m c=13>/\</m> <a s=44>algebraic_number</a> <v>z</v>
+         <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<v>y</v> <m c=95>+</m> <v>z</v>)`</t>,
+  <m c=9>MESON_TAC</m>[<a s=273>algebraic_number_add</a>]);;
+
+<k>let</k> <d s=274>ALGEBRAIC_NUMBER_MUL</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>y</v> <v>z</v>. <a s=44>algebraic_number</a> <v>y</v> <m c=13>/\</m> <a s=44>algebraic_number</a> <v>z</v>
+         <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<v>y</v> <m c=23>*</m> <v>z</v>)`</t>,
+  <m c=9>MESON_TAC</m>[<a s=275>algebraic_number_mul</a>]);;
+
+<k>let</k> <d s=276>ALGEBRAIC_NUMBER_SUB</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>y</v> <v>z</v>. <a s=44>algebraic_number</a> <v>y</v> <m c=13>/\</m> <a s=44>algebraic_number</a> <v>z</v>
+         <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<v>y</v> <m c=96>-</m> <v>z</v>)`</t>,
+  <m c=6>REWRITE_TAC</m>[<a s=284>complex_sub</a>] <m c=8>THEN</m>
+  <m c=9>MESON_TAC</m>[<a s=273>algebraic_number_add</a>; <a s=285>algebraic_number_neg</a>]);;
+
+<k>let</k> <d s=286>ALGEBRAIC_NUMBER_POW</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v> <v>n</v>. <a s=44>algebraic_number</a> <v>z</v> <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<v>z</v> <m c=24>pow</m> <v>n</v>)`</t>,
+  <m c=25>GEN_TAC</m> <m c=8>THEN</m> <m c=97>INDUCT_TAC</m> <m c=8>THEN</m>
+  <m c=43>ASM_SIMP_TAC</m>[<a s=138>complex_pow</a>; <a s=232>ALGEBRAIC_NUMBER_CX_NUM</a>; <a s=274>ALGEBRAIC_NUMBER_MUL</a>]);;
+
+<k>let</k> <d s=289>ALGEBRAIC_NUMBER_VSUM</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v>:A-&gt;<a s=90>complex</a> s.
+        <m c=98>FINITE</m> s <m c=13>/\</m> (<m c=3>!</m><v>x</v>. <v>x</v> <m c=4>IN</m> s <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<v>f</v> <v>x</v>))
+        <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<a s=64>vsum</a> s <v>f</v>)`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m> <m c=43>ASM_SIMP_TAC</m>[<m c=50>GSYM</m> <a s=292>COMPLEX_RING_SUM</a>] <m c=8>THEN</m>
+  <m c=53>MATCH_MP_TAC</m>(<m c=99>REWRITE_RULE</m>[<m c=100>IMP_IMP</m>] <a s=297>algebraic_number_sum</a>) <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[]);;
+
+<k>let</k> <d s=298>ALGEBRAIC_NUMBER_DIV</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>y</v> <v>z</v>. <a s=44>algebraic_number</a> <v>y</v> <m c=13>/\</m> <a s=44>algebraic_number</a> <v>z</v>
+         <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<v>y</v> <m c=101>/</m> <v>z</v>)`</t>,
+  <m c=14>REPEAT</m> <m c=15>STRIP_TAC</m> <m c=8>THEN</m>
+  <m c=38>MP_TAC</m>(<m c=39>ISPECL</m> [<t>`<m c=102>I</m>:<a s=90>complex</a>-&gt;<a s=90>complex</a>`</t>; <t>`<a s=304>QinC_ring</a>`</t>; <t>`<a s=99>complex_ring</a>`</t>;
+                 <t>`y:<a s=90>complex</a>`</t>; <t>`z:<a s=90>complex</a>`</t>] <a s=305>ALGEBRAIC_OVER_DIV</a>) <m c=8>THEN</m>
+  <m c=16>ASM_REWRITE_TAC</m>[<a s=306>FIELD_EXTENSION_QINC_COMPLEX</a>; <a s=307>ALGEBRAIC_OVER_QINC_COMPLEX</a>;
+                  <a s=308>complex_field_clauses</a>]);;
+
+<k>let</k> <d s=309>ALGEBRAIC_NUMBER_INV</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <a s=44>algebraic_number</a> <v>z</v> <m c=12>==&gt;</m> <a s=44>algebraic_number</a>(<a s=310>inv</a> <v>z</v>)`</t>,
+  <m c=9>MESON_TAC</m>[<a s=298>ALGEBRAIC_NUMBER_DIV</a>; <a s=232>ALGEBRAIC_NUMBER_CX_NUM</a>;
+            <a s=311>COMPLEX_FIELD</a> <t>`<a s=310>inv</a> z = <a s=10>Cx</a>(<m c=20>&amp;</m>1) <m c=101>/</m> z`</t>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../hol_loader.ml.html"],[2908,"../realax.ml.html"],[2881,"../hol_lib_inlined.ml.html"],[2713,""],[2915,"../tactics.ml.html"],[2862,"../bool.ml.html"],[2789,"../Multivariate/complex_algebra.ml.html"],[2911,"../sets.ml.html"],[2587,"../100/transcendence.ml.html"],[2888,"../int.ml.html"],[2912,"../simp.ml.html"],[2896,"../meson.ml.html"],[2859,"../arith.ml.html"],[2807,"../Multivariate/metric.ml.html"],[2819,"../Multivariate/vectors.ml.html"],[2890,"../iterate.ml.html"],[2788,"../Multivariate/clifford.ml.html"],[1471,"../../src/FLT/zsigmondy.ml.html"],[2918,"../trivia.ml.html"],[2900,"../nums.ml.html"],[2781,"../Library/ringtheory.ml.html"],[2792,"../Multivariate/complex_ring.ml.html"],[2872,"../equal.ml.html"],[2726,"lemmas.ml.html"],[2917,"../theorems.ml.html"],[2868,"../class.ml.html"],[2891,"../lib.ml.html"],[2871,"../drule.ml.html"],[2906,"../real.ml.html"],[2864,"../calc_num.ml.html"],[2762,"../Library/floor.ml.html"],[2865,"../calc_rat.ml.html"],[2907,"../realarith.ml.html"],[2445,"../../src/Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2760,"../Library/fieldtheory.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,1757,225],[2,39841,3823],[1,48,0],[2,38132,3598],[3,34,0],[2,6709,747],[4,907,115],[2,4917,6043],[5,244,70],[6,58,374],[2,47507,6189],[7,39,680],[8,9537,1060],[9,21,563],[2,44632,6160],[2,7614,820],[10,666,55],[8,9536,611],[2,47531,4875],[7,63,4],[6,481,97],[2,5936,640],[4,134,8],[2,11269,1108],[11,981,71],[9,31,2],[2,44642,4310],[9,43,6],[2,44654,4314],[3,39,1],[2,4832,6042],[5,159,69],[6,45,371],[2,4771,6041],[5,98,68],[2,5985,648],[4,183,16],[2,6490,721],[4,688,89],[2,7623,824],[10,675,59],[6,536,108],[3,49,2],[8,10574,1064],[2,4999,6044],[5,326,71],[9,75,564],[12,274,273],[2,29920,6079],[2,44686,6161],[13,44818,2800],[9,78,565],[12,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[9,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[2,5102,6047],[5,429,74],[14,1229,1245],[2,52867,6240],[15,19,341],[9,130,572],[12,146,271],[2,29792,6077],[2,44741,6169],[6,68,376],[16,447,126],[9,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[6,79,379],[17,1149,233],[2,6320,697],[4,518,65],[8,10573,698],[2,6441,711],[4,639,79],[2,6444,712],[4,642,80],[2,9475,6266],[18,55,20],[2,29258,6269],[19,62,38],[6,12,385],[2,6473,717],[4,671,85],[2,7696,844],[10,748,79],[20,28632,2962],[8,9541,1061],[2,6507,724],[4,705,92],[21,19,21],[2,6051,664],[4,249,32],[2,5936,641],[4,134,9],[2,7714,845],[10,766,80],[20,28631,2120],[8,9637,622],[21,21,1],[2,5979,646],[4,177,14],[20,28351,2961],[2,6274,694],[4,472,62],[2,6248,690],[4,446,58],[2,4967,581],[5,294,36],[20,28392,2094],[20,31850,2328],[2,6234,689],[4,432,57],[20,28818,2141],[2,11267,1107],[11,979,70],[12,433,74],[2,30079,3097],[8,11194,724],[2,7686,841],[10,738,76],[8,9740,633],[12,334,57],[2,29980,3080],[2,6209,686],[4,407,54],[2,6260,692],[4,458,60],[14,1741,240],[6,78,9],[6,208,35],[2,6276,696],[4,474,64],[2,6340,699],[4,538,67],[9,2192,494],[2,46803,4802],[2,4637,541],[22,373,43],[3,110,3],[2,4936,577],[5,263,32],[1,1694,266],[2,39778,6278],[23,562,41],[2,6384,705],[4,582,73],[24,366,63],[2,8094,909],[20,28608,2118],[20,28375,2092],[2,9322,990],[25,405,56],[8,9592,617],[2,98,109],[26,28,7],[2,4321,503],[22,57,5],[20,28417,2098],[3,129,4],[2,6253,691],[4,451,59],[2,5702,629],[27,501,17],[3,142,5],[9,142,573],[1,1776,259],[2,39860,6152],[2,44753,6170],[24,333,54],[2,8061,900],[2,5994,651],[4,192,19],[2,54918,6250],[15,2070,351],[2,9082,952],[25,165,18],[2,55086,5786],[15,2238,235],[2,52869,5552],[15,21,1],[2,41608,4004],[28,423,92],[1,1723,213],[2,39807,3811],[2,52895,5558],[15,47,7],[2,4922,576],[5,249,31],[12,322,55],[2,29968,3078],[2,6206,685],[4,404,53],[2,6500,723],[4,698,91],[2,41588,3999],[28,403,87],[2,55550,5845],[15,2702,294],[3,170,6],[2,41718,4030],[28,533,118],[2,6352,701],[4,550,69],[3,184,7],[2,4635,540],[22,371,42],[2,4959,580],[5,286,35],[12,668,109],[2,30314,3132],[2,6152,678],[4,350,46],[2,4597,537],[22,333,39],[14,1319,186],[2,53000,5576],[15,152,25],[6,412,85],[6,232,41],[3,211,8],[3,231,9],[8,10610,700],[3,235,10],[8,9577,615],[3,239,11],[2,42803,6158],[28,1618,335],[9,95,569],[2,44706,6166],[14,2656,1252],[2,33477,3362],[29,1478,40],[2,7680,838],[10,732,73],[30,23,2],[2,43570,4272],[31,425,26],[14,1514,216],[2,32195,3339],[29,196,17],[14,1749,242],[6,509,103],[6,504,102],[6,489,99],[2,42972,4219],[28,1787,307],[32,145,26],[2,40616,3904],[1,1778,231],[2,39862,3829],[2,42172,4109],[28,987,197],[2,41286,3925],[2,43711,4287],[31,566,41],[28,101,13],[3,253,12],[9,105,570],[12,49,270],[2,29695,6076],[2,44716,6167],[14,2659,1253],[33,52,34],[8,17718,888],[3,258,13],[8,17649,886],[3,263,14],[9,122,571],[12,842,281],[1,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[14,2662,1254],[6,132,19],[8,17705,887],[3,269,15],[2,29361,3010],[19,165,21],[3,274,16],[2,47602,6205],[7,134,696],[21,88,12],[2,7592,811],[10,644,46],[24,95,15],[2,7823,861],[8,17833,890],[3,282,17],[1,1783,261],[2,39867,6154],[6,76,378],[2,9442,6052],[18,22,18],[8,9804,1063],[34,6621,364],[8,11103,716],[8,11114,718],[8,9479,605],[3,291,18],[6,72,377],[6,867,160]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7],[8,9],[11,12],[14,15],[16,17],[19,20],[22,23],[24,25],[26,27],[28,29],[31,32],[34,35],[36,37],[38,39],[40,41],[45,46],[47,48,49,50,51],[52,53,54,55,56,57],[58,59,60,61],[62,63],[65,66],[67,68,69,70,71,72],[73,74,75,76,77,78],[79,80],[82,83],[84,85],[86,87],[88,89],[91,92],[93,94],[97,98],[100,101],[102,103],[104,105],[109,110],[112,113],[114,115],[116,117],[120,121],[123,124],[125,126],[128,129],[131,132],[133,134],[135,136],[140,141],[142,143],[144,145],[146,147],[149,150],[151,152],[154,155],[156,157],[160,161],[163,164],[165,166],[169,170],[171,172],[174,175,176,177],[178,179],[180,181],[182,183],[184,185],[186,187],[188,189],[190,191],[192,193],[194,195],[196,197],[198,199],[200,201],[202,203],[204,205],[206,207],[209,210],[211,212],[214,215],[216,217],[218,219],[220,221],[222,223],[225,226],[235,236],[237,238,239],[240,241],[242,243],[245,246],[248,249],[254,255],[256,257],[258,259],[260,261],[262,263,264,265],[267,268,269,270,271,272],[277,278,279,280,281,282,283],[287,288],[290,291],[293,294],[295,296],[299,300,301],[302,303]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

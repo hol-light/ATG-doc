@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_cost_stack_bound_spec.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_cost_stack_bound_spec.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_cost_stack_bound_spec.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (18)</summary><ul class="outline"><li class="k-definition"><a href="#L60" title="abc_cost_stack_bound_shape">abc_cost_stack_bound_shape</a></li>
+<li class="k-constant"><a href="#L61" title="abc_cost_stack_bound_shape">abc_cost_stack_bound_shape</a></li>
+<li class="k-definition"><a href="#L65" title="abc_cost_stack_bound_layout">abc_cost_stack_bound_layout</a></li>
+<li class="k-constant"><a href="#L66" title="abc_cost_stack_bound_layout">abc_cost_stack_bound_layout</a></li>
+<li class="k-definition"><a href="#L76" title="abc_cost_stack_bound_fee">abc_cost_stack_bound_fee</a></li>
+<li class="k-constant"><a href="#L77" title="abc_cost_stack_bound_fee">abc_cost_stack_bound_fee</a></li>
+<li class="k-definition"><a href="#L83" title="abc_cost_stack_bound_benchmark">abc_cost_stack_bound_benchmark</a></li>
+<li class="k-constant"><a href="#L84" title="abc_cost_stack_bound_benchmark">abc_cost_stack_bound_benchmark</a></li>
+<li class="k-definition"><a href="#L89" title="abc_cost_stack_bound_copied">abc_cost_stack_bound_copied</a></li>
+<li class="k-constant"><a href="#L90" title="abc_cost_stack_bound_copied">abc_cost_stack_bound_copied</a></li>
+<li class="k-definition"><a href="#L98" title="abc_cost_stack_bound_balanced">abc_cost_stack_bound_balanced</a></li>
+<li class="k-constant"><a href="#L99" title="abc_cost_stack_bound_balanced">abc_cost_stack_bound_balanced</a></li>
+<li class="k-definition"><a href="#L105" title="abc_cost_stack_bound_has_left_inv">abc_cost_stack_bound_has_left_inv</a></li>
+<li class="k-constant"><a href="#L106" title="abc_cost_stack_bound_has_left_inv">abc_cost_stack_bound_has_left_inv</a></li>
+<li class="k-definition"><a href="#L110" title="abc_cost_stack_bound_block">abc_cost_stack_bound_block</a></li>
+<li class="k-constant"><a href="#L111" title="abc_cost_stack_bound_block">abc_cost_stack_bound_block</a></li>
+<li class="k-definition"><a href="#L129" title="abc_cost_stack_bound_mirror">abc_cost_stack_bound_mirror</a></li>
+<li class="k-constant"><a href="#L130" title="abc_cost_stack_bound_mirror">abc_cost_stack_bound_mirror</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="../Library/rmatrix.ml.html">Library/rmatrix.ml</a></li><li><a href="../Tensor/lib_real_log.ml.html">Tensor/lib_real_log.ml</a></li><li><a href="../Tensor/rh_price_defs.ml.html">Tensor/rh_price_defs.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="abc_cost_stack_bound_proof.ml.html">ABC/abc_cost_stack_bound_proof.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="137"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Stack bounds, the abstract specification (section 11 of the abc paper).   *)</c>
+<c>(* The stack layout at A, L, M, T, the wire fee and benchmark, the           *)</c>
+<c>(* copied-mask condition (upper bound), the block condition (lower bound:    *)</c>
+<c>(* balanced masks, full transport and probe ranks) and the mirror condition  *)</c>
+<c>(* on the placements.                                                        *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   abc_cost_stack_bound_shape alpha D V delta R           a format         *)</c>
+<c>(*   abc_cost_stack_bound_layout a l m t alpha D V delta R  the stack layout *)</c>
+<c>(*   abc_cost_stack_bound_fee a l m t alpha D delta         the wire fee     *)</c>
+<c>(*   abc_cost_stack_bound_benchmark a l m t alpha D delta R the benchmark    *)</c>
+<c>(*   abc_cost_stack_bound_copied k alpha D V delta R z mask copied mask      *)</c>
+<c>(*   abc_cost_stack_bound_balanced alpha D mask             balanced mask    *)</c>
+<c>(*   abc_cost_stack_bound_has_left_inv k R D p              left inverse     *)</c>
+<c>(*   abc_cost_stack_bound_block k alpha D V delta R E C z mask out e p place *)</c>
+<c>(*                                                          block condition  *)</c>
+<c>(*   abc_cost_stack_bound_mirror a l m t l' m' l0 m0        mirror condition *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (as Tensor/rh_price_defs.ml; matrices as in                      *)</c>
+<c>(* ABC/abc_cost_probe_rank.ml).                                              *)</c>
+<c>(* - The index sets alpha, D, V, delta, R (and E, C in                       *)</c>
+<c>(*   abc_cost_stack_bound_block) are formats (sets of idx), explicit         *)</c>
+<c>(*   arguments; abc_cost_stack_bound_shape alpha D V delta R is the format   *)</c>
+<c>(*   ixprod (ixprod alpha (ixprod D (ixprod V delta))) R with elements       *)</c>
+<c>(*   ixpair (ixpair a (ixpair x (ixpair v b))) i, the format of the stack    *)</c>
+<c>(*   layout for finite index sets. The sites A, L, M, T are written a, l,    *)</c>
+<c>(*   m, t (T is a HOL constant).                                             *)</c>
+<c>(* - abc_cost_stack_bound_fee and abc_cost_stack_bound_benchmark: the        *)</c>
+<c>(*   logarithm of the number of elements of X is lib_rlog(&amp;(CARD X))         *)</c>
+<c>(*   (lib_rlog of Tensor/lib_real_log.ml, 0 at 0; the definitions have no    *)</c>
+<c>(*   hypothesis of nonemptiness).                                            *)</c>
+<c>(* - abc_cost_stack_bound_copied and abc_cost_stack_bound_block quantify     *)</c>
+<c>(*   over the elements of the formats. That z is not zero at a code is       *)</c>
+<c>(*   written with ring_0 k.                                                  *)</c>
+<c>(* - abc_cost_stack_bound_balanced: there are a FINITE nonempty set J of idx *)</c>
+<c>(*   and a bijection e from D onto alpha CROSS J (HOL pairs) with            *)</c>
+<c>(*   FST(e x) = mask x.                                                      *)</c>
+<c>(* - abc_cost_stack_bound_has_left_inv k R D p: there is q IN rmatrix k D R  *)</c>
+<c>(*   with rmatrix_mul k D R D q p = rmatrix_1 k D; R and D are index sets of *)</c>
+<c>(*   any types.                                                              *)</c>
+<c>(* - abc_cost_stack_bound_block includes the typing of place (from E and C   *)</c>
+<c>(*   into V) and of the entries of e and p (in ring_carrier k).              *)</c>
+<c>(* - abc_cost_stack_bound_mirror: the scalar multiple by one half is         *)</c>
+<c>(*   written (&amp;1 / &amp;2) % l.                                                  *)</c>
+<c>(* - The specification itself is not a constant: it is the statement of      *)</c>
+<c>(*   ABC_COST_STACK_BOUND_STACK_BOUND in ABC/abc_cost_stack_bound_proof.ml   *)</c>
+<c>(*   (polymorphic in the type of the field; the index sets are formats).     *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 9 of the 10 theorems of this file are kept.   *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../Library/rmatrix.ml.html"><g>"Library/rmatrix.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/lib_real_log.ml.html"><g>"Tensor/lib_real_log.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/rh_price_defs.ml.html"><g>"Tensor/rh_price_defs.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>abc_cost_stack_bound_shape</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>abc_cost_stack_bound_shape</d> (alpha:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (D:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (V:<a s=13>idx</a>-&gt;<m c=4>bool</m>)
+                             (delta:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (R:<a s=13>idx</a>-&gt;<m c=4>bool</m>) =
+    <a s=16>ixprod</a> (<a s=16>ixprod</a> alpha (<a s=16>ixprod</a> D (<a s=16>ixprod</a> V delta))) R`</t>;;
+
+<k>let</k> <d s=17>abc_cost_stack_bound_layout</d> = <m c=3>new_definition</m>
+ <t>`<d s=18>abc_cost_stack_bound_layout</d> (a:<m c=5>real</m>^2) (l:<m c=5>real</m>^2) (m:<m c=5>real</m>^2) (t:<m c=5>real</m>^2)
+       (alpha:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (D:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (V:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (delta:<a s=13>idx</a>-&gt;<m c=4>bool</m>)
+       (R:<a s=13>idx</a>-&gt;<m c=4>bool</m>) =
+    <a s=21>tr_tensor_layout_prod</a>
+      (<a s=21>tr_tensor_layout_prod</a> (<a s=22>tr_tensor_layout_atom</a> a alpha)
+         (<a s=21>tr_tensor_layout_prod</a> (<a s=22>tr_tensor_layout_atom</a> l D)
+            (<a s=21>tr_tensor_layout_prod</a> (<a s=22>tr_tensor_layout_atom</a> m V)
+               (<a s=22>tr_tensor_layout_atom</a> t delta))))
+      (<a s=22>tr_tensor_layout_atom</a> t R)`</t>;;
+
+<k>let</k> <d s=23>abc_cost_stack_bound_fee</d> = <m c=3>new_definition</m>
+ <t>`<d s=24>abc_cost_stack_bound_fee</d> (a:<m c=5>real</m>^2) (l:<m c=5>real</m>^2) (m:<m c=5>real</m>^2) (t:<m c=5>real</m>^2)
+       (alpha:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (D:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (delta:<a s=13>idx</a>-&gt;<m c=4>bool</m>) =
+    <m c=6>dist</m>(a,l) <m c=7>*</m> <a s=34>lib_rlog</a>(<m c=8>&amp;</m>(<m c=9>CARD</m> alpha)) <m c=10>+</m>
+    <m c=6>dist</m>(l,m) <m c=7>*</m> <a s=34>lib_rlog</a>(<m c=8>&amp;</m>(<m c=9>CARD</m> D)) <m c=10>+</m>
+    <m c=6>dist</m>(m,t) <m c=7>*</m> <a s=34>lib_rlog</a>(<m c=8>&amp;</m>(<m c=9>CARD</m> delta))`</t>;;
+
+<k>let</k> <d s=47>abc_cost_stack_bound_benchmark</d> = <m c=3>new_definition</m>
+ <t>`<d s=48>abc_cost_stack_bound_benchmark</d> (a:<m c=5>real</m>^2) (l:<m c=5>real</m>^2) (m:<m c=5>real</m>^2) (t:<m c=5>real</m>^2)
+       (alpha:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (D:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (delta:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (R:<a s=13>idx</a>-&gt;<m c=4>bool</m>) =
+    <a s=24>abc_cost_stack_bound_fee</a> a l m t alpha D delta <m c=10>+</m>
+    <m c=6>dist</m>(m,t) <m c=7>*</m> <a s=34>lib_rlog</a>(<m c=8>&amp;</m>(<m c=9>CARD</m> R))`</t>;;
+
+<k>let</k> <d s=49>abc_cost_stack_bound_copied</d> = <m c=3>new_definition</m>
+ <t>`<d s=50>abc_cost_stack_bound_copied</d> (k:A <a s=51>ring</a>) (alpha:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (D:<a s=13>idx</a>-&gt;<m c=4>bool</m>)
+       (V:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (delta:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (R:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (z:<a s=13>idx</a>-&gt;A)
+       (mask:<a s=13>idx</a>-&gt;<a s=13>idx</a>) &lt;=&gt;
+    <m c=11>!</m><v>a</v> <v>x</v> <v>v</v> <v>b</v> <v>i</v>.
+        <v>a</v> <m c=12>IN</m> alpha <m c=13>/\</m> <v>x</v> <m c=12>IN</m> D <m c=13>/\</m> <v>v</v> <m c=12>IN</m> V <m c=13>/\</m> <v>b</v> <m c=12>IN</m> delta <m c=13>/\</m> <v>i</v> <m c=12>IN</m> R <m c=13>/\</m>
+        <m c=14>~</m>(z (<a s=60>ixpair</a> (<a s=60>ixpair</a> <v>a</v> (<a s=60>ixpair</a> <v>x</v> (<a s=60>ixpair</a> <v>v</v> <v>b</v>))) <v>i</v>) = <a s=61>ring_0</a> k)
+        <m c=15>==&gt;</m> <v>a</v> = mask <v>x</v>`</t>;;
+
+<k>let</k> <d s=64>abc_cost_stack_bound_balanced</d> = <m c=3>new_definition</m>
+ <t>`<d s=65>abc_cost_stack_bound_balanced</d> (alpha:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (D:<a s=13>idx</a>-&gt;<m c=4>bool</m>)
+                                (mask:<a s=13>idx</a>-&gt;<a s=13>idx</a>) &lt;=&gt;
+    <m c=16>?</m>(J:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (e:<a s=13>idx</a>-&gt;<a s=13>idx</a>#<a s=13>idx</a>).
+        <m c=17>FINITE</m> J <m c=13>/\</m> <m c=14>~</m>(J = {}) <m c=13>/\</m> <m c=18>BIJ</m> e D (alpha <m c=19>CROSS</m> J) <m c=13>/\</m>
+        <m c=11>!</m><v>x</v>. <v>x</v> <m c=12>IN</m> D <m c=15>==&gt;</m> <m c=20>FST</m>(e <v>x</v>) = mask <v>x</v>`</t>;;
+
+<k>let</k> <d s=76>abc_cost_stack_bound_has_left_inv</d> = <m c=3>new_definition</m>
+ <t>`<d s=77>abc_cost_stack_bound_has_left_inv</d> (k:A <a s=51>ring</a>) (R:I-&gt;<m c=4>bool</m>) (D:J-&gt;<m c=4>bool</m>)
+                                    (p:I-&gt;J-&gt;A) &lt;=&gt;
+    <m c=16>?</m><v>q</v>. <v>q</v> <m c=12>IN</m> <a s=78>rmatrix</a> k D R <m c=13>/\</m> <a s=79>rmatrix_mul</a> k D R D <v>q</v> p = <a s=80>rmatrix_1</a> k D`</t>;;
+
+<k>let</k> <d s=81>abc_cost_stack_bound_block</d> = <m c=3>new_definition</m>
+ <t>`<d s=82>abc_cost_stack_bound_block</d> (k:A <a s=51>ring</a>) (alpha:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (D:<a s=13>idx</a>-&gt;<m c=4>bool</m>)
+       (V:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (delta:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (R:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (E:<a s=13>idx</a>-&gt;<m c=4>bool</m>)
+       (C:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (z:<a s=13>idx</a>-&gt;A) (mask:<a s=13>idx</a>-&gt;<a s=13>idx</a>) (out:<a s=13>idx</a>-&gt;<a s=13>idx</a>)
+       (e:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;A) (p:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;A) (place:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;<a s=13>idx</a>) &lt;=&gt;
+    (<m c=11>!</m><v>y</v> <v>c</v>. <v>y</v> <m c=12>IN</m> E <m c=13>/\</m> <v>c</v> <m c=12>IN</m> C <m c=15>==&gt;</m> place <v>y</v> <v>c</v> <m c=12>IN</m> V) <m c=13>/\</m>
+    (<m c=11>!</m><v>y</v> <v>x</v>. <v>y</v> <m c=12>IN</m> E <m c=13>/\</m> <v>x</v> <m c=12>IN</m> D <m c=15>==&gt;</m> e <v>y</v> <v>x</v> <m c=12>IN</m> <a s=83>ring_carrier</a> k) <m c=13>/\</m>
+    (<m c=11>!</m><v>i</v> <v>c</v>. <v>i</v> <m c=12>IN</m> R <m c=13>/\</m> <v>c</v> <m c=12>IN</m> C <m c=15>==&gt;</m> p <v>i</v> <v>c</v> <m c=12>IN</m> <a s=83>ring_carrier</a> k) <m c=13>/\</m>
+    (<m c=11>!</m><v>a</v> <v>x</v> <v>y</v> <v>c</v> <v>b</v> <v>i</v>.
+        <v>a</v> <m c=12>IN</m> alpha <m c=13>/\</m> <v>x</v> <m c=12>IN</m> D <m c=13>/\</m> <v>y</v> <m c=12>IN</m> E <m c=13>/\</m> <v>c</v> <m c=12>IN</m> C <m c=13>/\</m> <v>b</v> <m c=12>IN</m> delta <m c=13>/\</m> <v>i</v> <m c=12>IN</m> R
+        <m c=15>==&gt;</m> z (<a s=60>ixpair</a> (<a s=60>ixpair</a> <v>a</v> (<a s=60>ixpair</a> <v>x</v> (<a s=60>ixpair</a> (place <v>y</v> <v>c</v>) <v>b</v>))) <v>i</v>) =
+            if <v>a</v> = mask <v>x</v> <m c=13>/\</m> <v>b</v> = out <v>y</v> then <a s=84>ring_mul</a> k (e <v>y</v> <v>x</v>) (p <v>i</v> <v>c</v>)
+            else <a s=61>ring_0</a> k) <m c=13>/\</m>
+    <a s=65>abc_cost_stack_bound_balanced</a> alpha D mask <m c=13>/\</m>
+    <a s=65>abc_cost_stack_bound_balanced</a> delta E out <m c=13>/\</m>
+    <m c=9>CARD</m> D = <m c=9>CARD</m> E <m c=13>/\</m>
+    <a s=77>abc_cost_stack_bound_has_left_inv</a> k E D e <m c=13>/\</m>
+    <a s=77>abc_cost_stack_bound_has_left_inv</a> k R C p`</t>;;
+
+<k>let</k> <d s=85>abc_cost_stack_bound_mirror</d> = <m c=3>new_definition</m>
+ <t>`<d s=86>abc_cost_stack_bound_mirror</d> (a:<m c=5>real</m>^2) (l:<m c=5>real</m>^2) (m:<m c=5>real</m>^2) (t:<m c=5>real</m>^2)
+       (l':<m c=5>real</m>^2) (m':<m c=5>real</m>^2) (l0:<m c=5>real</m>^2) (m0:<m c=5>real</m>^2) &lt;=&gt;
+    <m c=6>dist</m>(a,l') = <m c=6>dist</m>(a,l) <m c=13>/\</m>
+    <m c=6>dist</m>(l',m') = <m c=6>dist</m>(l,m) <m c=13>/\</m>
+    <m c=6>dist</m>(m',t) = <m c=6>dist</m>(m,t) <m c=13>/\</m>
+    l0 = (<m c=8>&amp;</m>1 <m c=21>/</m> <m c=8>&amp;</m>2) <a s=90>%</a> l <m c=10>+</m> (<m c=8>&amp;</m>1 <m c=21>/</m> <m c=8>&amp;</m>2) <a s=90>%</a> l' <m c=13>/\</m>
+    m0 = (<m c=8>&amp;</m>1 <m c=21>/</m> <m c=8>&amp;</m>2) <a s=90>%</a> m <m c=10>+</m> (<m c=8>&amp;</m>1 <m c=21>/</m> <m c=8>&amp;</m>2) <a s=90>%</a> m' <m c=13>/\</m>
+    <m c=6>dist</m>(a,t) = <m c=6>dist</m>(a,l0) <m c=10>+</m> <m c=6>dist</m>(l0,m0) <m c=10>+</m> <m c=6>dist</m>(m0,t)`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[50,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2540,"../Tensor/tr_tensor_layout.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2862,"../../hol-light/bool.ml.html"],[1502,"../Library/rmatrix.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,60,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,61,9],[7,80,129],[0,1065,6264],[8,114,75],[7,106,113],[4,65,1],[4,66,10],[3,1694,266],[0,39778,6278],[9,229,68],[9,202,66],[4,76,2],[4,77,11],[3,55,239],[0,38139,6132],[10,416,1244],[11,130,572],[12,146,271],[0,29792,6077],[0,44741,6169],[13,68,376],[14,447,126],[15,25,14],[11,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,49485,6215],[16,2017,706],[11,105,570],[12,49,270],[0,29695,6076],[0,44716,6167],[10,2659,1253],[17,52,34],[4,83,3],[4,84,12],[4,89,4],[4,90,13],[18,37,2976],[0,4917,6043],[19,244,70],[0,47507,6189],[16,39,680],[0,4771,6041],[19,98,68],[0,5102,6047],[19,429,74],[7,97,110],[18,49,2852],[0,4832,6042],[19,159,69],[4,98,5],[4,99,14],[0,4999,6044],[19,326,71],[0,47602,6205],[16,134,696],[0,47626,6210],[16,158,701],[0,50211,6217],[16,2743,708],[0,27870,6065],[5,68,70],[4,105,6],[4,106,15],[20,64,146],[20,93,153],[20,72,148],[4,110,7],[4,111,16],[18,45,2851],[18,65,2856],[4,129,8],[4,130,17],[3,1783,261],[0,39867,6154],[13,76,378],[10,80,1240]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[19,20],[25,26,27],[28,29,30,31,32,33],[35,36,37,38],[39,40],[41,42,43,44,45,46],[52,53],[54,55],[56,57],[58,59],[62,63],[66,67],[68,69],[70,71],[72,73],[74,75],[87,88,89]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

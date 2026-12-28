@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_sensor_read.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_sensor_read.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_sensor_read.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (11)</summary><ul class="outline"><li class="k-definition"><a href="#L62" title="beal_wp_mux_slot">beal_wp_mux_slot</a></li>
+<li class="k-constant"><a href="#L63" title="beal_wp_mux_slot">beal_wp_mux_slot</a></li>
+<li class="k-definition"><a href="#L71" title="beal_wp_mux_read">beal_wp_mux_read</a></li>
+<li class="k-constant"><a href="#L72" title="beal_wp_mux_read">beal_wp_mux_read</a></li>
+<li class="k-definition"><a href="#L86" title="beal_wp_mux_cost">beal_wp_mux_cost</a></li>
+<li class="k-constant"><a href="#L87" title="beal_wp_mux_cost">beal_wp_mux_cost</a></li>
+<li class="k-theorem"><a href="#L99" title="BEAL_WP_MUX_SLOT">BEAL_WP_MUX_SLOT</a></li>
+<li class="k-theorem"><a href="#L109" title="BEAL_WP_MUX_READ">BEAL_WP_MUX_READ</a></li>
+<li class="k-theorem"><a href="#L126" title="BEAL_WP_MUX_EQ_SLOT">BEAL_WP_MUX_EQ_SLOT</a></li>
+<li class="k-theorem"><a href="#L133" title="BEAL_WP_MUX_EQ_READ">BEAL_WP_MUX_EQ_READ</a></li>
+<li class="k-theorem"><a href="#L148" title="BEAL_WP_MUX_EQ_COST">BEAL_WP_MUX_EQ_COST</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_sensor_tap_read.ml.html">Beal/beal_sensor_tap_read.ml</a></li><li><a href="beal_window_price_read.ml.html">Beal/beal_window_price_read.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="beal_sensor_formula.ml.html">Beal/beal_sensor_formula.ml</a></li><li><a href="beal_window_protocol_page.ml.html">Beal/beal_window_protocol_page.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="155"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The protocol price: the window that one slot of a sensor requests, the    *)</c>
+<c>(* reading of one sheet (its taps and the slots that the page puts on it),   *)</c>
+<c>(* and the total price of the protocol in a scaled model.                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_wp_mux_slot k v kappa A P Z de i j : beal_probe                    *)</c>
+<c>(*                                 one requested window within the protocol  *)</c>
+<c>(*   beal_wp_mux_read k v kappa A D N P Z de s : beal_probe                  *)</c>
+<c>(*                                 what is read on the sheet s               *)</c>
+<c>(*   beal_wp_mux_cost k v kappa A J D N P Z de : real                        *)</c>
+<c>(*                                 the total price of the protocol           *)</c>
+<c>(* Theorems: BEAL_WP_MUX_SLOT, BEAL_WP_MUX_READ (slot and read are readings  *)</c>
+<c>(* on \z. A); the congruences for the equality of protocols beal_wp_mux_eq J *)</c>
+<c>(* D N (BEAL_WP_MUX_EQ_SLOT, _EQ_READ, _EQ_COST).                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_sensor_multiplexing.ml for the protocol:      *)</c>
+<c>(* P:beal_wp_mux with beal_wp_mux k A J D N P, J and D sets of idx, and the  *)</c>
+<c>(* numbers j:num with j &lt; N; and that of Beal/beal_window_price_read.ml for  *)</c>
+<c>(* the readings in a scaled model).                                          *)</c>
+<c>(* - The scaled model is Z:beal_sm with beal_sm_scaled_model k v kappa Z; a  *)</c>
+<c>(*   reading of its series on the constant family of A is a beal_probe on    *)</c>
+<c>(*   the worlds of beal_sm_series Z with the family \z. A (z:beal_sm_iota    *)</c>
+<c>(*   the total index); normalized.                                           *)</c>
+<c>(* - Argument order: k, v, kappa (where the slope of a window enters), then  *)</c>
+<c>(*   the carriers A, J, D, N that the definition needs, then P, Z, de and    *)</c>
+<c>(*   the indices. The shift is de:idx-&gt;real, constrained on D only.          *)</c>
+<c>(* - beal_wp_mux_slot is beal_wp_win_read at the band of the slot, its top   *)</c>
+<c>(*   and the slope de i + beal_wp_win_slope k (beal_wp_mux_win P i) v kappa. *)</c>
+<c>(* - beal_wp_mux_read: the reading of the taps of the sheet is               *)</c>
+<c>(*   beal_wp_tap_list_read of Beal/beal_sensor_tap_read.ml; the sup of two   *)</c>
+<c>(*   readings is beal_pc_read_sup; the sups over D and over the numbers      *)</c>
+<c>(*   below N are beal_pc_read_fsup over D and over {j | j &lt; N} (bottom for   *)</c>
+<c>(*   an empty index set); the bottom is beal_pc_read_bot.                    *)</c>
+<c>(* - beal_wp_mux_cost: the sum over J (sum is 0 on an infinite set with      *)</c>
+<c>(*   infinite support) of the standard parts beal_asym_st (beal_sm_uu Z) of  *)</c>
+<c>(*   the cost sequences on beal_sm_iota (the cost is specified up to         *)</c>
+<c>(*   beal_asym_eq, and the standard part does not see the representative:    *)</c>
+<c>(*   BEAL_ASYM_ST_CONG), as beal_sm_test_price.                              *)</c>
+<c>(* Inputs: Beal/beal_sensor_tap_read.ml (beal_wp_tap_list_read; through it   *)</c>
+<c>(* Beal/beal_sensor_multiplexing.ml and the public laws of the probe         *)</c>
+<c>(* calculus), Beal/beal_window_price_read.ml (beal_wp_win_read,              *)</c>
+<c>(* beal_wp_win_slope, BEAL_WP_WIN_READ).                                     *)</c>
+<c>(* Arithmetic priority: real. Every index binder is annotated (j:num).       *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 8 of the 12 theorems of this file are kept.   *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_sensor_tap_read.ml.html"><g>"Beal/beal_sensor_tap_read.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_read.ml.html"><g>"Beal/beal_window_price_read.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The definitions.                                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* One requested window within the protocol. The shift de is added to the    *)</c>
+<c>(* slope (determined by denominator, place and temperature).                 *)</c>
+<k>let</k> <d s=7>beal_wp_mux_slot</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_wp_mux_slot</d> (k:K <a s=13>ring</a>) (v:K-&gt;<m c=4>bool</m>) (kappa:<m c=5>real</m>) (A:<a s=18>beal_env</a>)
+                   (P:<a s=19>beal_wp_mux</a>) (Z:<a s=20>beal_sm</a>) (de:<a s=21>idx</a>-&gt;<m c=5>real</m>) (i:<a s=21>idx</a>)
+                   (j:<m c=6>num</m>) =
+    <a s=24>beal_wp_win_read</a> Z A (<a s=25>beal_wp_mux_win</a> P i) (<a s=26>beal_wp_mux_band</a> P i j)
+      (<a s=27>beal_wp_mux_top</a> P i j)
+      (de i <m c=7>+</m> <a s=34>beal_wp_win_slope</a> k (<a s=25>beal_wp_mux_win</a> P i) v kappa)`</t>;;
+
+<c>(* What is read on one sheet *)</c>
+<k>let</k> <d s=35>beal_wp_mux_read</d> = <m c=3>new_definition</m>
+ <t>`<d s=36>beal_wp_mux_read</d> (k:K <a s=13>ring</a>) (v:K-&gt;<m c=4>bool</m>) (kappa:<m c=5>real</m>) (A:<a s=18>beal_env</a>)
+                   (D:<a s=21>idx</a>-&gt;<m c=4>bool</m>) (N:<m c=6>num</m>) (P:<a s=19>beal_wp_mux</a>) (Z:<a s=20>beal_sm</a>)
+                   (de:<a s=21>idx</a>-&gt;<m c=5>real</m>) (s:<a s=21>idx</a>) =
+    <a s=37>beal_pc_read_sup</a>
+      (<a s=38>beal_wp_tap_list_read</a> (<a s=39>beal_sm_series</a> Z) A (<a s=40>beal_wp_mux_tap</a> P s))
+      (<a s=41>beal_pc_read_fsup</a> (<a s=39>beal_sm_series</a> Z) (\<v>z</v>:<a s=42>beal_sm_iota</a>. A) D
+         (\<v>i</v>. <a s=41>beal_pc_read_fsup</a> (<a s=39>beal_sm_series</a> Z) (\<v>z</v>:<a s=42>beal_sm_iota</a>. A)
+                {j:<m c=6>num</m> | j <m c=8>&lt;</m> N}
+                (\<v>j</v>. if <a s=49>beal_wp_mux_page</a> P <v>i</v> <v>j</v> = s
+                     then <a s=12>beal_wp_mux_slot</a> k v kappa A P Z de <v>i</v> <v>j</v>
+                     else <a s=50>beal_pc_read_bot</a> (<a s=39>beal_sm_series</a> Z)
+                                           (\<v>z</v>:<a s=42>beal_sm_iota</a>. A))))`</t>;;
+
+<c>(* The total price of the protocol *)</c>
+<k>let</k> <d s=51>beal_wp_mux_cost</d> = <m c=3>new_definition</m>
+ <t>`<d s=52>beal_wp_mux_cost</d> (k:K <a s=13>ring</a>) (v:K-&gt;<m c=4>bool</m>) (kappa:<m c=5>real</m>) (A:<a s=18>beal_env</a>)
+                   (J:<a s=21>idx</a>-&gt;<m c=4>bool</m>) (D:<a s=21>idx</a>-&gt;<m c=4>bool</m>) (N:<m c=6>num</m>) (P:<a s=19>beal_wp_mux</a>)
+                   (Z:<a s=20>beal_sm</a>) (de:<a s=21>idx</a>-&gt;<m c=5>real</m>) =
+    <m c=9>sum</m> J (\<v>s</v>. <a s=55>beal_asym_st</a> (<a s=56>beal_sm_uu</a> Z)
+                 (<a s=57>beal_pc_read_cost</a> (<a s=39>beal_sm_series</a> Z) (\<v>z</v>:<a s=42>beal_sm_iota</a>. A)
+                    (<a s=36>beal_wp_mux_read</a> k v kappa A D N P Z de <v>s</v>)))`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Typing: slot and read are readings of the series of the scaled model on   *)</c>
+<c>(* the constant family \z. A.                                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=58>BEAL_WP_MUX_SLOT</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>v</v> <v>kappa</v> <v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=6>num</m>) <v>P</v> (<v>Z</v>:<a s=20>beal_sm</a>) <v>de</v> <v>i</v> (<v>j</v>:<m c=6>num</m>).
+        <a s=63>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=12>/\</m>
+        <m c=13>FINITE</m> (<a s=68>beal_cone_env_carrier</a> <v>A</v>) <m c=12>/\</m>
+        <m c=14>~</m>(<a s=68>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=12>/\</m>
+        <a s=71>beal_wp_mux</a> <v>k</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <m c=12>/\</m> <v>i</v> <m c=15>IN</m> <v>D</v>
+        <m c=16>==&gt;</m> <a s=76>beal_pc_read</a> (<a s=39>beal_sm_series</a> <v>Z</v>) (\<v>z</v>. <v>A</v>)
+                         (<a s=12>beal_wp_mux_slot</a> <v>k</v> <v>v</v> <v>kappa</v> <v>A</v> <v>P</v> <v>Z</v> <v>de</v> <v>i</v> <v>j</v>)`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=7>beal_wp_mux_slot</a>; <a s=79>BEAL_WP_WIN_READ</a>; <a s=80>BEAL_WP_MUX_WIN</a>]);;
+
+<k>let</k> <d s=81>BEAL_WP_MUX_READ</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>v</v> <v>kappa</v> <v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=6>num</m>) <v>P</v> (<v>Z</v>:<a s=20>beal_sm</a>) <v>de</v> <v>s</v>.
+        <a s=63>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=12>/\</m>
+        <m c=13>FINITE</m> (<a s=68>beal_cone_env_carrier</a> <v>A</v>) <m c=12>/\</m>
+        <m c=14>~</m>(<a s=68>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=12>/\</m>
+        <a s=71>beal_wp_mux</a> <v>k</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <m c=12>/\</m> <m c=13>FINITE</m> <v>D</v> <m c=12>/\</m> <v>s</v> <m c=15>IN</m> <v>J</v>
+        <m c=16>==&gt;</m> <a s=76>beal_pc_read</a> (<a s=39>beal_sm_series</a> <v>Z</v>) (\<v>z</v>. <v>A</v>)
+                         (<a s=36>beal_wp_mux_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>A</v> <v>D</v> <v>N</v> <v>P</v> <v>Z</v> <v>de</v> <v>s</v>)`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=35>beal_wp_mux_read</a>; <a s=82>beal_pc_envs</a>; <a s=83>BEAL_SM_SERIES</a>; <a s=84>BEAL_PC_READ_SUP</a>;
+    <a s=85>BEAL_WP_TAP_LIST_READ</a>; <a s=86>BEAL_WP_MUX_TAP</a>; <a s=87>BEAL_WP_TAP_LIST_MULTISET</a>; <a s=88>BEAL_PC_READ_FSUP</a>;
+    <m c=18>FINITE_NUMSEG_LT</m>; <a s=91>BEAL_PC_READ_BOT</a>; <a s=58>BEAL_WP_MUX_SLOT</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Congruences: slot, read and cost depend on the protocol up to the         *)</c>
+<c>(* equality beal_wp_mux_eq J D N.                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=92>BEAL_WP_MUX_EQ_SLOT</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>v</v> <v>kappa</v> <v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=6>num</m>) <v>P</v> <v>P'</v> (<v>Z</v>:<a s=20>beal_sm</a>) <v>de</v> <v>i</v> (<v>j</v>:<m c=6>num</m>).
+        <a s=93>beal_wp_mux_eq</a> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <v>P'</v> <m c=12>/\</m> <v>i</v> <m c=15>IN</m> <v>D</v> <m c=12>/\</m> <v>j</v> <m c=8>&lt;</m> <v>N</v>
+        <m c=16>==&gt;</m> <a s=12>beal_wp_mux_slot</a> <v>k</v> <v>v</v> <v>kappa</v> <v>A</v> <v>P</v> <v>Z</v> <v>de</v> <v>i</v> <v>j</v> =
+            <a s=12>beal_wp_mux_slot</a> <v>k</v> <v>v</v> <v>kappa</v> <v>A</v> <v>P'</v> <v>Z</v> <v>de</v> <v>i</v> <v>j</v>`</t>,
+  <m c=19>SIMP_TAC</m>[<a s=96>beal_wp_mux_eq</a>; <a s=7>beal_wp_mux_slot</a>; <a s=97>beal_wp_mux_band</a>]);;
+
+<k>let</k> <d s=98>BEAL_WP_MUX_EQ_READ</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>v</v> <v>kappa</v> <v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=6>num</m>) <v>P</v> <v>P'</v> (<v>Z</v>:<a s=20>beal_sm</a>) <v>de</v> <v>s</v>.
+        <a s=93>beal_wp_mux_eq</a> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <v>P'</v> <m c=12>/\</m> <v>s</v> <m c=15>IN</m> <v>J</v>
+        <m c=16>==&gt;</m> <a s=36>beal_wp_mux_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>A</v> <v>D</v> <v>N</v> <v>P</v> <v>Z</v> <v>de</v> <v>s</v> =
+            <a s=36>beal_wp_mux_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>A</v> <v>D</v> <v>N</v> <v>P'</v> <v>Z</v> <v>de</v> <v>s</v>`</t>,
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m> <m c=23>REWRITE_TAC</m>[<a s=35>beal_wp_mux_read</a>] <m c=22>THEN</m>
+  <m c=24>SUBGOAL_THEN</m> <t>`<a s=40>beal_wp_mux_tap</a> (P:<a s=19>beal_wp_mux</a>) (s:<a s=21>idx</a>) = <a s=40>beal_wp_mux_tap</a> (P':<a s=19>beal_wp_mux</a>) s`</t>
+  <m c=25>SUBST1_TAC</m> <m c=26>THENL</m>
+   [<m c=27>RULE_ASSUM_TAC</m>(<m c=28>REWRITE_RULE</m>[<a s=96>beal_wp_mux_eq</a>]) <m c=22>THEN</m> <m c=29>ASM_SIMP_TAC</m>[];
+    <m c=30>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=31>AP_TERM_TAC</m> <m c=22>THEN</m> <m c=23>REWRITE_TAC</m>[<a s=123>beal_pc_read_fsup</a>; <m c=32>FUN_EQ_THM</m>] <m c=22>THEN</m>
+  <m c=33>MAP_EVERY</m> <m c=34>X_GEN_TAC</m> [<t>`W:<a s=130>beal_sm_world</a>`</t>; <t>`x:<a s=131>beal_sm_value</a>`</t>] <m c=22>THEN</m>
+  <m c=31>AP_TERM_TAC</m> <m c=22>THEN</m> <m c=31>AP_TERM_TAC</m> <m c=22>THEN</m> <m c=17>ASM_SMT_TAC</m>[<a s=92>BEAL_WP_MUX_EQ_SLOT</a>;
+    <a s=96>beal_wp_mux_eq</a>]);;
+
+<k>let</k> <d s=132>BEAL_WP_MUX_EQ_COST</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>v</v> <v>kappa</v> <v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=6>num</m>) <v>P</v> <v>P'</v> (<v>Z</v>:<a s=20>beal_sm</a>) <v>de</v>.
+        <a s=93>beal_wp_mux_eq</a> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <v>P'</v>
+        <m c=16>==&gt;</m> <a s=52>beal_wp_mux_cost</a> <v>k</v> <v>v</v> <v>kappa</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <v>Z</v> <v>de</v> =
+            <a s=52>beal_wp_mux_cost</a> <v>k</v> <v>v</v> <v>kappa</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P'</v> <v>Z</v> <v>de</v>`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=51>beal_wp_mux_cost</a>; <m c=35>SUM_EQ</m>; <a s=98>BEAL_WP_MUX_EQ_READ</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[914,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[375,"beal_cone_environment.ml.html"],[904,"beal_sensor_multiplexing.ml.html"],[847,"beal_scaled_model.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2900,"../../hol-light/nums.ml.html"],[985,"beal_window_price_read.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[924,"beal_sensor_tap_read.ml.html"],[853,"beal_scaled_model_series.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[280,"beal_asymptotic.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2913,"../../hol-light/smt.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[787,"beal_probe_calculus_reading_laws_c.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2868,"../../hol-light/class.ml.html"],[810,"beal_profile_definitions.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,62,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,63,8],[7,37,2976],[0,1065,6264],[8,114,75],[3,1694,266],[0,39778,6278],[9,145,95],[10,368,82],[11,106,51],[12,80,129],[0,29258,6269],[13,62,38],[14,128,22],[10,379,70],[10,462,76],[10,391,74],[15,105,570],[16,49,270],[0,29695,6076],[0,44716,6167],[17,2659,1253],[18,52,34],[14,98,20],[4,71,1],[4,72,9],[19,281,87],[20,54,5],[21,60,5],[10,376,69],[19,292,89],[11,110,52],[15,78,565],[16,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[10,388,73],[19,285,88],[4,86,2],[4,87,10],[0,54918,6250],[22,2070,351],[23,144,57],[11,156,47],[19,302,90],[4,99,3],[0,6709,747],[24,907,115],[0,4917,6043],[25,244,70],[11,134,46],[0,4771,6041],[25,98,68],[0,47602,6205],[26,134,696],[9,149,81],[0,5102,6047],[25,429,74],[10,410,75],[0,47507,6189],[26,39,680],[0,4832,6042],[25,159,69],[19,274,85],[0,27784,2842],[27,1875,62],[14,169,8],[10,435,41],[4,109,4],[28,75,3],[21,79,3],[29,460,33],[20,61,1],[10,428,40],[10,179,9],[29,478,35],[0,51064,5352],[26,3596,481],[29,468,34],[4,126,5],[10,534,79],[0,7680,838],[30,732,73],[10,533,56],[10,461,45],[4,133,6],[0,5985,648],[24,183,16],[0,6490,721],[24,688,89],[0,5936,640],[24,134,8],[0,7614,820],[30,666,55],[0,6507,724],[24,705,92],[0,6206,685],[24,404,53],[0,5936,641],[24,134,9],[0,6078,671],[24,276,39],[0,7592,811],[30,644,46],[0,7686,841],[30,738,76],[0,5979,646],[24,177,14],[0,6194,682],[24,392,50],[19,291,35],[0,8952,937],[31,35,3],[0,5994,651],[24,192,19],[0,6274,694],[24,472,62],[32,194,11],[32,200,13],[4,148,7],[0,55052,5781],[22,2204,230]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[16,17],[22,23],[28,29,30,31,32,33],[43,44,45,46,47,48],[53,54],[59,60],[61,62],[64,65],[66,67],[69,70],[72,73],[74,75],[77,78],[89,90],[94,95],[99,100],[101,102],[103,104],[105,106],[107,108],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[124,125],[126,127],[128,129],[133,134]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

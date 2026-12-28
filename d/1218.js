@@ -1,0 +1,1 @@
+HOLDOC.defs(1218,[["value","ellport_velu_iface","","Elliptic/velu.ml:18"],["value","ellport_velu_tie","","Elliptic/velu.ml:19"],["definition","ec_coords","|- ec_coords (SOME(p:A#A)) = p","Elliptic/velu.ml:26"],["constant","ec_coords","|- ec_coords (SOME(p:A#A)) = p","defined by ec_coords, Elliptic/velu.ml:27"]]);

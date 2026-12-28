@@ -1,0 +1,1 @@
+HOLDOC.defs(1451,[["value","thetalevel_saved_tie","","FLT/thetalevel.ml:19"],["value","thetalevel_saved_interface","","FLT/thetalevel.ml:40"],["theorem","TLVL_INVOLUTION_SECTION","|- !(c:A->A) s.\n        (!x. x IN s ==> c x IN s /\\ c(c x) = x /\\ ~(c x = x))\n        ==> ?t. !x. x IN s ==> (c x IN t <=> ~(x IN t))","FLT/thetalevel.ml:52"]]);

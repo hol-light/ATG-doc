@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tensor/tr_tensor_diagonal_patch_cut.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Tensor/tr_tensor_diagonal_patch_cut.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Tensor/tr_tensor_diagonal_patch_cut.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (22)</summary><ul class="outline"><li class="k-theorem"><a href="#L36" title="TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_CARD">TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_CARD</a></li>
+<li class="k-theorem"><a href="#L68" title="TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_EXPAND">TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_EXPAND</a></li>
+<li class="k-theorem"><a href="#L99" title="TR_TENSOR_DIAGONAL_PATCH_SIGNED_BOUND">TR_TENSOR_DIAGONAL_PATCH_SIGNED_BOUND</a></li>
+<li class="k-theorem"><a href="#L108" title="TR_TENSOR_DIAGONAL_PATCH_SIGNED_LIFT">TR_TENSOR_DIAGONAL_PATCH_SIGNED_LIFT</a></li>
+<li class="k-theorem"><a href="#L128" title="TR_TENSOR_DIAGONAL_PATCH_SIGNED_COMB">TR_TENSOR_DIAGONAL_PATCH_SIGNED_COMB</a></li>
+<li class="k-theorem"><a href="#L183" title="TR_TENSOR_DIAGONAL_PATCH_SIGNED_REINDEX">TR_TENSOR_DIAGONAL_PATCH_SIGNED_REINDEX</a></li>
+<li class="k-theorem"><a href="#L210" title="TR_TENSOR_DIAGONAL_PATCH_SIGNED_FAMILY">TR_TENSOR_DIAGONAL_PATCH_SIGNED_FAMILY</a></li>
+<li class="k-theorem"><a href="#L262" title="TR_TENSOR_DIAGONAL_PATCH_SPLICE_RANK_ONE">TR_TENSOR_DIAGONAL_PATCH_SPLICE_RANK_ONE</a></li>
+<li class="k-theorem"><a href="#L304" title="TR_TENSOR_DIAGONAL_PATCH_SPANNED_OF_DECOMP">TR_TENSOR_DIAGONAL_PATCH_SPANNED_OF_DECOMP</a></li>
+<li class="k-definition"><a href="#L372" title="tr_tensor_diagonal_patch_noncrossing">tr_tensor_diagonal_patch_noncrossing</a></li>
+<li class="k-constant"><a href="#L373" title="tr_tensor_diagonal_patch_noncrossing">tr_tensor_diagonal_patch_noncrossing</a></li>
+<li class="k-definition"><a href="#L376" title="tr_tensor_diagonal_patch_allowed">tr_tensor_diagonal_patch_allowed</a></li>
+<li class="k-constant"><a href="#L377" title="tr_tensor_diagonal_patch_allowed">tr_tensor_diagonal_patch_allowed</a></li>
+<li class="k-theorem"><a href="#L380" title="TR_TENSOR_DIAGONAL_PATCH_ALLOWED_SPLIT">TR_TENSOR_DIAGONAL_PATCH_ALLOWED_SPLIT</a></li>
+<li class="k-definition"><a href="#L403" title="tr_tensor_diagonal_patch_interval">tr_tensor_diagonal_patch_interval</a></li>
+<li class="k-constant"><a href="#L404" title="tr_tensor_diagonal_patch_interval">tr_tensor_diagonal_patch_interval</a></li>
+<li class="k-theorem"><a href="#L406" title="TR_TENSOR_DIAGONAL_PATCH_MEM_LIST_OF_SEQ">TR_TENSOR_DIAGONAL_PATCH_MEM_LIST_OF_SEQ</a></li>
+<li class="k-theorem"><a href="#L410" title="TR_TENSOR_DIAGONAL_PATCH_MEM_INTERVAL">TR_TENSOR_DIAGONAL_PATCH_MEM_INTERVAL</a></li>
+<li class="k-theorem"><a href="#L417" title="TR_TENSOR_DIAGONAL_PATCH_LIST_OF_SEQ_ADD">TR_TENSOR_DIAGONAL_PATCH_LIST_OF_SEQ_ADD</a></li>
+<li class="k-theorem"><a href="#L422" title="TR_TENSOR_DIAGONAL_PATCH_INTERVAL_APPEND">TR_TENSOR_DIAGONAL_PATCH_INTERVAL_APPEND</a></li>
+<li class="k-theorem"><a href="#L433" title="TR_TENSOR_DIAGONAL_PATCH_MEM_INTERVAL_IMP">TR_TENSOR_DIAGONAL_PATCH_MEM_INTERVAL_IMP</a></li>
+<li class="k-theorem"><a href="#L437" title="TR_TENSOR_DIAGONAL_PATCH_THIN_NONCROSSING">TR_TENSOR_DIAGONAL_PATCH_THIN_NONCROSSING</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="tr_tensor_diagonal_patch_decoder.ml.html">Tensor/tr_tensor_diagonal_patch_decoder.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="tr_tensor_diagonal_patch_polygon.ml.html">Tensor/tr_tensor_diagonal_patch_polygon.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="473"></pre><pre class="src"><c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Signed generation on a cut: a table that is a sum of separable pieces of  *)</c>
+<c>(* bounded bit length is spanned with signed coefficients by few             *)</c>
+<c>(* representatives (a maximal dissociated family modulo a power of two);     *)</c>
+<c>(* interval trees of noncrossing chords give thin tables.                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (conventions of Tensor/tr_tensor_diagonal_patch_decoder.ml):     *)</c>
+<c>(* - Tables are functions tf : (num-&gt;num#num)-&gt;int; all hypotheses quantify  *)</c>
+<c>(*   over the boundary inputs of tr_tensor_diagonal_patch_bdy w s. In        *)</c>
+<c>(*   TR_TENSOR_DIAGONAL_PATCH_SIGNED_FAMILY the table f is given on finite   *)</c>
+<c>(*   sets Xs, Tx and the representatives are indexed by a finite set of      *)</c>
+<c>(*   numbers Ix; TR_TENSOR_DIAGONAL_PATCH_SPANNED_OF_DECOMP sums over a      *)</c>
+<c>(*   finite set Tx.                                                          *)</c>
+<c>(* - Lists of indices below s are lists of numbers;                          *)</c>
+<c>(*   tr_tensor_diagonal_patch_interval s a b is the list of the numbers      *)</c>
+<c>(*   from a below MIN b s; the list of all indices is                        *)</c>
+<c>(*   list_of_seq (\i. i) s. TR_TENSOR_DIAGONAL_PATCH_MEM_INTERVAL assumes    *)</c>
+<c>(*   i &lt; s.                                                                  *)</c>
+<c>(* - Chords are relations num-&gt;num-&gt;bool                                     *)</c>
+<c>(*   (tr_tensor_diagonal_patch_noncrossing,                                  *)</c>
+<c>(*   tr_tensor_diagonal_patch_allowed).                                      *)</c>
+<c>(* Arithmetic priority: prioritize_num.                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="tr_tensor_diagonal_patch_decoder.ml.html"><g>"Tensor/tr_tensor_diagonal_patch_decoder.ml"</g></a>;;
+<m c=1>prioritize_real</m>();;
+<a s=5>prioritize_complex</a>();;
+<m c=2>prioritize_num</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Signed families.                                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=8>TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_CARD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>Tx</v>:T-&gt;<m c=5>bool</m>) (<v>f</v>:X-&gt;T-&gt;<m c=6>int</m>) <v>m</v> <v>S</v>.
+     <m c=7>FINITE</m> <v>Tx</v> <m c=8>/\</m> <m c=7>FINITE</m> <v>S</v> <m c=8>/\</m> <m c=9>~</m>(<v>m</v> = 0) <m c=8>/\</m>
+     (<m c=4>!</m><v>A</v> <v>B</v>. <v>A</v> <m c=10>SUBSET</m> <v>S</v> <m c=8>/\</m> <v>B</v> <m c=10>SUBSET</m> <v>S</v> <m c=8>/\</m>
+            (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> (<m c=13>isum</m> <v>A</v> (\<v>x</v>. <v>f</v> <v>x</v> <v>t</v>) <m c=14>==</m> <m c=13>isum</m> <v>B</v> (\<v>x</v>. <v>f</v> <v>x</v> <v>t</v>)) (<m c=15>mod</m> <m c=16>&amp;</m><v>m</v>))
+            <m c=12>==&gt;</m> <v>A</v> = <v>B</v>)
+     <m c=12>==&gt;</m> 2 <m c=17>EXP</m> <m c=18>CARD</m> <v>S</v> <m c=19>&lt;=</m> <v>m</v> <m c=17>EXP</m> <m c=18>CARD</m> <v>Tx</v>`</t>,
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m>
+  <m c=23>ABBREV_TAC</m> <t>`encd = \<v>A</v>:X-&gt;<m c=5>bool</m>. \<v>t</v>:T. if <v>t</v> <m c=11>IN</m> Tx then <m c=24>num_of_int</m> (<m c=13>isum</m> <v>A</v> (\<v>x</v>. (f:X-&gt;T-&gt;<m c=6>int</m>) <v>x</v> <v>t</v>) rem <m c=16>&amp;</m>m) else 0`</t> <m c=22>THEN</m>
+  <m c=25>UNDISCH_THEN</m>
+   <t>`<m c=4>!</m><v>A</v> <v>B</v>. <v>A</v> <m c=10>SUBSET</m> S <m c=8>/\</m> <v>B</v> <m c=10>SUBSET</m> S <m c=8>/\</m>
+          (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> Tx
+               <m c=12>==&gt;</m> (<m c=13>isum</m> <v>A</v> (\<v>x</v>. (f:X-&gt;T-&gt;<m c=6>int</m>) <v>x</v> <v>t</v>) <m c=14>==</m> <m c=13>isum</m> <v>B</v> (\<v>x</v>. f <v>x</v> <v>t</v>))
+                   (<m c=15>mod</m> <m c=16>&amp;</m>m))
+          <m c=12>==&gt;</m> <v>A</v> = <v>B</v>`</t>
+   (<k>fun</k> diss -&gt;
+  <m c=26>SUBGOAL_THEN</m> <t>`2 <m c=17>EXP</m> <m c=18>CARD</m> (S:X-&gt;<m c=5>bool</m>) = <m c=18>CARD</m> (<m c=27>IMAGE</m> (encd:(X-&gt;<m c=5>bool</m>)-&gt;T-&gt;<m c=28>num</m>) {A | A <m c=10>SUBSET</m> S})`</t>
+  <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=31>ASM_SIMP_TAC</m>[<m c=32>GSYM</m> <m c=33>CARD_POWERSET</m>] <m c=22>THEN</m> <m c=34>CONV_TAC</m> <m c=35>SYM_CONV</m> <m c=22>THEN</m> <m c=36>MATCH_MP_TAC</m> <m c=37>CARD_IMAGE_INJ</m> <m c=22>THEN</m>
+    <m c=31>ASM_SIMP_TAC</m>[<m c=38>FINITE_POWERSET</m>; <m c=39>IN_ELIM_THM</m>] <m c=22>THEN</m>
+    <m c=40>MAP_EVERY</m> <m c=41>X_GEN_TAC</m> [<t>`A:X-&gt;<m c=5>bool</m>`</t>; <t>`B:X-&gt;<m c=5>bool</m>`</t>] <m c=22>THEN</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m>
+    <m c=36>MATCH_MP_TAC</m> <a href="#L51">diss</a> <m c=22>THEN</m>
+    <m c=42>ASM_SMT_TAC</m>[<m c=43>INT_REM_EQ</m>];
+    <m c=44>ALL_TAC</m>]) <m c=22>THEN</m>
+  <m c=45>TRANS_TAC</m> <m c=46>LE_TRANS</m> <t>`<m c=18>CARD</m> {g:T-&gt;<m c=28>num</m> | (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> Tx <m c=12>==&gt;</m> g <v>t</v> <m c=11>IN</m> {k:<m c=28>num</m> | k <m c=47>&lt;</m> m}) <m c=8>/\</m> (<m c=4>!</m><v>t</v>. <m c=9>~</m>(<v>t</v> <m c=11>IN</m> Tx) <m c=12>==&gt;</m> g <v>t</v> = 0)}`</t> <m c=22>THEN</m>
+  <m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=36>MATCH_MP_TAC</m> <m c=49>CARD_SUBSET</m> <m c=22>THEN</m>
+    <m c=31>ASM_SIMP_TAC</m>[<m c=50>FINITE_FUNSPACE</m>; <m c=51>FINITE_NUMSEG_LT</m>; <m c=52>SUBSET</m>; <m c=53>FORALL_IN_IMAGE</m>; <m c=39>IN_ELIM_THM</m>] <m c=22>THEN</m>
+    <m c=42>ASM_SMT_TAC</m>[];
+    <m c=54>MP_TAC</m>(<m c=55>INST</m> [<t>`0`</t>,<t>`d:<m c=28>num</m>`</t>] (<m c=56>ISPECL</m> [<t>`Tx:T-&gt;<m c=5>bool</m>`</t>; <t>`{k:<m c=28>num</m> | k <m c=47>&lt;</m> m}`</t>] <m c=57>CARD_FUNSPACE</m>)) <m c=22>THEN</m>
+    <m c=42>ASM_SMT_TAC</m>[<m c=51>FINITE_NUMSEG_LT</m>; <m c=58>CARD_NUMSEG_LT</m>]]);;
+
+<k>let</k> <d s=132>TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_EXPAND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>Tx</v>:T-&gt;<m c=5>bool</m>) (<v>f</v>:X-&gt;T-&gt;<m c=6>int</m>) (<v>m</v>:<m c=6>int</m>) <v>S</v> <v>x</v> <v>A</v> <v>B</v>.
+     <m c=7>FINITE</m> <v>S</v> <m c=8>/\</m> <m c=9>~</m>(<v>x</v> <m c=11>IN</m> <v>S</v>) <m c=8>/\</m> <v>A</v> <m c=10>SUBSET</m> (<v>x</v> <m c=59>INSERT</m> <v>S</v>) <m c=8>/\</m> <v>B</v> <m c=10>SUBSET</m> (<v>x</v> <m c=59>INSERT</m> <v>S</v>) <m c=8>/\</m> <v>x</v> <m c=11>IN</m> <v>A</v> <m c=8>/\</m> <m c=9>~</m>(<v>x</v> <m c=11>IN</m> <v>B</v>) <m c=8>/\</m>
+     (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> (<m c=13>isum</m> <v>A</v> (\<v>y</v>. <v>f</v> <v>y</v> <v>t</v>) <m c=14>==</m> <m c=13>isum</m> <v>B</v> (\<v>y</v>. <v>f</v> <v>y</v> <v>t</v>)) (<m c=15>mod</m> <v>m</v>))
+     <m c=12>==&gt;</m> <m c=60>?</m><v>c</v>. (<m c=4>!</m><v>s</v>. <v>s</v> <m c=11>IN</m> <v>S</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>c</v> <v>s</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>1) <m c=8>/\</m>
+             <m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> (<v>f</v> <v>x</v> <v>t</v> <m c=14>==</m> <m c=13>isum</m> <v>S</v> (\<v>s</v>. <v>f</v> <v>s</v> <v>t</v> <m c=62>*</m> <v>c</v> <v>s</v>)) (<m c=15>mod</m> <v>m</v>)`</t>,
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m>
+  <m c=63>EXISTS_TAC</m> <t>`\<v>s</v>:X. (if <v>s</v> <m c=11>IN</m> B then <m c=16>&amp;</m>1 else <m c=16>&amp;</m>0) <m c=64>-</m> (if <v>s</v> <m c=11>IN</m> A <m c=65>DELETE</m> x then <m c=16>&amp;</m>1 else <m c=16>&amp;</m>0):<m c=6>int</m>`</t> <m c=22>THEN</m>
+  <m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=66>GEN_TAC</m> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m> <m c=68>REWRITE_TAC</m>[] <m c=22>THEN</m> <m c=20>REPEAT</m> <m c=69>COND_CASES_TAC</m> <m c=22>THEN</m> <m c=70>INT_ARITH_TAC</m>;
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=41>X_GEN_TAC</m> <t>`t:T`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m> <m c=68>REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`(B:X-&gt;<m c=5>bool</m>) <m c=10>SUBSET</m> S <m c=8>/\</m> (A <m c=65>DELETE</m> x) <m c=10>SUBSET</m> S`</t> <m c=71>STRIP_ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=72>ASM</m> <m c=73>SET_TAC</m>[]; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=13>isum</m> A (\<v>y</v>:X. (f:X-&gt;T-&gt;<m c=6>int</m>) <v>y</v> t) = f x t <m c=74>+</m> <m c=13>isum</m> (A <m c=65>DELETE</m> x) (\<v>y</v>. f <v>y</v> t)`</t> <m c=75>ASSUME_TAC</m>
+    <m c=30>THENL</m>
+   [<m c=76>GEN_REWRITE_TAC</m> (<m c=77>LAND_CONV</m> <m c=78>o</m> <m c=79>RATOR_CONV</m> <m c=78>o</m> <m c=80>RAND_CONV</m>) [<m c=32>GSYM</m>(<m c=81>MATCH_MP</m> <m c=82>INSERT_DELETE</m> (<m c=83>ASSUME</m> <t>`(x:X) <m c=11>IN</m> A`</t>))] <m c=22>THEN</m>
+    <m c=31>ASM_SIMP_TAC</m>[<m c=84>ISUM_CLAUSES</m>; <m c=85>IN_DELETE</m>; <m c=86>FINITE_SUBSET</m>];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=13>isum</m> S (\<v>s</v>:X. (f:X-&gt;T-&gt;<m c=6>int</m>) <v>s</v> t <m c=62>*</m> ((if <v>s</v> <m c=11>IN</m> B then <m c=16>&amp;</m>1 else <m c=16>&amp;</m>0) <m c=64>-</m> (if <v>s</v> <m c=11>IN</m> A <m c=65>DELETE</m> x then <m c=16>&amp;</m>1 else <m c=16>&amp;</m>0))) =
+                <m c=13>isum</m> B (\<v>y</v>. f <v>y</v> t) <m c=64>-</m> <m c=13>isum</m> (A <m c=65>DELETE</m> x) (\<v>y</v>. f <v>y</v> t)`</t> <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=36>MATCH_MP_TAC</m> <m c=87>EQ_TRANS</m> <m c=22>THEN</m>
+    <m c=63>EXISTS_TAC</m> <t>`<m c=13>isum</m> S (\<v>s</v>:X. (if <v>s</v> <m c=11>IN</m> B then (f:X-&gt;T-&gt;<m c=6>int</m>) <v>s</v> t else <m c=16>&amp;</m>0) <m c=64>-</m> (if <v>s</v> <m c=11>IN</m> A <m c=65>DELETE</m> x then f <v>s</v> t else <m c=16>&amp;</m>0))`</t> <m c=22>THEN</m>
+    <m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=42>ASM_SMT_TAC</m>[<a s=208>ISUM_EQ</a>];
+      <m c=31>ASM_SIMP_TAC</m>[<a s=209>ISUM_SUB</a>; <m c=32>GSYM</m> <a s=210>ISUM_RESTRICT_SET</a>] <m c=22>THEN</m> <m c=88>BINOP_TAC</m> <m c=22>THEN</m> <m c=89>AP_THM_TAC</m> <m c=22>THEN</m> <m c=90>AP_TERM_TAC</m> <m c=22>THEN</m>
+      <m c=72>ASM</m> <m c=73>SET_TAC</m>[]];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=91>FIRST_X_ASSUM</m>(<m c=54>MP_TAC</m> <m c=78>o</m> <m c=92>SPEC</m> <t>`t:T`</t>) <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=34>CONV_TAC</m> <m c=94>INTEGER_RULE</m>);;
+
+<k>let</k> <d s=227>TR_TENSOR_DIAGONAL_PATCH_SIGNED_BOUND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>X</v>:<m c=6>int</m>) <v>Y</v> <v>D</v>. <m c=16>&amp;</m>0 <m c=47>&lt;</m> <v>X</v> <m c=8>/\</m> <m c=16>&amp;</m>1 <m c=19>&lt;=</m> <v>Y</v> <m c=8>/\</m> <v>D</v> <m c=19>&lt;=</m> <v>Y</v> <m c=8>/\</m> <m c=16>&amp;</m>0 <m c=19>&lt;=</m> <v>D</v> <m c=12>==&gt;</m> <v>X</v> <m c=74>+</m> <v>D</v> <m c=62>*</m> <v>X</v> <m c=47>&lt;</m> <v>X</v> <m c=62>*</m> <v>Y</v> <m c=62>*</m> <m c=16>&amp;</m>4`</t>,
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`D <m c=62>*</m> X <m c=19>&lt;=</m> Y <m c=62>*</m> (X:<m c=6>int</m>)`</t> <m c=75>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=36>MATCH_MP_TAC</m> <m c=95>INT_LE_RMUL</m> <m c=22>THEN</m> <m c=96>ASM_INT_ARITH_TAC</m>; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`X <m c=62>*</m> (<m c=16>&amp;</m>1 <m c=74>+</m> Y) <m c=47>&lt;</m> X <m c=62>*</m> (<m c=16>&amp;</m>4 <m c=62>*</m> Y:<m c=6>int</m>)`</t> <m c=54>MP_TAC</m> <m c=30>THENL</m>
+   [<m c=36>MATCH_MP_TAC</m> <m c=97>INT_LT_LMUL</m> <m c=22>THEN</m> <m c=96>ASM_INT_ARITH_TAC</m>; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=98>UNDISCH_TAC</m> <t>`D <m c=62>*</m> X <m c=19>&lt;=</m> Y <m c=62>*</m> (X:<m c=6>int</m>)`</t> <m c=22>THEN</m> <m c=70>INT_ARITH_TAC</m>);;
+
+<k>let</k> <d s=238>TR_TENSOR_DIAGONAL_PATCH_SIGNED_LIFT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>S</v>:X-&gt;<m c=5>bool</m>) (<v>f</v>:X-&gt;T-&gt;<m c=6>int</m>) <v>c</v> <v>b</v> <v>d</v> <v>x</v> <v>t</v>.
+     <m c=7>FINITE</m> <v>S</v> <m c=8>/\</m> <m c=18>CARD</m> <v>S</v> <m c=19>&lt;=</m> 2 <m c=17>EXP</m> <v>d</v> <m c=8>/\</m> (<m c=4>!</m><v>s</v>. <v>s</v> <m c=11>IN</m> <v>S</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>c</v> <v>s</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>1) <m c=8>/\</m>
+     <m c=61>abs</m> (<v>f</v> <v>x</v> <v>t</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>2 <m c=99>pow</m> <v>b</v> <m c=8>/\</m> (<m c=4>!</m><v>s</v>. <v>s</v> <m c=11>IN</m> <v>S</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>f</v> <v>s</v> <v>t</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>2 <m c=99>pow</m> <v>b</v>) <m c=8>/\</m>
+     (<v>f</v> <v>x</v> <v>t</v> <m c=14>==</m> <m c=13>isum</m> <v>S</v> (\<v>s</v>. <v>f</v> <v>s</v> <v>t</v> <m c=62>*</m> <v>c</v> <v>s</v>)) (<m c=15>mod</m> (<m c=16>&amp;</m>(2 <m c=17>EXP</m> (<v>b</v> <m c=74>+</m> <v>d</v> <m c=74>+</m> 2))))
+     <m c=12>==&gt;</m> <v>f</v> <v>x</v> <v>t</v> = <m c=13>isum</m> <v>S</v> (\<v>s</v>. <v>f</v> <v>s</v> <v>t</v> <m c=62>*</m> <v>c</v> <v>s</v>)`</t>,
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m> <m c=36>MATCH_MP_TAC</m> <m c=100>INT_CONG_IMP_EQ</m> <m c=22>THEN</m>
+  <m c=63>EXISTS_TAC</m> <t>`<m c=16>&amp;</m>(2 <m c=17>EXP</m> (b <m c=74>+</m> d <m c=74>+</m> 2)):<m c=6>int</m>`</t> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=36>MATCH_MP_TAC</m>(<m c=101>INT_ARITH</m> <t>`<m c=4>!</m><v>x</v> <v>y</v> <v>M</v> <v>X</v> <v>D</v>. <m c=61>abs</m> <v>x</v> <m c=19>&lt;=</m> <v>X</v> <m c=8>/\</m> <m c=61>abs</m> <v>y</v> <m c=19>&lt;=</m> <v>D</v> <m c=62>*</m> <v>X</v> <m c=8>/\</m> <v>X</v> <m c=74>+</m> <v>D</v> <m c=62>*</m> <v>X</v> <m c=47>&lt;</m> <v>M</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>x</v> <m c=64>-</m> <v>y</v>) <m c=47>&lt;</m> <v>M</v>:<m c=6>int</m>`</t>) <m c=22>THEN</m>
+  <m c=40>MAP_EVERY</m> <m c=63>EXISTS_TAC</m> [<t>`(<m c=16>&amp;</m>2 <m c=99>pow</m> b):<m c=6>int</m>`</t>; <t>`<m c=16>&amp;</m>(<m c=18>CARD</m> (S:X-&gt;<m c=5>bool</m>)):<m c=6>int</m>`</t>] <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=36>MATCH_MP_TAC</m> <m c=102>INT_LE_TRANS</m> <m c=22>THEN</m>
+    <m c=63>EXISTS_TAC</m> <t>`<m c=13>isum</m> S (\<v>s</v>:X. <m c=61>abs</m> ((f:X-&gt;T-&gt;<m c=6>int</m>) <v>s</v> t <m c=62>*</m> c <v>s</v>))`</t> <m c=22>THEN</m> <m c=31>ASM_SIMP_TAC</m>[<a s=254>ISUM_ABS</a>] <m c=22>THEN</m>
+    <m c=45>TRANS_TAC</m> <m c=102>INT_LE_TRANS</m> <t>`<m c=13>isum</m> (S:X-&gt;<m c=5>bool</m>) (\<v>s</v>. <m c=16>&amp;</m>2 <m c=99>pow</m> b)`</t> <m c=22>THEN</m> <m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=36>MATCH_MP_TAC</m> <a s=255>ISUM_LE</a> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[<m c=103>INT_ABS_MUL</m>] <m c=22>THEN</m> <m c=41>X_GEN_TAC</m> <t>`y:X`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+      <m c=76>GEN_REWRITE_TAC</m> <m c=80>RAND_CONV</m> [<m c=32>GSYM</m> <m c=104>INT_MUL_RID</m>] <m c=22>THEN</m> <m c=42>ASM_SMT_TAC</m>[<m c=105>INT_LE_MUL2</m>];
+      <m c=31>ASM_SIMP_TAC</m>[<a s=262>ISUM_CONST</a>; <m c=106>INT_LE_REFL</m>]];
+    <m c=42>ASM_SMT_TAC</m>[<m c=107>INT_OF_NUM_POW</m>; <m c=108>INT_POW_ADD</m>; <a s=227>TR_TENSOR_DIAGONAL_PATCH_SIGNED_BOUND</a>;
+      <m c=109>EXP_EQ_0</m>]]);;
+
+<k>let</k> <d s=271>TR_TENSOR_DIAGONAL_PATCH_SIGNED_COMB</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>Xs</v>:X-&gt;<m c=5>bool</m>) (<v>Tx</v>:T-&gt;<m c=5>bool</m>) (<v>f</v>:X-&gt;T-&gt;<m c=6>int</m>) (<v>m</v>:<m c=6>int</m>) <v>S</v> <v>x</v>.
+     <v>S</v> <m c=10>SUBSET</m> <v>Xs</v> <m c=8>/\</m> <m c=7>FINITE</m> <v>Xs</v> <m c=8>/\</m>
+     (<m c=4>!</m><v>A</v> <v>B</v>. <v>A</v> <m c=10>SUBSET</m> <v>S</v> <m c=8>/\</m> <v>B</v> <m c=10>SUBSET</m> <v>S</v> <m c=8>/\</m>
+            (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> (<m c=13>isum</m> <v>A</v> (\<v>x</v>. <v>f</v> <v>x</v> <v>t</v>) <m c=14>==</m> <m c=13>isum</m> <v>B</v> (\<v>x</v>. <v>f</v> <v>x</v> <v>t</v>)) (<m c=15>mod</m> <v>m</v>)) <m c=12>==&gt;</m> <v>A</v> = <v>B</v>) <m c=8>/\</m>
+     (<m c=4>!</m><v>S'</v>. <v>S'</v> <m c=10>SUBSET</m> <v>Xs</v> <m c=8>/\</m>
+           (<m c=4>!</m><v>A</v> <v>B</v>. <v>A</v> <m c=10>SUBSET</m> <v>S'</v> <m c=8>/\</m> <v>B</v> <m c=10>SUBSET</m> <v>S'</v> <m c=8>/\</m>
+                  (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> (<m c=13>isum</m> <v>A</v> (\<v>x</v>. <v>f</v> <v>x</v> <v>t</v>) <m c=14>==</m> <m c=13>isum</m> <v>B</v> (\<v>x</v>. <v>f</v> <v>x</v> <v>t</v>)) (<m c=15>mod</m> <v>m</v>)) <m c=12>==&gt;</m> <v>A</v> = <v>B</v>)
+           <m c=12>==&gt;</m> <m c=18>CARD</m> <v>S'</v> <m c=19>&lt;=</m> <m c=18>CARD</m> <v>S</v>) <m c=8>/\</m>
+     <v>x</v> <m c=11>IN</m> <v>Xs</v>
+     <m c=12>==&gt;</m> <m c=60>?</m><v>c</v>. (<m c=4>!</m><v>s</v>. <v>s</v> <m c=11>IN</m> <v>S</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>c</v> <v>s</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>1) <m c=8>/\</m>
+             <m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> (<v>f</v> <v>x</v> <v>t</v> <m c=14>==</m> <m c=13>isum</m> <v>S</v> (\<v>s</v>. <v>f</v> <v>s</v> <v>t</v> <m c=62>*</m> <v>c</v> <v>s</v>)) (<m c=15>mod</m> <v>m</v>)`</t>,
+  <m c=20>REPEAT</m> <m c=66>GEN_TAC</m> <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=111>CONJUNCTS_THEN2</m> <m c=75>ASSUME_TAC</m> (<m c=111>CONJUNCTS_THEN2</m> <m c=75>ASSUME_TAC</m>
+    (<m c=111>CONJUNCTS_THEN2</m> (<m c=112>LABEL_TAC</m> <g>"diss"</g>) (<m c=111>CONJUNCTS_THEN2</m> (<m c=112>LABEL_TAC</m> <g>"max"</g>) <m c=75>ASSUME_TAC</m>)))) <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=7>FINITE</m> (S:X-&gt;<m c=5>bool</m>)`</t> <m c=75>ASSUME_TAC</m> <m c=30>THENL</m> [<m c=42>ASM_SMT_TAC</m>[<m c=86>FINITE_SUBSET</m>]; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=113>ASM_CASES_TAC</m> <t>`(x:X) <m c=11>IN</m> S`</t> <m c=30>THENL</m>
+   [<m c=63>EXISTS_TAC</m> <t>`\<v>s</v>:X. if <v>s</v> = x then <m c=16>&amp;</m>1 else <m c=16>&amp;</m>0:<m c=6>int</m>`</t> <m c=22>THEN</m>
+    <m c=48>CONJ_TAC</m> <m c=30>THENL</m> [<m c=66>GEN_TAC</m> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m> <m c=68>REWRITE_TAC</m>[] <m c=22>THEN</m> <m c=69>COND_CASES_TAC</m> <m c=22>THEN</m> <m c=70>INT_ARITH_TAC</m>; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+    <m c=41>X_GEN_TAC</m> <t>`t:T`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+    <m c=26>SUBGOAL_THEN</m> <t>`<m c=13>isum</m> S (\<v>s</v>:X. (f:X-&gt;T-&gt;<m c=6>int</m>) <v>s</v> t <m c=62>*</m> (\<v>s</v>. if <v>s</v> = x then <m c=16>&amp;</m>1 else <m c=16>&amp;</m>0) <v>s</v>) = f x t`</t>
+      (<k>fun</k> th -&gt; <m c=68>REWRITE_TAC</m>[<a href="#L149">th</a>; <m c=94>INTEGER_RULE</m> <t>`(a:<m c=6>int</m> <m c=14>==</m> a) (<m c=15>mod</m> n)`</t>]) <m c=22>THEN</m>
+    <m c=45>TRANS_TAC</m> <m c=87>EQ_TRANS</m> <t>`<m c=13>isum</m> S (\<v>s</v>:X. if <v>s</v> = x then (f:X-&gt;T-&gt;<m c=6>int</m>) x t else <m c=16>&amp;</m>0)`</t> <m c=22>THEN</m>
+    <m c=42>ASM_SMT_TAC</m>[<a s=208>ISUM_EQ</a>; <a s=280>ISUM_DELTA</a>];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=114>REMOVE_THEN</m> <g>"max"</g> (<m c=54>MP_TAC</m> <m c=78>o</m> <m c=92>SPEC</m> <t>`(x:X) <m c=59>INSERT</m> S`</t>) <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=9>~</m>(<m c=18>CARD</m> ((x:X) <m c=59>INSERT</m> S) <m c=19>&lt;=</m> <m c=18>CARD</m> S)`</t>
+   (<k>fun</k> th -&gt; <m c=68>REWRITE_TAC</m>[<a href="#L155">th</a>]) <m c=30>THENL</m>
+   [<m c=114>REMOVE_THEN</m> <g>"diss"</g> (<m c=115>K</m> <m c=44>ALL_TAC</m>) <m c=22>THEN</m>
+    <m c=31>ASM_SIMP_TAC</m>[<m c=116>CARD_CLAUSES</m>; <m c=117>ARITH_RULE</m> <t>`<m c=9>~</m>(<m c=118>SUC</m> n <m c=19>&lt;=</m> n)`</t>];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`(x:X) <m c=59>INSERT</m> S <m c=10>SUBSET</m> Xs`</t> (<k>fun</k> th -&gt; <m c=68>REWRITE_TAC</m>[<a href="#L159">th</a>]) <m c=30>THENL</m> [<m c=72>ASM</m> <m c=73>SET_TAC</m>[]; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=68>REWRITE_TAC</m>[<m c=119>NOT_FORALL_THM</m>; <m c=120>NOT_IMP</m>] <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=121>X_CHOOSE_THEN</m> <t>`A:X-&gt;<m c=5>bool</m>`</t> (<m c=121>X_CHOOSE_THEN</m> <t>`B:X-&gt;<m c=5>bool</m>`</t> <m c=71>STRIP_ASSUME_TAC</m>)) <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=7>FINITE</m> (A:X-&gt;<m c=5>bool</m>) <m c=8>/\</m> <m c=7>FINITE</m> (B:X-&gt;<m c=5>bool</m>)`</t> <m c=71>STRIP_ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=42>ASM_SMT_TAC</m>[<m c=86>FINITE_SUBSET</m>; <m c=122>FINITE_INSERT</m>];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=113>ASM_CASES_TAC</m> <t>`(x:X) <m c=11>IN</m> A`</t> <m c=22>THEN</m> <m c=113>ASM_CASES_TAC</m> <t>`(x:X) <m c=11>IN</m> B`</t> <m c=30>THENL</m>
+   [<m c=36>MATCH_MP_TAC</m>(<m c=123>TAUT</m> <t>`<m c=124>F</m> <m c=12>==&gt;</m> p`</t>) <m c=22>THEN</m> <m c=98>UNDISCH_TAC</m> <t>`<m c=9>~</m>(A:X-&gt;<m c=5>bool</m> = B)`</t> <m c=22>THEN</m> <m c=68>REWRITE_TAC</m>[] <m c=22>THEN</m>
+    <m c=36>MATCH_MP_TAC</m>(<m c=125>SET_RULE</m> <t>`(x:X) <m c=11>IN</m> A <m c=8>/\</m> x <m c=11>IN</m> B <m c=8>/\</m> A <m c=65>DELETE</m> x = B <m c=65>DELETE</m> x <m c=12>==&gt;</m> A = B`</t>) <m c=22>THEN</m>
+    <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m> <m c=126>USE_THEN</m> <g>"diss"</g> <m c=36>MATCH_MP_TAC</m> <m c=22>THEN</m>
+    <m c=20>REPEAT</m> <m c=48>CONJ_TAC</m> <m c=30>THENL</m> [<m c=72>ASM</m> <m c=73>SET_TAC</m>[]; <m c=72>ASM</m> <m c=73>SET_TAC</m>[]; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+    <m c=41>X_GEN_TAC</m> <t>`t:T`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+    <m c=91>FIRST_X_ASSUM</m>(<m c=54>MP_TAC</m> <m c=78>o</m> <m c=92>SPEC</m> <t>`t:T`</t>) <m c=22>THEN</m>
+    <m c=31>ASM_SIMP_TAC</m>[<a s=309>ISUM_DELETE</a>] <m c=22>THEN</m> <m c=34>CONV_TAC</m> <m c=94>INTEGER_RULE</m>;
+    <m c=36>MATCH_MP_TAC</m> <a s=132>TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_EXPAND</a> <m c=22>THEN</m>
+    <m c=40>MAP_EVERY</m> <m c=63>EXISTS_TAC</m> [<t>`A:X-&gt;<m c=5>bool</m>`</t>; <t>`B:X-&gt;<m c=5>bool</m>`</t>] <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[];
+    <m c=36>MATCH_MP_TAC</m> <a s=132>TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_EXPAND</a> <m c=22>THEN</m>
+    <m c=40>MAP_EVERY</m> <m c=63>EXISTS_TAC</m> [<t>`B:X-&gt;<m c=5>bool</m>`</t>; <t>`A:X-&gt;<m c=5>bool</m>`</t>] <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+    <m c=41>X_GEN_TAC</m> <t>`t:T`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+    <m c=91>FIRST_X_ASSUM</m>(<m c=54>MP_TAC</m> <m c=78>o</m> <m c=127>C</m> <m c=128>MP</m> (<m c=83>ASSUME</m> <t>`(t:T) <m c=11>IN</m> Tx`</t>) <m c=78>o</m> <m c=92>SPEC</m> <t>`t:T`</t>) <m c=22>THEN</m>
+    <m c=110>DISCH_THEN</m>(<m c=129>ACCEPT_TAC</m> <m c=78>o</m> <m c=81>MATCH_MP</m> (<m c=94>INTEGER_RULE</m> <t>`<m c=4>!</m><v>a</v> <v>b</v> <v>m</v>:<m c=6>int</m>. (<v>a</v> <m c=14>==</m> <v>b</v>) (<m c=15>mod</m> <v>m</v>) <m c=12>==&gt;</m> (<v>b</v> <m c=14>==</m> <v>a</v>) (<m c=15>mod</m> <v>m</v>)`</t>));
+    <m c=36>MATCH_MP_TAC</m>(<m c=123>TAUT</m> <t>`<m c=124>F</m> <m c=12>==&gt;</m> p`</t>) <m c=22>THEN</m> <m c=98>UNDISCH_TAC</m> <t>`<m c=9>~</m>(A:X-&gt;<m c=5>bool</m> = B)`</t> <m c=22>THEN</m> <m c=68>REWRITE_TAC</m>[] <m c=22>THEN</m>
+    <m c=126>USE_THEN</m> <g>"diss"</g> <m c=36>MATCH_MP_TAC</m> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m> <m c=72>ASM</m> <m c=73>SET_TAC</m>[]]);;
+
+<k>let</k> <d s=316>TR_TENSOR_DIAGONAL_PATCH_SIGNED_REINDEX</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>S</v>:X-&gt;<m c=5>bool</m>) <v>Xs</v> (<v>Tx</v>:T-&gt;<m c=5>bool</m>) (<v>f</v>:X-&gt;T-&gt;<m c=6>int</m>) <v>N</v>.
+     <m c=7>FINITE</m> <v>S</v> <m c=8>/\</m> <v>S</v> <m c=10>SUBSET</m> <v>Xs</v> <m c=8>/\</m> <m c=18>CARD</m> <v>S</v> <m c=19>&lt;=</m> <v>N</v> <m c=8>/\</m>
+     (<m c=4>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <v>Xs</v> <m c=12>==&gt;</m> <m c=60>?</m><v>c</v>. (<m c=4>!</m><v>s</v>. <v>s</v> <m c=11>IN</m> <v>S</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>c</v> <v>s</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>1) <m c=8>/\</m>
+                          <m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> <v>f</v> <v>x</v> <v>t</v> = <m c=13>isum</m> <v>S</v> (\<v>s</v>. <v>f</v> <v>s</v> <v>t</v> <m c=62>*</m> <v>c</v> <v>s</v>))
+     <m c=12>==&gt;</m> <m c=60>?</m>(<v>Ix</v>:<m c=28>num</m>-&gt;<m c=5>bool</m>) <v>rep</v>.
+           <m c=7>FINITE</m> <v>Ix</v> <m c=8>/\</m> <m c=18>CARD</m> <v>Ix</v> <m c=19>&lt;=</m> <v>N</v> <m c=8>/\</m> (<m c=4>!</m><v>i</v>. <v>i</v> <m c=11>IN</m> <v>Ix</v> <m c=12>==&gt;</m> <v>rep</v> <v>i</v> <m c=11>IN</m> <v>Xs</v>) <m c=8>/\</m>
+           <m c=4>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <v>Xs</v>
+               <m c=12>==&gt;</m> <m c=60>?</m><v>c</v>. (<m c=4>!</m><v>i</v>. <v>i</v> <m c=11>IN</m> <v>Ix</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>c</v> <v>i</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>1) <m c=8>/\</m>
+                       <m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> <v>f</v> <v>x</v> <v>t</v> = <m c=13>isum</m> <v>Ix</v> (\<v>i</v>. <v>f</v> (<v>rep</v> <v>i</v>) <v>t</v> <m c=62>*</m> <v>c</v> <v>i</v>)`</t>,
+  <m c=20>REPEAT</m> <m c=66>GEN_TAC</m> <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=111>CONJUNCTS_THEN2</m> <m c=54>MP_TAC</m> <m c=71>STRIP_ASSUME_TAC</m>) <m c=22>THEN</m>
+  <m c=76>GEN_REWRITE_TAC</m> <m c=77>LAND_CONV</m> [<m c=130>FINITE_INDEX_NUMBERS</m>] <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=121>X_CHOOSE_THEN</m> <t>`Ix:<m c=28>num</m>-&gt;<m c=5>bool</m>`</t> (<m c=121>X_CHOOSE_THEN</m> <t>`rep:<m c=28>num</m>-&gt;X`</t> <m c=71>STRIP_ASSUME_TAC</m>)) <m c=22>THEN</m>
+  <m c=91>FIRST_X_ASSUM</m> <m c=131>SUBST_ALL_TAC</m> <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=18>CARD</m> (<m c=27>IMAGE</m> (rep:<m c=28>num</m>-&gt;X) Ix) = <m c=18>CARD</m> Ix`</t> <m c=75>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=36>MATCH_MP_TAC</m> <m c=37>CARD_IMAGE_INJ</m> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[]; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=40>MAP_EVERY</m> <m c=63>EXISTS_TAC</m> [<t>`Ix:<m c=28>num</m>-&gt;<m c=5>bool</m>`</t>; <t>`rep:<m c=28>num</m>-&gt;X`</t>] <m c=22>THEN</m>
+  <m c=20>REPEAT</m> <m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=132>FIRST_ASSUM</m> <m c=129>ACCEPT_TAC</m>;
+    <m c=133>ASM_ARITH_TAC</m>;
+    <m c=42>ASM_SMT_TAC</m>[<m c=134>FUN_IN_IMAGE</m>];
+    <m c=41>X_GEN_TAC</m> <t>`x:X`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+    <m c=91>FIRST_X_ASSUM</m>(<m c=54>MP_TAC</m> <m c=78>o</m> <m c=127>C</m> <m c=81>MATCH_MP</m> (<m c=83>ASSUME</m> <t>`(x:X) <m c=11>IN</m> Xs`</t>)) <m c=22>THEN</m>
+    <m c=110>DISCH_THEN</m>(<m c=121>X_CHOOSE_THEN</m> <t>`c:X-&gt;<m c=6>int</m>`</t> <m c=71>STRIP_ASSUME_TAC</m>) <m c=22>THEN</m>
+    <m c=63>EXISTS_TAC</m> <t>`\<v>i</v>:<m c=28>num</m>. (c:X-&gt;<m c=6>int</m>) (rep <v>i</v>)`</t> <m c=22>THEN</m> <m c=42>ASM_SMT_TAC</m>[<m c=134>FUN_IN_IMAGE</m>; <a s=327>ISUM_IMAGE</a>; <m c=135>o_DEF</m>]]);;
+
+<k>let</k> <d s=330>TR_TENSOR_DIAGONAL_PATCH_SIGNED_FAMILY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>Xs</v>:X-&gt;<m c=5>bool</m>) (<v>Tx</v>:T-&gt;<m c=5>bool</m>) (<v>f</v>:X-&gt;T-&gt;<m c=6>int</m>) <v>b</v> <v>d</v>.
+     <m c=7>FINITE</m> <v>Xs</v> <m c=8>/\</m> <m c=7>FINITE</m> <v>Tx</v> <m c=8>/\</m>
+     (<m c=4>!</m><v>x</v> <v>t</v>. <v>x</v> <m c=11>IN</m> <v>Xs</v> <m c=8>/\</m> <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>f</v> <v>x</v> <v>t</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>2 <m c=99>pow</m> <v>b</v>) <m c=8>/\</m>
+     (<v>b</v> <m c=74>+</m> <v>d</v> <m c=74>+</m> 2) <m c=62>*</m> <m c=18>CARD</m> <v>Tx</v> <m c=19>&lt;=</m> 2 <m c=17>EXP</m> <v>d</v>
+     <m c=12>==&gt;</m> <m c=60>?</m>(<v>Ix</v>:<m c=28>num</m>-&gt;<m c=5>bool</m>) <v>rep</v>.
+           <m c=7>FINITE</m> <v>Ix</v> <m c=8>/\</m> <m c=18>CARD</m> <v>Ix</v> <m c=19>&lt;=</m> 2 <m c=17>EXP</m> <v>d</v> <m c=8>/\</m> (<m c=4>!</m><v>i</v>. <v>i</v> <m c=11>IN</m> <v>Ix</v> <m c=12>==&gt;</m> <v>rep</v> <v>i</v> <m c=11>IN</m> <v>Xs</v>) <m c=8>/\</m>
+           <m c=4>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <v>Xs</v>
+               <m c=12>==&gt;</m> <m c=60>?</m><v>c</v>. (<m c=4>!</m><v>i</v>. <v>i</v> <m c=11>IN</m> <v>Ix</v> <m c=12>==&gt;</m> <m c=61>abs</m> (<v>c</v> <v>i</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>1) <m c=8>/\</m>
+                       <m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> <v>Tx</v> <m c=12>==&gt;</m> <v>f</v> <v>x</v> <v>t</v> = <m c=13>isum</m> <v>Ix</v> (\<v>i</v>. <v>f</v> (<v>rep</v> <v>i</v>) <v>t</v> <m c=62>*</m> <v>c</v> <v>i</v>)`</t>,
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m>
+  <m c=23>ABBREV_TAC</m> <t>`m = 2 <m c=17>EXP</m> (b <m c=74>+</m> d <m c=74>+</m> 2)`</t> <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=60>?</m><v>S</v>:X-&gt;<m c=5>bool</m>. <v>S</v> <m c=10>SUBSET</m> Xs <m c=8>/\</m>
+      (<m c=4>!</m><v>A</v> <v>B</v>. <v>A</v> <m c=10>SUBSET</m> <v>S</v> <m c=8>/\</m> <v>B</v> <m c=10>SUBSET</m> <v>S</v> <m c=8>/\</m>
+             (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> Tx <m c=12>==&gt;</m> (<m c=13>isum</m> <v>A</v> (\<v>x</v>. (f:X-&gt;T-&gt;<m c=6>int</m>) <v>x</v> <v>t</v>) <m c=14>==</m> <m c=13>isum</m> <v>B</v> (\<v>x</v>. f <v>x</v> <v>t</v>)) (<m c=15>mod</m> <m c=16>&amp;</m>m)) <m c=12>==&gt;</m> <v>A</v> = <v>B</v>) <m c=8>/\</m>
+      (<m c=4>!</m><v>S'</v>. <v>S'</v> <m c=10>SUBSET</m> Xs <m c=8>/\</m>
+            (<m c=4>!</m><v>A</v> <v>B</v>. <v>A</v> <m c=10>SUBSET</m> <v>S'</v> <m c=8>/\</m> <v>B</v> <m c=10>SUBSET</m> <v>S'</v> <m c=8>/\</m>
+                   (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> Tx <m c=12>==&gt;</m> (<m c=13>isum</m> <v>A</v> (\<v>x</v>. f <v>x</v> <v>t</v>) <m c=14>==</m> <m c=13>isum</m> <v>B</v> (\<v>x</v>. f <v>x</v> <v>t</v>)) (<m c=15>mod</m> <m c=16>&amp;</m>m)) <m c=12>==&gt;</m> <v>A</v> = <v>B</v>)
+            <m c=12>==&gt;</m> <m c=18>CARD</m> <v>S'</v> <m c=19>&lt;=</m> <m c=18>CARD</m> <v>S</v>)`</t>
+  <m c=71>STRIP_ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=54>MP_TAC</m>(<m c=136>ISPEC</m> <t>`\<v>n</v>. <m c=60>?</m><v>S</v>:X-&gt;<m c=5>bool</m>. <v>S</v> <m c=10>SUBSET</m> Xs <m c=8>/\</m>
+      (<m c=4>!</m><v>A</v> <v>B</v>. <v>A</v> <m c=10>SUBSET</m> <v>S</v> <m c=8>/\</m> <v>B</v> <m c=10>SUBSET</m> <v>S</v> <m c=8>/\</m>
+             (<m c=4>!</m><v>t</v>. <v>t</v> <m c=11>IN</m> Tx <m c=12>==&gt;</m> (<m c=13>isum</m> <v>A</v> (\<v>x</v>. (f:X-&gt;T-&gt;<m c=6>int</m>) <v>x</v> <v>t</v>) <m c=14>==</m> <m c=13>isum</m> <v>B</v> (\<v>x</v>. f <v>x</v> <v>t</v>)) (<m c=15>mod</m> <m c=16>&amp;</m>m)) <m c=12>==&gt;</m> <v>A</v> = <v>B</v>) <m c=8>/\</m>
+      <m c=18>CARD</m> <v>S</v> = <v>n</v>`</t> <m c=137>num_MAX</m>) <m c=22>THEN</m>
+    <m c=68>REWRITE_TAC</m>[] <m c=22>THEN</m>
+    <m c=36>MATCH_MP_TAC</m>(<m c=123>TAUT</m> <t>`(a <m c=8>/\</m> b) <m c=8>/\</m> (c <m c=12>==&gt;</m> d) <m c=12>==&gt;</m> ((a <m c=8>/\</m> b &lt;=&gt; c) <m c=12>==&gt;</m> d)`</t>) <m c=22>THEN</m>
+    <m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+       [<m c=63>EXISTS_TAC</m> <t>`0`</t> <m c=22>THEN</m> <m c=63>EXISTS_TAC</m> <t>`{}:X-&gt;<m c=5>bool</m>`</t> <m c=22>THEN</m>
+        <m c=68>REWRITE_TAC</m>[<m c=138>EMPTY_SUBSET</m>; <m c=116>CARD_CLAUSES</m>; <m c=139>SUBSET_EMPTY</m>] <m c=22>THEN</m> <m c=140>MESON_TAC</m>[];
+        <m c=63>EXISTS_TAC</m> <t>`<m c=18>CARD</m>(Xs:X-&gt;<m c=5>bool</m>)`</t> <m c=22>THEN</m> <m c=42>ASM_SMT_TAC</m>[<m c=49>CARD_SUBSET</m>]];
+      <m c=42>ASM_SMT_TAC</m>[]];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=7>FINITE</m> (S:X-&gt;<m c=5>bool</m>)`</t> <m c=75>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=31>ASM_SIMP_TAC</m>[<m c=86>FINITE_SUBSET</m>]; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=18>CARD</m> (S:X-&gt;<m c=5>bool</m>) <m c=19>&lt;=</m> 2 <m c=17>EXP</m> d`</t> <m c=75>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=54>MP_TAC</m>(<m c=141>SPEC_ALL</m> <a s=8>TR_TENSOR_DIAGONAL_PATCH_DISSOCIATED_CARD</a>) <m c=22>THEN</m>
+    <m c=42>ASM_SMT_TAC</m>[<m c=109>EXP_EQ_0</m>; <m c=142>EXP_EXP</m>; <m c=143>LE_EXP</m>];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=36>MATCH_MP_TAC</m> <a s=316>TR_TENSOR_DIAGONAL_PATCH_SIGNED_REINDEX</a> <m c=22>THEN</m>
+  <m c=63>EXISTS_TAC</m> <t>`S:X-&gt;<m c=5>bool</m>`</t> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=41>X_GEN_TAC</m> <t>`x:X`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+  <m c=54>MP_TAC</m>(<m c=56>ISPECL</m> [<t>`Xs:X-&gt;<m c=5>bool</m>`</t>; <t>`Tx:T-&gt;<m c=5>bool</m>`</t>; <t>`f:X-&gt;T-&gt;<m c=6>int</m>`</t>; <t>`<m c=16>&amp;</m>m:<m c=6>int</m>`</t>; <t>`S:X-&gt;<m c=5>bool</m>`</t>; <t>`x:X`</t>]
+    <a s=271>TR_TENSOR_DIAGONAL_PATCH_SIGNED_COMB</a>) <m c=22>THEN</m>
+  <m c=144>ANTS_TAC</m> <m c=30>THENL</m> [<m c=93>ASM_REWRITE_TAC</m>[]; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=36>MATCH_MP_TAC</m> <m c=145>MONO_EXISTS</m> <m c=22>THEN</m> <m c=41>X_GEN_TAC</m> <t>`c:X-&gt;<m c=6>int</m>`</t> <m c=22>THEN</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=41>X_GEN_TAC</m> <t>`t:T`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+  <m c=36>MATCH_MP_TAC</m> <a s=238>TR_TENSOR_DIAGONAL_PATCH_SIGNED_LIFT</a> <m c=22>THEN</m>
+  <m c=40>MAP_EVERY</m> <m c=63>EXISTS_TAC</m> [<t>`b:<m c=28>num</m>`</t>; <t>`d:<m c=28>num</m>`</t>] <m c=22>THEN</m>
+  <m c=42>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=351>TR_TENSOR_DIAGONAL_PATCH_SPLICE_RANK_ONE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>w s (g:(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) (l:<m c=28>num</m> <m c=146>list</m>) (Ix:<m c=28>num</m>-&gt;<m c=5>bool</m>) rep (c:<m c=28>num</m>-&gt;<m c=6>int</m>) p x z.
+     <m c=7>FINITE</m> Ix <m c=8>/\</m>
+     (<m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=8>/\</m> <v>y</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s
+            <m c=12>==&gt;</m> g (<a s=355>tr_tensor_diagonal_patch_splice</a> l <v>x</v> <v>y</v>) <m c=62>*</m> g (<a s=355>tr_tensor_diagonal_patch_splice</a> l <v>y</v> <v>x</v>) =
+                g <v>x</v> <m c=62>*</m> g <v>y</v>) <m c=8>/\</m>
+     p <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=8>/\</m>
+     (<m c=9>~</m>(g p = <m c=16>&amp;</m>0) <m c=147>\/</m> <m c=4>!</m><v>y</v>. <v>y</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=12>==&gt;</m> g <v>y</v> = <m c=16>&amp;</m>0) <m c=8>/\</m>
+     (<m c=4>!</m><v>i</v>. <v>i</v> <m c=11>IN</m> Ix <m c=12>==&gt;</m> rep <v>i</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s) <m c=8>/\</m>
+     x <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=8>/\</m> z <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=8>/\</m>
+     g (<a s=355>tr_tensor_diagonal_patch_splice</a> l x p) =
+     <m c=13>isum</m> Ix (\<v>i</v>. g (<a s=355>tr_tensor_diagonal_patch_splice</a> l (rep <v>i</v>) p) <m c=62>*</m> c <v>i</v>)
+     <m c=12>==&gt;</m> g (<a s=355>tr_tensor_diagonal_patch_splice</a> l x z) =
+         <m c=13>isum</m> Ix (\<v>i</v>. g (<a s=355>tr_tensor_diagonal_patch_splice</a> l (rep <v>i</v>) z) <m c=62>*</m> c <v>i</v>)`</t>,
+  <m c=20>REPEAT</m> <m c=66>GEN_TAC</m> <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=111>CONJUNCTS_THEN2</m> <m c=75>ASSUME_TAC</m> (<m c=111>CONJUNCTS_THEN2</m> (<m c=112>LABEL_TAC</m> <g>"rect"</g>)
+    (<m c=111>CONJUNCTS_THEN2</m> <m c=75>ASSUME_TAC</m> (<m c=111>CONJUNCTS_THEN2</m> <m c=54>MP_TAC</m> <m c=71>STRIP_ASSUME_TAC</m>)))) <m c=22>THEN</m>
+  <m c=21>STRIP_TAC</m> <m c=30>THENL</m>
+   [<m c=26>SUBGOAL_THEN</m>
+     <t>`<m c=4>!</m><v>a</v>. <v>a</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s
+          <m c=12>==&gt;</m> (g:(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) (<a s=355>tr_tensor_diagonal_patch_splice</a> l <v>a</v> z) <m c=62>*</m> g p =
+              g (<a s=355>tr_tensor_diagonal_patch_splice</a> l <v>a</v> p) <m c=62>*</m> g (<a s=355>tr_tensor_diagonal_patch_splice</a> l p z)`</t>
+     (<m c=112>LABEL_TAC</m> <g>"fac"</g>) <m c=30>THENL</m>
+     [<m c=41>X_GEN_TAC</m> <t>`a:<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+      <m c=114>REMOVE_THEN</m> <g>"rect"</g> (<m c=54>MP_TAC</m> <m c=78>o</m> <m c=148>SPECL</m> [<t>`<a s=355>tr_tensor_diagonal_patch_splice</a> l a z`</t>;
+        <t>`p:<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>`</t>]) <m c=22>THEN</m>
+      <m c=31>ASM_SIMP_TAC</m>[<a s=360>tr_tensor_diagonal_patch_splice</a>; <a s=361>TR_TENSOR_DIAGONAL_PATCH_SPLICE_BDY</a>];
+      <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+    <m c=26>SUBGOAL_THEN</m>
+     <t>`(g:(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) (<a s=355>tr_tensor_diagonal_patch_splice</a> l x z) <m c=62>*</m> g p =
+      <m c=13>isum</m> Ix (\<v>i</v>. g (<a s=355>tr_tensor_diagonal_patch_splice</a> l ((rep:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <v>i</v>) z) <m c=62>*</m> c <v>i</v>) <m c=62>*</m> g p`</t>
+    <m c=54>MP_TAC</m> <m c=30>THENL</m>
+     [<m c=126>USE_THEN</m> <g>"fac"</g> (<m c=29>SUBST1_TAC</m> <m c=78>o</m> <m c=127>C</m> <m c=81>MATCH_MP</m> (<m c=83>ASSUME</m> <t>`(x:<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s`</t>)) <m c=22>THEN</m>
+      <m c=29>SUBST1_TAC</m>(<m c=83>ASSUME</m> <t>`(g:(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) (<a s=355>tr_tensor_diagonal_patch_splice</a> l x p) =
+        <m c=13>isum</m> Ix (\<v>i</v>. g (<a s=355>tr_tensor_diagonal_patch_splice</a> l ((rep:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <v>i</v>) p) <m c=62>*</m> c <v>i</v>)`</t>) <m c=22>THEN</m>
+      <m c=68>REWRITE_TAC</m>[<m c=32>GSYM</m> <a s=362>ISUM_RMUL</a>] <m c=22>THEN</m>
+      <m c=36>MATCH_MP_TAC</m> <a s=208>ISUM_EQ</a> <m c=22>THEN</m> <m c=41>X_GEN_TAC</m> <t>`i:<m c=28>num</m>`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m> <m c=68>REWRITE_TAC</m>[] <m c=22>THEN</m>
+      <m c=126>USE_THEN</m> <g>"fac"</g> (<m c=54>MP_TAC</m> <m c=78>o</m> <m c=92>SPEC</m> <t>`(rep:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) i`</t>) <m c=22>THEN</m>
+      <m c=144>ANTS_TAC</m> <m c=30>THENL</m> [<m c=31>ASM_SIMP_TAC</m>[]; <m c=34>CONV_TAC</m> <m c=149>INT_RING</m>];
+      <m c=93>ASM_REWRITE_TAC</m>[<m c=150>INT_EQ_MUL_RCANCEL</m>]];
+    <m c=42>ASM_SMT_TAC</m>[<a s=361>TR_TENSOR_DIAGONAL_PATCH_SPLICE_BDY</a>; <a s=367>ISUM_EQ_0</a>]]);;
+
+<k>let</k> <d s=368>TR_TENSOR_DIAGONAL_PATCH_SPANNED_OF_DECOMP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>w s (tf:(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) b d (l:<m c=28>num</m> <m c=146>list</m>) (Tx:T-&gt;<m c=5>bool</m>) piece.
+     <m c=7>FINITE</m> Tx <m c=8>/\</m>
+     (<m c=4>!</m><v>x</v>. <v>x</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=12>==&gt;</m> tf <v>x</v> = <m c=13>isum</m> Tx (\<v>t</v>. piece <v>t</v> <v>x</v>)) <m c=8>/\</m>
+     (<m c=4>!</m><v>t</v> <v>x</v>. <v>t</v> <m c=11>IN</m> Tx <m c=8>/\</m> <v>x</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=12>==&gt;</m> <m c=61>abs</m> (piece <v>t</v> <v>x</v>) <m c=19>&lt;=</m> <m c=16>&amp;</m>2 <m c=99>pow</m> b) <m c=8>/\</m>
+     (<m c=4>!</m><v>t</v> <v>x</v> <v>y</v>. <v>t</v> <m c=11>IN</m> Tx <m c=8>/\</m> <v>x</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=8>/\</m> <v>y</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s
+              <m c=12>==&gt;</m> piece <v>t</v> (<a s=355>tr_tensor_diagonal_patch_splice</a> l <v>x</v> <v>y</v>) <m c=62>*</m>
+                  piece <v>t</v> (<a s=355>tr_tensor_diagonal_patch_splice</a> l <v>y</v> <v>x</v>) =
+                  piece <v>t</v> <v>x</v> <m c=62>*</m> piece <v>t</v> <v>y</v>) <m c=8>/\</m>
+     (b <m c=74>+</m> d <m c=74>+</m> 2) <m c=62>*</m> <m c=18>CARD</m> Tx <m c=19>&lt;=</m> 2 <m c=17>EXP</m> d
+     <m c=12>==&gt;</m> <a s=369>tr_tensor_diagonal_patch_spanned</a> w s tf d l`</t>,
+  <m c=20>REPEAT</m> <m c=66>GEN_TAC</m> <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=111>CONJUNCTS_THEN2</m> <m c=75>ASSUME_TAC</m> (<m c=111>CONJUNCTS_THEN2</m> (<m c=112>LABEL_TAC</m> <g>"sum"</g>)
+    (<m c=111>CONJUNCTS_THEN2</m> (<m c=112>LABEL_TAC</m> <g>"bnd"</g>) (<m c=111>CONJUNCTS_THEN2</m> (<m c=112>LABEL_TAC</m> <g>"rect"</g>) <m c=75>ASSUME_TAC</m>)))) <m c=22>THEN</m>
+  <m c=23>ABBREV_TAC</m> <t>`p = \<v>t</v>:T. @<v>y</v>. <v>y</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=8>/\</m>
+     (<m c=9>~</m>((piece:T-&gt;(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) <v>t</v> <v>y</v> = <m c=16>&amp;</m>0) <m c=147>\/</m>
+      <m c=4>!</m><v>y'</v>. <v>y'</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=12>==&gt;</m> piece <v>t</v> <v>y'</v> = <m c=16>&amp;</m>0)`</t> <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>x</v> <v>t</v>. <v>x</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s
+          <m c=12>==&gt;</m> (p:T-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <v>t</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=8>/\</m>
+              (<m c=9>~</m>((piece:T-&gt;(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) <v>t</v> (p <v>t</v>) = <m c=16>&amp;</m>0) <m c=147>\/</m>
+               <m c=4>!</m><v>y'</v>. <v>y'</v> <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=12>==&gt;</m> piece <v>t</v> <v>y'</v> = <m c=16>&amp;</m>0)`</t>
+  (<m c=112>LABEL_TAC</m> <g>"piv"</g>) <m c=30>THENL</m>
+   [<m c=42>ASM_SMT_TAC</m>[];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=54>MP_TAC</m>(<m c=56>ISPECL</m> [<t>`<a s=354>tr_tensor_diagonal_patch_bdy</a> w s`</t>; <t>`Tx:T-&gt;<m c=5>bool</m>`</t>;
+     <t>`\<v>x</v> <v>t</v>. (piece:T-&gt;(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) <v>t</v>
+              (<a s=355>tr_tensor_diagonal_patch_splice</a> l <v>x</v> ((p:T-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <v>t</v>))`</t>;
+     <t>`b:<m c=28>num</m>`</t>; <t>`d:<m c=28>num</m>`</t>] <a s=330>TR_TENSOR_DIAGONAL_PATCH_SIGNED_FAMILY</a>) <m c=22>THEN</m>
+  <m c=68>REWRITE_TAC</m>[<a s=370>TR_TENSOR_DIAGONAL_PATCH_CARD_BDY</a>] <m c=22>THEN</m> <m c=144>ANTS_TAC</m> <m c=30>THENL</m>
+   [<m c=42>ASM_SMT_TAC</m>[<a s=361>TR_TENSOR_DIAGONAL_PATCH_SPLICE_BDY</a>];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=121>X_CHOOSE_THEN</m> <t>`Ix:<m c=28>num</m>-&gt;<m c=5>bool</m>`</t> (<m c=121>X_CHOOSE_THEN</m> <t>`rep:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>`</t> <m c=71>STRIP_ASSUME_TAC</m>)) <m c=22>THEN</m>
+  <m c=36>MATCH_MP_TAC</m>(<m c=151>INST_TYPE</m> [<t>`:<m c=28>num</m>`</t>,<t>`:I`</t>] <a s=373>TR_TENSOR_DIAGONAL_PATCH_SPANNED_OF_SMALL_FAMILY</a>) <m c=22>THEN</m>
+  <m c=40>MAP_EVERY</m> <m c=63>EXISTS_TAC</m> [<t>`Ix:<m c=28>num</m>-&gt;<m c=5>bool</m>`</t>; <t>`rep:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>`</t>] <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=41>X_GEN_TAC</m> <t>`x:<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+  <m c=91>FIRST_X_ASSUM</m>(<m c=54>MP_TAC</m> <m c=78>o</m> <m c=127>C</m> <m c=81>MATCH_MP</m> (<m c=83>ASSUME</m> <t>`(x:<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s`</t>)) <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=121>X_CHOOSE_THEN</m> <t>`c:<m c=28>num</m>-&gt;<m c=6>int</m>`</t> <m c=71>STRIP_ASSUME_TAC</m>) <m c=22>THEN</m>
+  <m c=63>EXISTS_TAC</m> <t>`c:<m c=28>num</m>-&gt;<m c=6>int</m>`</t> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=41>X_GEN_TAC</m> <t>`z:<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<a s=355>tr_tensor_diagonal_patch_splice</a> l x z <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s <m c=8>/\</m>
+    (<m c=4>!</m><v>i</v>. <v>i</v> <m c=11>IN</m> Ix <m c=12>==&gt;</m> <a s=355>tr_tensor_diagonal_patch_splice</a> l ((rep:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <v>i</v>) z <m c=11>IN</m>
+                     <a s=354>tr_tensor_diagonal_patch_bdy</a> w s)`</t>
+  <m c=71>STRIP_ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=42>ASM_SMT_TAC</m>[<a s=361>TR_TENSOR_DIAGONAL_PATCH_SPLICE_BDY</a>];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=45>TRANS_TAC</m> <m c=87>EQ_TRANS</m> <t>`<m c=13>isum</m> Ix (\<v>i</v>. <m c=13>isum</m> Tx (\<v>t</v>. (piece:T-&gt;(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) <v>t</v>
+    (<a s=355>tr_tensor_diagonal_patch_splice</a> l ((rep:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <v>i</v>) z)) <m c=62>*</m> c <v>i</v>)`</t> <m c=22>THEN</m>
+  <m c=48>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=44>ALL_TAC</m>;
+    <m c=42>ASM_SMT_TAC</m>[<a s=208>ISUM_EQ</a>]] <m c=22>THEN</m>
+  <m c=126>USE_THEN</m> <g>"sum"</g> (<k>fun</k> th -&gt; <m c=68>REWRITE_TAC</m>[<m c=81>MATCH_MP</m> <a href="#L356">th</a> (<m c=83>ASSUME</m>
+    <t>`<a s=355>tr_tensor_diagonal_patch_splice</a> l x z <m c=11>IN</m> <a s=354>tr_tensor_diagonal_patch_bdy</a> w s`</t>)]) <m c=22>THEN</m>
+  <m c=68>REWRITE_TAC</m>[<m c=32>GSYM</m> <a s=362>ISUM_RMUL</a>] <m c=22>THEN</m>
+  <m c=54>MP_TAC</m>(<m c=56>ISPECL</m> [<t>`\<v>i</v> <v>t</v>. (piece:T-&gt;(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) <v>t</v>
+      (<a s=355>tr_tensor_diagonal_patch_splice</a> l ((rep:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) <v>i</v>) z) <m c=62>*</m> c <v>i</v>`</t>;
+    <t>`Ix:<m c=28>num</m>-&gt;<m c=5>bool</m>`</t>; <t>`Tx:T-&gt;<m c=5>bool</m>`</t>] <a s=374>ISUM_SWAP</a>) <m c=22>THEN</m>
+  <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m> <m c=110>DISCH_THEN</m> <m c=29>SUBST1_TAC</m> <m c=22>THEN</m>
+  <m c=36>MATCH_MP_TAC</m> <a s=208>ISUM_EQ</a> <m c=22>THEN</m> <m c=41>X_GEN_TAC</m> <t>`t:T`</t> <m c=22>THEN</m> <m c=67>DISCH_TAC</m> <m c=22>THEN</m> <m c=68>REWRITE_TAC</m>[] <m c=22>THEN</m>
+  <m c=36>MATCH_MP_TAC</m> <a s=351>TR_TENSOR_DIAGONAL_PATCH_SPLICE_RANK_ONE</a> <m c=22>THEN</m>
+  <m c=40>MAP_EVERY</m> <m c=63>EXISTS_TAC</m> [<t>`w:<m c=28>num</m>`</t>; <t>`s:<m c=28>num</m>`</t>; <t>`(p:T-&gt;<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>) t`</t>] <m c=22>THEN</m>
+  <m c=42>ASM_SMT_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Interval trees of cheap cuts.                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=375>tr_tensor_diagonal_patch_noncrossing</d> = <m c=152>new_definition</m>
+ <t>`<d s=380>tr_tensor_diagonal_patch_noncrossing</d> (chord:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=5>bool</m>) &lt;=&gt;
+    <m c=4>!</m><v>a</v> <v>i</v> <v>b</v> <v>j</v>. <v>a</v> <m c=47>&lt;</m> <v>i</v> <m c=8>/\</m> <v>i</v> <m c=47>&lt;</m> <v>b</v> <m c=8>/\</m> <v>b</v> <m c=47>&lt;</m> <v>j</v> <m c=8>/\</m> chord <v>a</v> <v>b</v> <m c=8>/\</m> chord <v>i</v> <v>j</v> <m c=12>==&gt;</m> <m c=124>F</m>`</t>;;
+
+<k>let</k> <d s=381>tr_tensor_diagonal_patch_allowed</d> = <m c=152>new_definition</m>
+ <t>`<d s=382>tr_tensor_diagonal_patch_allowed</d> (chord:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=5>bool</m>) a b &lt;=&gt;
+    <m c=4>!</m><v>i</v> <v>j</v>. chord <v>i</v> <v>j</v> <m c=12>==&gt;</m> <m c=9>~</m>(a <m c=47>&lt;</m> <v>i</v> <m c=8>/\</m> <v>i</v> <m c=47>&lt;</m> b <m c=8>/\</m> b <m c=47>&lt;</m> <v>j</v>) <m c=8>/\</m> <m c=9>~</m>(<v>i</v> <m c=47>&lt;</m> a <m c=8>/\</m> a <m c=47>&lt;</m> <v>j</v> <m c=8>/\</m> <v>j</v> <m c=47>&lt;</m> b)`</t>;;
+
+<k>let</k> <d s=383>TR_TENSOR_DIAGONAL_PATCH_ALLOWED_SPLIT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>chord</v>:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=5>bool</m>) <v>a</v> <v>b</v>.
+     <a s=382>tr_tensor_diagonal_patch_allowed</a> <v>chord</v> <v>a</v> <v>b</v> <m c=8>/\</m> <a s=380>tr_tensor_diagonal_patch_noncrossing</a> <v>chord</v> <m c=8>/\</m>
+     <v>a</v> <m c=74>+</m> 1 <m c=47>&lt;</m> <v>b</v>
+     <m c=12>==&gt;</m> <m c=60>?</m><v>m</v>. <v>a</v> <m c=47>&lt;</m> <v>m</v> <m c=8>/\</m> <v>m</v> <m c=47>&lt;</m> <v>b</v> <m c=8>/\</m> <a s=382>tr_tensor_diagonal_patch_allowed</a> <v>chord</v> <v>a</v> <v>m</v> <m c=8>/\</m>
+             <a s=382>tr_tensor_diagonal_patch_allowed</a> <v>chord</v> <v>m</v> <v>b</v>`</t>,
+  <m c=68>REWRITE_TAC</m>[<a s=381>tr_tensor_diagonal_patch_allowed</a>; <a s=375>tr_tensor_diagonal_patch_noncrossing</a>] <m c=22>THEN</m>
+  <m c=20>REPEAT</m> <m c=66>GEN_TAC</m> <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=111>CONJUNCTS_THEN2</m> (<m c=112>LABEL_TAC</m> <g>"ab"</g>) (<m c=111>CONJUNCTS_THEN2</m> (<m c=112>LABEL_TAC</m> <g>"nc"</g>) <m c=75>ASSUME_TAC</m>)) <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=60>?</m><v>m</v>. (<v>m</v> <m c=19>&lt;=</m> b <m c=64>-</m> 1 <m c=8>/\</m> (<v>m</v> = a <m c=74>+</m> 1 <m c=147>\/</m> (chord:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=5>bool</m>) a <v>m</v>)) <m c=8>/\</m>
+                   <m c=4>!</m><v>x</v>. (<v>x</v> <m c=19>&lt;=</m> b <m c=64>-</m> 1 <m c=8>/\</m> (<v>x</v> = a <m c=74>+</m> 1 <m c=147>\/</m> chord a <v>x</v>)) <m c=12>==&gt;</m> <v>x</v> <m c=19>&lt;=</m> <v>m</v>`</t> <m c=54>MP_TAC</m> <m c=30>THENL</m>
+   [<m c=54>MP_TAC</m>(<m c=92>SPEC</m> <t>`\<v>m</v>. <v>m</v> <m c=19>&lt;=</m> b <m c=64>-</m> 1 <m c=8>/\</m> (<v>m</v> = a <m c=74>+</m> 1 <m c=147>\/</m> (chord:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=5>bool</m>) a <v>m</v>)`</t> <m c=137>num_MAX</m>) <m c=22>THEN</m>
+    <m c=42>ASM_SMT_TAC</m>[];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=110>DISCH_THEN</m>(<m c=121>X_CHOOSE_THEN</m> <t>`m:<m c=28>num</m>`</t> (<m c=111>CONJUNCTS_THEN2</m> (<m c=111>CONJUNCTS_THEN2</m> <m c=75>ASSUME_TAC</m> (<m c=112>LABEL_TAC</m> <g>"pm"</g>))
+     (<m c=112>LABEL_TAC</m> <g>"max"</g>))) <m c=22>THEN</m>
+  <m c=126>USE_THEN</m> <g>"max"</g> (<m c=54>MP_TAC</m> <m c=78>o</m> <m c=92>SPEC</m> <t>`a <m c=74>+</m> 1`</t>) <m c=22>THEN</m> <m c=144>ANTS_TAC</m> <m c=30>THENL</m> [<m c=133>ASM_ARITH_TAC</m>; <m c=67>DISCH_TAC</m>] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>i</v> <v>j</v>. (chord:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=5>bool</m>) <v>i</v> <v>j</v> <m c=12>==&gt;</m> <m c=9>~</m>(a <m c=47>&lt;</m> <v>i</v> <m c=8>/\</m> <v>i</v> <m c=47>&lt;</m> m <m c=8>/\</m> m <m c=47>&lt;</m> <v>j</v>) <m c=8>/\</m> <m c=9>~</m>(<v>i</v> <m c=47>&lt;</m> a <m c=8>/\</m> a <m c=47>&lt;</m> <v>j</v> <m c=8>/\</m> <v>j</v> <m c=47>&lt;</m> m)`</t>
+  (<m c=112>LABEL_TAC</m> <g>"am"</g>) <m c=30>THENL</m>
+   [<m c=42>ASM_SMT_TAC</m>[];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=63>EXISTS_TAC</m> <t>`m:<m c=28>num</m>`</t> <m c=22>THEN</m> <m c=42>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=384>tr_tensor_diagonal_patch_interval</d> = <m c=152>new_definition</m>
+ <t>`<d s=385>tr_tensor_diagonal_patch_interval</d> s a b = <m c=153>list_of_seq</m> (\<v>i</v>. a <m c=74>+</m> <v>i</v>) (<m c=154>MIN</m> b s <m c=64>-</m> a)`</t>;;
+
+<k>let</k> <d s=390>TR_TENSOR_DIAGONAL_PATCH_MEM_LIST_OF_SEQ</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>f</v>:<m c=28>num</m>-&gt;A) <v>n</v> <v>x</v>. <m c=155>MEM</m> <v>x</v> (<m c=153>list_of_seq</m> <v>f</v> <v>n</v>) &lt;=&gt; <m c=60>?</m><v>j</v>. <v>j</v> <m c=47>&lt;</m> <v>n</v> <m c=8>/\</m> <v>x</v> = <v>f</v> <v>j</v>`</t>,
+  <m c=156>MATCH_ACCEPT_TAC</m> <a s=395>TR_TENSOR_DIAGONAL_MAP_MEM_LIST_OF_SEQ</a>);;
+
+<k>let</k> <d s=396>TR_TENSOR_DIAGONAL_PATCH_MEM_INTERVAL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>s</v> <v>a</v> <v>b</v> <v>i</v>. <v>i</v> <m c=47>&lt;</m> <v>s</v> <m c=12>==&gt;</m> (<m c=155>MEM</m> <v>i</v> (<a s=385>tr_tensor_diagonal_patch_interval</a> <v>s</v> <v>a</v> <v>b</v>) &lt;=&gt; <v>a</v> <m c=19>&lt;=</m> <v>i</v> <m c=8>/\</m> <v>i</v> <m c=47>&lt;</m> <v>b</v>)`</t>,
+  <m c=68>REWRITE_TAC</m>[<a s=384>tr_tensor_diagonal_patch_interval</a>; <a s=390>TR_TENSOR_DIAGONAL_PATCH_MEM_LIST_OF_SEQ</a>] <m c=22>THEN</m>
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m> <m c=157>EQ_TAC</m> <m c=30>THENL</m>
+   [<m c=21>STRIP_TAC</m> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m> <m c=98>UNDISCH_TAC</m> <t>`j <m c=47>&lt;</m> <m c=154>MIN</m> b s <m c=64>-</m> a`</t> <m c=22>THEN</m> <m c=158>ARITH_TAC</m>;
+    <m c=21>STRIP_TAC</m> <m c=22>THEN</m> <m c=63>EXISTS_TAC</m> <t>`i <m c=64>-</m> a:<m c=28>num</m>`</t> <m c=22>THEN</m> <m c=133>ASM_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=401>TR_TENSOR_DIAGONAL_PATCH_LIST_OF_SEQ_ADD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>f</v>:<m c=28>num</m>-&gt;A) <v>m</v> <v>n</v>. <m c=153>list_of_seq</m> <v>f</v> (<v>m</v> <m c=74>+</m> <v>n</v>) = <m c=159>APPEND</m> (<m c=153>list_of_seq</m> <v>f</v> <v>m</v>) (<m c=153>list_of_seq</m> (\<v>i</v>. <v>f</v> (<v>m</v> <m c=74>+</m> <v>i</v>)) <v>n</v>)`</t>,
+  <m c=66>GEN_TAC</m> <m c=22>THEN</m> <m c=66>GEN_TAC</m> <m c=22>THEN</m> <m c=160>INDUCT_TAC</m> <m c=22>THEN</m>
+  <m c=93>ASM_REWRITE_TAC</m>[<m c=161>ADD_CLAUSES</m>; <m c=162>list_of_seq</m>; <m c=163>APPEND_NIL</m>; <m c=164>APPEND_ASSOC</m>]);;
+
+<k>let</k> <d s=414>TR_TENSOR_DIAGONAL_PATCH_INTERVAL_APPEND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>s</v> <v>a</v> <v>m</v> <v>b</v>.
+     <v>a</v> <m c=19>&lt;=</m> <v>m</v> <m c=8>/\</m> <v>m</v> <m c=19>&lt;=</m> <v>b</v>
+     <m c=12>==&gt;</m> <a s=385>tr_tensor_diagonal_patch_interval</a> <v>s</v> <v>a</v> <v>b</v> =
+         <m c=159>APPEND</m> (<a s=385>tr_tensor_diagonal_patch_interval</a> <v>s</v> <v>a</v> <v>m</v>) (<a s=385>tr_tensor_diagonal_patch_interval</a> <v>s</v> <v>m</v> <v>b</v>)`</t>,
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m> <m c=68>REWRITE_TAC</m>[<a s=384>tr_tensor_diagonal_patch_interval</a>] <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=154>MIN</m> b s <m c=64>-</m> a = (<m c=154>MIN</m> m s <m c=64>-</m> a) <m c=74>+</m> (<m c=154>MIN</m> b s <m c=64>-</m> m)`</t> <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=68>REWRITE_TAC</m>[<m c=165>MIN</m>] <m c=22>THEN</m> <m c=20>REPEAT</m> <m c=69>COND_CASES_TAC</m> <m c=22>THEN</m> <m c=133>ASM_ARITH_TAC</m>; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=68>REWRITE_TAC</m>[<a s=401>TR_TENSOR_DIAGONAL_PATCH_LIST_OF_SEQ_ADD</a>] <m c=22>THEN</m> <m c=90>AP_TERM_TAC</m> <m c=22>THEN</m>
+  <m c=42>ASM_SMT_TAC</m>[<a s=417>LIST_OF_SEQ_EQ_ON</a>]);;
+
+<k>let</k> <d s=418>TR_TENSOR_DIAGONAL_PATCH_MEM_INTERVAL_IMP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>s</v> <v>a</v> <v>b</v> <v>i</v>. <m c=155>MEM</m> <v>i</v> (<a s=385>tr_tensor_diagonal_patch_interval</a> <v>s</v> <v>a</v> <v>b</v>) <m c=12>==&gt;</m> <v>a</v> <m c=19>&lt;=</m> <v>i</v> <m c=8>/\</m> <v>i</v> <m c=47>&lt;</m> <v>b</v> <m c=8>/\</m> <v>i</v> <m c=47>&lt;</m> <v>s</v>`</t>,
+  <m c=42>ASM_SMT_TAC</m>[<a s=384>tr_tensor_diagonal_patch_interval</a>; <a s=390>TR_TENSOR_DIAGONAL_PATCH_MEM_LIST_OF_SEQ</a>]);;
+
+<k>let</k> <d s=419>TR_TENSOR_DIAGONAL_PATCH_THIN_NONCROSSING</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>w s (tf:(<m c=28>num</m>-&gt;<m c=28>num</m>#<m c=28>num</m>)-&gt;<m c=6>int</m>) d N (chord:<m c=28>num</m>-&gt;<m c=28>num</m>-&gt;<m c=5>bool</m>).
+     <a s=380>tr_tensor_diagonal_patch_noncrossing</a> chord <m c=8>/\</m> 0 <m c=47>&lt;</m> s <m c=8>/\</m> s <m c=19>&lt;=</m> N <m c=8>/\</m>
+     (<m c=4>!</m><v>i</v> <v>j</v>. chord <v>i</v> <v>j</v> <m c=12>==&gt;</m> <v>j</v> <m c=47>&lt;</m> N) <m c=8>/\</m>
+     (<m c=4>!</m><v>a</v> <v>b</v>. <a s=382>tr_tensor_diagonal_patch_allowed</a> chord <v>a</v> <v>b</v>
+            <m c=12>==&gt;</m> <a s=369>tr_tensor_diagonal_patch_spanned</a> w s tf d (<a s=385>tr_tensor_diagonal_patch_interval</a> s <v>a</v> <v>b</v>))
+     <m c=12>==&gt;</m> <a s=420>tr_tensor_diagonal_patch_thin</a> w s tf d (<m c=153>list_of_seq</m> (\<v>i</v>. <v>i</v>) s)`</t>,
+  <m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>n</v> <v>a</v> <v>b</v>. <v>a</v> <m c=47>&lt;</m> s <m c=8>/\</m> <v>a</v> <m c=47>&lt;</m> <v>b</v> <m c=8>/\</m> <v>b</v> <m c=64>-</m> <v>a</v> <m c=19>&lt;=</m> <v>n</v> <m c=8>/\</m> <a s=382>tr_tensor_diagonal_patch_allowed</a> chord <v>a</v> <v>b</v>
+            <m c=12>==&gt;</m> <a s=420>tr_tensor_diagonal_patch_thin</a> w s tf d (<a s=385>tr_tensor_diagonal_patch_interval</a> s <v>a</v> <v>b</v>)`</t>
+  <m c=75>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=160>INDUCT_TAC</m> <m c=30>THENL</m> [<m c=20>REPEAT</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m> <m c=133>ASM_ARITH_TAC</m>; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+    <m c=20>REPEAT</m> <m c=66>GEN_TAC</m> <m c=22>THEN</m> <m c=21>STRIP_TAC</m> <m c=22>THEN</m>
+    <m c=113>ASM_CASES_TAC</m> <t>`a <m c=74>+</m> 1 <m c=47>&lt;</m> b`</t> <m c=30>THENL</m>
+     [<m c=54>MP_TAC</m>(<m c=141>SPEC_ALL</m> <a s=383>TR_TENSOR_DIAGONAL_PATCH_ALLOWED_SPLIT</a>) <m c=22>THEN</m>
+      <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m> <m c=110>DISCH_THEN</m>(<m c=121>X_CHOOSE_THEN</m> <t>`m:<m c=28>num</m>`</t> <m c=71>STRIP_ASSUME_TAC</m>) <m c=22>THEN</m>
+      <m c=54>MP_TAC</m>(<m c=141>SPEC_ALL</m> <a s=414>TR_TENSOR_DIAGONAL_PATCH_INTERVAL_APPEND</a>) <m c=22>THEN</m>
+      <m c=42>ASM_SMT_TAC</m>[<a s=421>TR_TENSOR_DIAGONAL_PATCH_THIN_FORK</a>; <a s=418>TR_TENSOR_DIAGONAL_PATCH_MEM_INTERVAL_IMP</a>;
+        <a s=384>tr_tensor_diagonal_patch_interval</a>];
+      <m c=26>SUBGOAL_THEN</m> <t>`<a s=385>tr_tensor_diagonal_patch_interval</a> s a b = [a]`</t> <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+       [<m c=68>REWRITE_TAC</m>[<a s=384>tr_tensor_diagonal_patch_interval</a>] <m c=22>THEN</m>
+        <m c=26>SUBGOAL_THEN</m> <t>`<m c=154>MIN</m> b s <m c=64>-</m> a = 1`</t> <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+         [<m c=68>REWRITE_TAC</m>[<m c=165>MIN</m>] <m c=22>THEN</m> <m c=69>COND_CASES_TAC</m> <m c=22>THEN</m> <m c=133>ASM_ARITH_TAC</m>; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+        <m c=68>REWRITE_TAC</m>[<m c=166>num_CONV</m> <t>`1`</t>; <m c=162>list_of_seq</m>; <m c=167>APPEND</m>; <m c=161>ADD_CLAUSES</m>];
+        <m c=36>MATCH_MP_TAC</m> <a s=426>TR_TENSOR_DIAGONAL_PATCH_THIN_LEAF</a> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[] <m c=22>THEN</m>
+        <m c=26>SUBGOAL_THEN</m> <t>`[a] = <a s=385>tr_tensor_diagonal_patch_interval</a> s a b`</t> <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+         [<m c=68>REWRITE_TAC</m>[<a s=384>tr_tensor_diagonal_patch_interval</a>] <m c=22>THEN</m>
+          <m c=26>SUBGOAL_THEN</m> <t>`<m c=154>MIN</m> b s <m c=64>-</m> a = 1`</t> <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+           [<m c=68>REWRITE_TAC</m>[<m c=165>MIN</m>] <m c=22>THEN</m> <m c=69>COND_CASES_TAC</m> <m c=22>THEN</m> <m c=133>ASM_ARITH_TAC</m>; <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+          <m c=68>REWRITE_TAC</m>[<m c=166>num_CONV</m> <t>`1`</t>; <m c=162>list_of_seq</m>; <m c=167>APPEND</m>; <m c=161>ADD_CLAUSES</m>];
+          <m c=91>FIRST_X_ASSUM</m> <m c=36>MATCH_MP_TAC</m> <m c=22>THEN</m> <m c=93>ASM_REWRITE_TAC</m>[]]]];
+    <m c=44>ALL_TAC</m>] <m c=22>THEN</m>
+  <m c=91>FIRST_X_ASSUM</m>(<m c=54>MP_TAC</m> <m c=78>o</m> <m c=148>SPECL</m> [<t>`N:<m c=28>num</m>`</t>; <t>`0`</t>; <t>`N:<m c=28>num</m>`</t>]) <m c=22>THEN</m>
+  <m c=31>ASM_SIMP_TAC</m>[<a s=384>tr_tensor_diagonal_patch_interval</a>; <m c=161>ADD_CLAUSES</m>; <m c=168>SUB_0</m>; <m c=165>MIN</m>] <m c=22>THEN</m>
+  <m c=42>ASM_SMT_TAC</m>[<a s=381>tr_tensor_diagonal_patch_allowed</a>]);;
+
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2497,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2888,"../../hol-light/int.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2868,"../../hol-light/class.ml.html"],[2445,"tr_shared_mv_polynomial_sum.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2767,"../../hol-light/Library/isum.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2766,"../../hol-light/Library/integer.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2498,"tr_tensor_diagonal_patch_decoder.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2892,"../../hol-light/lists.ml.html"],[2462,"tr_tensor_diagonal_disk_basic.ml.html"],[2589,"../../hol-light/ANT/algmisc.ml.html"],[2864,"../../hol-light/calc_num.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,1757,225],[0,39841,3823],[4,14,0],[3,48,0],[0,38132,3598],[5,36,0],[0,6709,747],[6,907,115],[0,4917,6043],[7,244,70],[0,1065,6264],[8,114,75],[9,31,592],[0,44642,6279],[0,47602,6205],[10,134,696],[0,4771,6041],[7,98,68],[0,5102,6047],[7,429,74],[0,47585,6201],[10,117,692],[0,47507,6189],[10,39,680],[0,4832,6042],[7,159,69],[0,54142,6248],[11,1294,349],[9,1165,578],[0,45776,6175],[9,1201,581],[9,2124,586],[0,45812,6178],[0,46735,6183],[9,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[12,219,272],[0,29865,6078],[0,49485,6215],[10,2017,706],[9,75,564],[12,274,273],[0,29920,6079],[0,44686,6161],[13,44818,2800],[0,5985,648],[6,183,16],[0,6490,721],[6,688,89],[0,5936,640],[6,134,8],[0,7696,844],[14,748,79],[9,2078,584],[0,46689,6181],[0,6495,722],[6,693,90],[0,6507,724],[6,705,92],[0,47613,6207],[10,145,698],[0,29258,6269],[15,62,38],[0,6206,685],[6,404,53],[0,5936,641],[6,134,9],[0,7686,841],[14,738,76],[0,4637,541],[16,373,43],[0,50912,5338],[10,3444,467],[0,6152,678],[6,350,46],[0,4597,537],[16,333,39],[0,6384,705],[6,582,73],[0,49874,5214],[10,2406,343],[0,50916,5339],[10,3448,468],[0,47531,4875],[10,63,4],[0,5994,651],[6,192,19],[0,6274,694],[6,472,62],[0,27784,2842],[17,1875,62],[9,1397,392],[0,46008,4700],[0,5979,646],[6,177,14],[0,6405,706],[6,603,74],[12,372,64],[0,30018,3087],[9,78,565],[12,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,6340,699],[6,538,67],[0,49754,5201],[10,2286,330],[0,50857,5330],[10,3389,459],[0,51064,5352],[10,3596,481],[0,47584,4886],[10,116,15],[0,47721,4916],[10,253,45],[0,6248,690],[6,446,58],[0,1514,283],[8,563,61],[0,4967,581],[7,294,36],[0,50850,5329],[10,3382,458],[0,51060,5351],[10,3592,480],[5,68,1],[0,47549,6193],[10,81,684],[0,4999,6044],[7,326,71],[9,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[9,130,572],[12,146,271],[0,29792,6077],[0,44741,6169],[4,68,376],[18,447,126],[0,6276,696],[6,474,64],[9,122,571],[12,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[19,2662,1254],[0,47578,6200],[10,110,691],[0,6320,697],[6,518,65],[0,6234,689],[6,432,57],[0,7614,820],[14,666,55],[0,9322,990],[20,405,56],[9,701,332],[9,2327,496],[0,45312,4640],[0,46938,4804],[0,6473,717],[6,671,85],[0,6121,675],[6,319,43],[0,47802,4925],[10,334,54],[9,105,570],[12,49,270],[0,29695,6076],[0,44716,6167],[19,2659,1253],[21,52,34],[0,6051,664],[6,249,32],[0,7610,818],[14,662,53],[0,4409,521],[16,145,23],[0,98,109],[22,28,7],[0,4397,519],[16,133,21],[0,4403,520],[16,139,22],[0,5702,629],[23,501,17],[0,48293,5021],[10,825,150],[0,1492,279],[8,541,57],[0,54153,5662],[11,1305,111],[0,47674,4908],[10,206,37],[0,48886,5120],[10,1418,249],[24,33,4],[0,7761,850],[25,117,30],[25,154,67],[25,150,63],[0,6202,684],[6,400,52],[0,6198,683],[6,396,51],[0,6194,682],[6,392,50],[0,6500,723],[6,698,91],[0,4922,576],[7,249,31],[0,7623,824],[14,675,59],[9,1333,382],[9,2071,477],[0,45944,4690],[0,46682,4785],[5,99,2],[9,412,133],[0,45023,4441],[9,703,333],[9,2329,497],[0,45314,4641],[0,46940,4805],[9,444,165],[0,45055,4473],[0,6260,692],[6,458,60],[5,108,3],[9,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[4,79,379],[26,1149,233],[9,1207,379],[0,45818,4687],[27,810,168],[9,670,331],[9,2200,495],[0,45281,4639],[0,46811,4803],[9,420,141],[0,45031,4449],[25,93,6],[25,131,44],[9,333,54],[0,44944,4362],[9,490,211],[0,45101,4519],[9,401,122],[0,45012,4430],[25,110,23],[9,411,132],[0,45022,4440],[9,522,243],[0,45133,4551],[9,534,255],[0,45145,4563],[12,222,35],[0,29868,3058],[5,128,4],[0,6441,711],[6,639,79],[0,6422,707],[6,620,75],[0,6046,663],[6,244,31],[0,9082,952],[20,165,18],[25,114,27],[0,6093,673],[6,291,41],[0,92,106],[22,22,4],[0,49487,5179],[10,2019,308],[9,2159,492],[0,46770,4800],[0,29265,6074],[15,69,36],[0,9162,963],[20,245,29],[0,9108,956],[20,191,22],[0,6444,712],[6,642,80],[0,48929,5125],[10,1461,254],[0,9088,953],[0,9288,986],[20,171,19],[20,371,52],[0,5099,6046],[7,426,73],[0,47818,4926],[10,350,55],[0,6087,672],[6,285,40],[25,112,25],[0,94,107],[22,24,5],[0,4836,564],[7,163,19],[0,6139,677],[6,337,45],[5,183,5],[0,52974,5571],[11,126,20],[0,6209,686],[6,407,54],[0,6075,670],[6,273,38],[9,2192,494],[0,46803,4802],[0,48525,5068],[10,1057,197],[25,125,38],[0,9438,1000],[28,18,0],[5,210,6],[0,4959,580],[7,286,35],[12,668,109],[0,30314,3132],[0,47882,4938],[10,414,67],[0,47886,4939],[10,418,68],[0,11269,1108],[29,981,71],[0,4950,579],[7,277,34],[12,265,44],[0,29911,3067],[12,1011,155],[0,30657,3178],[0,6564,732],[6,762,100],[24,366,63],[0,8094,909],[5,262,7],[0,35880,6273],[30,976,92],[31,59,67],[31,733,76],[0,5046,6045],[7,373,72],[0,4936,577],[7,263,32],[31,732,41],[31,748,44],[25,151,64],[9,1121,371],[0,45732,4679],[9,371,92],[0,44982,4400],[25,118,31],[5,304,8],[31,757,77],[31,1080,63],[0,1510,282],[8,559,60],[31,1038,62],[25,160,73],[5,372,9],[0,5776,631],[0,27952,2870],[32,150,27],[23,575,19],[5,373,19],[5,376,10],[5,377,20],[5,380,11],[5,403,12],[5,404,21],[0,37202,6131],[33,141,172],[12,295,278],[0,29941,6084],[5,406,13],[0,37139,6121],[33,78,162],[0,6376,704],[6,574,72],[34,247,31],[5,410,14],[0,6253,691],[6,451,59],[9,2190,493],[0,46801,4801],[5,417,15],[0,37096,6110],[33,35,151],[0,29361,3010],[15,165,21],[12,60,4],[0,29706,3027],[0,37201,3477],[33,140,28],[0,37218,3480],[33,157,31],[0,37222,3481],[33,161,32],[5,422,16],[12,294,50],[0,29940,3073],[35,349,22],[5,433,17],[5,437,18],[31,767,78],[31,835,52],[0,33498,3366],[36,1499,44],[0,37095,3452],[33,34,3],[31,784,49],[12,845,131],[0,30491,3154]];window.HOLDOC_SETS=[[0,1],[3,4],[6,7],[9,10],[11,12],[13,14],[15,16],[17,18],[19,20],[21,22],[23,24],[25,26],[27,28],[29,30],[31,32],[33,34,35,36],[37,38,39,40],[41,42],[43,44],[45,46,47,48,49],[50,51],[52,53],[54,55],[56,57],[58,59],[60,61],[62,63],[64,65],[66,67],[68,69],[70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[92,93],[94,95],[96,97],[98,99],[100,101],[102,103],[104,105,106,107,108,109],[110,111],[112,113],[114,115],[116,117],[118,119],[120,121],[122,123],[124,125],[126,127],[128,129],[130,131],[133,134],[135,136],[137,138,139,140],[141,142,143,144,145,146],[147,148],[149,150,151,152,153,154,155],[156,157],[158,159],[160,161],[162,163],[164,165],[166,167,168,169],[170,171],[172,173],[174,175],[176,177,178,179,180,181],[182,183],[184,185],[186,187],[188,189],[190,191],[192,193],[194,195],[196,197],[198,199],[200,201],[202,203],[204,205],[206,207],[211,212],[213,214],[215,216],[217,218],[219,220],[221,222],[223,224,225,226],[228,229],[230,231,232,233],[234,235],[236,237],[239,240,241,242,243,244],[245,246,247],[248,249,250,251],[252,253],[256,257],[258,259],[260,261],[263,264],[265,266],[267,268],[269,270],[272,273],[274,275],[276,277],[278,279],[281,282],[283,284],[285,286],[287,288],[289,290],[291,292],[293,294],[295,296],[297,298],[299,300,301,302],[303,304],[305,306],[307,308],[310,311],[312,313],[314,315],[317,318],[319,320],[321,322],[323,324],[325,326],[328,329],[331,332],[333,334],[335,336],[337,338],[339,340],[341,342],[343,344],[345,346],[347,348],[349,350],[352,353],[356,357],[358,359],[363,364],[365,366],[371,372],[376,377,378,379],[386,387],[388,389],[391,392],[393,394],[397,398],[399,400],[402,403],[404,405],[406,407],[408,409],[410,411],[412,413],[415,416],[422,423],[424,425],[427,428]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

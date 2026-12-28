@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_assembly_plan.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_assembly_plan.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_assembly_plan.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (17)</summary><ul class="outline"><li class="k-value"><a href="#L44" title="abc_assembly_plan_INDUCT">abc_assembly_plan_INDUCT</a></li>
+<li class="k-value"><a href="#L44" title="abc_assembly_plan_RECURSION">abc_assembly_plan_RECURSION</a></li>
+<li class="k-type"><a href="#L45" title="abc_assembly_plan">abc_assembly_plan</a></li>
+<li class="k-definition"><a href="#L48" title="abc_assembly_plan_a">abc_assembly_plan_a</a></li>
+<li class="k-constant"><a href="#L49" title="abc_assembly_plan_a">abc_assembly_plan_a</a></li>
+<li class="k-definition"><a href="#L52" title="abc_assembly_plan_start">abc_assembly_plan_start</a></li>
+<li class="k-constant"><a href="#L53" title="abc_assembly_plan_start">abc_assembly_plan_start</a></li>
+<li class="k-definition"><a href="#L56" title="abc_assembly_plan_hub">abc_assembly_plan_hub</a></li>
+<li class="k-constant"><a href="#L57" title="abc_assembly_plan_hub">abc_assembly_plan_hub</a></li>
+<li class="k-definition"><a href="#L60" title="abc_assembly_plan_far">abc_assembly_plan_far</a></li>
+<li class="k-constant"><a href="#L61" title="abc_assembly_plan_far">abc_assembly_plan_far</a></li>
+<li class="k-definition"><a href="#L64" title="abc_assembly_plan">abc_assembly_plan</a></li>
+<li class="k-constant"><a href="#L65" title="abc_assembly_plan">abc_assembly_plan</a></li>
+<li class="k-definition"><a href="#L91" title="abc_assembly_plan_y">abc_assembly_plan_y</a></li>
+<li class="k-constant"><a href="#L92" title="abc_assembly_plan_y">abc_assembly_plan_y</a></li>
+<li class="k-definition"><a href="#L100" title="abc_assembly_fits">abc_assembly_fits</a></li>
+<li class="k-constant"><a href="#L101" title="abc_assembly_fits">abc_assembly_fits</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="abc_seed.ml.html">ABC/abc_seed.ml</a></li><li><a href="abc_scale_bounds.ml.html">ABC/abc_scale_bounds.ml</a></li><li><a href="abc_polar_moments.ml.html">ABC/abc_polar_moments.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="abc_assembly_setup.ml.html">ABC/abc_assembly_setup.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="104"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Route planning for assembly, made in terms of the seed alone: a sign      *)</c>
+<c>(* matrix A with the polarization moments, the log scales start (input       *)</c>
+<c>(* masks), hub (output masks) and far i (one large box scale per label) on   *)</c>
+<c>(* the geometric grid of ratio 1 + 1/(8 s); the signed encoding              *)</c>
+<c>(* abc_assembly_plan_y of the integer inputs; and the compatibility          *)</c>
+<c>(* predicate abc_assembly_fits of the multiplicity parameters T and q.       *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - A plan is a record of the new type abc_assembly_plan,                   *)</c>
+<c>(*     abc_assembly_plan_mk A start hub far,                                 *)</c>
+<c>(*   with accessors abc_assembly_plan_a, abc_assembly_plan_start,            *)</c>
+<c>(*   abc_assembly_plan_hub, abc_assembly_plan_far, and the validity          *)</c>
+<c>(*   predicate abc_assembly_plan sc seed r (sc:real#num the scale of         *)</c>
+<c>(*   ABC/abc_scale.ml, seed:abc_seed of ABC/abc_seed.ml), the conjunction    *)</c>
+<c>(*   of nine conditions in this order: the signs of A, its moments, the      *)</c>
+<c>(*   value of start, the grid and the two bounds of hub, the grid and the    *)</c>
+<c>(*   two bounds of far. The predicate does not contain abc_scale sc or       *)</c>
+<c>(*   abc_seed sc seed: theorems add them.                                    *)</c>
+<c>(* - The sign matrix is A:num-&gt;idx-&gt;int (the values at j &lt; n and x in the    *)</c>
+<c>(*   axis matter); far is num-&gt;real (the values at the labels                *)</c>
+<c>(*   i &lt; abc_scale_big_n sc matter). The polarization moments are            *)</c>
+<c>(*   abc_polar_moments of the set of j &lt; n, the axis and A.                  *)</c>
+<c>(* - abc_assembly_plan_y seed r i j (the seed explicit) is the isum over     *)</c>
+<c>(*   the axis of A j x times z i x.                                          *)</c>
+<c>(* - abc_assembly_fits sc T q is the conjunction of four conditions:         *)</c>
+<c>(*   2 &lt;= q, q &lt;= T^2, and a lower and an upper bound of T (T is written     *)</c>
+<c>(*   TT in HOL terms since T is a HOL constant).                             *)</c>
+<c>(* Priority: real.                                                           *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="abc_seed.ml.html"><g>"ABC/abc_seed.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_scale_bounds.ml.html"><g>"ABC/abc_scale_bounds.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_polar_moments.ml.html"><g>"ABC/abc_polar_moments.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Plans.                                                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>abc_assembly_plan_INDUCT</d>,<d s=8>abc_assembly_plan_RECURSION</d> = <m c=3>define_type</m>
+ <g>"<d s=11>abc_assembly_plan</d> =
+    abc_assembly_plan_mk (num-&gt;idx-&gt;int) real real (num-&gt;real)"</g>;;
+
+<k>let</k> <d s=12>abc_assembly_plan_a</d> = <m c=4>define</m>
+ <t>`<d s=15>abc_assembly_plan_a</d>
+    (abc_assembly_plan_mk A (start:<m c=5>real</m>) (hub:<m c=5>real</m>) (far:<m c=6>num</m>-&gt;<m c=5>real</m>)) = A`</t>;;
+
+<k>let</k> <d s=20>abc_assembly_plan_start</d> = <m c=4>define</m>
+ <t>`<d s=21>abc_assembly_plan_start</d>
+    (abc_assembly_plan_mk A (start:<m c=5>real</m>) (hub:<m c=5>real</m>) (far:<m c=6>num</m>-&gt;<m c=5>real</m>)) = start`</t>;;
+
+<k>let</k> <d s=22>abc_assembly_plan_hub</d> = <m c=4>define</m>
+ <t>`<d s=23>abc_assembly_plan_hub</d>
+    (abc_assembly_plan_mk A (start:<m c=5>real</m>) (hub:<m c=5>real</m>) (far:<m c=6>num</m>-&gt;<m c=5>real</m>)) = hub`</t>;;
+
+<k>let</k> <d s=24>abc_assembly_plan_far</d> = <m c=4>define</m>
+ <t>`<d s=25>abc_assembly_plan_far</d>
+    (abc_assembly_plan_mk A (start:<m c=5>real</m>) (hub:<m c=5>real</m>) (far:<m c=6>num</m>-&gt;<m c=5>real</m>)) = far`</t>;;
+
+<k>let</k> <d s=26>abc_assembly_plan</d> = <m c=7>new_definition</m>
+ <t>`<d s=31>abc_assembly_plan</d> (sc:<m c=5>real</m>#<m c=6>num</m>) (seed:<a s=32>abc_seed</a>) (r:<a s=11>abc_assembly_plan</a>) &lt;=&gt;
+    (<m c=8>!</m><v>j</v> <v>x</v>. <v>j</v> <m c=9>&lt;</m> <a s=41>abc_scale_n</a> sc <m c=10>/\</m> <v>x</v> <m c=11>IN</m> <a s=46>abc_seed_axis</a> seed
+           <m c=12>==&gt;</m> <m c=13>abs</m>(<a s=15>abc_assembly_plan_a</a> r <v>j</v> <v>x</v>) = <m c=14>&amp;</m>1:<m c=15>int</m>) <m c=10>/\</m>
+    <a s=59>abc_polar_moments</a> {j:<m c=6>num</m> | j <m c=9>&lt;</m> <a s=41>abc_scale_n</a> sc} (<a s=46>abc_seed_axis</a> seed)
+                      (<a s=15>abc_assembly_plan_a</a> r) <m c=10>/\</m>
+    <a s=21>abc_assembly_plan_start</a> r = <m c=14>&amp;</m>100 <m c=16>*</m> <a s=66>abc_scale_s</a> sc <m c=17>pow</m> 196 <m c=10>/\</m>
+    (<m c=18>?</m><v>t</v>:<m c=6>num</m>. <a s=23>abc_assembly_plan_hub</a> r =
+             (<m c=14>&amp;</m>1 <m c=19>+</m> <m c=14>&amp;</m>1 <m c=20>/</m> (<m c=14>&amp;</m>8 <m c=16>*</m> <m c=14>&amp;</m>(<a s=84>abc_seed_s</a> seed))) <m c=17>pow</m> <v>t</v> <m c=16>*</m>
+             <a s=21>abc_assembly_plan_start</a> r) <m c=10>/\</m>
+    <a s=66>abc_scale_s</a> sc <m c=17>pow</m> 214 <m c=21>&lt;=</m> <a s=23>abc_assembly_plan_hub</a> r <m c=10>/\</m>
+    <a s=23>abc_assembly_plan_hub</a> r <m c=21>&lt;=</m> <m c=14>&amp;</m>2 <m c=16>*</m> <a s=66>abc_scale_s</a> sc <m c=17>pow</m> 214 <m c=10>/\</m>
+    (<m c=8>!</m><v>i</v>. <v>i</v> <m c=9>&lt;</m> <a s=90>abc_scale_big_n</a> sc
+         <m c=12>==&gt;</m> <m c=18>?</m><v>t</v>:<m c=6>num</m>. <a s=25>abc_assembly_plan_far</a> r <v>i</v> =
+                     (<m c=14>&amp;</m>1 <m c=19>+</m> <m c=14>&amp;</m>1 <m c=20>/</m> (<m c=14>&amp;</m>8 <m c=16>*</m> <m c=14>&amp;</m>(<a s=84>abc_seed_s</a> seed))) <m c=17>pow</m> <v>t</v> <m c=16>*</m>
+                     <a s=23>abc_assembly_plan_hub</a> r) <m c=10>/\</m>
+    (<m c=8>!</m><v>i</v>. <v>i</v> <m c=9>&lt;</m> <a s=90>abc_scale_big_n</a> sc
+         <m c=12>==&gt;</m> <m c=14>&amp;</m>10 <m c=16>*</m> (<a s=91>abc_seed_h</a> seed <v>i</v> <m c=20>/</m> <a s=92>abc_seed_k</a> seed) <m c=21>&lt;=</m>
+             <a s=25>abc_assembly_plan_far</a> r <v>i</v>) <m c=10>/\</m>
+    (<m c=8>!</m><v>i</v>. <v>i</v> <m c=9>&lt;</m> <a s=90>abc_scale_big_n</a> sc
+         <m c=12>==&gt;</m> <a s=25>abc_assembly_plan_far</a> r <v>i</v> <m c=21>&lt;=</m>
+             <m c=14>&amp;</m>20 <m c=16>*</m> (<a s=91>abc_seed_h</a> seed <v>i</v> <m c=20>/</m> <a s=92>abc_seed_k</a> seed))`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Signed encoding of the integer inputs.                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=93>abc_assembly_plan_y</d> = <m c=7>new_definition</m>
+ <t>`<d s=94>abc_assembly_plan_y</d> (seed:<a s=32>abc_seed</a>) (r:<a s=11>abc_assembly_plan</a>) (i:<m c=6>num</m>) (j:<m c=6>num</m>) =
+    <m c=22>isum</m> (<a s=46>abc_seed_axis</a> seed)
+         (\<v>x</v>. <a s=15>abc_assembly_plan_a</a> r j <v>x</v> <m c=16>*</m> <a s=97>abc_seed_z</a> seed i <v>x</v>)`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Compatible multiplicity parameters.                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=98>abc_assembly_fits</d> = <m c=7>new_definition</m>
+ <t>`<d s=99>abc_assembly_fits</d> (sc:<m c=5>real</m>#<m c=6>num</m>) (TT:<m c=6>num</m>) (q:<m c=6>num</m>) &lt;=&gt;
+    2 <m c=21>&lt;=</m> q <m c=10>/\</m> q <m c=21>&lt;=</m> TT <m c=23>EXP</m> 2 <m c=10>/\</m>
+    <a s=102>abc_scale_gamma</a> sc <m c=16>*</m> <m c=14>&amp;</m>(<a s=41>abc_scale_n</a> sc) <m c=16>*</m> <m c=14>&amp;</m>q <m c=21>&lt;=</m> <m c=14>&amp;</m>TT <m c=10>/\</m>
+    <m c=14>&amp;</m>TT <m c=21>&lt;=</m> <m c=14>&amp;</m>2 <m c=16>*</m> <a s=102>abc_scale_gamma</a> sc <m c=16>*</m> <m c=14>&amp;</m>(<a s=41>abc_scale_n</a> sc) <m c=16>*</m> <m c=14>&amp;</m>q`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[11,""],[2886,"../../hol-light/ind_types.ml.html"],[2870,"../../hol-light/define.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[181,"abc_seed.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[177,"abc_scale.ml.html"],[2911,"../../hol-light/sets.ml.html"],[128,"abc_polar_moments.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2890,"../../hol-light/iterate.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,44,0],[4,44,1],[0,36814,3444],[5,1910,68],[4,45,16],[4,48,2],[0,57722,6038],[6,960,40],[4,49,9],[3,1694,266],[0,39778,6278],[0,29258,6269],[7,62,38],[4,52,3],[4,53,10],[4,56,4],[4,57,11],[4,60,5],[4,61,12],[4,64,6],[0,5776,631],[0,27952,2870],[8,150,27],[9,575,19],[4,65,13],[10,31,16],[0,4917,6043],[11,244,70],[12,78,565],[13,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[14,40,19],[0,4771,6041],[11,98,68],[0,47507,6189],[15,39,680],[10,37,10],[0,4832,6042],[11,159,69],[12,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[12,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[12,31,592],[0,44642,6279],[16,33,2],[12,130,572],[13,146,271],[0,29792,6077],[0,44741,6169],[17,68,376],[18,447,126],[14,37,18],[12,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[17,79,379],[19,1149,233],[0,4999,6044],[11,326,71],[12,105,570],[13,49,270],[0,29695,6076],[0,44716,6167],[20,2659,1253],[21,52,34],[3,1783,261],[0,39867,6154],[17,76,378],[10,34,9],[12,75,564],[13,274,273],[0,29920,6079],[0,44686,6161],[22,44818,2800],[14,76,27],[10,49,14],[10,43,12],[4,91,7],[4,92,14],[0,54142,6248],[23,1294,349],[10,46,13],[4,100,8],[4,101,15],[13,219,272],[0,29865,6078],[14,80,28]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[9,10],[13,14],[16,17],[18,19],[27,28,29,30],[33,34],[35,36,37,38,39,40],[42,43],[44,45],[47,48],[49,50,51,52],[53,54,55,56],[57,58],[60,61,62,63,64,65],[67,68,69,70,71,72],[73,74],[75,76,77,78,79,80],[81,82,83],[85,86,87,88,89],[95,96],[100,101]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

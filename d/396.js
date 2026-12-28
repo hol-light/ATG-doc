@@ -1,0 +1,1 @@
+HOLDOC.defs(396,[["theorem","BEAL_CONJECTURE","|- !a b c x y z.\n        0 < a /\\ 0 < b /\\ 0 < c /\\ 3 <= x /\\ 3 <= y /\\ 3 <= z /\\\n        a EXP x + b EXP y = c EXP z\n        ==> ?p. prime p /\\ p divides a /\\ p divides b /\\ p divides c","Beal/beal_conjecture.ml:54"]]);

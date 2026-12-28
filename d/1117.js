@@ -1,0 +1,1 @@
+HOLDOC.defs(1117,[["value","ellport_descent3_iface","","Elliptic/descent3.ml:19"],["value","ellport_descent3_tie","","Elliptic/descent3.ml:20"],["theorem","IN_EC_CURVE","|- !E (x:(A#A)option). x IN ec_curve E <=> ec_curve E x","Elliptic/descent3.ml:25"]]);

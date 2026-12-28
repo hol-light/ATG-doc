@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_decoder_orbit.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_decoder_orbit.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_decoder_orbit.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (7)</summary><ul class="outline"><li class="k-definition"><a href="#L68" title="abc_decoder_center_var">abc_decoder_center_var</a></li>
+<li class="k-constant"><a href="#L69" title="abc_decoder_center_var">abc_decoder_center_var</a></li>
+<li class="k-definition"><a href="#L77" title="abc_decoder_orbit">abc_decoder_orbit</a></li>
+<li class="k-constant"><a href="#L78" title="abc_decoder_orbit">abc_decoder_orbit</a></li>
+<li class="k-theorem"><a href="#L175" title="ABC_DECODER_ORBIT_IMP">ABC_DECODER_ORBIT_IMP</a></li>
+<li class="k-theorem"><a href="#L179" title="ABC_DECODER_ORBIT_POINT_IN">ABC_DECODER_ORBIT_POINT_IN</a></li>
+<li class="k-theorem"><a href="#L192" title="ABC_DECODER_TRANSFER_W_MAP_INT">ABC_DECODER_TRANSFER_W_MAP_INT</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="abc_decoder_slot_defs.ml.html">ABC/abc_decoder_slot_defs.ml</a></li><li><a href="abc_witt_defs.ml.html">ABC/abc_witt_defs.ml</a></li><li><a href="../Tensor/tr_shared_mv_polynomial_coefficient.ml.html">Tensor/tr_shared_mv_polynomial_coefficient.ml</a></li><li><a href="abc_decoder_packet_option.ml.html">ABC/abc_decoder_packet_option.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="abc_decoder_orbit_proof.ml.html">ABC/abc_decoder_orbit_proof.ml</a></li><li><a href="abc_decoder_packet_frame.ml.html">ABC/abc_decoder_packet_frame.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="200"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Normal-form space interface for packets (paper, section 6: central        *)</c>
+<c>(* translations and elementary moves, decoding with unrestricted factors,    *)</c>
+<c>(* lowering the degree on an elementary line). For each element g of the     *)</c>
+<c>(* integral unitriangular group an orbit gives a translated generic point,   *)</c>
+<c>(* a family of polynomials point g v in the slot variables, with Carnot      *)</c>
+<c>(* degree bounds, unitriangularity of the translation for the Carnot weight, *)</c>
+<c>(* access to the central coordinates after undoing a mask (center), and      *)</c>
+<c>(* paths for elementary moves anchored at an integer t whose change of       *)</c>
+<c>(* increment at any integer x preserves small-weight lower bounds (line).    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Slots, weights and exponent vectors as in                               *)</c>
+<c>(*   ABC/abc_decoder_slot_defs.ml; the slot type is (num#num)#num. The       *)</c>
+<c>(*   coefficients are in integer_mod_ring p. Following ABC/abc_witt_defs.ml, *)</c>
+<c>(*   the polynomials in the slot variables are computed in poly_ring         *)</c>
+<c>(*   (integer_mod_ring p) over the whole slot type, and the Witt vectors of  *)</c>
+<c>(*   such polynomials in abc_witt_w p s of that ring; the typing of the      *)</c>
+<c>(*   polynomials is the membership in poly_ring over the set of slots        *)</c>
+<c>(*   (variables in abc_decoder_slot s), required for point g v and stated    *)</c>
+<c>(*   for the witnesses theta, path v and change v. The variables of path v   *)</c>
+<c>(*   and change v are of the option type over the slots, with variable set   *)</c>
+<c>(*   NONE INSERT IMAGE SOME (abc_decoder_slot s).                            *)</c>
+<c>(* - The substitution of the polynomials y for the variables of f is         *)</c>
+<c>(*   poly_extend (r,poly_ring r (:W)) (poly_const r) y f (target: all        *)</c>
+<c>(*   polynomials in the variables of W), the monomial with exponent vector n *)</c>
+<c>(*   is tr_mv_polynomial_monomial r n (ring_1 r), the case distinction on    *)</c>
+<c>(*   the option type is abc_decoder_option_elim                              *)</c>
+<c>(*   (ABC/abc_decoder_packet_option.ml), a map applied to a Witt vector is   *)</c>
+<c>(*   composition with the map (convention of ABC/abc_witt_vec.ml); the       *)</c>
+<c>(*   degree bounds are abc_witt_deg and, for Witt vectors, abc_witt_w_deg,   *)</c>
+<c>(*   the lower bounds abc_witt_low, the weight of an exponent vector         *)</c>
+<c>(*   abc_witt_weight; the casts of integers into integer_mod_ring p and into *)</c>
+<c>(*   the Witt ring are ring_of_int.                                          *)</c>
+<c>(* - The integral unitriangular group is abc_decoder_g s integer_ring; the   *)</c>
+<c>(*   products of g with an elementary move and with a central translation    *)</c>
+<c>(*   are group_mul with abc_decoder_simple integer_ring s i t and            *)</c>
+<c>(*   abc_decoder_central integer_ring s y.                                   *)</c>
+<c>(* - The central vector of the generic point is abc_decoder_center_var p s.  *)</c>
+<c>(* - An orbit is a function point : (num-&gt;num-&gt;int) -&gt; slot -&gt; polynomial    *)</c>
+<c>(*   with the predicate abc_decoder_orbit p s point. Its conjuncts are       *)</c>
+<c>(*   prime p and ~(s = 0), the typing of point g v (g in the group, v a      *)</c>
+<c>(*   slot), then the degree bounds, the unitriangularity, center and line,   *)</c>
+<c>(*   each for g in the group, v a slot, exponent vectors n, m supported in   *)</c>
+<c>(*   the slots and i &lt; s.                                                    *)</c>
+<c>(* - That orbits exist is the theorem ABC_DECODER_ORBIT_STATEMENT of         *)</c>
+<c>(*   ABC/abc_decoder_orbit_proof.ml, which gives an orbit at every prime p   *)</c>
+<c>(*   other than 2 (and s nonzero). The Witt vectors of ABC/abc_witt_vec.ml   *)</c>
+<c>(*   form a ring only for odd primes (slotwise negation), and the center     *)</c>
+<c>(*   condition uses the integer casts into the Witt ring; the users need     *)</c>
+<c>(*   large primes only.                                                      *)</c>
+<c>(* Priority: real (weights).                                                 *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="abc_decoder_slot_defs.ml.html"><g>"ABC/abc_decoder_slot_defs.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_witt_defs.ml.html"><g>"ABC/abc_witt_defs.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/tr_shared_mv_polynomial_coefficient.ml.html"><g>"Tensor/tr_shared_mv_polynomial_coefficient.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_decoder_packet_option.ml.html"><g>"ABC/abc_decoder_packet_option.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The central vector of the generic point.                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>abc_decoder_center_var</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>abc_decoder_center_var</d> (p:<m c=4>num</m>) (s:<m c=4>num</m>) =
+        <a s=15>abc_witt_w_mk</a> (<a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p) (:(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>)) s
+          (\<v>j</v>. <a s=18>poly_var</a> (<a s=17>integer_mod_ring</a> p) (<a s=19>abc_decoder_slot_central</a> s <v>j</v>))`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Orbits.                                                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=20>abc_decoder_orbit</d> = <m c=3>new_definition</m>
+ <t>`<d s=21>abc_decoder_orbit</d> (p:<m c=4>num</m>) (s:<m c=4>num</m>)
+    (point:(<m c=4>num</m>-&gt;<m c=4>num</m>-&gt;<m c=5>int</m>)-&gt;(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>-&gt;((<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>-&gt;<m c=4>num</m>)-&gt;<m c=5>int</m>) &lt;=&gt;
+   <m c=6>prime</m> p <m c=7>/\</m> <m c=8>~</m>(s = 0) <m c=7>/\</m>
+   (<m c=9>!</m><v>g</v> <v>v</v>. <v>g</v> <m c=10>IN</m> <a s=34>group_carrier</a>(<a s=35>abc_decoder_g</a> s <a s=36>integer_ring</a>) <m c=7>/\</m>
+          <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> s
+          <m c=11>==&gt;</m> point <v>g</v> <v>v</v> <m c=10>IN</m> <a s=40>ring_carrier</a>(<a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p)
+                                                  (<a s=37>abc_decoder_slot</a> s))) <m c=7>/\</m>
+   (<m c=9>!</m><v>g</v> <v>v</v>. <v>g</v> <m c=10>IN</m> <a s=34>group_carrier</a>(<a s=35>abc_decoder_g</a> s <a s=36>integer_ring</a>) <m c=7>/\</m>
+          <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> s
+          <m c=11>==&gt;</m> <a s=41>abc_witt_deg</a> (<a s=17>integer_mod_ring</a> p) (<a s=42>abc_decoder_carnot</a> p)
+                (<a s=42>abc_decoder_carnot</a> p <v>v</v>) (point <v>g</v> <v>v</v>)) <m c=7>/\</m>
+   (<m c=9>!</m><v>g</v> <v>n</v> <v>m</v>. <v>g</v> <m c=10>IN</m> <a s=34>group_carrier</a>(<a s=35>abc_decoder_g</a> s <a s=36>integer_ring</a>) <m c=7>/\</m>
+            <a s=43>monomial_vars</a> <v>n</v> <m c=12>SUBSET</m> <a s=37>abc_decoder_slot</a> s <m c=7>/\</m>
+            <a s=43>monomial_vars</a> <v>m</v> <m c=12>SUBSET</m> <a s=37>abc_decoder_slot</a> s <m c=7>/\</m>
+            <a s=46>abc_witt_weight</a> (<a s=42>abc_decoder_carnot</a> p) <v>n</v> <m c=13>&lt;=</m>
+            <a s=46>abc_witt_weight</a> (<a s=42>abc_decoder_carnot</a> p) <v>m</v>
+            <m c=11>==&gt;</m> <a s=52>poly_extend</a> (<a s=17>integer_mod_ring</a> p,
+                             <a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p) (:(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>))
+                  (<a s=53>poly_const</a> (<a s=17>integer_mod_ring</a> p)) (point <v>g</v>)
+                  (<a s=54>tr_mv_polynomial_monomial</a> (<a s=17>integer_mod_ring</a> p) <v>n</v>
+                     (<a s=55>ring_1</a> (<a s=17>integer_mod_ring</a> p))) <v>m</v> =
+                if <v>n</v> = <v>m</v> then <a s=55>ring_1</a> (<a s=17>integer_mod_ring</a> p)
+                else <a s=56>ring_0</a> (<a s=17>integer_mod_ring</a> p)) <m c=7>/\</m>
+   (<m c=9>!</m><v>g</v>. <v>g</v> <m c=10>IN</m> <a s=34>group_carrier</a>(<a s=35>abc_decoder_g</a> s <a s=36>integer_ring</a>)
+        <m c=11>==&gt;</m> <m c=14>?</m>theta:<m c=4>num</m>-&gt;((<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>-&gt;<m c=4>num</m>)-&gt;<m c=5>int</m>.
+              theta <m c=10>IN</m>
+                <a s=40>ring_carrier</a>(<a s=59>abc_witt_w</a> p s
+                  (<a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p) (<a s=37>abc_decoder_slot</a> s))) <m c=7>/\</m>
+              <a s=60>abc_witt_w_deg</a> p s (<a s=17>integer_mod_ring</a> p) (<a s=42>abc_decoder_carnot</a> p)
+                (<m c=15>&amp;</m>s) theta <m c=7>/\</m>
+              <m c=9>!</m><v>y</v>. <a s=52>poly_extend</a> (<a s=17>integer_mod_ring</a> p,
+                               <a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p) (:(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>))
+                    (<a s=53>poly_const</a> (<a s=17>integer_mod_ring</a> p))
+                    (point (<a s=65>group_mul</a>(<a s=35>abc_decoder_g</a> s <a s=36>integer_ring</a>) <v>g</v>
+                              (<a s=66>abc_decoder_central</a> <a s=36>integer_ring</a> s <v>y</v>))) <m c=16>o</m>
+                  theta =
+                  <a s=69>ring_add</a> (<a s=59>abc_witt_w</a> p s (<a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p)
+                                              (:(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>)))
+                    (<a s=70>ring_of_int</a> (<a s=59>abc_witt_w</a> p s
+                       (<a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p) (:(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>))) <v>y</v>)
+                    (<a s=12>abc_decoder_center_var</a> p s)) <m c=7>/\</m>
+   (<m c=9>!</m><v>g</v> <v>i</v> <v>t</v>.
+      <v>g</v> <m c=10>IN</m> <a s=34>group_carrier</a>(<a s=35>abc_decoder_g</a> s <a s=36>integer_ring</a>) <m c=7>/\</m> <v>i</v> <m c=17>&lt;</m> s
+      <m c=11>==&gt;</m> <m c=14>?</m><a s=77>path</a>:(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>-&gt;(((<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>)<m c=18>option</m>-&gt;<m c=4>num</m>)-&gt;<m c=5>int</m>.
+            (<m c=9>!</m><v>v</v>. <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> s
+                 <m c=11>==&gt;</m> <a s=77>path</a> <v>v</v> <m c=10>IN</m>
+                     <a s=40>ring_carrier</a>(<a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p)
+                       (NONE <m c=19>INSERT</m> <m c=20>IMAGE</m> SOME (<a s=37>abc_decoder_slot</a> s)))) <m c=7>/\</m>
+            (<m c=9>!</m><v>v</v>. <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> s
+                 <m c=11>==&gt;</m> <a s=41>abc_witt_deg</a> (<a s=17>integer_mod_ring</a> p)
+                       (<a s=84>abc_decoder_option_elim</a> (<m c=15>&amp;</m>1) (<a s=42>abc_decoder_carnot</a> p))
+                       (<a s=42>abc_decoder_carnot</a> p <v>v</v>) (<a s=77>path</a> <v>v</v>)) <m c=7>/\</m>
+            (<m c=9>!</m><v>v</v>. <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> s
+                 <m c=11>==&gt;</m> <a s=52>poly_extend</a> (<a s=17>integer_mod_ring</a> p,
+                         <a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p) (:(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>))
+                       (<a s=53>poly_const</a> (<a s=17>integer_mod_ring</a> p))
+                       (<a s=84>abc_decoder_option_elim</a>
+                          (<a s=53>poly_const</a> (<a s=17>integer_mod_ring</a> p)
+                             (<a s=70>ring_of_int</a> (<a s=17>integer_mod_ring</a> p) <v>t</v>))
+                          (<a s=18>poly_var</a> (<a s=17>integer_mod_ring</a> p)))
+                       (<a s=77>path</a> <v>v</v>) =
+                     point (<a s=65>group_mul</a>(<a s=35>abc_decoder_g</a> s <a s=36>integer_ring</a>) <v>g</v>
+                              (<a s=85>abc_decoder_simple</a> <a s=36>integer_ring</a> s <v>i</v> <v>t</v>)) <v>v</v>) <m c=7>/\</m>
+            (<m c=9>!</m><v>x</v>. <m c=14>?</m>change:(<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>-&gt;(((<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>)<m c=18>option</m>-&gt;<m c=4>num</m>)-&gt;<m c=5>int</m>.
+                   (<m c=9>!</m><v>v</v>. <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> s
+                        <m c=11>==&gt;</m> change <v>v</v> <m c=10>IN</m> <a s=40>ring_carrier</a>(<a s=16>poly_ring</a>
+                              (<a s=17>integer_mod_ring</a> p)
+                              (NONE <m c=19>INSERT</m> <m c=20>IMAGE</m> SOME (<a s=37>abc_decoder_slot</a> s)))) <m c=7>/\</m>
+                   (<m c=9>!</m><v>v</v>. <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> s
+                        <m c=11>==&gt;</m> <a s=86>abc_witt_low</a> (<a s=17>integer_mod_ring</a> p)
+                              (<a s=84>abc_decoder_option_elim</a> (<m c=15>&amp;</m>1)
+                                 (<a s=87>abc_decoder_small_wt</a> p))
+                              (<a s=87>abc_decoder_small_wt</a> p <v>v</v>) (change <v>v</v>)) <m c=7>/\</m>
+                   (<m c=9>!</m><v>v</v>. <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> s
+                        <m c=11>==&gt;</m> <a s=52>poly_extend</a> (<a s=17>integer_mod_ring</a> p,
+                              <a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p)
+                                        (:((<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>)<m c=18>option</m>))
+                              (<a s=53>poly_const</a> (<a s=17>integer_mod_ring</a> p))
+                              (<a s=84>abc_decoder_option_elim</a>
+                                 (<a s=88>poly_add</a> (<a s=17>integer_mod_ring</a> p)
+                                    (<a s=53>poly_const</a> (<a s=17>integer_mod_ring</a> p)
+                                       (<a s=70>ring_of_int</a> (<a s=17>integer_mod_ring</a> p) <v>x</v>))
+                                    (<a s=18>poly_var</a> (<a s=17>integer_mod_ring</a> p) NONE))
+                                 (\<v>u</v>. <a s=18>poly_var</a> (<a s=17>integer_mod_ring</a> p) (SOME <v>u</v>)))
+                              (<a s=77>path</a> <v>v</v>) =
+                            <a s=52>poly_extend</a> (<a s=17>integer_mod_ring</a> p,
+                              <a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> p)
+                                        (:((<m c=4>num</m>#<m c=4>num</m>)#<m c=4>num</m>)<m c=18>option</m>))
+                              (<a s=53>poly_const</a> (<a s=17>integer_mod_ring</a> p)) change
+                              (point (<a s=65>group_mul</a>(<a s=35>abc_decoder_g</a> s <a s=36>integer_ring</a>) <v>g</v>
+                                        (<a s=85>abc_decoder_simple</a> <a s=36>integer_ring</a> s <v>i</v> <v>x</v>))
+                                     <v>v</v>))))`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Projections of the predicate abc_decoder_orbit.                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=89>ABC_DECODER_ORBIT_IMP</d> = <m c=21>prove</m>
+ (<t>`<m c=9>!</m><v>p</v> <v>s</v> <v>point</v>. <a s=21>abc_decoder_orbit</a> <v>p</v> <v>s</v> <v>point</v> <m c=11>==&gt;</m> <m c=6>prime</m> <v>p</v> <m c=7>/\</m> <m c=8>~</m>(<v>s</v> = 0)`</t>,
+  <m c=22>REWRITE_TAC</m>[<a s=20>abc_decoder_orbit</a>] <m c=23>THEN</m> <m c=24>SMT_TAC</m>[]);;
+
+<k>let</k> <d s=98>ABC_DECODER_ORBIT_POINT_IN</d> = <m c=21>prove</m>
+ (<t>`<m c=9>!</m><v>p</v> <v>s</v> <v>point</v> <v>g</v> <v>v</v>.
+        <a s=21>abc_decoder_orbit</a> <v>p</v> <v>s</v> <v>point</v> <m c=7>/\</m>
+        <v>g</v> <m c=10>IN</m> <a s=34>group_carrier</a>(<a s=35>abc_decoder_g</a> <v>s</v> <a s=36>integer_ring</a>) <m c=7>/\</m>
+        <v>v</v> <m c=10>IN</m> <a s=37>abc_decoder_slot</a> <v>s</v>
+        <m c=11>==&gt;</m> <v>point</v> <v>g</v> <v>v</v> <m c=10>IN</m> <a s=40>ring_carrier</a>(<a s=16>poly_ring</a> (<a s=17>integer_mod_ring</a> <v>p</v>)
+                                                (<a s=37>abc_decoder_slot</a> <v>s</v>))`</t>,
+  <m c=25>ASM_SMT_TAC</m>[<a s=20>abc_decoder_orbit</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A map applied to an integer cast in the Witt ring.                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=101>ABC_DECODER_TRANSFER_W_MAP_INT</d> = <m c=21>prove</m>
+ (<t>`<m c=9>!</m><v>p</v> <v>s</v> (<v>r1</v>:A <a s=102>ring</a>) (<v>r2</v>:B <a s=102>ring</a>) <v>g</v> <v>k</v>.
+        <m c=6>prime</m> <v>p</v> <m c=7>/\</m> <m c=8>~</m>(<v>p</v> = 2) <m c=7>/\</m> <a s=103>ring_homomorphism</a>(<v>r1</v>,<v>r2</v>) <v>g</v>
+        <m c=11>==&gt;</m> <v>g</v> <m c=16>o</m> <a s=70>ring_of_int</a> (<a s=59>abc_witt_w</a> <v>p</v> <v>s</v> <v>r1</v>) <v>k</v> =
+            <a s=70>ring_of_int</a> (<a s=59>abc_witt_w</a> <v>p</v> <v>s</v> <v>r2</v>) <v>k</v>`</t>,
+  <m c=26>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=23>THEN</m>
+  <m c=28>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`p:<m c=4>num</m>`</t>; <t>`s:<m c=4>num</m>`</t>; <t>`r1:A <a s=102>ring</a>`</t>; <t>`r2:B <a s=102>ring</a>`</t>; <t>`g:A-&gt;B`</t>]
+    <a s=112>ABC_WITT_W_MAP</a>) <m c=23>THEN</m>
+  <m c=25>ASM_SMT_TAC</m>[<a s=113>RING_HOMOMORPHISM_RING_OF_INT</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[81,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2900,"../../hol-light/nums.ml.html"],[232,"abc_witt_vec.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[98,"abc_decoder_slot_defs.ml.html"],[2888,"../../hol-light/int.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[77,"abc_decoder_group_defs.ml.html"],[233,"abc_witt_weight.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2441,"../Tensor/tr_shared_mv_polynomial_coefficient.ml.html"],[222,"abc_witt_defs.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2810,"../../hol-light/Multivariate/paths.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[90,"abc_decoder_packet_option.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,68,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,69,5],[0,29258,6269],[7,62,38],[8,180,25],[9,24780,2955],[9,23052,2932],[9,24222,2953],[10,65,10],[4,77,1],[4,78,6],[11,31,592],[0,44642,6279],[11,2621,590],[0,47232,6187],[0,4771,6041],[12,98,68],[0,5102,6047],[12,429,74],[0,4917,6043],[12,244,70],[0,47507,6189],[13,39,680],[14,30,1525],[15,50,18],[9,22868,2931],[10,45,9],[0,4832,6042],[12,159,69],[9,45,2851],[16,58,10],[10,80,12],[9,23714,2940],[0,47585,6201],[13,117,692],[16,46,8],[11,75,564],[17,274,273],[0,29920,6079],[0,44686,6161],[18,44818,2800],[9,25710,2957],[9,24198,2946],[19,38,13],[9,53,2853],[9,49,2852],[0,4999,6044],[12,326,71],[8,59,24],[20,116,24],[11,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[14,39,1528],[15,138,27],[0,9439,6051],[21,19,17],[9,61,2855],[9,508,2861],[11,78,565],[17,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[22,17,1071],[0,35876,6272],[23,972,91],[0,47549,6193],[13,81,684],[0,47613,6207],[13,145,698],[24,46,20],[15,134,26],[16,62,11],[10,77,11],[9,24211,2950],[4,175,2],[0,6709,747],[25,907,115],[0,7614,820],[26,666,55],[0,5936,640],[25,134,8],[0,27782,2841],[27,1873,61],[4,179,3],[0,27784,2842],[27,1875,62],[4,192,4],[9,37,2976],[9,6357,2883],[0,5985,648],[25,183,16],[0,6490,721],[25,688,89],[0,6248,690],[25,446,58],[0,4967,581],[12,294,36],[8,275,18],[9,6595,673]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[22,23],[24,25],[26,27],[28,29],[30,31],[32,33],[38,39],[44,45],[47,48,49,50,51],[57,58],[61,62,63,64],[67,68],[71,72,73,74,75,76],[78,79],[80,81],[82,83],[90,91],[92,93],[94,95],[96,97],[99,100],[104,105],[106,107],[108,109],[110,111]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

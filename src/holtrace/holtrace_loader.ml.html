@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>holtrace/holtrace_loader.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">holtrace/holtrace_loader.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/holtrace/holtrace_loader.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (7)</summary><ul class="outline"><li class="k-value"><a href="#L23" title="holtrace_phrase_hook">holtrace_phrase_hook</a></li>
+<li class="k-value"><a href="#L24" title="holtrace_loader_stop">holtrace_loader_stop</a></li>
+<li class="k-value"><a href="#L25" title="holtrace_files_begun">holtrace_files_begun</a></li>
+<li class="k-value"><a href="#L26" title="holtrace_files_done">holtrace_files_done</a></li>
+<li class="k-value"><a href="#L27" title="holtrace_phrases_done">holtrace_phrases_done</a></li>
+<li class="k-value"><a href="#L28" title="holtrace_loader_depth">holtrace_loader_depth</a></li>
+<li class="k-value"><a href="#L30" title="holtrace_loader">holtrace_loader</a></li></ul></details>
+<details><summary>Loads (0)</summary><ul></ul></details>
+<details><summary>Loaded by (0)</summary><ul></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="74"></pre><pre class="src">Printf.printf(<g>"===== loading holtrace_loader\n"</g>);;
+
+<c>(* ========================================================================= *)</c>
+<c>(* holtrace_loader.ml: a file loader that runs a hook between two phrases.   *)</c>
+<c>(* Loaded in the tracing copy of HOL Light right behind the tracer           *)</c>
+<c>(* holtrace_save.ml (a line in hol_lib.ml), it replaces the file loader of   *)</c>
+<c>(* hol_loader.ml, so that every file that loads, needs or loadt read from    *)</c>
+<c>(* then on (HOL Light's core from nets.ml too) is read as Toploop.use_file   *)</c>
+<c>(* reads it, phrase by phrase, and holtrace_cut_check() of the tracer runs   *)</c>
+<c>(* behind every phrase: there the trace is flushed, and cut when the open    *)</c>
+<c>(* segment has reached its size. The values of the phrases are not printed,  *)</c>
+<c>(* as in every load that is made from the file that -init names (the         *)</c>
+<c>(* toplevel reads that file silently, and the files that it loads with it):  *)</c>
+<c>(* the log of the session then has what an ordinary load prints.             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* holtrace_phrase_hook: the hook (a driver may replace it by its own, which *)</c>
+<c>(* should call holtrace_cut_check). holtrace_loader_stop: when set, the      *)</c>
+<c>(* loader skips the phrases that are left (to end a trial load early).       *)</c>
+<c>(* Lines of the log: @@FB file ..@@ and @@FE file ok=.. ..@@ around every    *)</c>
+<c>(* file, with the cpu time, the open segment and the bytes written so far.   *)</c>
+<c>(* ========================================================================= *)</c>
+
+<k>let</k> <d s=0>holtrace_phrase_hook</d> = ref holtrace_cut_check;;
+<k>let</k> <d s=1>holtrace_loader_stop</d> = ref <k>false</k>;;
+<k>let</k> <d s=2>holtrace_files_begun</d> = ref 0;;
+<k>let</k> <d s=3>holtrace_files_done</d> = ref 0;;
+<k>let</k> <d s=4>holtrace_phrases_done</d> = ref 0;;
+<k>let</k> <d s=5>holtrace_loader_depth</d> = ref 0;;
+
+<k>let</k> <d s=6>holtrace_loader</d> (s:string) : bool =
+  <k>let</k> ppf = Format.std_formatter <k>in</k>
+  incr <a s=2>holtrace_files_begun</a>;
+  incr <a s=5>holtrace_loader_depth</a>;
+  Printf.printf <g>"@@FB %s cpu=%.1f seg=%d bytes=%d@@\n%!"</g>
+    <a href="#L30">s</a> (Sys.time()) (holtrace_segment()) (holtrace_total_bytes());
+  <k>let</k> old_name = !Location.input_name <k>and</k> old_lb = !Location.input_lexbuf <k>in</k>
+  <k>let</k> ok =
+    (<k>try</k>
+       <k>let</k> ic = open_in_bin <a href="#L30">s</a> <k>in</k>
+       <k>let</k> r =
+         (<k>try</k>
+            <k>let</k> lb = Lexing.from_channel <a href="#L39">ic</a> <k>in</k>
+            Warnings.reset_fatal ();
+            Location.init <a href="#L42">lb</a> <a href="#L30">s</a>;
+            Location.input_name := <a href="#L30">s</a>;
+            Location.input_lexbuf := Some <a href="#L42">lb</a>;
+            <k>let</k> phs = !Toploop.parse_use_file <a href="#L42">lb</a> <k>in</k>
+            List.iter (<k>fun</k> ph -&gt;
+                <k>if</k> not !<a s=1>holtrace_loader_stop</a> <k>then</k> <k>begin</k>
+                  <k>let</k> ph = Toploop.preprocess_phrase <a href="#L31">ppf</a> <a href="#L48">ph</a> <k>in</k>
+                  <k>if</k> not (Toploop.execute_phrase <k>false</k> <a href="#L31">ppf</a> <a href="#L50">ph</a>) <k>then</k> raise Exit;
+                  incr <a s=4>holtrace_phrases_done</a>;
+                  !<a s=0>holtrace_phrase_hook</a> ()
+                <k>end</k>) <a href="#L47">phs</a>;
+            <k>true</k>
+          <k>with</k>
+          | Exit -&gt; <k>false</k>
+          | Sys.Break -&gt; (Format.fprintf <a href="#L31">ppf</a> <g>"Interrupted.@."</g>; <k>false</k>)
+          | x -&gt; (Location.report_exception <a href="#L31">ppf</a> <a href="#L59">x</a>; <k>false</k>)) <k>in</k>
+       close_in <a href="#L39">ic</a>; <a href="#L40">r</a>
+     <k>with</k> x -&gt;
+       (Format.fprintf <a href="#L31">ppf</a> <g>"Exception: %s@."</g> (Printexc.to_string <a href="#L61">x</a>); <k>false</k>)) <k>in</k>
+  Location.input_name := <a href="#L36">old_name</a>;
+  Location.input_lexbuf := <a href="#L36">old_lb</a>;
+  decr <a s=5>holtrace_loader_depth</a>;
+  incr <a s=3>holtrace_files_done</a>;
+  Printf.printf <g>"@@FE %s ok=%b cpu=%.1f seg=%d bytes=%d rss_kb=%d@@\n%!"</g>
+    <a href="#L30">s</a> <a href="#L37">ok</a> (Sys.time()) (holtrace_segment()) (holtrace_total_bytes())
+    (holtrace_rss_kb());
+  <a href="#L37">ok</a>;;
+
+Hol_loader.file_loader := <a s=6>holtrace_loader</a>;;
+
+Printf.printf(<g>"===== finished loading holtrace_loader\n"</g>);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2573,""]];window.HOLDOC_SYMBOLS=[[0,23,0],[0,24,1],[0,25,2],[0,26,3],[0,27,4],[0,28,5],[0,30,6]];window.HOLDOC_SETS=[];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+HOLDOC.defs(2225,[["theorem","RH_PROBES_TARIFF_SUPPORTS","|- !q (V:(real^2)view) (dr:(((idx->int)#pl)->bool)->A ring) di dh cost X.\n        rh_probes_tariff q V dr di dh cost /\\\n        X IN rh_probes_batch q (rh_view_carrier V)\n        ==> rh_probes_depth_supports q (di X) (dh X) V","RH/rh_resonance_propagate_supports.ml:23"]]);

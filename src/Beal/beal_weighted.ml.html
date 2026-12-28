@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_weighted.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_weighted.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_weighted.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (22)</summary><ul class="outline"><li class="k-definition"><a href="#L79" title="beal_weighted_wsum">beal_weighted_wsum</a></li>
+<li class="k-constant"><a href="#L80" title="beal_weighted_wsum">beal_weighted_wsum</a></li>
+<li class="k-definition"><a href="#L84" title="beal_weighted_total">beal_weighted_total</a></li>
+<li class="k-constant"><a href="#L85" title="beal_weighted_total">beal_weighted_total</a></li>
+<li class="k-theorem"><a href="#L89" title="BEAL_WEIGHTED_TOTAL_FINITE">BEAL_WEIGHTED_TOTAL_FINITE</a></li>
+<li class="k-theorem"><a href="#L95" title="BEAL_WEIGHTED_TOTAL_EQ">BEAL_WEIGHTED_TOTAL_EQ</a></li>
+<li class="k-theorem"><a href="#L100" title="BEAL_WEIGHTED_TOTAL_WSUM">BEAL_WEIGHTED_TOTAL_WSUM</a></li>
+<li class="k-theorem"><a href="#L106" title="BEAL_WEIGHTED_TOTAL_ZERO">BEAL_WEIGHTED_TOTAL_ZERO</a></li>
+<li class="k-theorem"><a href="#L111" title="BEAL_WEIGHTED_TOTAL_FINITE_P">BEAL_WEIGHTED_TOTAL_FINITE_P</a></li>
+<li class="k-theorem"><a href="#L119" title="BEAL_WEIGHTED_TOTAL_CONGR">BEAL_WEIGHTED_TOTAL_CONGR</a></li>
+<li class="k-theorem"><a href="#L133" title="BEAL_WEIGHTED_TOTAL_LE">BEAL_WEIGHTED_TOTAL_LE</a></li>
+<li class="k-theorem"><a href="#L156" title="BEAL_WEIGHTED_TOTAL_ADD">BEAL_WEIGHTED_TOTAL_ADD</a></li>
+<li class="k-theorem"><a href="#L175" title="BEAL_WEIGHTED_TOTAL_MUL">BEAL_WEIGHTED_TOTAL_MUL</a></li>
+<li class="k-theorem"><a href="#L184" title="BEAL_WEIGHTED_TOTAL_NEG">BEAL_WEIGHTED_TOTAL_NEG</a></li>
+<li class="k-theorem"><a href="#L193" title="BEAL_WEIGHTED_TOTAL_SUB">BEAL_WEIGHTED_TOTAL_SUB</a></li>
+<li class="k-theorem"><a href="#L199" title="BEAL_WEIGHTED_TOTAL_DIV">BEAL_WEIGHTED_TOTAL_DIV</a></li>
+<li class="k-theorem"><a href="#L206" title="BEAL_WEIGHTED_TOTAL_SUM">BEAL_WEIGHTED_TOTAL_SUM</a></li>
+<li class="k-theorem"><a href="#L231" title="BEAL_WEIGHTED_LEMMA_P_PLACE_WEIGHT">BEAL_WEIGHTED_LEMMA_P_PLACE_WEIGHT</a></li>
+<li class="k-theorem"><a href="#L257" title="BEAL_WEIGHTED_TOTAL_RES_PRIME">BEAL_WEIGHTED_TOTAL_RES_PRIME</a></li>
+<li class="k-theorem"><a href="#L331" title="BEAL_WEIGHTED_LEMMA_EXPECT_INFINITE">BEAL_WEIGHTED_LEMMA_EXPECT_INFINITE</a></li>
+<li class="k-theorem"><a href="#L346" title="BEAL_WEIGHTED_TOTAL_LOG">BEAL_WEIGHTED_TOTAL_LOG</a></li>
+<li class="k-theorem"><a href="#L414" title="BEAL_WEIGHTED_TENDSTO_WSUM">BEAL_WEIGHTED_TENDSTO_WSUM</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="beal_cyclic_bridge_frame.ml.html">Beal/beal_cyclic_bridge_frame.ml</a></li><li><a href="beal_weighted_sum.ml.html">Beal/beal_weighted_sum.ml</a></li><li><a href="beal_window_protocol_balance.ml.html">Beal/beal_window_protocol_balance.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="448"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* A small calculus for bookkeeping sums over the finite places of a number  *)</c>
+<c>(* field, weighted by the local degrees, and the product formula in this     *)</c>
+<c>(* notation.                                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_weighted_wsum k f            the weighted sum of f over the finite *)</c>
+<c>(*                                      places                               *)</c>
+<c>(*   beal_weighted_total k f a         f has finite support and its weighted *)</c>
+<c>(*                                      sum is a                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (Tensor/tr_arith_place_defs.ml,                                  *)</c>
+<c>(* Tensor/tr_arith_place_product.ml).                                        *)</c>
+<c>(* - The number field is k:K ring with number_field k. The finite places are *)</c>
+<c>(*   the set tr_arith_fin_place k of the nonzero prime ideals v:K-&gt;bool of   *)</c>
+<c>(*   the integers; a function on them is f:(K-&gt;bool)-&gt;real, of which only    *)</c>
+<c>(*   the values on tr_arith_fin_place k matter (every hypothesis and every   *)</c>
+<c>(*   definition looks at these only). The weight of v is                     *)</c>
+<c>(*   tr_arith_place_weight k (INR v) (a place is an element of the sum type, *)</c>
+<c>(*   INR the finite ones); its absolute value is tr_arith_fin_place_abv k v; *)</c>
+<c>(*   its residue characteristic is tr_arith_fin_place_res_prime k v : num.   *)</c>
+<c>(* - The sum over the finite places is sum (tr_arith_fin_place k): it is 0   *)</c>
+<c>(*   when the support is infinite.                                           *)</c>
+<c>(* - That f has finite support is                                            *)</c>
+<c>(*     FINITE {v | v IN tr_arith_fin_place k /\ ~(f v = &amp;0)},                *)</c>
+<c>(*   and that f v = 0 for all but finitely many v is the same formula (as    *)</c>
+<c>(*   TR_ARITH_PLACE_EVENTUALLY_ONE in Tensor/tr_arith_place_value.ml).       *)</c>
+<c>(* - beal_weighted_total is a conjunction, with the two conjuncts as         *)</c>
+<c>(*   BEAL_WEIGHTED_TOTAL_FINITE and _EQ.                                     *)</c>
+<c>(* - A function on the primes is f:num-&gt;real (values at the primes), and the *)</c>
+<c>(*   sum over the primes is sum {p | prime p}.                               *)</c>
+<c>(* - The logarithm is lib_rlog (Tensor/lib_real_log.ml: log(abs x), 0 at 0), *)</c>
+<c>(*   so that BEAL_WEIGHTED_TOTAL_LOG holds at x = 0 (both sides are 0        *)</c>
+<c>(*   there); for x nonzero the arguments are positive and lib_rlog is log.   *)</c>
+<c>(* - The mean over the complex embeddings is the sum over                    *)</c>
+<c>(*   complex_embeddings k divided by its cardinality (which is [k:Q],        *)</c>
+<c>(*   COMPLEX_EMBEDDINGS_HAS_SIZE).                                           *)</c>
+<c>(* - The limit in BEAL_WEIGHTED_TENDSTO_WSUM is along a net l:(I)net.        *)</c>
+<c>(* - The calculus of beal_weighted_total (all statements but those on the    *)</c>
+<c>(*   primes and on the product formula) is proved without number_field k: it *)</c>
+<c>(*   holds for every ring k (the weights are quotients of natural numbers,   *)</c>
+<c>(*   hence nonnegative). BEAL_WEIGHTED_TOTAL_RES_PRIME,                      *)</c>
+<c>(*   BEAL_WEIGHTED_TOTAL_LOG and their two lemmas have the hypothesis.       *)</c>
+<c>(* Inputs: Tensor/tr_arith_place_defs.ml, Tensor/tr_arith_place_value.ml,    *)</c>
+<c>(* Tensor/tr_arith_place_product.ml (through Beal/beal_prelude.ml):          *)</c>
+<c>(* TR_ARITH_PLACE_SUM_WEIGHT_BASE (the weights above a prime add to 1) and   *)</c>
+<c>(* TR_ARITH_FIN_PLACE_FINITE_RES_PRIME for BEAL_WEIGHTED_TOTAL_RES_PRIME;    *)</c>
+<c>(* TR_ARITH_PLACE_PRODUCT_FORMULA, TR_ARITH_PLACE_FINSUM_SPLIT,              *)</c>
+<c>(* TR_ARITH_FIN_PLACE_EVENTUALLY_ONE and INFINITE_PLACES_SUM                 *)</c>
+<c>(* (ANT/infinite_places.ml) for BEAL_WEIGHTED_TOTAL_LOG (the case x = 0      *)</c>
+<c>(* separately: TR_ARITH_FIN_PLACE_ABV_0).                                    *)</c>
+<c>(* Proofs.                                                                   *)</c>
+<c>(* - BEAL_WEIGHTED_TOTAL_RES_PRIME: the weights of the finite places over a  *)</c>
+<c>(*   prime add to 1 (BEAL_WEIGHTED_LEMMA_P_PLACE_WEIGHT, from                *)</c>
+<c>(*   TR_ARITH_PLACE_SUM_WEIGHT_BASE and TR_ARITH_PLACE_FINSUM_SPLIT); the    *)</c>
+<c>(*   finite places are grouped by their residue characteristic with          *)</c>
+<c>(*   SUM_GROUP.                                                              *)</c>
+<c>(* - BEAL_WEIGHTED_TOTAL_LOG: the product formula                            *)</c>
+<c>(*   TR_ARITH_PLACE_PRODUCT_FORMULA split into the infinite and the finite   *)</c>
+<c>(*   places; the infinite part is the mean over the embeddings               *)</c>
+<c>(*   (BEAL_WEIGHTED_LEMMA_EXPECT_INFINITE, from INFINITE_PLACES_SUM). The    *)</c>
+<c>(*   case x = 0 is separate (lib_rlog is 0 there on both sides), for x       *)</c>
+<c>(*   nonzero lib_rlog is log.                                                *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 20 of the 23 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The weighted sum and its totals.                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The weighted sum over the finite places *)</c>
+<k>let</k> <d s=7>beal_weighted_wsum</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_weighted_wsum</d> (k:K <a s=13>ring</a>) (f:(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>) =
+    <m c=6>sum</m> (<a s=20>tr_arith_fin_place</a> k) (\<v>v</v>. <a s=21>tr_arith_place_weight</a> k (INR <v>v</v>) <m c=7>*</m> f <v>v</v>)`</t>;;
+
+<c>(* f has finite support and its weighted sum is a *)</c>
+<k>let</k> <d s=28>beal_weighted_total</d> = <m c=3>new_definition</m>
+ <t>`<d s=29>beal_weighted_total</d> (k:K <a s=13>ring</a>) (f:(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>) (a:<m c=5>real</m>) &lt;=&gt;
+    <m c=8>FINITE</m> {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> k <m c=10>/\</m> <m c=11>~</m>(f v = <m c=12>&amp;</m>0)} <m c=10>/\</m>
+    <a s=12>beal_weighted_wsum</a> k f = a`</t>;;
+
+<k>let</k> <d s=42>BEAL_WEIGHTED_TOTAL_FINITE</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>a</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v>
+        <m c=15>==&gt;</m> <m c=8>FINITE</m> {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> <v>k</v> <m c=10>/\</m> <m c=11>~</m>(<v>f</v> v = <m c=12>&amp;</m>0)}`</t>,
+  <m c=16>SIMP_TAC</m>[<a s=28>beal_weighted_total</a>]);;
+
+<k>let</k> <d s=51>BEAL_WEIGHTED_TOTAL_EQ</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>a</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v> <m c=15>==&gt;</m> <a s=12>beal_weighted_wsum</a> <v>k</v> <v>f</v> = <v>a</v>`</t>,
+  <m c=16>SIMP_TAC</m>[<a s=28>beal_weighted_total</a>]);;
+
+<k>let</k> <d s=52>BEAL_WEIGHTED_TOTAL_WSUM</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v>.
+        <m c=8>FINITE</m> {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> <v>k</v> <m c=10>/\</m> <m c=11>~</m>(<v>f</v> v = <m c=12>&amp;</m>0)}
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> (<a s=12>beal_weighted_wsum</a> <v>k</v> <v>f</v>)`</t>,
+  <m c=16>SIMP_TAC</m>[<a s=28>beal_weighted_total</a>]);;
+
+<k>let</k> <d s=53>BEAL_WEIGHTED_TOTAL_ZERO</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m><v>k</v>:K <a s=13>ring</a>. <a s=29>beal_weighted_total</a> <v>k</v> (\<v>v</v>. <m c=12>&amp;</m>0) (<m c=12>&amp;</m>0)`</t>,
+  <m c=17>REWRITE_TAC</m>[<a s=28>beal_weighted_total</a>; <a s=7>beal_weighted_wsum</a>; <m c=18>REAL_MUL_RZERO</m>;
+              <m c=19>SUM_0</m>; <m c=20>EMPTY_GSPEC</m>; <m c=21>FINITE_EMPTY</m>]);;
+
+<k>let</k> <d s=64>BEAL_WEIGHTED_TOTAL_FINITE_P</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>a</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v>
+        <m c=15>==&gt;</m> <m c=8>FINITE</m> {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> <v>k</v> <m c=10>/\</m>
+                        <m c=11>~</m>(<a s=21>tr_arith_place_weight</a> <v>k</v> (INR v) <m c=7>*</m> <v>f</v> v = <m c=12>&amp;</m>0)}`</t>,
+  <m c=22>REPEAT</m> <m c=23>GEN_TAC</m> <m c=24>THEN</m> <m c=17>REWRITE_TAC</m>[<a s=28>beal_weighted_total</a>] <m c=24>THEN</m>
+  <m c=25>ASM_SMT_TAC</m>[<m c=26>FINITE_SUBSET</m>]);;
+
+<k>let</k> <d s=75>BEAL_WEIGHTED_TOTAL_CONGR</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>g</v> <v>a</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v> <m c=10>/\</m>
+        (<m c=14>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> <v>k</v> <m c=15>==&gt;</m> <v>f</v> <v>v</v> = <v>g</v> <v>v</v>)
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> <v>g</v> <v>a</v>`</t>,
+  <m c=22>REPEAT</m> <m c=23>GEN_TAC</m> <m c=24>THEN</m> <m c=17>REWRITE_TAC</m>[<a s=28>beal_weighted_total</a>; <a s=7>beal_weighted_wsum</a>] <m c=24>THEN</m>
+  <m c=27>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`{v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m> <m c=11>~</m>(g v = <m c=12>&amp;</m>0)} =
+    {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> k <m c=10>/\</m> <m c=11>~</m>(f v = <m c=12>&amp;</m>0)}`</t>
+  <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=25>ASM_SMT_TAC</m>[]; <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=25>ASM_SMT_TAC</m>[<m c=32>SUM_EQ</m>]);;
+
+<k>let</k> <d s=88>BEAL_WEIGHTED_TOTAL_LE</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>g</v> <v>a</v> <v>b</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v> <m c=10>/\</m> <a s=29>beal_weighted_total</a> <v>k</v> <v>g</v> <v>b</v> <m c=10>/\</m>
+        (<m c=14>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> <v>k</v> <m c=15>==&gt;</m> <v>f</v> <v>v</v> <m c=33>&lt;=</m> <v>g</v> <v>v</v>)
+        <m c=15>==&gt;</m> <v>a</v> <m c=33>&lt;=</m> <v>b</v>`</t>,
+  <m c=22>REPEAT</m> <m c=23>GEN_TAC</m> <m c=24>THEN</m> <m c=17>REWRITE_TAC</m>[<a s=28>beal_weighted_total</a>; <a s=7>beal_weighted_wsum</a>] <m c=24>THEN</m>
+  <m c=27>STRIP_TAC</m> <m c=24>THEN</m> <m c=22>REPEAT</m>(<m c=34>FIRST_X_ASSUM</m>(<m c=29>SUBST1_TAC</m> <m c=35>o</m> <m c=36>SYM</m>)) <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`<m c=37>?</m><v>u</v>. <m c=8>FINITE</m>(<v>u</v>:(K-&gt;<m c=4>bool</m>)-&gt;<m c=4>bool</m>) <m c=10>/\</m> <v>u</v> <m c=38>SUBSET</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m>
+        (<m c=14>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> k <m c=10>/\</m> <m c=11>~</m>(<v>v</v> <m c=9>IN</m> <v>u</v>)
+             <m c=15>==&gt;</m> f <v>v</v> = <m c=12>&amp;</m>0 <m c=10>/\</m> g <v>v</v> = <m c=12>&amp;</m>0)`</t>
+  <m c=39>STRIP_ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=25>ASM_SMT_TAC</m>[<m c=40>FINITE_UNION</m>];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`\<v>v</v>. <a s=21>tr_arith_place_weight</a> (k:K <a s=13>ring</a>) (INR <v>v</v>) <m c=7>*</m> f <v>v</v>`</t>;
+                 <t>`u:(K-&gt;<m c=4>bool</m>)-&gt;<m c=4>bool</m>`</t>; <t>`<a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>)`</t>]
+    <m c=43>SUM_SUPERSET</m>) <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`\<v>v</v>. <a s=21>tr_arith_place_weight</a> (k:K <a s=13>ring</a>) (INR <v>v</v>) <m c=7>*</m> g <v>v</v>`</t>;
+                 <t>`u:(K-&gt;<m c=4>bool</m>)-&gt;<m c=4>bool</m>`</t>; <t>`<a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>)`</t>]
+    <m c=43>SUM_SUPERSET</m>) <m c=24>THEN</m>
+  <m c=25>ASM_SMT_TAC</m>[<m c=44>SUM_LE</m>; <m c=45>REAL_LE_LMUL</m>; <a s=118>tr_arith_place_weight</a>;
+    <m c=46>REAL_LE_DIV</m>]);;
+
+<k>let</k> <d s=121>BEAL_WEIGHTED_TOTAL_ADD</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>g</v> <v>a</v> <v>b</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v> <m c=10>/\</m> <a s=29>beal_weighted_total</a> <v>k</v> <v>g</v> <v>b</v>
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> (\<v>v</v>. <v>f</v> <v>v</v> <m c=47>+</m> <v>g</v> <v>v</v>) (<v>a</v> <m c=47>+</m> <v>b</v>)`</t>,
+  <m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=48>SPEC_ALL</m> <a s=64>BEAL_WEIGHTED_TOTAL_FINITE_P</a>) <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`k:K <a s=13>ring</a>`</t>; <t>`g:(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>`</t>; <t>`b:<m c=5>real</m>`</t>]
+    <a s=64>BEAL_WEIGHTED_TOTAL_FINITE_P</a>) <m c=24>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=24>THEN</m> <m c=22>REPEAT</m> <m c=50>DISCH_TAC</m> <m c=24>THEN</m>
+  <m c=51>RULE_ASSUM_TAC</m>(<m c=52>REWRITE_RULE</m>[<a s=28>beal_weighted_total</a>; <a s=7>beal_weighted_wsum</a>]) <m c=24>THEN</m>
+  <m c=22>REPEAT</m>(<m c=34>FIRST_X_ASSUM</m>(<m c=53>CONJUNCTS_THEN</m> <m c=54>ASSUME_TAC</m>)) <m c=24>THEN</m>
+  <m c=17>REWRITE_TAC</m>[<a s=28>beal_weighted_total</a>; <a s=7>beal_weighted_wsum</a>] <m c=24>THEN</m> <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <m c=26>FINITE_SUBSET</m> <m c=24>THEN</m>
+    <m c=57>EXISTS_TAC</m>
+     <t>`{v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m> <m c=11>~</m>(f v = <m c=12>&amp;</m>0)} <m c=58>UNION</m>
+      {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> k <m c=10>/\</m> <m c=11>~</m>(g v = <m c=12>&amp;</m>0)}`</t> <m c=24>THEN</m>
+    <m c=25>ASM_SMT_TAC</m>[<m c=40>FINITE_UNION</m>];
+    <m c=59>ASM_SIMP_TAC</m>[<m c=60>REAL_ADD_LDISTRIB</m>; <m c=61>SUM_ADD_GEN</m>]]);;
+
+<k>let</k> <d s=156>BEAL_WEIGHTED_TOTAL_MUL</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>a</v> <v>c</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v>
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> (\<v>v</v>. <v>c</v> <m c=7>*</m> <v>f</v> <v>v</v>) (<v>c</v> <m c=7>*</m> <v>a</v>)`</t>,
+  <m c=22>REPEAT</m> <m c=23>GEN_TAC</m> <m c=24>THEN</m> <m c=17>REWRITE_TAC</m>[<a s=28>beal_weighted_total</a>; <a s=7>beal_weighted_wsum</a>] <m c=24>THEN</m>
+  <m c=27>STRIP_TAC</m> <m c=24>THEN</m> <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=25>ASM_SMT_TAC</m>[<m c=26>FINITE_SUBSET</m>];
+    <m c=25>ASM_SMT_TAC</m>[<m c=62>SUM_LMUL</m>; <m c=32>SUM_EQ</m>]]);;
+
+<k>let</k> <d s=159>BEAL_WEIGHTED_TOTAL_NEG</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>a</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v>
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> (\<v>v</v>. <m c=63>--</m>(<v>f</v> <v>v</v>)) (<m c=63>--</m><v>a</v>)`</t>,
+  <m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`k:K <a s=13>ring</a>`</t>; <t>`f:(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>`</t>; <t>`a:<m c=5>real</m>`</t>; <t>`<m c=63>--</m> <m c=12>&amp;</m>1`</t>]
+    <a s=156>BEAL_WEIGHTED_TOTAL_MUL</a>) <m c=24>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[<m c=64>REAL_MUL_LNEG</m>; <m c=65>REAL_MUL_LID</m>]);;
+
+<k>let</k> <d s=167>BEAL_WEIGHTED_TOTAL_SUB</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>g</v> <v>a</v> <v>b</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v> <m c=10>/\</m> <a s=29>beal_weighted_total</a> <v>k</v> <v>g</v> <v>b</v>
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> (\<v>v</v>. <v>f</v> <v>v</v> <m c=66>-</m> <v>g</v> <v>v</v>) (<v>a</v> <m c=66>-</m> <v>b</v>)`</t>,
+  <m c=59>ASM_SIMP_TAC</m>[<a s=121>BEAL_WEIGHTED_TOTAL_ADD</a>; <a s=159>BEAL_WEIGHTED_TOTAL_NEG</a>; <m c=67>real_sub</m>]);;
+
+<k>let</k> <d s=177>BEAL_WEIGHTED_TOTAL_DIV</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>f</v> <v>a</v> <v>b</v>.
+        <a s=29>beal_weighted_total</a> <v>k</v> <v>f</v> <v>a</v>
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> (\<v>v</v>. <v>f</v> <v>v</v> <m c=68>/</m> <v>b</v>) (<v>a</v> <m c=68>/</m> <v>b</v>)`</t>,
+  <m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m> <m c=17>REWRITE_TAC</m>[<m c=69>real_div</m>] <m c=24>THEN</m>
+  <m c=70>ONCE_REWRITE_TAC</m>[<m c=71>REAL_MUL_SYM</m>] <m c=24>THEN</m> <m c=59>ASM_SIMP_TAC</m>[<a s=156>BEAL_WEIGHTED_TOTAL_MUL</a>]);;
+
+<k>let</k> <d s=187>BEAL_WEIGHTED_TOTAL_SUM</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>s</v>:J-&gt;<m c=4>bool</m>) <v>f</v> <v>a</v>.
+        <m c=8>FINITE</m> <v>s</v> <m c=10>/\</m>
+        (<m c=14>!</m><v>i</v>. <v>i</v> <m c=9>IN</m> <v>s</v> <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> (<v>f</v> <v>i</v>) (<v>a</v> <v>i</v>))
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v> (\<v>v</v>. <m c=6>sum</m> <v>s</v> (\<v>i</v>. <v>f</v> <v>i</v> <v>v</v>)) (<m c=6>sum</m> <v>s</v> <v>a</v>)`</t>,
+  <m c=23>GEN_TAC</m> <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`<m c=14>!</m>(<v>f</v>:J-&gt;(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>) <v>a</v> <v>s</v>.
+        <m c=8>FINITE</m> <v>s</v>
+        <m c=15>==&gt;</m> (<m c=14>!</m><v>i</v>. <v>i</v> <m c=9>IN</m> <v>s</v> <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> (k:K <a s=13>ring</a>) (<v>f</v> <v>i</v>) (<v>a</v> <v>i</v>))
+            <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> k (\<v>v</v>. <m c=6>sum</m> <v>s</v> (\<v>i</v>. <v>f</v> <v>i</v> <v>v</v>)) (<m c=6>sum</m> <v>s</v> <v>a</v>)`</t>
+   (<k>fun</k> th -&gt; <m c=72>MESON_TAC</m>[<a href="#L217">th</a>]) <m c=24>THEN</m>
+  <m c=23>GEN_TAC</m> <m c=24>THEN</m> <m c=23>GEN_TAC</m> <m c=24>THEN</m> <m c=56>MATCH_MP_TAC</m> <m c=73>FINITE_INDUCT_STRONG</m> <m c=24>THEN</m>
+  <m c=17>REWRITE_TAC</m>[<m c=74>SUM_CLAUSES</m>; <a s=53>BEAL_WEIGHTED_TOTAL_ZERO</a>] <m c=24>THEN</m>
+  <m c=75>MAP_EVERY</m> <m c=76>X_GEN_TAC</m> [<t>`j:J`</t>; <t>`s:J-&gt;<m c=4>bool</m>`</t>] <m c=24>THEN</m>
+  <m c=17>REWRITE_TAC</m>[<m c=77>IN_INSERT</m>] <m c=24>THEN</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m> <m c=50>DISCH_TAC</m> <m c=24>THEN</m>
+  <m c=59>ASM_SIMP_TAC</m>[<m c=74>SUM_CLAUSES</m>] <m c=24>THEN</m>
+  <m c=25>ASM_SMT_TAC</m>[<a s=121>BEAL_WEIGHTED_TOTAL_ADD</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Sums over the primes and the product formula.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The weights of the finite places over a prime add to 1 (the finite part   *)</c>
+<c>(* of TR_ARITH_PLACE_SUM_WEIGHT_BASE, with TR_ARITH_PLACE_FINSUM_SPLIT).     *)</c>
+<k>let</k> <d s=200>BEAL_WEIGHTED_LEMMA_P_PLACE_WEIGHT</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>p</v>:<m c=78>num</m>).
+        <a s=203>number_field</a> <v>k</v> <m c=10>/\</m> <m c=79>prime</m> <v>p</v>
+        <m c=15>==&gt;</m> <m c=6>sum</m> (<a s=206>tr_arith_p_place</a> <v>k</v> <v>p</v>)
+                (\<v>v</v>. <a s=21>tr_arith_place_weight</a> <v>k</v> (INR <v>v</v>)) = <m c=12>&amp;</m>1`</t>,
+  <m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`k:K <a s=13>ring</a>`</t>; <t>`SOME (p:<m c=78>num</m>)`</t>]
+    <a s=207>TR_ARITH_PLACE_SUM_WEIGHT_BASE</a>) <m c=24>THEN</m>
+  <m c=80>ANTS_TAC</m> <m c=30>THENL</m>
+   [<m c=25>ASM_SMT_TAC</m>[];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`k:K <a s=13>ring</a>`</t>;
+    <t>`\v:(K-&gt;<m c=5>real</m>)<m c=47>+</m>(K-&gt;<m c=4>bool</m>).
+        if <a s=210>tr_arith_place_base</a> (k:K <a s=13>ring</a>) v = SOME (p:<m c=78>num</m>)
+        then <a s=21>tr_arith_place_weight</a> k v else <m c=12>&amp;</m>0`</t>]
+    <a s=211>TR_ARITH_PLACE_FINSUM_SPLIT</a>) <m c=24>THEN</m>
+  <m c=80>ANTS_TAC</m> <m c=30>THENL</m>
+   [<m c=49>ASM_REWRITE_TAC</m>[] <m c=24>THEN</m> <m c=56>MATCH_MP_TAC</m> <m c=26>FINITE_SUBSET</m> <m c=24>THEN</m>
+    <m c=25>ASM_SMT_TAC</m>[<a s=212>TR_ARITH_PLACE_FINITE_BASE</a>];
+    <m c=81>DISCH_THEN</m> <m c=29>SUBST1_TAC</m>] <m c=24>THEN</m>
+  <m c=59>ASM_SIMP_TAC</m>[<a s=215>TR_ARITH_PLACE_BASE_INF</a>; <a s=216>TR_ARITH_PLACE_BASE_FIN</a>;
+    <m c=82>distinctness</m> <g>"option"</g>; <m c=83>injectivity</m> <g>"option"</g>; <m c=19>SUM_0</m>; <m c=84>REAL_ADD_LID</m>;
+    <a s=223>tr_arith_p_place</a>; <m c=85>SUM_RESTRICT_SET</m>]);;
+
+<c>(* The total of a function of the residue characteristic *)</c>
+<k>let</k> <d s=226>BEAL_WEIGHTED_TOTAL_RES_PRIME</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>f</v>:<m c=78>num</m>-&gt;<m c=5>real</m>).
+        <a s=203>number_field</a> <v>k</v> <m c=10>/\</m> <m c=8>FINITE</m> {p | <m c=79>prime</m> p <m c=10>/\</m> <m c=11>~</m>(<v>f</v> p = <m c=12>&amp;</m>0)}
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v>
+              (\<v>v</v>. <v>f</v> (<a s=227>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>))
+              (<m c=6>sum</m> {p | <m c=79>prime</m> p} <v>f</v>)`</t>,
+  <m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=86>ABBREV_TAC</m> <t>`s = {p:<m c=78>num</m> | <m c=79>prime</m> p <m c=10>/\</m> <m c=11>~</m>((f:<m c=78>num</m>-&gt;<m c=5>real</m>) p = <m c=12>&amp;</m>0)}`</t> <m c=24>THEN</m>
+  <m c=86>ABBREV_TAC</m>
+   <t>`u = {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m>
+             <a s=227>tr_arith_fin_place_res_prime</a> k v <m c=9>IN</m> (s:<m c=78>num</m>-&gt;<m c=4>bool</m>)}`</t> <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m> <t>`<m c=8>FINITE</m> (u:(K-&gt;<m c=4>bool</m>)-&gt;<m c=4>bool</m>)`</t> <m c=54>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=28>SUBGOAL_THEN</m>
+     <t>`u = <m c=87>UNIONS</m> (<m c=88>IMAGE</m> (\<v>p</v>:<m c=78>num</m>. <a s=206>tr_arith_p_place</a> (k:K <a s=13>ring</a>) <v>p</v>) s)`</t>
+    <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+     [<m c=89>EXPAND_TAC</m> <g>"u"</g> <m c=24>THEN</m>
+      <m c=17>REWRITE_TAC</m>[<m c=90>UNIONS_IMAGE</m>; <a s=223>tr_arith_p_place</a>; <m c=91>EXTENSION</m>; <m c=92>IN_ELIM_THM</m>] <m c=24>THEN</m>
+      <m c=72>MESON_TAC</m>[];
+      <m c=59>ASM_SIMP_TAC</m>[<m c=93>FINITE_UNIONS</m>; <m c=94>FINITE_IMAGE</m>; <m c=95>FORALL_IN_IMAGE</m>;
+        <a s=248>TR_ARITH_FIN_PLACE_FINITE_RES_PRIME</a>]];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=17>REWRITE_TAC</m>[<a s=28>beal_weighted_total</a>; <a s=7>beal_weighted_wsum</a>] <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`{v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m>
+         <m c=11>~</m>((f:<m c=78>num</m>-&gt;<m c=5>real</m>) (<a s=227>tr_arith_fin_place_res_prime</a> k v) = <m c=12>&amp;</m>0)} = u`</t>
+  <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=75>MAP_EVERY</m> <m c=89>EXPAND_TAC</m> [<g>"u"</g>; <g>"s"</g>] <m c=24>THEN</m>
+    <m c=25>ASM_SMT_TAC</m>[<a s=249>TR_ARITH_FIN_PLACE_RES_PRIME</a>];
+    <m c=49>ASM_REWRITE_TAC</m>[]] <m c=24>THEN</m>
+  <m c=96>TRANS_TAC</m> <m c=97>EQ_TRANS</m>
+   <t>`<m c=6>sum</m> (u:(K-&gt;<m c=4>bool</m>)-&gt;<m c=4>bool</m>)
+        (\<v>v</v>. <a s=21>tr_arith_place_weight</a> (k:K <a s=13>ring</a>) (INR <v>v</v>) <m c=7>*</m>
+             (f:<m c=78>num</m>-&gt;<m c=5>real</m>) (<a s=227>tr_arith_fin_place_res_prime</a> k <v>v</v>))`</t> <m c=24>THEN</m>
+  <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <m c=43>SUM_SUPERSET</m> <m c=24>THEN</m>
+    <m c=75>MAP_EVERY</m> <m c=89>EXPAND_TAC</m> [<g>"u"</g>; <g>"s"</g>] <m c=24>THEN</m>
+    <m c=25>ASM_SMT_TAC</m>[<a s=249>TR_ARITH_FIN_PLACE_RES_PRIME</a>];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`<a s=227>tr_arith_fin_place_res_prime</a> (k:K <a s=13>ring</a>)`</t>;
+    <t>`\<v>v</v>. <a s=21>tr_arith_place_weight</a> (k:K <a s=13>ring</a>) (INR <v>v</v>) <m c=7>*</m>
+         (f:<m c=78>num</m>-&gt;<m c=5>real</m>) (<a s=227>tr_arith_fin_place_res_prime</a> k <v>v</v>)`</t>;
+    <t>`u:(K-&gt;<m c=4>bool</m>)-&gt;<m c=4>bool</m>`</t>; <t>`s:<m c=78>num</m>-&gt;<m c=4>bool</m>`</t>] <m c=98>SUM_GROUP</m>) <m c=24>THEN</m>
+  <m c=80>ANTS_TAC</m> <m c=30>THENL</m>
+   [<m c=49>ASM_REWRITE_TAC</m>[<m c=99>SUBSET</m>; <m c=95>FORALL_IN_IMAGE</m>] <m c=24>THEN</m> <m c=89>EXPAND_TAC</m> <g>"u"</g> <m c=24>THEN</m>
+    <m c=16>SIMP_TAC</m>[<m c=92>IN_ELIM_THM</m>];
+    <m c=81>DISCH_THEN</m>(<m c=29>SUBST1_TAC</m> <m c=35>o</m> <m c=36>SYM</m>)] <m c=24>THEN</m>
+  <m c=96>TRANS_TAC</m> <m c=97>EQ_TRANS</m> <t>`<m c=6>sum</m> (s:<m c=78>num</m>-&gt;<m c=4>bool</m>) (f:<m c=78>num</m>-&gt;<m c=5>real</m>)`</t> <m c=24>THEN</m> <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <m c=32>SUM_EQ</m> <m c=24>THEN</m> <m c=76>X_GEN_TAC</m> <t>`p:<m c=78>num</m>`</t> <m c=24>THEN</m> <m c=50>DISCH_TAC</m> <m c=24>THEN</m>
+    <m c=17>REWRITE_TAC</m>[] <m c=24>THEN</m>
+    <m c=28>SUBGOAL_THEN</m>
+     <t>`{v | v <m c=9>IN</m> u <m c=10>/\</m> <a s=227>tr_arith_fin_place_res_prime</a> (k:K <a s=13>ring</a>) v = p} =
+      <a s=206>tr_arith_p_place</a> k p`</t>
+    <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+     [<m c=89>EXPAND_TAC</m> <g>"u"</g> <m c=24>THEN</m>
+      <m c=17>REWRITE_TAC</m>[<a s=223>tr_arith_p_place</a>; <m c=91>EXTENSION</m>; <m c=92>IN_ELIM_THM</m>] <m c=24>THEN</m>
+      <m c=25>ASM_SMT_TAC</m>[];
+      <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+    <m c=96>TRANS_TAC</m> <m c=97>EQ_TRANS</m>
+     <t>`<m c=6>sum</m> (<a s=206>tr_arith_p_place</a> (k:K <a s=13>ring</a>) p)
+          (\<v>v</v>. <a s=21>tr_arith_place_weight</a> k (INR <v>v</v>) <m c=7>*</m> (f:<m c=78>num</m>-&gt;<m c=5>real</m>) p)`</t> <m c=24>THEN</m>
+    <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+     [<m c=56>MATCH_MP_TAC</m> <m c=32>SUM_EQ</m> <m c=24>THEN</m> <m c=16>SIMP_TAC</m>[<a s=223>tr_arith_p_place</a>; <m c=92>IN_ELIM_THM</m>];
+      <m c=17>REWRITE_TAC</m>[<m c=100>SUM_RMUL</m>] <m c=24>THEN</m>
+      <m c=28>SUBGOAL_THEN</m> <t>`<m c=79>prime</m> (p:<m c=78>num</m>)`</t> <m c=54>ASSUME_TAC</m> <m c=30>THENL</m>
+       [<m c=101>UNDISCH_TAC</m> <t>`(p:<m c=78>num</m>) <m c=9>IN</m> s`</t> <m c=24>THEN</m> <m c=89>EXPAND_TAC</m> <g>"s"</g> <m c=24>THEN</m>
+        <m c=16>SIMP_TAC</m>[<m c=92>IN_ELIM_THM</m>];
+        <m c=59>ASM_SIMP_TAC</m>[<a s=200>BEAL_WEIGHTED_LEMMA_P_PLACE_WEIGHT</a>; <m c=65>REAL_MUL_LID</m>]]];
+    <m c=102>CONV_TAC</m> <m c=103>SYM_CONV</m> <m c=24>THEN</m> <m c=56>MATCH_MP_TAC</m> <m c=43>SUM_SUPERSET</m> <m c=24>THEN</m>
+    <m c=89>EXPAND_TAC</m> <g>"s"</g> <m c=24>THEN</m> <m c=17>REWRITE_TAC</m>[<m c=99>SUBSET</m>; <m c=92>IN_ELIM_THM</m>] <m c=24>THEN</m> <m c=72>MESON_TAC</m>[]]);;
+
+<c>(* The mean over the complex embeddings as the weighted sum over the         *)</c>
+<c>(* infinite places (used in BEAL_WEIGHTED_TOTAL_LOG; the same statement as   *)</c>
+<c>(* BEAL_GAUSS_EXPECT_INFINITE of Beal/beal_gauss_descent.ml).                *)</c>
+<k>let</k> <d s=266>BEAL_WEIGHTED_LEMMA_EXPECT_INFINITE</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>f</v>:(K-&gt;<m c=5>real</m>)-&gt;<m c=5>real</m>).
+        <a s=203>number_field</a> <v>k</v>
+        <m c=15>==&gt;</m> <m c=6>sum</m> (<a s=267>complex_embeddings</a> <v>k</v>) (\<v>sg</v>. <v>f</v> (\<v>x</v>. <a s=268>norm</a> (<v>sg</v> <v>x</v>))) <m c=68>/</m>
+            <m c=12>&amp;</m>(<m c=104>CARD</m> (<a s=267>complex_embeddings</a> <v>k</v>)) =
+            <m c=6>sum</m> (<a s=271>infinite_places</a> <v>k</v>)
+                (\<v>w</v>. <a s=21>tr_arith_place_weight</a> <v>k</v> (INL <v>w</v>) <m c=7>*</m> <v>f</v> <v>w</v>)`</t>,
+  <m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=105>FIRST_ASSUM</m>(<m c=41>MP_TAC</m> <m c=35>o</m> <m c=106>MATCH_MP</m> <a s=276>COMPLEX_EMBEDDINGS_HAS_SIZE</a>) <m c=24>THEN</m>
+  <m c=17>REWRITE_TAC</m>[<m c=107>HAS_SIZE</m>] <m c=24>THEN</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`k:K <a s=13>ring</a>`</t>; <t>`f:(K-&gt;<m c=5>real</m>)-&gt;<m c=5>real</m>`</t>] <a s=279>INFINITE_PLACES_SUM</a>) <m c=24>THEN</m>
+  <m c=25>ASM_SMT_TAC</m>[<a s=118>tr_arith_place_weight</a>; <a s=280>TR_ARITH_PLACE_DEG_INF</a>; <m c=69>real_div</m>; <m c=100>SUM_RMUL</m>;
+    <m c=32>SUM_EQ</m>]);;
+
+<c>(* The product formula in terms of finite places and complex embeddings *)</c>
+<k>let</k> <d s=281>BEAL_WEIGHTED_TOTAL_LOG</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>x</v>.
+        <a s=203>number_field</a> <v>k</v> <m c=10>/\</m> <v>x</v> <m c=9>IN</m> <a s=282>ring_carrier</a> <v>k</v>
+        <m c=15>==&gt;</m> <a s=29>beal_weighted_total</a> <v>k</v>
+              (\<v>v</v>. <a s=283>lib_rlog</a> (<a s=284>tr_arith_fin_place_abv</a> <v>k</v> <v>v</v> <v>x</v>))
+              (<m c=63>--</m>(<m c=6>sum</m> (<a s=267>complex_embeddings</a> <v>k</v>) (\<v>sg</v>. <a s=283>lib_rlog</a> (<a s=268>norm</a>(<v>sg</v> <v>x</v>))) <m c=68>/</m>
+                  <m c=12>&amp;</m>(<m c=104>CARD</m>(<a s=267>complex_embeddings</a> <v>k</v>))))`</t>,
+  <m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m> <m c=108>ASM_CASES_TAC</m> <t>`x:K = <a s=287>ring_0</a> k`</t> <m c=30>THENL</m>
+   [<m c=34>FIRST_X_ASSUM</m> <m c=109>SUBST_ALL_TAC</m> <m c=24>THEN</m>
+    <m c=28>SUBGOAL_THEN</m>
+     <t>`<m c=6>sum</m> (<a s=267>complex_embeddings</a> (k:K <a s=13>ring</a>))
+          (\<v>sg</v>. <a s=283>lib_rlog</a>(<a s=268>norm</a>(<v>sg</v> (<a s=287>ring_0</a> k)))) = <m c=12>&amp;</m>0`</t>
+    <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+     [<m c=56>MATCH_MP_TAC</m> <m c=110>SUM_EQ_0</m> <m c=24>THEN</m>
+      <m c=17>REWRITE_TAC</m>[<a s=292>complex_embeddings</a>; <m c=92>IN_ELIM_THM</m>] <m c=24>THEN</m>
+      <m c=25>ASM_SMT_TAC</m>[<a s=293>RING_HOMOMORPHISM_0</a>; <a s=294>COMPLEX_RING_CLAUSES</a>; <a s=295>COMPLEX_NORM_0</a>;
+        <a s=296>LIB_RLOG_0</a>];
+      <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+    <m c=25>ASM_SMT_TAC</m>[<a s=75>BEAL_WEIGHTED_TOTAL_CONGR</a>;
+      <a s=53>BEAL_WEIGHTED_TOTAL_ZERO</a>; <a s=297>TR_ARITH_FIN_PLACE_ABV_0</a>; <a s=296>LIB_RLOG_0</a>];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`<m c=14>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>)
+        <m c=15>==&gt;</m> <m c=12>&amp;</m>0 <m c=111>&lt;</m> <a s=284>tr_arith_fin_place_abv</a> k <v>v</v> x`</t>
+  <m c=54>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=25>ASM_SMT_TAC</m>[<a s=304>ABSOLUTE_VALUE_POS_LT</a>; <a s=305>TR_ARITH_FIN_PLACE_ABV</a>];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=56>MATCH_MP_TAC</m> <a s=75>BEAL_WEIGHTED_TOTAL_CONGR</a> <m c=24>THEN</m>
+  <m c=57>EXISTS_TAC</m> <t>`\<v>v</v>:K-&gt;<m c=4>bool</m>. <a s=306>log</a>(<a s=284>tr_arith_fin_place_abv</a> (k:K <a s=13>ring</a>) <v>v</v> x)`</t> <m c=24>THEN</m>
+  <m c=55>CONJ_TAC</m> <m c=30>THENL</m> [<m c=31>ALL_TAC</m>; <m c=59>ASM_SIMP_TAC</m>[<a s=307>LIB_RLOG_POS</a>]] <m c=24>THEN</m>
+  <m c=17>REWRITE_TAC</m>[<a s=28>beal_weighted_total</a>; <a s=7>beal_weighted_wsum</a>] <m c=24>THEN</m> <m c=55>CONJ_TAC</m> <m c=30>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <m c=26>FINITE_SUBSET</m> <m c=24>THEN</m>
+    <m c=25>ASM_SMT_TAC</m>[<a s=308>TR_ARITH_FIN_PLACE_EVENTUALLY_ONE</a>; <a s=309>LOG_1</a>];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`<m c=6>sum</m> (<a s=267>complex_embeddings</a> (k:K <a s=13>ring</a>)) (\<v>sg</v>. <a s=283>lib_rlog</a>(<a s=268>norm</a>(<v>sg</v> (x:K)))) =
+    <m c=6>sum</m> (<a s=267>complex_embeddings</a> k) (\<v>sg</v>. <a s=306>log</a>(<a s=268>norm</a>(<v>sg</v> x)))`</t>
+  <m c=29>SUBST1_TAC</m> <m c=30>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <m c=32>SUM_EQ</m> <m c=24>THEN</m> <m c=76>X_GEN_TAC</m> <t>`sg:K-&gt;<a s=310>complex</a>`</t> <m c=24>THEN</m> <m c=50>DISCH_TAC</m> <m c=24>THEN</m>
+    <m c=17>REWRITE_TAC</m>[] <m c=24>THEN</m> <m c=56>MATCH_MP_TAC</m> <a s=307>LIB_RLOG_POS</a> <m c=24>THEN</m>
+    <m c=17>REWRITE_TAC</m>[<a s=311>COMPLEX_NORM_NZ</a>] <m c=24>THEN</m>
+    <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`k:K <a s=13>ring</a>`</t>; <t>`<a s=312>complex_ring</a>`</t>; <t>`sg:K-&gt;<a s=310>complex</a>`</t>; <t>`x:K`</t>]
+      <a s=313>TR_ARITH_HOM_NONZERO</a>) <m c=24>THEN</m>
+    <m c=59>ASM_SIMP_TAC</m>[<a s=314>NUMBER_FIELD_IMP_FIELD</a>; <a s=315>FIELD_COMPLEX_RING</a>;
+                 <a s=294>COMPLEX_RING_CLAUSES</a>] <m c=24>THEN</m>
+    <m c=81>DISCH_THEN</m> <m c=56>MATCH_MP_TAC</m> <m c=24>THEN</m>
+    <m c=101>UNDISCH_TAC</m> <t>`(sg:K-&gt;<a s=310>complex</a>) <m c=9>IN</m> <a s=267>complex_embeddings</a> k`</t> <m c=24>THEN</m>
+    <m c=16>SIMP_TAC</m>[<a s=292>complex_embeddings</a>; <m c=92>IN_ELIM_THM</m>];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`k:K <a s=13>ring</a>`</t>; <t>`x:K`</t>] <a s=316>TR_ARITH_PLACE_PRODUCT_FORMULA</a>) <m c=24>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`k:K <a s=13>ring</a>`</t>;
+    <t>`\v:(K-&gt;<m c=5>real</m>)<m c=47>+</m>(K-&gt;<m c=4>bool</m>).
+        <a s=21>tr_arith_place_weight</a> (k:K <a s=13>ring</a>) v <m c=7>*</m>
+        <a s=306>log</a>(<a s=317>tr_arith_place_abv</a> k v (x:K))`</t>]
+    <a s=211>TR_ARITH_PLACE_FINSUM_SPLIT</a>) <m c=24>THEN</m>
+  <m c=80>ANTS_TAC</m> <m c=30>THENL</m>
+   [<m c=49>ASM_REWRITE_TAC</m>[] <m c=24>THEN</m> <m c=56>MATCH_MP_TAC</m> <m c=26>FINITE_SUBSET</m> <m c=24>THEN</m>
+    <m c=25>ASM_SMT_TAC</m>[<a s=318>TR_ARITH_PLACE_HAS_FINITE_SUPPORT_LOG</a>];
+    <m c=81>DISCH_THEN</m> <m c=29>SUBST1_TAC</m>] <m c=24>THEN</m>
+  <m c=17>REWRITE_TAC</m>[<a s=319>TR_ARITH_PLACE_ABV_INF</a>; <a s=320>TR_ARITH_PLACE_ABV_FIN</a>] <m c=24>THEN</m>
+  <m c=41>MP_TAC</m>(<m c=42>ISPECL</m> [<t>`k:K <a s=13>ring</a>`</t>; <t>`\<v>w</v>:K-&gt;<m c=5>real</m>. <a s=306>log</a>(<v>w</v> (x:K))`</t>]
+    <a s=266>BEAL_WEIGHTED_LEMMA_EXPECT_INFINITE</a>) <m c=24>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=24>THEN</m> <m c=81>DISCH_THEN</m> <m c=29>SUBST1_TAC</m> <m c=24>THEN</m>
+  <m c=81>DISCH_THEN</m>(<m c=112>ACCEPT_TAC</m> <m c=35>o</m> <m c=106>MATCH_MP</m>
+   (<m c=113>REAL_ARITH</m> <t>`(a:<m c=5>real</m>) <m c=47>+</m> b = <m c=12>&amp;</m>0 <m c=15>==&gt;</m> b = <m c=63>--</m>a`</t>)));;
+
+<k>let</k> <d s=329>BEAL_WEIGHTED_TENDSTO_WSUM</d> = <m c=13>prove</m>
+ (<t>`<m c=14>!</m>(<v>k</v>:K <a s=13>ring</a>) (<v>l</v>:(I)<a s=330>net</a>) <v>f</v> <v>g</v>.
+        (<m c=14>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> <v>k</v> <m c=15>==&gt;</m> ((\<v>i</v>. <v>g</v> <v>i</v> <v>v</v>) <a s=331>---&gt;</a> <v>f</v> <v>v</v>) <v>l</v>) <m c=10>/\</m>
+        <m c=8>FINITE</m> {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> <v>k</v> <m c=10>/\</m>
+                    <m c=11>~</m>(<v>f</v> v = <m c=12>&amp;</m>0 <m c=10>/\</m> <m c=14>!</m><v>i</v>. <v>g</v> <v>i</v> v = <m c=12>&amp;</m>0)}
+        <m c=15>==&gt;</m> ((\<v>i</v>. <a s=12>beal_weighted_wsum</a> <v>k</v> (<v>g</v> <v>i</v>)) <a s=331>---&gt;</a> <a s=12>beal_weighted_wsum</a> <v>k</v> <v>f</v>) <v>l</v>`</t>,
+  <m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m>
+  <m c=86>ABBREV_TAC</m>
+   <t>`e = {v | v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m>
+             <m c=11>~</m>((f:(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>) v = <m c=12>&amp;</m>0 <m c=10>/\</m>
+               <m c=14>!</m><v>i</v>:I. (g:I-&gt;(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>) <v>i</v> v = <m c=12>&amp;</m>0)}`</t> <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`<m c=14>!</m><v>h</v>. (<m c=14>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m> <m c=11>~</m>(<v>v</v> <m c=9>IN</m> e) <m c=15>==&gt;</m> <v>h</v> <v>v</v> = <m c=12>&amp;</m>0)
+        <m c=15>==&gt;</m> <a s=12>beal_weighted_wsum</a> k <v>h</v> =
+            <m c=6>sum</m> e (\<v>v</v>. <a s=21>tr_arith_place_weight</a> k (INR <v>v</v>) <m c=7>*</m> <v>h</v> <v>v</v>)`</t>
+  <m c=54>ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=22>REPEAT</m> <m c=27>STRIP_TAC</m> <m c=24>THEN</m> <m c=17>REWRITE_TAC</m>[<a s=7>beal_weighted_wsum</a>] <m c=24>THEN</m>
+    <m c=56>MATCH_MP_TAC</m> <m c=43>SUM_SUPERSET</m> <m c=24>THEN</m> <m c=59>ASM_SIMP_TAC</m>[<m c=18>REAL_MUL_RZERO</m>] <m c=24>THEN</m>
+    <m c=89>EXPAND_TAC</m> <g>"e"</g> <m c=24>THEN</m> <m c=16>SIMP_TAC</m>[<m c=99>SUBSET</m>; <m c=92>IN_ELIM_THM</m>];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`(<m c=14>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m> <m c=11>~</m>(<v>v</v> <m c=9>IN</m> e)
+         <m c=15>==&gt;</m> (f:(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>) <v>v</v> = <m c=12>&amp;</m>0) <m c=10>/\</m>
+    (<m c=14>!</m><v>i</v>:I v. v <m c=9>IN</m> <a s=20>tr_arith_fin_place</a> (k:K <a s=13>ring</a>) <m c=10>/\</m> <m c=11>~</m>(v <m c=9>IN</m> e)
+             <m c=15>==&gt;</m> (g:I-&gt;(K-&gt;<m c=4>bool</m>)-&gt;<m c=5>real</m>) <v>i</v> v = <m c=12>&amp;</m>0)`</t>
+  <m c=39>STRIP_ASSUME_TAC</m> <m c=30>THENL</m>
+   [<m c=89>EXPAND_TAC</m> <g>"e"</g> <m c=24>THEN</m> <m c=17>REWRITE_TAC</m>[<m c=92>IN_ELIM_THM</m>] <m c=24>THEN</m> <m c=72>MESON_TAC</m>[];
+    <m c=31>ALL_TAC</m>] <m c=24>THEN</m>
+  <m c=59>ASM_SIMP_TAC</m>[] <m c=24>THEN</m> <m c=56>MATCH_MP_TAC</m> <a s=332>REALLIM_SUM</a> <m c=24>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[] <m c=24>THEN</m>
+  <m c=76>X_GEN_TAC</m> <t>`v:K-&gt;<m c=4>bool</m>`</t> <m c=24>THEN</m> <m c=50>DISCH_TAC</m> <m c=24>THEN</m>
+  <m c=56>MATCH_MP_TAC</m> <a s=333>REALLIM_LMUL</a> <m c=24>THEN</m> <m c=34>FIRST_X_ASSUM</m> <m c=56>MATCH_MP_TAC</m> <m c=24>THEN</m>
+  <m c=101>UNDISCH_TAC</m> <t>`(v:K-&gt;<m c=4>bool</m>) <m c=9>IN</m> e`</t> <m c=24>THEN</m> <m c=89>EXPAND_TAC</m> <g>"e"</g> <m c=24>THEN</m>
+  <m c=16>SIMP_TAC</m>[<m c=92>IN_ELIM_THM</m>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[956,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2906,"../../hol-light/real.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[2377,"../Tensor/tr_arith_place_product.ml.html"],[2380,"../Tensor/tr_arith_place_value.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2594,"../../hol-light/ANT/complex_embeddings.ml.html"],[2639,"../../hol-light/ANT/infinite_places.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[2868,"../../hol-light/class.ml.html"],[2792,"../../hol-light/Multivariate/complex_ring.ml.html"],[2609,"../../hol-light/ANT/dedekind_absolute.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,79,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,80,20],[7,37,2976],[0,1065,6264],[8,114,75],[3,1694,266],[0,39778,6278],[0,54918,6250],[9,2070,351],[10,103,56],[10,320,69],[11,130,572],[12,146,271],[0,29792,6077],[0,44741,6169],[13,68,376],[14,447,126],[4,84,1],[4,85,21],[0,47602,6205],[15,134,696],[0,47507,6189],[15,39,680],[0,4771,6041],[16,98,68],[0,5102,6047],[16,429,74],[11,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[4,89,2],[0,6709,747],[17,907,115],[0,4917,6043],[16,244,70],[0,4832,6042],[16,159,69],[0,7680,838],[18,732,73],[4,95,3],[4,100,4],[4,106,5],[0,7614,820],[18,666,55],[0,40137,3847],[19,86,10],[0,54981,5771],[9,2133,220],[0,48543,5071],[15,1075,200],[0,48882,5119],[15,1414,248],[4,111,6],[0,5985,648],[17,183,16],[0,6320,697],[17,518,65],[0,5936,640],[17,134,8],[0,27784,2842],[20,1875,62],[0,48886,5120],[15,1418,249],[4,119,7],[0,6490,721],[17,688,89],[0,6507,724],[17,705,92],[0,6206,685],[17,404,53],[0,5936,641],[17,134,9],[0,5979,646],[17,177,14],[0,55052,5781],[9,2204,230],[4,133,8],[11,75,564],[12,274,273],[0,29920,6079],[0,44686,6161],[21,44818,2800],[0,6500,723],[17,698,91],[0,98,109],[22,28,7],[0,4330,505],[23,66,7],[0,4999,6044],[16,326,71],[0,47585,6201],[15,117,692],[0,6473,717],[17,671,85],[0,48918,5123],[15,1450,252],[0,6248,690],[17,446,58],[0,4967,581],[16,294,36],[0,55152,5795],[9,2304,244],[0,55012,5776],[9,2164,225],[0,41824,4048],[24,639,136],[10,319,30],[0,42349,4136],[24,1164,224],[4,156,9],[11,105,570],[12,49,270],[0,29695,6076],[0,44716,6167],[25,2659,1253],[26,52,34],[0,4950,579],[16,277,34],[0,7623,824],[18,675,59],[0,6234,689],[17,432,57],[0,6078,671],[17,276,39],[0,7592,811],[18,644,46],[0,6431,708],[17,629,76],[0,6051,664],[17,249,32],[0,6340,699],[17,538,67],[0,6384,705],[17,582,73],[0,6276,696],[17,474,64],[0,47559,6195],[15,91,686],[0,7686,841],[18,738,76],[3,1722,212],[0,39806,3810],[0,54969,5769],[9,2121,218],[4,175,10],[0,54985,5772],[9,2137,221],[4,184,11],[11,95,569],[0,44706,6166],[25,2656,1252],[0,40155,3851],[19,104,14],[3,1721,211],[0,39805,3809],[4,193,12],[11,122,571],[12,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[25,2662,1254],[3,1763,226],[0,39847,3824],[4,199,13],[3,1783,261],[0,39867,6154],[13,76,378],[3,1782,232],[0,39866,3830],[0,7618,822],[18,670,57],[3,1721,209],[0,39805,3807],[4,206,14],[0,11269,1108],[27,981,71],[0,48742,5101],[15,1274,230],[0,54934,5763],[9,2086,212],[0,5994,651],[17,192,19],[0,6274,694],[17,472,62],[0,47670,4907],[15,202,36],[4,231,15],[0,29258,6269],[28,62,38],[29,96,67],[11,2621,590],[0,47232,6187],[10,131,63],[30,404,16],[0,6564,732],[17,762,100],[10,311,67],[30,74,2],[31,692,51],[0,6441,711],[17,639,79],[10,362,38],[10,366,39],[0,36317,3432],[32,1413,56],[0,36319,3433],[32,1415,57],[3,1720,207],[0,39804,3805],[10,130,7],[0,55226,5808],[9,2378,257],[4,257,16],[10,107,57],[0,7696,844],[18,748,79],[0,47562,6196],[15,94,687],[0,47613,6207],[15,145,698],[0,7714,845],[18,766,80],[0,47755,4920],[15,287,49],[0,47513,4872],[15,45,1],[0,47531,4875],[15,63,4],[0,50936,5342],[15,3468,471],[0,48975,5131],[15,1507,260],[0,47721,4916],[15,253,45],[31,680,50],[10,141,9],[0,6405,706],[17,603,74],[33,33,4],[0,7761,850],[0,55280,5814],[9,2432,263],[0,47584,4886],[15,116,15],[0,54999,5773],[9,2151,222],[0,6260,692],[17,458,60],[0,6152,678],[17,350,46],[0,4597,537],[23,333,39],[4,331,17],[34,102,22],[25,411,1243],[0,49485,6215],[15,2017,706],[35,112,39],[0,6075,670],[17,273,38],[0,5702,629],[6,501,17],[34,338,9],[0,49586,5190],[15,2118,319],[35,382,16],[10,352,36],[4,346,18],[7,45,2851],[36,25,14],[10,123,61],[0,9082,952],[37,165,18],[7,49,2852],[0,6209,686],[17,407,54],[0,54976,5770],[9,2128,219],[34,101,0],[7,6506,661],[38,21,1],[13,997,175],[36,27,1],[31,121,9],[11,78,565],[12,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[39,152,6],[10,228,19],[40,954,780],[36,31,2],[31,627,45],[40,990,143],[13,12,385],[13,1001,176],[38,19,21],[31,412,31],[29,363,7],[38,34,2],[30,121,5],[10,302,65],[31,663,48],[10,344,34],[10,348,35],[0,6139,677],[17,337,45],[41,536,31],[41,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[42,557,40],[4,414,19],[21,10763,2807],[21,22175,2758],[43,409,65],[43,124,19]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[16,17],[18,19],[22,23,24,25,26,27],[30,31],[32,33],[34,35],[36,37],[38,39,40,41],[43,44],[45,46],[47,48],[49,50],[54,55],[56,57],[58,59],[60,61],[62,63],[65,66],[67,68],[69,70],[71,72],[73,74],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[89,90,91,92,93],[94,95],[96,97],[98,99],[100,101],[102,103],[104,105],[106,107],[108,109],[110,111],[112,113],[114,115],[116,117],[119,120],[122,123,124,125,126,127],[128,129],[130,131],[132,133],[134,135],[136,137],[138,139],[140,141],[142,143],[144,145],[146,147],[148,149],[150,151],[152,153],[154,155],[157,158],[160,161,162],[163,164],[165,166],[168,169,170,171,172,173,174],[175,176],[178,179,180],[181,182],[183,184],[185,186],[188,189],[190,191],[192,193],[194,195],[196,197],[198,199],[201,202],[204,205],[208,209],[213,214],[217,218],[219,220],[221,222],[224,225],[228,229],[230,231],[232,233],[234,235],[236,237],[238,239],[240,241],[242,243],[244,245],[246,247],[250,251],[252,253],[254,255],[256,257],[258,259],[260,261],[262,263],[264,265],[269,270],[272,273],[274,275],[277,278],[285,286],[288,289],[290,291],[298,299,300,301,302,303],[321,322],[323,324,325,326,327,328]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

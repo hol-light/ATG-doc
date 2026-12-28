@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_assembly_decode.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_assembly_decode.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_assembly_decode.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (7)</summary><ul class="outline"><li class="k-theorem"><a href="#L53" title="ABC_ASSEMBLY_DECODE_DEGREE">ABC_ASSEMBLY_DECODE_DEGREE</a></li>
+<li class="k-theorem"><a href="#L76" title="ABC_ASSEMBLY_DECODE_RADIUS">ABC_ASSEMBLY_DECODE_RADIUS</a></li>
+<li class="k-theorem"><a href="#L119" title="ABC_ASSEMBLY_DECODE_HAS_DECODE_MASK">ABC_ASSEMBLY_DECODE_HAS_DECODE_MASK</a></li>
+<li class="k-theorem"><a href="#L129" title="ABC_ASSEMBLY_MASKED_DECODE">ABC_ASSEMBLY_MASKED_DECODE</a></li>
+<li class="k-theorem"><a href="#L222" title="ABC_ASSEMBLY_PACKET_ASPECT">ABC_ASSEMBLY_PACKET_ASPECT</a></li>
+<li class="k-theorem"><a href="#L274" title="ABC_ASSEMBLY_DECODE_SIZE_ARITH">ABC_ASSEMBLY_DECODE_SIZE_ARITH</a></li>
+<li class="k-theorem"><a href="#L279" title="ABC_ASSEMBLY_PACKET_SIZE">ABC_ASSEMBLY_PACKET_SIZE</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="abc_assembly_estimates.ml.html">ABC/abc_assembly_estimates.ml</a></li><li><a href="abc_decoder_spec.ml.html">ABC/abc_decoder_spec.ml</a></li><li><a href="abc_polar.ml.html">ABC/abc_polar.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="abc_assembly_assemble.ml.html">ABC/abc_assembly_assemble.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="295"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* From the plan to decoding identities: the sizes of the packets and the    *)</c>
+<c>(* applicability of the robust decoder at any q with                         *)</c>
+<c>(* gamma n q &lt;= T &lt;= 2 gamma n q (abc_assembly_fits).                        *)</c>
+<c>(* ABC_ASSEMBLY_MASKED_DECODE: for a fixed input matrix with the sign        *)</c>
+<c>(* moments, at every large prime, any family of probes with certificates is  *)</c>
+<c>(* decoded, for any masks. ABC_ASSEMBLY_PACKET_ASPECT,                       *)</c>
+<c>(* ABC_ASSEMBLY_PACKET_SIZE: the ambient dimension of a strong packet is     *)</c>
+<c>(* controlled by the packet dimension, and is polynomial in p.               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Scales, plans and abc_assembly_fits as in ABC/abc_assembly_plan.ml; T   *)</c>
+<c>(*   is written TT.                                                          *)</c>
+<c>(* - ABC_ASSEMBLY_DECODE_DEGREE and ABC_ASSEMBLY_DECODE_RADIUS bound the     *)</c>
+<c>(*   degree and the jet radius of the certificates.                          *)</c>
+<c>(* - Packets and packet systems over the group abc_decoder_g s integer_ring  *)</c>
+<c>(*   as in ABC/abc_decoder_packet.ml; that a packet is strong is             *)</c>
+<c>(*   abc_decoder_packet_strong s p P a q (it contains the validity of the    *)</c>
+<c>(*   packet at the prime p), and for a packet system it is                   *)</c>
+<c>(*   abc_decoder_packet_sys_strong; that s is not zero is ~(s = 0). The logs *)</c>
+<c>(*   of cardinals of the (nonempty) coordinate sets are plain log, as in the *)</c>
+<c>(*   condition aspect of abc_cost_data_residue (ABC/abc_cost_data.ml).       *)</c>
+<c>(* - ABC_ASSEMBLY_MASKED_DECODE: X, M, L, Alt, R, C are type variables; the  *)</c>
+<c>(*   axis is a FINITE set xs:X-&gt;bool and the masks a set ms:M-&gt;bool with     *)</c>
+<c>(*   mask m in the group abc_decoder_g s integer_ring; the label,            *)</c>
+<c>(*   alternative, row and column sets are quantified inside, rows FINITE.    *)</c>
+<c>(*   The polar statement is not a hypothesis: the proof cites the theorem    *)</c>
+<c>(*   ABC_POLAR_POLAR of ABC/abc_polar.ml at the universes of num and X (rows *)</c>
+<c>(*   {j | j &lt; abc_scale_n sc}, columns xs), so this file also needs that     *)</c>
+<c>(*   file. Robustness is abc_decoder_packet_robust at the universes of the   *)</c>
+<c>(*   types X, L, Alt, R, C. As in ABC/abc_decoder_spec.ml, robustness is     *)</c>
+<c>(*   assumed at the odd primes only; the conclusion is for large primes. The *)</c>
+<c>(*   sum over x of A j x times z i x is the isum over xs.                    *)</c>
+<c>(* - Eventually for primes p is written ?N. !p. N &lt;= p /\ prime p ==&gt; ...    *)</c>
+<c>(* - Lemmas: ABC_ASSEMBLY_DECODE_HAS_DECODE_MASK (decoding with group masks  *)</c>
+<c>(*   gives decoding with masks drawn from any set mapped into the group)     *)</c>
+<c>(*   and ABC_ASSEMBLY_DECODE_SIZE_ARITH (arithmetic).                        *)</c>
+<c>(* Priority: real.                                                           *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="abc_assembly_estimates.ml.html"><g>"ABC/abc_assembly_estimates.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_decoder_spec.ml.html"><g>"ABC/abc_decoder_spec.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_polar.ml.html"><g>"ABC/abc_polar.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Degree and jet radius of the certificates.                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>ABC_ASSEMBLY_DECODE_DEGREE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(sc:<m c=5>real</m>#<m c=6>num</m>) (TT:<m c=6>num</m>) (q:<m c=6>num</m>).
+        <a s=16>abc_scale</a> sc <m c=7>/\</m> <a s=19>abc_assembly_fits</a> sc TT q
+        <m c=8>==&gt;</m> <a s=22>abc_scale_cstar</a> sc <m c=9>*</m> <m c=10>&amp;</m>TT <m c=11>&lt;=</m> (<m c=10>&amp;</m>(<a s=38>abc_scale_n</a> sc) <m c=9>*</m> <m c=10>&amp;</m>q) <m c=12>/</m> <m c=10>&amp;</m>10000`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=50>abc_assembly_fits</a>] <m c=15>THEN</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=61>ABC_SCALE_S_POS</a>) <m c=15>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=62>ABC_ASSEMBLY_ESTIMATES_S_GE</a>) <m c=15>THEN</m>
+  <m c=22>TRANS_TAC</m> <m c=23>REAL_LE_TRANS</m>
+   <t>`<a s=22>abc_scale_cstar</a> sc <m c=9>*</m>
+    (<m c=10>&amp;</m>2 <m c=9>*</m> <a s=67>abc_scale_gamma</a> sc <m c=9>*</m> <m c=10>&amp;</m>(<a s=38>abc_scale_n</a> sc) <m c=9>*</m> <m c=10>&amp;</m>q)`</t> <m c=15>THEN</m>
+  <m c=24>CONJ_TAC</m> <m c=25>THENL</m>
+   [<m c=26>ASM_SMT_TAC</m>[<m c=27>REAL_LE_LMUL</m>; <a s=76>ABC_SCALE_CSTAR_POS</a>];
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=29>SUBGOAL_THEN</m>
+   <t>`<a s=22>abc_scale_cstar</a> sc <m c=9>*</m> (<m c=10>&amp;</m>2 <m c=9>*</m> <a s=67>abc_scale_gamma</a> sc <m c=9>*</m> <m c=10>&amp;</m>(<a s=38>abc_scale_n</a> sc) <m c=9>*</m> <m c=10>&amp;</m>q) =
+    (<m c=10>&amp;</m>2 <m c=12>/</m> <a s=81>abc_scale_s</a> sc) <m c=9>*</m> (<m c=10>&amp;</m>(<a s=38>abc_scale_n</a> sc) <m c=9>*</m> <m c=10>&amp;</m>q)`</t>
+  <m c=30>SUBST1_TAC</m> <m c=25>THENL</m>
+   [<m c=16>REWRITE_TAC</m>[<a s=84>abc_scale_cstar</a>; <a s=85>abc_scale_gamma</a>] <m c=15>THEN</m>
+    <m c=31>UNDISCH_TAC</m> <t>`<m c=10>&amp;</m>0 <m c=32>&lt;</m> <a s=81>abc_scale_s</a> sc`</t> <m c=15>THEN</m> <m c=33>CONV_TAC</m> <m c=34>REAL_FIELD</m>;
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<m c=35>REAL_ARITH</m> <t>`x <m c=12>/</m> <m c=10>&amp;</m>10000 = <a s=104>inv</a>(<m c=10>&amp;</m>10000) <m c=9>*</m> x`</t>] <m c=15>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<m c=36>REAL_LE_RMUL</m>; <m c=37>REAL_LE_LDIV_EQ</m>]);;
+
+<k>let</k> <d s=109>ABC_ASSEMBLY_DECODE_RADIUS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(sc:<m c=5>real</m>#<m c=6>num</m>) (s:<m c=6>num</m>) (TT:<m c=6>num</m>) (q:<m c=6>num</m>).
+        <a s=16>abc_scale</a> sc <m c=7>/\</m> <m c=10>&amp;</m>s <m c=11>&lt;=</m> <a s=81>abc_scale_s</a> sc <m c=7>/\</m> <a s=19>abc_assembly_fits</a> sc TT q
+        <m c=8>==&gt;</m> ((<a s=110>abc_scale_a</a> sc <m c=38>+</m> <a s=117>abc_scale_beta</a> sc <m c=9>*</m> (<m c=10>&amp;</m>4 <m c=9>*</m> <m c=10>&amp;</m>s <m c=39>pow</m> 2)) <m c=9>*</m>
+             <m c=10>&amp;</m>(<a s=38>abc_scale_n</a> sc)) <m c=9>*</m> <m c=10>&amp;</m>q <m c=11>&lt;=</m> <a s=124>abc_scale_rho</a> sc <m c=9>*</m> <m c=10>&amp;</m>TT`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=50>abc_assembly_fits</a>] <m c=15>THEN</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=61>ABC_SCALE_S_POS</a>) <m c=15>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=62>ABC_ASSEMBLY_ESTIMATES_S_GE</a>) <m c=15>THEN</m>
+  <m c=29>SUBGOAL_THEN</m>
+   <t>`<a s=110>abc_scale_a</a> sc <m c=38>+</m> <a s=117>abc_scale_beta</a> sc <m c=9>*</m> (<m c=10>&amp;</m>4 <m c=9>*</m> <m c=10>&amp;</m>s <m c=39>pow</m> 2) <m c=11>&lt;=</m>
+    <a s=124>abc_scale_rho</a> sc <m c=9>*</m> <a s=67>abc_scale_gamma</a> sc`</t>
+  <m c=19>ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=22>TRANS_TAC</m> <m c=23>REAL_LE_TRANS</m>
+     <t>`<a s=110>abc_scale_a</a> sc <m c=38>+</m> <a s=117>abc_scale_beta</a> sc <m c=9>*</m> (<m c=10>&amp;</m>4 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 2)`</t> <m c=15>THEN</m>
+    <m c=24>CONJ_TAC</m> <m c=25>THENL</m>
+     [<m c=26>ASM_SMT_TAC</m>[<m c=40>REAL_LE_LADD</m>; <m c=27>REAL_LE_LMUL</m>; <a s=127>ABC_SCALE_BETA_POS</a>; <m c=41>REAL_POW_LE2</m>];
+      <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+    <m c=29>SUBGOAL_THEN</m>
+     <t>`<a s=110>abc_scale_a</a> sc <m c=38>+</m> <a s=117>abc_scale_beta</a> sc <m c=9>*</m> (<m c=10>&amp;</m>4 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 2) =
+      (<a s=81>abc_scale_s</a> sc <m c=38>+</m> <m c=10>&amp;</m>4) <m c=12>/</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 8 <m c=7>/\</m>
+      <a s=124>abc_scale_rho</a> sc <m c=9>*</m> <a s=67>abc_scale_gamma</a> sc =
+      <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 2 <m c=12>/</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 8`</t>
+    (<m c=42>CONJUNCTS_THEN</m> <m c=30>SUBST1_TAC</m>) <m c=25>THENL</m>
+     [<m c=16>REWRITE_TAC</m>[<a s=132>abc_scale_a</a>; <a s=133>abc_scale_beta</a>; <a s=134>abc_scale_rho</a>;
+                  <a s=85>abc_scale_gamma</a>] <m c=15>THEN</m>
+      <m c=24>CONJ_TAC</m> <m c=15>THEN</m> <m c=31>UNDISCH_TAC</m> <t>`<m c=10>&amp;</m>0 <m c=32>&lt;</m> <a s=81>abc_scale_s</a> sc`</t> <m c=15>THEN</m>
+      <m c=33>CONV_TAC</m> <m c=34>REAL_FIELD</m>;
+      <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+    <m c=43>ASM_SIMP_TAC</m>[<m c=44>REAL_LE_DIV2_EQ</m>; <m c=45>REAL_POW_LT</m>] <m c=15>THEN</m>
+    <m c=29>SUBGOAL_THEN</m>
+     <t>`<m c=10>&amp;</m>10000000000 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=11>&lt;=</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 2`</t>
+    <m c=46>MP_TAC</m> <m c=25>THENL</m>
+     [<m c=26>ASM_SMT_TAC</m>[<m c=47>REAL_POW_2</m>; <m c=36>REAL_LE_RMUL</m>];
+      <m c=48>ASM_REAL_ARITH_TAC</m>];
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=22>TRANS_TAC</m> <m c=23>REAL_LE_TRANS</m>
+   <t>`((<a s=124>abc_scale_rho</a> sc <m c=9>*</m> <a s=67>abc_scale_gamma</a> sc) <m c=9>*</m> <m c=10>&amp;</m>(<a s=38>abc_scale_n</a> sc)) <m c=9>*</m> <m c=10>&amp;</m>q`</t> <m c=15>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<m c=49>REAL_MUL_ASSOC</m>; <m c=27>REAL_LE_LMUL</m>; <a s=149>ABC_SCALE_RHO_POS</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Decoding at every large prime, for any masks.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=150>ABC_ASSEMBLY_DECODE_HAS_DECODE_MASK</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=151>ring</a>) <v>n</v> (<v>rs</v>:R-&gt;<m c=50>bool</m>) (<v>ds</v>:D-&gt;<m c=50>bool</m>) (<v>bs</v>:B-&gt;<m c=50>bool</m>) (<v>vs</v>:V-&gt;<m c=50>bool</m>)
+    (<v>ls</v>:L-&gt;<m c=50>bool</m>) (<v>alts</v>:Alt-&gt;<m c=50>bool</m>) (<v>ms</v>:M-&gt;<m c=50>bool</m>) (<v>gs</v>:G-&gt;<m c=50>bool</m>) <v>beta</v>
+    (<v>S</v>:L-&gt;Alt-&gt;R-&gt;D-&gt;A) <v>first</v> <v>proj</v> (<v>FF</v>:L-&gt;<m c=6>num</m>-&gt;G-&gt;V-&gt;B-&gt;A) (<v>mask</v>:M-&gt;G).
+        (<m c=4>!</m><v>m</v>. <v>m</v> <m c=51>IN</m> <v>ms</v> <m c=8>==&gt;</m> <v>mask</v> <v>m</v> <m c=51>IN</m> <v>gs</v>) <m c=7>/\</m>
+        <a s=156>abc_decoder_has_decode</a> <v>r</v> <v>n</v> <v>rs</v> <v>ds</v> <v>bs</v> <v>vs</v> <v>ls</v> <v>alts</v> <v>gs</v> <v>beta</v> <v>S</v> <v>first</v> <v>proj</v> <v>FF</v>
+        <m c=8>==&gt;</m> <a s=156>abc_decoder_has_decode</a> <v>r</v> <v>n</v> <v>rs</v> <v>ds</v> <v>bs</v> <v>vs</v> <v>ls</v> <v>alts</v> <v>ms</v> <v>beta</v> <v>S</v> <v>first</v> <v>proj</v>
+              (\<v>i</v> <v>j</v> <v>m</v>. <v>FF</v> <v>i</v> <v>j</v> (<v>mask</v> <v>m</v>))`</t>,
+  <m c=43>ASM_SIMP_TAC</m>[<a s=157>abc_decoder_has_decode</a>]);;
+
+<k>let</k> <d s=158>ABC_ASSEMBLY_MASKED_DECODE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(sc:<m c=5>real</m>#<m c=6>num</m>) (s:<m c=6>num</m>) (TT:<m c=6>num</m>) (q:<m c=6>num</m>) (xs:X-&gt;<m c=50>bool</m>) (A:<m c=6>num</m>-&gt;X-&gt;<m c=52>int</m>)
+    (P:<m c=6>num</m>-&gt;(<a s=161>idx</a>-&gt;<m c=50>bool</m>)#(<a s=161>idx</a>-&gt;<m c=50>bool</m>)#(<a s=161>idx</a>-&gt;<a s=161>idx</a>-&gt;<m c=52>int</m>)#
+            ((<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=52>int</m>)-&gt;<a s=161>idx</a>-&gt;<a s=161>idx</a>-&gt;<m c=52>int</m>))
+    (ms:M-&gt;<m c=50>bool</m>) (mask:M-&gt;<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=52>int</m>).
+        <a s=16>abc_scale</a> sc <m c=7>/\</m> <m c=53>~</m>(s = 0) <m c=7>/\</m> <m c=10>&amp;</m>s <m c=11>&lt;=</m> <a s=81>abc_scale_s</a> sc <m c=7>/\</m>
+        <a s=19>abc_assembly_fits</a> sc TT q <m c=7>/\</m>
+        <m c=54>FINITE</m> xs <m c=7>/\</m> <a s=166>abc_polar_moments</a> {j | j <m c=32>&lt;</m> <a s=38>abc_scale_n</a> sc} xs A <m c=7>/\</m>
+        (<m c=4>!</m><v>p</v>. <m c=55>prime</m> <v>p</v> <m c=7>/\</m> <m c=53>~</m>(<v>p</v> = 2)
+             <m c=8>==&gt;</m> <a s=169>abc_decoder_packet_robust</a> (:X) (:L) (:Alt) (:R) (:C) s <v>p</v>
+                   (P <v>p</v>) (<a s=110>abc_scale_a</a> sc) q) <m c=7>/\</m>
+        (<m c=4>!</m><v>m</v>. <v>m</v> <m c=51>IN</m> ms <m c=8>==&gt;</m> mask <v>m</v> <m c=51>IN</m> <a s=170>group_carrier</a>(<a s=171>abc_decoder_g</a> s <a s=172>integer_ring</a>))
+        <m c=8>==&gt;</m> <m c=56>?</m><v>N</v>. <m c=4>!</m><v>p</v>. <v>N</v> <m c=11>&lt;=</m> <v>p</v> <m c=7>/\</m> <m c=55>prime</m> <v>p</v>
+              <m c=8>==&gt;</m> <m c=4>!</m>(<v>labs</v>:L-&gt;<m c=50>bool</m>) (<v>alts</v>:Alt-&gt;<m c=50>bool</m>) (<v>rows</v>:R-&gt;<m c=50>bool</m>)
+                   (<v>cols</v>:C-&gt;<m c=50>bool</m>) (<v>z</v>:L-&gt;X-&gt;<m c=52>int</m>) (<v>S</v>:L-&gt;Alt-&gt;R-&gt;C-&gt;<m c=52>int</m>)
+                   (<v>first</v>:Alt).
+                    <m c=54>FINITE</m> <v>rows</v> <m c=7>/\</m>
+                    (<m c=4>!</m><v>target</v>.
+                       <v>target</v> <m c=51>IN</m> <v>labs</v>
+                       <m c=8>==&gt;</m> <a s=175>abc_has_cert</a> (<a s=176>integer_mod_ring</a> <v>p</v>) <v>p</v> s xs <v>labs</v> <v>alts</v>
+                             <v>rows</v> <v>cols</v>
+                             (\<v>i</v> <v>x</v>. <a s=177>ring_of_int</a>
+                                      (<a s=178>abc_witt_w</a> <v>p</v> s (<a s=176>integer_mod_ring</a> <v>p</v>))
+                                      (<v>z</v> <v>i</v> <v>x</v>))
+                             <v>S</v> <v>first</v> <v>target</v>
+                             (<a s=22>abc_scale_cstar</a> sc <m c=9>*</m> <m c=10>&amp;</m>TT <m c=9>*</m> <m c=10>&amp;</m><v>p</v> <m c=39>pow</m> (s <m c=57>-</m> 1))
+                             (<a s=124>abc_scale_rho</a> sc <m c=9>*</m> <m c=10>&amp;</m>TT <m c=9>*</m> <m c=10>&amp;</m><v>p</v> <m c=39>pow</m> (s <m c=57>-</m> 1)))
+                    <m c=8>==&gt;</m> <a s=156>abc_decoder_has_decode</a> (<a s=176>integer_mod_ring</a> <v>p</v>)
+                          (<a s=38>abc_scale_n</a> sc) <v>rows</v> <v>cols</v>
+                          (<a s=186>abc_decoder_packet_b</a> (P <v>p</v>))
+                          (<a s=187>abc_decoder_packet_v</a> (P <v>p</v>)) <v>labs</v> <v>alts</v> ms
+                          (<a s=117>abc_scale_beta</a> sc) <v>S</v> <v>first</v>
+                          (<a s=188>abc_decoder_packet_pi</a> (P <v>p</v>))
+                          (\<v>i</v> <v>j</v> <v>m</v>. <a s=189>abc_decoder_packet_f</a> (P <v>p</v>)
+                                     (<a s=190>group_mul</a> (<a s=171>abc_decoder_g</a> s <a s=172>integer_ring</a>)
+                                        (mask <v>m</v>)
+                                        (<a s=191>abc_decoder_central</a> <a s=172>integer_ring</a> s
+                                           (<m c=58>isum</m> xs (\<v>x</v>. A <v>j</v> <v>x</v> <m c=9>*</m> <v>z</v> <v>i</v> <v>x</v>)))))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=46>MP_TAC</m>(<m c=59>ISPECL</m>
+   [<t>`(:<m c=6>num</m>)`</t>; <t>`(:X)`</t>; <t>`{j:<m c=6>num</m> | j <m c=32>&lt;</m> <a s=38>abc_scale_n</a> sc}`</t>; <t>`xs:X-&gt;<m c=50>bool</m>`</t>;
+    <t>`A:<m c=6>num</m>-&gt;X-&gt;<m c=52>int</m>`</t>; <t>`s:<m c=6>num</m>`</t>; <t>`q:<m c=6>num</m>`</t>] <a s=196>ABC_POLAR_POLAR</a>) <m c=15>THEN</m>
+  <m c=60>ANTS_TAC</m> <m c=25>THENL</m>
+   [<m c=61>ASM_REWRITE_TAC</m>[<m c=62>FINITE_NUMSEG_LT</m>; <m c=63>SUBSET_UNIV</m>; <m c=64>GSYM</m> <m c=65>MEMBER_NOT_EMPTY</m>;
+      <m c=66>IN_ELIM_THM</m>] <m c=15>THEN</m>
+    <m c=26>ASM_SMT_TAC</m>[<a s=211>ABC_SCALE_N_POS</a>; <a s=50>abc_assembly_fits</a>];
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=67>DISCH_THEN</m>(<m c=68>X_CHOOSE_THEN</m> <t>`N:<m c=6>num</m>`</t> (<m c=69>LABEL_TAC</m> <g>"polar"</g>)) <m c=15>THEN</m>
+  <m c=70>EXISTS_TAC</m> <t>`<m c=71>MAX</m> N 3`</t> <m c=15>THEN</m> <m c=72>X_GEN_TAC</m> <t>`p:<m c=6>num</m>`</t> <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<m c=73>ARITH_RULE</m> <t>`<m c=71>MAX</m> N 3 <m c=11>&lt;=</m> p &lt;=&gt; N <m c=11>&lt;=</m> p <m c=7>/\</m> 3 <m c=11>&lt;=</m> p`</t>] <m c=15>THEN</m>
+  <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=74>MAP_EVERY</m> <m c=72>X_GEN_TAC</m>
+   [<t>`labs:L-&gt;<m c=50>bool</m>`</t>; <t>`alts:Alt-&gt;<m c=50>bool</m>`</t>; <t>`rws:R-&gt;<m c=50>bool</m>`</t>; <t>`cols:C-&gt;<m c=50>bool</m>`</t>;
+    <t>`z:L-&gt;X-&gt;<m c=52>int</m>`</t>; <t>`S:L-&gt;Alt-&gt;R-&gt;C-&gt;<m c=52>int</m>`</t>; <t>`first:Alt`</t>] <m c=15>THEN</m>
+  <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=75>REMOVE_THEN</m> <g>"polar"</g> (<m c=46>MP_TAC</m> <m c=20>o</m> <m c=76>SPEC</m> <t>`p:<m c=6>num</m>`</t>) <m c=15>THEN</m>
+  <m c=60>ANTS_TAC</m> <m c=25>THENL</m> [<m c=61>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=77>ASM_ARITH_TAC</m>; <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=67>DISCH_THEN</m>(<m c=78>X_CHOOSE_TAC</m> <t>`Tr:((X#<m c=6>num</m>-&gt;<m c=6>num</m>)-&gt;<m c=52>int</m>)-&gt;((<m c=6>num</m>#<m c=6>num</m>-&gt;<m c=6>num</m>)-&gt;<m c=52>int</m>)`</t>) <m c=15>THEN</m>
+  <m c=79>FIRST_X_ASSUM</m>(<m c=46>MP_TAC</m> <m c=20>o</m> <m c=76>SPEC</m> <t>`p:<m c=6>num</m>`</t> <m c=20>o</m> <m c=80>GEN_REWRITE_RULE</m>
+    (<m c=81>BINDER_CONV</m> <m c=20>o</m> <m c=82>RAND_CONV</m>) [<a s=244>abc_decoder_packet_robust</a>]) <m c=15>THEN</m>
+  <m c=60>ANTS_TAC</m> <m c=25>THENL</m> [<m c=61>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=77>ASM_ARITH_TAC</m>; <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=67>DISCH_THEN</m>(<m c=46>MP_TAC</m> <m c=20>o</m> <m c=83>SPECL</m>
+   [<t>`<a s=38>abc_scale_n</a> sc`</t>; <t>`xs:X-&gt;<m c=50>bool</m>`</t>; <t>`labs:L-&gt;<m c=50>bool</m>`</t>; <t>`alts:Alt-&gt;<m c=50>bool</m>`</t>;
+    <t>`rws:R-&gt;<m c=50>bool</m>`</t>; <t>`cols:C-&gt;<m c=50>bool</m>`</t>; <t>`A:<m c=6>num</m>-&gt;X-&gt;<m c=52>int</m>`</t>; <t>`z:L-&gt;X-&gt;<m c=52>int</m>`</t>;
+    <t>`S:L-&gt;Alt-&gt;R-&gt;C-&gt;<m c=52>int</m>`</t>; <t>`first:Alt`</t>;
+    <t>`(<m c=10>&amp;</m>(<m c=84>CARD</m> {j:<m c=6>num</m> | j <m c=32>&lt;</m> <a s=38>abc_scale_n</a> sc}) <m c=9>*</m> <m c=10>&amp;</m>q <m c=9>*</m> <m c=10>&amp;</m>p <m c=39>pow</m> (s <m c=57>-</m> 1)) <m c=12>/</m> <m c=10>&amp;</m>10000`</t>;
+    <t>`<a s=22>abc_scale_cstar</a> sc <m c=9>*</m> <m c=10>&amp;</m>TT <m c=9>*</m> <m c=10>&amp;</m>p <m c=39>pow</m> (s <m c=57>-</m> 1)`</t>;
+    <t>`<a s=124>abc_scale_rho</a> sc <m c=9>*</m> <m c=10>&amp;</m>TT <m c=9>*</m> <m c=10>&amp;</m>p <m c=39>pow</m> (s <m c=57>-</m> 1)`</t>;
+    <t>`<a s=117>abc_scale_beta</a> sc`</t>;
+    <t>`Tr:((X#<m c=6>num</m>-&gt;<m c=6>num</m>)-&gt;<m c=52>int</m>)-&gt;((<m c=6>num</m>#<m c=6>num</m>-&gt;<m c=6>num</m>)-&gt;<m c=52>int</m>)`</t>]) <m c=15>THEN</m>
+  <m c=60>ANTS_TAC</m> <m c=25>THENL</m>
+   [<m c=61>ASM_REWRITE_TAC</m>[<m c=63>SUBSET_UNIV</m>; <m c=85>CARD_NUMSEG_LT</m>] <m c=15>THEN</m>
+    <m c=29>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;=</m> <m c=10>&amp;</m>p <m c=39>pow</m> (s <m c=57>-</m> 1)`</t> <m c=19>ASSUME_TAC</m> <m c=25>THENL</m>
+     [<m c=86>SIMP_TAC</m>[<m c=87>REAL_POW_LE</m>; <m c=88>REAL_POS</m>]; <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+    <m c=13>REPEAT</m> <m c=24>CONJ_TAC</m> <m c=25>THENL</m>
+     [<m c=43>ASM_SIMP_TAC</m>[<m c=89>REAL_LE_DIV</m>; <m c=90>REAL_LE_MUL</m>; <m c=88>REAL_POS</m>];
+      <m c=26>ASM_SMT_TAC</m>[<m c=36>REAL_LE_RMUL</m>; <a s=7>ABC_ASSEMBLY_DECODE_DEGREE</a>];
+      <m c=43>ASM_SIMP_TAC</m>[<a s=127>ABC_SCALE_BETA_POS</a>; <m c=91>REAL_LT_IMP_LE</m>];
+      <m c=92>MATCH_MP_TAC</m>(<m c=35>REAL_ARITH</m>
+       <t>`((a <m c=9>*</m> n) <m c=9>*</m> q) <m c=9>*</m> x <m c=11>&lt;=</m> (r <m c=9>*</m> t) <m c=9>*</m> x
+        <m c=8>==&gt;</m> a <m c=9>*</m> n <m c=9>*</m> q <m c=9>*</m> x <m c=11>&lt;=</m> r <m c=9>*</m> t <m c=9>*</m> x`</t>) <m c=15>THEN</m>
+      <m c=43>ASM_SIMP_TAC</m>[<m c=36>REAL_LE_RMUL</m>; <a s=109>ABC_ASSEMBLY_DECODE_RADIUS</a>]];
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=67>DISCH_THEN</m>(<m c=46>MP_TAC</m> <m c=20>o</m> <m c=93>BETA_RULE</m> <m c=20>o</m>
+    <m c=59>ISPECL</m> [<t>`ms:M-&gt;<m c=50>bool</m>`</t>; <t>`mask:M-&gt;<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=52>int</m>`</t>] <m c=20>o</m>
+    <m c=21>MATCH_MP</m> (<m c=94>ONCE_REWRITE_RULE</m>[<m c=95>IMP_CONJ_ALT</m>]
+      <a s=150>ABC_ASSEMBLY_DECODE_HAS_DECODE_MASK</a>)) <m c=15>THEN</m>
+  <m c=61>ASM_REWRITE_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Sizes of the packets.                                                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=271>ABC_ASSEMBLY_PACKET_ASPECT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(sc:<m c=5>real</m>#<m c=6>num</m>) (s:<m c=6>num</m>) (p:<m c=6>num</m>) (q:<m c=6>num</m>)
+    (P:(<a s=161>idx</a>-&gt;<m c=50>bool</m>)#(<a s=161>idx</a>-&gt;<m c=50>bool</m>)#(<a s=161>idx</a>-&gt;<a s=161>idx</a>-&gt;<m c=52>int</m>)#
+       ((<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=52>int</m>)-&gt;<a s=161>idx</a>-&gt;<a s=161>idx</a>-&gt;<m c=52>int</m>)).
+        <a s=16>abc_scale</a> sc <m c=7>/\</m> <m c=53>~</m>(s = 0) <m c=7>/\</m> <m c=10>&amp;</m>s <m c=11>&lt;=</m> <a s=81>abc_scale_s</a> sc <m c=7>/\</m>
+        <a s=272>abc_decoder_packet_strong</a> s p P (<a s=110>abc_scale_a</a> sc) q
+        <m c=8>==&gt;</m> <a s=273>log</a>(<m c=10>&amp;</m>(<m c=84>CARD</m>(<a s=187>abc_decoder_packet_v</a> P))) <m c=11>&lt;=</m>
+            <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 5 <m c=38>+</m> <a s=273>log</a>(<m c=10>&amp;</m>(<m c=84>CARD</m>(<a s=186>abc_decoder_packet_b</a> P)))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<a s=274>abc_decoder_packet_strong</a>; <a s=275>abc_decoder_packet</a>] <m c=15>THEN</m>
+  <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=61>ABC_SCALE_S_POS</a>) <m c=15>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=62>ABC_ASSEMBLY_ESTIMATES_S_GE</a>) <m c=15>THEN</m>
+  <m c=29>SUBGOAL_THEN</m>
+   <t>`<m c=10>&amp;</m>8 <m c=9>*</m> <m c=10>&amp;</m>s <m c=39>pow</m> 2 <m c=12>/</m> <a s=110>abc_scale_a</a> sc = <m c=10>&amp;</m>8 <m c=9>*</m> <m c=10>&amp;</m>s <m c=39>pow</m> 2 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 7`</t>
+  (<k>fun</k> th -&gt; <m c=96>RULE_ASSUM_TAC</m>(<m c=97>REWRITE_RULE</m>[<a href="#L237">th</a>])) <m c=25>THENL</m>
+   [<m c=16>REWRITE_TAC</m>[<a s=132>abc_scale_a</a>] <m c=15>THEN</m>
+    <m c=31>UNDISCH_TAC</m> <t>`<m c=10>&amp;</m>0 <m c=32>&lt;</m> <a s=81>abc_scale_s</a> sc`</t> <m c=15>THEN</m> <m c=33>CONV_TAC</m> <m c=34>REAL_FIELD</m>;
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=29>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>1 <m c=11>&lt;=</m> <m c=10>&amp;</m>8 <m c=9>*</m> <m c=10>&amp;</m>s <m c=39>pow</m> 2 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 7`</t> <m c=19>ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=46>MP_TAC</m>(<m c=83>SPECL</m> [<t>`<m c=10>&amp;</m>1`</t>; <t>`<m c=10>&amp;</m>s <m c=39>pow</m> 2`</t>; <t>`<m c=10>&amp;</m>1`</t>; <t>`<a s=81>abc_scale_s</a> sc <m c=39>pow</m> 7`</t>]
+      <m c=98>REAL_LE_MUL2</m>) <m c=15>THEN</m>
+    <m c=26>ASM_SMT_TAC</m>[<m c=99>REAL_POW_LE_1</m>];
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=29>SUBGOAL_THEN</m>
+   <t>`<a s=273>log</a>(<m c=10>&amp;</m>8 <m c=9>*</m> <m c=10>&amp;</m>s <m c=39>pow</m> 2 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 7) <m c=11>&lt;=</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 2`</t>
+  <m c=19>ASSUME_TAC</m> <m c=25>THENL</m>
+   [<m c=22>TRANS_TAC</m> <m c=23>REAL_LE_TRANS</m> <t>`<a s=273>log</a>(<a s=81>abc_scale_s</a> sc <m c=39>pow</m> 10)`</t> <m c=15>THEN</m> <m c=24>CONJ_TAC</m> <m c=25>THENL</m>
+     [<m c=92>MATCH_MP_TAC</m> <a s=284>LOG_MONO_LE_IMP</a> <m c=15>THEN</m>
+      <m c=24>CONJ_TAC</m> <m c=25>THENL</m> [<m c=48>ASM_REAL_ARITH_TAC</m>; <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+      <m c=22>TRANS_TAC</m> <m c=23>REAL_LE_TRANS</m>
+       <t>`<m c=10>&amp;</m>8 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 2 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 7`</t> <m c=15>THEN</m>
+      <m c=26>ASM_SMT_TAC</m>[<m c=36>REAL_LE_RMUL</m>; <m c=87>REAL_POW_LE</m>; <m c=41>REAL_POW_LE2</m>; <m c=100>REAL_POW_ADD</m>;
+        <a s=287>ABC_SCALE_MUL_POWER_LE</a>];
+      <m c=43>ASM_SIMP_TAC</m>[<a s=288>LOG_POW</a>] <m c=15>THEN</m> <m c=46>MP_TAC</m>(<m c=76>SPEC</m> <t>`<a s=81>abc_scale_s</a> sc`</t> <a s=289>LOG_LT_X</a>) <m c=15>THEN</m>
+      <m c=46>MP_TAC</m>(<m c=83>SPECL</m> [<t>`<m c=10>&amp;</m>10`</t>; <t>`<a s=81>abc_scale_s</a> sc`</t>; <t>`<a s=81>abc_scale_s</a> sc`</t>]
+        <m c=36>REAL_LE_RMUL</m>) <m c=15>THEN</m>
+      <m c=61>ASM_REWRITE_TAC</m>[<m c=47>REAL_POW_2</m>] <m c=15>THEN</m> <m c=48>ASM_REAL_ARITH_TAC</m>];
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=22>TRANS_TAC</m> <m c=23>REAL_LE_TRANS</m>
+   <t>`<a s=273>log</a>((<m c=10>&amp;</m>8 <m c=9>*</m> <m c=10>&amp;</m>s <m c=39>pow</m> 2 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 7) <m c=39>pow</m> (s <m c=101>EXP</m> 3) <m c=9>*</m>
+        <m c=10>&amp;</m>(<m c=84>CARD</m>(<a s=186>abc_decoder_packet_b</a>
+                (P:(<a s=161>idx</a>-&gt;<m c=50>bool</m>)#(<a s=161>idx</a>-&gt;<m c=50>bool</m>)#(<a s=161>idx</a>-&gt;<a s=161>idx</a>-&gt;<m c=52>int</m>)#
+                   ((<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=52>int</m>)-&gt;<a s=161>idx</a>-&gt;<a s=161>idx</a>-&gt;<m c=52>int</m>)))))`</t> <m c=15>THEN</m>
+  <m c=24>CONJ_TAC</m> <m c=25>THENL</m>
+   [<m c=43>ASM_SIMP_TAC</m>[<a s=284>LOG_MONO_LE_IMP</a>; <m c=102>REAL_OF_NUM_LT</m>; <m c=103>LT_NZ</m>; <m c=104>CARD_EQ_0</m>];
+    <m c=28>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=43>ASM_SIMP_TAC</m>[<a s=298>LOG_MUL</a>; <m c=45>REAL_POW_LT</m>; <m c=35>REAL_ARITH</m> <t>`<m c=10>&amp;</m>1 <m c=11>&lt;=</m> c <m c=8>==&gt;</m> <m c=10>&amp;</m>0 <m c=32>&lt;</m> c`</t>; <a s=288>LOG_POW</a>;
+    <m c=102>REAL_OF_NUM_LT</m>; <m c=103>LT_NZ</m>; <m c=104>CARD_EQ_0</m>; <m c=105>REAL_LE_RADD</m>; <m c=64>GSYM</m> <m c=106>REAL_OF_NUM_POW</m>] <m c=15>THEN</m>
+  <m c=22>TRANS_TAC</m> <m c=23>REAL_LE_TRANS</m> <t>`<a s=81>abc_scale_s</a> sc <m c=39>pow</m> 3 <m c=9>*</m> <a s=81>abc_scale_s</a> sc <m c=39>pow</m> 2`</t> <m c=15>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<m c=98>REAL_LE_MUL2</m>; <m c=87>REAL_POW_LE</m>; <a s=303>LOG_POS</a>; <m c=41>REAL_POW_LE2</m>]);;
+
+<k>let</k> <d s=304>ABC_ASSEMBLY_DECODE_SIZE_ARITH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>a</v> <v>y</v> <v>p</v>:<m c=6>num</m>. 1 <m c=11>&lt;=</m> <v>y</v> <m c=7>/\</m> <v>a</v> <m c=38>+</m> 1 <m c=11>&lt;=</m> <v>p</v> <m c=8>==&gt;</m> <v>a</v> <m c=9>*</m> <v>y</v> <m c=38>+</m> 1 <m c=11>&lt;=</m> <v>y</v> <m c=9>*</m> <v>p</v>`</t>,
+  <m c=13>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m> <m c=22>TRANS_TAC</m> <m c=107>LE_TRANS</m> <t>`(a <m c=38>+</m> 1) <m c=9>*</m> y`</t> <m c=15>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<m c=108>LE_MULT2</m>]);;
+
+<k>let</k> <d s=309>ABC_ASSEMBLY_PACKET_SIZE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(sc:<m c=5>real</m>#<m c=6>num</m>) (s:<m c=6>num</m>) (q:<m c=6>num</m>)
+    (P:<m c=6>num</m>-&gt;(<a s=161>idx</a>-&gt;<m c=50>bool</m>)#(<a s=161>idx</a>-&gt;<m c=50>bool</m>)#(<a s=161>idx</a>-&gt;<a s=161>idx</a>-&gt;<m c=52>int</m>)#
+            ((<m c=6>num</m>-&gt;<m c=6>num</m>-&gt;<m c=52>int</m>)-&gt;<a s=161>idx</a>-&gt;<a s=161>idx</a>-&gt;<m c=52>int</m>)).
+        <a s=310>abc_decoder_packet_sys_strong</a> s P (<a s=110>abc_scale_a</a> sc) q
+        <m c=8>==&gt;</m> <m c=56>?</m><v>e</v> <v>N</v>. <m c=4>!</m><v>p</v>. <v>N</v> <m c=11>&lt;=</m> <v>p</v> <m c=7>/\</m> <m c=55>prime</m> <v>p</v>
+                      <m c=8>==&gt;</m> <m c=84>CARD</m>(<a s=187>abc_decoder_packet_v</a> (P <v>p</v>)) <m c=11>&lt;=</m> <v>p</v> <m c=101>EXP</m> <v>e</v>`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=311>abc_decoder_packet_sys_strong</a>] <m c=15>THEN</m>
+  <m c=109>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=74>MAP_EVERY</m> <m c=70>EXISTS_TAC</m> [<t>`(s <m c=38>+</m> 1) <m c=9>*</m> s <m c=101>EXP</m> 3`</t>; <t>`4 <m c=9>*</m> s <m c=101>EXP</m> 2 <m c=9>*</m> q <m c=38>+</m> 1`</t>] <m c=15>THEN</m>
+  <m c=72>X_GEN_TAC</m> <t>`p:<m c=6>num</m>`</t> <m c=15>THEN</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=79>FIRST_X_ASSUM</m>(<m c=46>MP_TAC</m> <m c=20>o</m> <m c=76>SPEC</m> <t>`p:<m c=6>num</m>`</t>) <m c=15>THEN</m>
+  <m c=61>ASM_REWRITE_TAC</m>[<a s=274>abc_decoder_packet_strong</a>] <m c=15>THEN</m>
+  <m c=67>DISCH_THEN</m>(<m c=46>MP_TAC</m> <m c=20>o</m> <m c=110>CONJUNCT1</m> <m c=20>o</m> <m c=111>CONJUNCT2</m> <m c=20>o</m> <m c=111>CONJUNCT2</m>) <m c=15>THEN</m>
+  <m c=92>MATCH_MP_TAC</m>(<m c=73>ARITH_RULE</m> <t>`y <m c=11>&lt;=</m> z <m c=8>==&gt;</m> (x:<m c=6>num</m>) <m c=11>&lt;=</m> y <m c=8>==&gt;</m> x <m c=11>&lt;=</m> z`</t>) <m c=15>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<m c=112>EXP_EXP</m>; <m c=113>EXP_MONO_LE_IMP</m>; <m c=114>EXP_ADD</m>; <m c=115>MULT_ASSOC</m>;
+    <a s=304>ABC_ASSEMBLY_DECODE_SIZE_ARITH</a>; <m c=116>EXP_EQ_0</m>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[7,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2900,"../../hol-light/nums.ml.html"],[177,"abc_scale.ml.html"],[11,"abc_assembly_plan.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[178,"abc_scale_bounds.ml.html"],[8,"abc_assembly_estimates.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2906,"../../hol-light/real.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[75,"abc_decoder_decode.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[128,"abc_polar_moments.ml.html"],[99,"abc_decoder_spec.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[77,"abc_decoder_group_defs.ml.html"],[17,"abc_certificate.ml.html"],[232,"abc_witt_vec.ml.html"],[85,"abc_decoder_packet.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[111,"abc_polar.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[92,"abc_decoder_packet_strong.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[180,"abc_scale_power.ml.html"],[2863,"../../hol-light/calc_int.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,53,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[3,1694,266],[0,39778,6278],[0,29258,6269],[7,62,38],[8,43,20],[0,4771,6041],[6,98,68],[9,101,15],[0,4832,6042],[6,159,69],[8,56,21],[10,130,572],[11,146,271],[0,29792,6077],[0,44741,6169],[12,68,376],[13,447,126],[10,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[10,75,564],[11,274,273],[0,29920,6079],[0,44686,6161],[14,44818,2800],[8,40,19],[3,1783,261],[0,39867,6154],[12,76,378],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,7614,820],[15,666,55],[9,100,8],[0,6490,721],[5,688,89],[0,6075,670],[5,273,38],[0,6051,664],[5,249,32],[0,98,109],[16,28,7],[0,5702,629],[17,501,17],[18,23,0],[19,36,0],[0,6405,706],[5,603,74],[3,1723,215],[0,39807,3813],[8,80,28],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[0,27784,2842],[20,1875,62],[0,41824,4048],[21,639,136],[18,35,3],[0,5979,646],[5,177,14],[0,6507,724],[5,705,92],[8,37,18],[0,6206,685],[5,404,53],[8,55,4],[8,79,11],[0,6260,692],[5,458,60],[10,78,565],[11,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,6152,678],[5,350,46],[0,43790,4293],[22,645,47],[23,536,31],[23,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[22,557,40],[12,72,377],[0,41829,4049],[21,644,137],[0,42102,4097],[21,917,185],[4,76,1],[8,83,29],[10,105,570],[11,49,270],[0,29695,6076],[0,44716,6167],[24,2659,1253],[25,52,34],[8,86,30],[10,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[12,79,379],[26,1149,233],[8,59,22],[0,41380,3948],[21,195,36],[18,88,15],[0,42265,4124],[21,1080,212],[0,6431,708],[5,629,76],[8,82,12],[8,85,13],[8,58,5],[0,7686,841],[15,738,76],[0,42132,4103],[21,947,191],[0,41813,4046],[21,628,134],[0,6248,690],[5,446,58],[23,120,23],[0,40591,3901],[0,43762,4289],[22,617,43],[3,1721,210],[0,39805,3808],[18,39,4],[4,119,2],[27,37,2976],[0,1065,6264],[28,114,75],[0,47507,6189],[29,39,680],[30,46,1],[30,45,0],[4,129,3],[10,31,592],[0,44642,6279],[31,80,129],[0,5102,6047],[6,429,74],[0,47602,6205],[29,134,696],[32,33,2],[10,2621,590],[0,47232,6187],[33,53,1],[34,30,1525],[35,50,18],[27,22868,2931],[0,4999,6044],[6,326,71],[36,43,1],[27,23052,2932],[27,508,2861],[37,59,24],[10,122,571],[11,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[24,2662,1254],[38,43,8],[38,39,7],[38,48,9],[38,53,10],[34,39,1528],[35,138,27],[0,54142,6248],[39,1294,349],[0,4967,581],[6,294,36],[40,35,0],[0,6564,732],[5,762,100],[0,7623,824],[15,675,59],[0,51064,5352],[29,3596,481],[0,47890,4940],[29,422,69],[0,4637,541],[41,373,43],[0,47842,4930],[29,374,59],[0,47531,4875],[29,63,4],[18,31,2],[0,6441,711],[5,639,79],[0,6444,712],[5,642,80],[0,6046,663],[5,244,31],[0,6276,696],[5,474,64],[11,292,277],[0,29938,6083],[0,6274,694],[5,472,62],[10,2159,492],[0,46770,4800],[0,5994,651],[5,192,19],[0,6093,673],[5,291,41],[0,4922,576],[6,249,31],[10,2192,494],[0,46803,4802],[0,6275,695],[5,473,63],[0,6500,723],[5,698,91],[0,7588,809],[15,640,44],[0,4449,525],[41,185,27],[0,4403,520],[41,139,22],[33,52,0],[0,4936,577],[6,263,32],[0,49485,6215],[29,2017,706],[0,51060,5351],[29,3592,480],[0,7680,838],[15,732,73],[0,41807,4045],[21,622,133],[23,145,26],[0,40616,3904],[0,42349,4136],[21,1164,224],[3,1724,218],[0,39808,3816],[23,24,2],[0,40495,3880],[0,6384,705],[5,582,73],[0,4635,540],[41,371,42],[0,7596,813],[15,648,48],[42,97,16],[0,7825,862],[4,222,4],[43,48,3],[44,954,780],[43,47,0],[38,70,5],[0,6078,671],[5,276,39],[0,7592,811],[15,644,46],[0,42147,4106],[21,962,194],[0,42273,4125],[21,1088,213],[44,1022,150],[0,42004,4081],[21,819,169],[45,15,0],[44,1030,152],[44,1051,156],[11,219,272],[0,29865,6078],[0,41202,3912],[21,17,0],[11,459,78],[0,30105,3101],[0,49543,5184],[29,2075,313],[44,980,141],[0,41384,3949],[21,199,37],[0,40203,3858],[46,152,21],[44,1055,157],[4,274,5],[11,372,64],[0,30018,3087],[11,575,95],[0,30221,3118],[4,279,6],[43,102,4],[43,101,1],[0,6234,689],[5,432,57],[0,4797,558],[6,124,13],[0,4809,559],[6,136,14],[11,265,44],[0,29911,3067],[11,1027,157],[0,30673,3180],[11,236,38],[0,29882,3061],[11,178,27],[0,29824,3050],[11,222,35],[0,29868,3058]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[12,13],[14,15],[17,18],[20,21],[23,24,25,26,27,28],[29,30,31,32],[33,34,35,36,37],[39,40,41],[42,43],[44,45],[46,47],[48,49],[51,52],[53,54],[55,56],[57,58],[59,60],[63,64],[65,66],[68,69],[70,71],[72,73],[74,75],[77,78],[79,80],[82,83],[86,87],[88,89,90,91,92,93],[94,95],[96,97],[98,99,100,101,102,103],[105,106],[107,108],[111,112,113,114,115,116],[118,119,120,121,122,123],[125,126],[128,129],[130,131],[135,136],[137,138],[139,140],[141,142],[143,144],[145,146],[147,148],[152,153],[154,155],[159,160],[162,163],[164,165],[167,168],[173,174],[179,180,181,182,183,184,185],[192,193],[194,195],[197,198],[199,200],[201,202],[203,204],[205,206],[207,208],[209,210],[212,213],[214,215],[216,217],[218,219],[220,221],[222,223],[224,225],[226,227],[228,229],[230,231],[232,233],[234,235],[236,237],[238,239],[240,241],[242,243],[245,246],[247,248],[249,250],[251,252],[253,254],[255,256],[257,258],[259,260],[261,262],[263,264],[265,266],[267,268],[269,270],[276,277],[278,279],[280,281],[282,283],[285,286],[290,291],[292,293],[294,295],[296,297],[299,300],[301,302],[305,306],[307,308],[312,313],[314,315],[316,317],[318,319],[320,321],[322,323],[324,325],[326,327]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

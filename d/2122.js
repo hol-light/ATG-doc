@@ -1,0 +1,1 @@
+HOLDOC.defs(2122,[["theorem","RH_VIEW_HOLDS_ON_KNOWS","|- !(V:(real^2)view) q (G:A group) (x:idx->A) (U:real^2->bool).\n        abelian_group G /\\\n        (!e. e IN rh_view_carrier V ==> x e IN group_carrier G) /\\\n        rh_cell U /\\ rh_view_holds_on (rh_view_center V) U x\n        ==> rh_view_knows V q G x (rh_pl_fun (rh_cell_support U))","RH/rh_read_polytope.ml:25"]]);

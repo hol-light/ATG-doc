@@ -1,0 +1,1 @@
+HOLDOC.defs(1907,[["theorem","RH_LOW_CHARGE_EQ","|- !q Es (a:rh_low).\n        rh_low q Es a\n        ==> rh_low_charge q a =\n            log(&q) *\n            (rh_cell_width (rh_cell_sup (rh_low_cell a)\n                                        (rh_cell_seg (rh_low_dest a))) -\n             rh_cell_width (rh_low_cell a))","RH/rh_comparison_charge.ml:23"]]);

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_clock_tag_speed.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_clock_tag_speed.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_clock_tag_speed.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (23)</summary><ul class="outline"><li class="k-value"><a href="#L43" title="rh_clock_tag_scene_INDUCT">rh_clock_tag_scene_INDUCT</a></li>
+<li class="k-value"><a href="#L43" title="rh_clock_tag_scene_RECURSION">rh_clock_tag_scene_RECURSION</a></li>
+<li class="k-type"><a href="#L44" title="rh_clock_tag_scene">rh_clock_tag_scene</a></li>
+<li class="k-definition"><a href="#L49" title="rh_clock_tag_scene_time">rh_clock_tag_scene_time</a></li>
+<li class="k-constant"><a href="#L50" title="rh_clock_tag_scene_time">rh_clock_tag_scene_time</a></li>
+<li class="k-definition"><a href="#L54" title="rh_clock_tag_scene_ends">rh_clock_tag_scene_ends</a></li>
+<li class="k-constant"><a href="#L55" title="rh_clock_tag_scene_ends">rh_clock_tag_scene_ends</a></li>
+<li class="k-definition"><a href="#L59" title="rh_clock_tag_scene_cone">rh_clock_tag_scene_cone</a></li>
+<li class="k-constant"><a href="#L60" title="rh_clock_tag_scene_cone">rh_clock_tag_scene_cone</a></li>
+<li class="k-definition"><a href="#L64" title="rh_clock_tag_scene_safe">rh_clock_tag_scene_safe</a></li>
+<li class="k-constant"><a href="#L65" title="rh_clock_tag_scene_safe">rh_clock_tag_scene_safe</a></li>
+<li class="k-definition"><a href="#L69" title="rh_clock_tag_scene_anchor">rh_clock_tag_scene_anchor</a></li>
+<li class="k-constant"><a href="#L70" title="rh_clock_tag_scene_anchor">rh_clock_tag_scene_anchor</a></li>
+<li class="k-definition"><a href="#L75" title="rh_clock_tag_scene_letter">rh_clock_tag_scene_letter</a></li>
+<li class="k-constant"><a href="#L76" title="rh_clock_tag_scene_letter">rh_clock_tag_scene_letter</a></li>
+<li class="k-definition"><a href="#L81" title="rh_clock_tag_scene_endpoint">rh_clock_tag_scene_endpoint</a></li>
+<li class="k-constant"><a href="#L82" title="rh_clock_tag_scene_endpoint">rh_clock_tag_scene_endpoint</a></li>
+<li class="k-definition"><a href="#L87" title="rh_clock_tag_scene_rest">rh_clock_tag_scene_rest</a></li>
+<li class="k-constant"><a href="#L88" title="rh_clock_tag_scene_rest">rh_clock_tag_scene_rest</a></li>
+<li class="k-definition"><a href="#L93" title="rh_clock_tag_scene_valid">rh_clock_tag_scene_valid</a></li>
+<li class="k-constant"><a href="#L94" title="rh_clock_tag_scene_valid">rh_clock_tag_scene_valid</a></li>
+<li class="k-definition"><a href="#L101" title="rh_clock_tag_speed">rh_clock_tag_speed</a></li>
+<li class="k-constant"><a href="#L102" title="rh_clock_tag_speed">rh_clock_tag_speed</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="rh_activation_transfer_defs.ml.html">RH/rh_activation_transfer_defs.ml</a></li><li><a href="rh_clock_params.ml.html">RH/rh_clock_params.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="rh_clock_geometry_scene.ml.html">RH/rh_clock_geometry_scene.ml</a></li><li><a href="rh_clock_geometry_transfer.ml.html">RH/rh_clock_geometry_transfer.ml</a></li><li><a href="rh_clock_tag_grades.ml.html">RH/rh_clock_tag_grades.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="146"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Speed estimates needed in the tag verification (the local version of the  *)</c>
+<c>(* estimates on contributing paths, section Speed and multiplicity of the    *)</c>
+<c>(* ERH paper), abstracted away from the angular partition. forward n bounds  *)</c>
+<c>(* the momenta after up to n letter steps from an anchor; target n bounds    *)</c>
+<c>(* those that could still reach the endpoint after up to 2k - n steps.       *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(*  - A scene on cells of type C is the record type (C)rh_clock_tag_scene    *)</c>
+<c>(*    of eight data, built by rh_clock_tag_scene_mk time ends cone safe      *)</c>
+<c>(*    anchor letter endpoint rest, with the accessors                        *)</c>
+<c>(*    rh_clock_tag_scene_time, _ends, _cone, _safe, _anchor, _letter,        *)</c>
+<c>(*    _endpoint and _rest. Sets of momenta are momentum-&gt;bool.               *)</c>
+<c>(*  - The cells (finite in all uses) are a set Cs:C-&gt;bool given to the       *)</c>
+<c>(*    predicates; rh_clock_tag_scene_valid Cs s says that the ends are       *)</c>
+<c>(*    finite and inside Cs.                                                  *)</c>
+<c>(*  - The speed data forward, target are bare data with the predicate        *)</c>
+<c>(*    rh_clock_tag_speed p Cs s forward target: first                        *)</c>
+<c>(*    rh_clock_tag_scene_valid Cs s, then ten conditions in order (forward   *)</c>
+<c>(*    is monotone, target is antitone, the anchor lies in forward 0, the     *)</c>
+<c>(*    endpoint in target (2 k), the letter step, the speed bounds, the       *)</c>
+<c>(*    gap, uniqueness of the cell, endpoints lie in cells of ends, the       *)</c>
+<c>(*    rest is not safe at the ends), every quantifier over cells             *)</c>
+<c>(*    restricted to Cs. Monotone and antitone are written out.               *)</c>
+<c>(*  - The parameters are those of RH/rh_clock_params.ml                      *)</c>
+<c>(*    (rh_clock_params_k, _a, _b); the predicate does not assume             *)</c>
+<c>(*    rh_clock_params p (the conditions do not use it).                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Overload priority: prioritize_real (stated in the preamble).              *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_activation_transfer_defs.ml.html"><g>"RH/rh_activation_transfer_defs.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_clock_params.ml.html"><g>"RH/rh_clock_params.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Scenes.                                                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>rh_clock_tag_scene_INDUCT</d>,<d s=8>rh_clock_tag_scene_RECURSION</d> = <m c=3>define_type</m>
+ <g>"<d s=11>rh_clock_tag_scene</d> =
+    rh_clock_tag_scene_mk (C-&gt;real) (C-&gt;bool) (C-&gt;momentum-&gt;bool)
+                          (C-&gt;momentum-&gt;bool) (momentum-&gt;bool)
+                          (momentum-&gt;bool) (momentum-&gt;bool) (momentum-&gt;bool)"</g>;;
+
+<k>let</k> <d s=12>rh_clock_tag_scene_time</d> = <m c=4>define</m>
+ <t>`<d s=15>rh_clock_tag_scene_time</d>
+    (rh_clock_tag_scene_mk time ends cone safe anchor letter endpoint rest) =
+  (time:C-&gt;<m c=5>real</m>)`</t>;;
+
+<k>let</k> <d s=18>rh_clock_tag_scene_ends</d> = <m c=4>define</m>
+ <t>`<d s=19>rh_clock_tag_scene_ends</d>
+    (rh_clock_tag_scene_mk time ends cone safe anchor letter endpoint rest) =
+  (ends:C-&gt;<m c=6>bool</m>)`</t>;;
+
+<k>let</k> <d s=22>rh_clock_tag_scene_cone</d> = <m c=4>define</m>
+ <t>`<d s=23>rh_clock_tag_scene_cone</d>
+    (rh_clock_tag_scene_mk time ends cone safe anchor letter endpoint rest) =
+  (cone:C-&gt;<a s=24>momentum</a>-&gt;<m c=6>bool</m>)`</t>;;
+
+<k>let</k> <d s=25>rh_clock_tag_scene_safe</d> = <m c=4>define</m>
+ <t>`<d s=26>rh_clock_tag_scene_safe</d>
+    (rh_clock_tag_scene_mk time ends cone safe anchor letter endpoint rest) =
+  (safe:C-&gt;<a s=24>momentum</a>-&gt;<m c=6>bool</m>)`</t>;;
+
+<k>let</k> <d s=27>rh_clock_tag_scene_anchor</d> = <m c=4>define</m>
+ <t>`<d s=28>rh_clock_tag_scene_anchor</d>
+    (rh_clock_tag_scene_mk (time:C-&gt;<m c=5>real</m>) ends cone safe anchor letter
+                           endpoint rest) =
+  (anchor:<a s=24>momentum</a>-&gt;<m c=6>bool</m>)`</t>;;
+
+<k>let</k> <d s=29>rh_clock_tag_scene_letter</d> = <m c=4>define</m>
+ <t>`<d s=30>rh_clock_tag_scene_letter</d>
+    (rh_clock_tag_scene_mk (time:C-&gt;<m c=5>real</m>) ends cone safe anchor letter
+                           endpoint rest) =
+  (letter:<a s=24>momentum</a>-&gt;<m c=6>bool</m>)`</t>;;
+
+<k>let</k> <d s=31>rh_clock_tag_scene_endpoint</d> = <m c=4>define</m>
+ <t>`<d s=32>rh_clock_tag_scene_endpoint</d>
+    (rh_clock_tag_scene_mk (time:C-&gt;<m c=5>real</m>) ends cone safe anchor letter
+                           endpoint rest) =
+  (endpoint:<a s=24>momentum</a>-&gt;<m c=6>bool</m>)`</t>;;
+
+<k>let</k> <d s=33>rh_clock_tag_scene_rest</d> = <m c=4>define</m>
+ <t>`<d s=34>rh_clock_tag_scene_rest</d>
+    (rh_clock_tag_scene_mk (time:C-&gt;<m c=5>real</m>) ends cone safe anchor letter
+                           endpoint rest) =
+  (rest:<a s=24>momentum</a>-&gt;<m c=6>bool</m>)`</t>;;
+
+<k>let</k> <d s=35>rh_clock_tag_scene_valid</d> = <m c=7>new_definition</m>
+ <t>`<d s=40>rh_clock_tag_scene_valid</d> (Cs:C-&gt;<m c=6>bool</m>) (s:(C)<a s=11>rh_clock_tag_scene</a>) &lt;=&gt;
+    <m c=8>FINITE</m> (<a s=19>rh_clock_tag_scene_ends</a> s) <m c=9>/\</m> <a s=19>rh_clock_tag_scene_ends</a> s <m c=10>SUBSET</m> Cs`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Forward and target bounds for one job.                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=47>rh_clock_tag_speed</d> = <m c=7>new_definition</m>
+ <t>`<d s=48>rh_clock_tag_speed</d> (p:<a s=49>rh_clock_params</a>) (Cs:C-&gt;<m c=6>bool</m>)
+                     (s:(C)<a s=11>rh_clock_tag_scene</a>)
+                     (forward:<m c=11>num</m>-&gt;<a s=24>momentum</a>-&gt;<m c=6>bool</m>)
+                     (target:<m c=11>num</m>-&gt;<a s=24>momentum</a>-&gt;<m c=6>bool</m>) &lt;=&gt;
+    <a s=40>rh_clock_tag_scene_valid</a> Cs s <m c=9>/\</m>
+    (<m c=12>!</m><v>a</v> <v>b</v>:<m c=11>num</m>. <v>a</v> <m c=13>&lt;=</m> <v>b</v> <m c=14>==&gt;</m> forward <v>a</v> <m c=10>SUBSET</m> forward <v>b</v>) <m c=9>/\</m>
+    (<m c=12>!</m><v>a</v> <v>b</v>:<m c=11>num</m>. <v>a</v> <m c=13>&lt;=</m> <v>b</v> <m c=14>==&gt;</m> target <v>b</v> <m c=10>SUBSET</m> target <v>a</v>) <m c=9>/\</m>
+    <a s=28>rh_clock_tag_scene_anchor</a> s <m c=10>SUBSET</m> forward 0 <m c=9>/\</m>
+    <a s=32>rh_clock_tag_scene_endpoint</a> s <m c=10>SUBSET</m> target (2 <m c=15>*</m> <a s=67>rh_clock_params_k</a> p) <m c=9>/\</m>
+    (<m c=12>!</m>(<v>n</v>:<m c=11>num</m>) <v>P</v> <v>Q</v> <v>R</v>.
+        <v>n</v> <m c=16>&lt;</m> 2 <m c=15>*</m> <a s=67>rh_clock_params_k</a> p <m c=9>/\</m> <a s=74>rh_momentum_sums_to</a> <v>Q</v> <v>P</v> <v>R</v> <m c=9>/\</m>
+        <v>Q</v> <m c=17>IN</m> <a s=30>rh_clock_tag_scene_letter</a> s
+        <m c=14>==&gt;</m> (<v>P</v> <m c=17>IN</m> forward <v>n</v> <m c=14>==&gt;</m> <v>R</v> <m c=17>IN</m> forward (<v>n</v> <m c=18>+</m> 1)) <m c=9>/\</m>
+            (<v>R</v> <m c=17>IN</m> target (<v>n</v> <m c=18>+</m> 1) <m c=14>==&gt;</m> <v>P</v> <m c=17>IN</m> target <v>n</v>)) <m c=9>/\</m>
+    (<m c=12>!</m>(<v>n</v>:<m c=11>num</m>) <v>i</v> <v>j</v> <v>P</v> <v>Q</v> <v>R</v>.
+        <v>n</v> <m c=16>&lt;</m> 2 <m c=15>*</m> <a s=67>rh_clock_params_k</a> p <m c=9>/\</m> <v>i</v> <m c=17>IN</m> Cs <m c=9>/\</m> <v>j</v> <m c=17>IN</m> Cs <m c=9>/\</m>
+        <a s=74>rh_momentum_sums_to</a> <v>Q</v> <v>P</v> <v>R</v> <m c=9>/\</m> <v>Q</v> <m c=17>IN</m> <a s=30>rh_clock_tag_scene_letter</a> s <m c=9>/\</m>
+        <v>P</v> <m c=17>IN</m> forward <v>n</v> <m c=9>/\</m> <v>R</v> <m c=17>IN</m> target (<v>n</v> <m c=18>+</m> 1) <m c=9>/\</m>
+        <v>P</v> <m c=17>IN</m> <a s=23>rh_clock_tag_scene_cone</a> s <v>j</v> <m c=9>/\</m> <v>R</v> <m c=17>IN</m> <a s=23>rh_clock_tag_scene_cone</a> s <v>i</v>
+        <m c=14>==&gt;</m> (<a s=83>lib_ereal_le</a> (<a s=84>rh_momentum_s</a> <v>Q</v>)
+                          (lib_ereal (<a s=85>rh_clock_params_a</a> p <m c=19>/</m> <m c=20>&amp;</m>4))
+             <m c=14>==&gt;</m> <a s=15>rh_clock_tag_scene_time</a> s <v>i</v> <m c=21>-</m> <a s=15>rh_clock_tag_scene_time</a> s <v>j</v> <m c=16>&lt;</m>
+                 <a s=85>rh_clock_params_a</a> p) <m c=9>/\</m>
+            (<a s=83>lib_ereal_le</a> (lib_ereal (<m c=20>&amp;</m>4 <m c=15>*</m> <a s=100>rh_clock_params_b</a> p))
+                          (<a s=84>rh_momentum_s</a> <v>Q</v>)
+             <m c=14>==&gt;</m> <a s=100>rh_clock_params_b</a> p <m c=13>&lt;=</m>
+                 <a s=15>rh_clock_tag_scene_time</a> s <v>i</v> <m c=21>-</m> <a s=15>rh_clock_tag_scene_time</a> s <v>j</v>)) <m c=9>/\</m>
+    (<m c=12>!</m><v>i</v> <v>j</v> <v>P</v> <v>R</v>.
+        <v>i</v> <m c=17>IN</m> Cs <m c=9>/\</m> <v>j</v> <m c=17>IN</m> Cs <m c=9>/\</m>
+        <v>P</v> <m c=17>IN</m> <a s=28>rh_clock_tag_scene_anchor</a> s <m c=9>/\</m> <v>P</v> <m c=17>IN</m> target 0 <m c=9>/\</m>
+        <v>R</v> <m c=17>IN</m> <a s=32>rh_clock_tag_scene_endpoint</a> s <m c=9>/\</m>
+        <v>P</v> <m c=17>IN</m> <a s=23>rh_clock_tag_scene_cone</a> s <v>j</v> <m c=9>/\</m> <v>R</v> <m c=17>IN</m> <a s=23>rh_clock_tag_scene_cone</a> s <v>i</v>
+        <m c=14>==&gt;</m> <m c=20>&amp;</m>2 <m c=15>*</m> <m c=20>&amp;</m>(<a s=67>rh_clock_params_k</a> p) <m c=15>*</m> <a s=85>rh_clock_params_a</a> p <m c=13>&lt;=</m>
+            <a s=15>rh_clock_tag_scene_time</a> s <v>i</v> <m c=21>-</m> <a s=15>rh_clock_tag_scene_time</a> s <v>j</v>) <m c=9>/\</m>
+    (<m c=12>!</m><v>i</v> <v>j</v> <v>P</v>.
+        <v>i</v> <m c=17>IN</m> Cs <m c=9>/\</m> <v>j</v> <m c=17>IN</m> Cs <m c=9>/\</m> <v>P</v> <m c=17>IN</m> target 0 <m c=9>/\</m>
+        <v>P</v> <m c=17>IN</m> <a s=26>rh_clock_tag_scene_safe</a> s <v>i</v> <m c=9>/\</m> <v>P</v> <m c=17>IN</m> <a s=23>rh_clock_tag_scene_cone</a> s <v>j</v>
+        <m c=14>==&gt;</m> <v>i</v> = <v>j</v>) <m c=9>/\</m>
+    (<m c=12>!</m><v>i</v> <v>P</v>.
+        <v>i</v> <m c=17>IN</m> Cs <m c=9>/\</m> <v>P</v> <m c=17>IN</m> <a s=32>rh_clock_tag_scene_endpoint</a> s <m c=9>/\</m>
+        <v>P</v> <m c=17>IN</m> <a s=23>rh_clock_tag_scene_cone</a> s <v>i</v>
+        <m c=14>==&gt;</m> <v>i</v> <m c=17>IN</m> <a s=19>rh_clock_tag_scene_ends</a> s) <m c=9>/\</m>
+    (<m c=12>!</m><v>i</v> <v>P</v>.
+        <v>P</v> <m c=17>IN</m> <a s=34>rh_clock_tag_scene_rest</a> s <m c=9>/\</m> <v>i</v> <m c=17>IN</m> <a s=19>rh_clock_tag_scene_ends</a> s
+        <m c=14>==&gt;</m> <m c=22>~</m>(<v>P</v> <m c=17>IN</m> <a s=26>rh_clock_tag_scene_safe</a> s <v>i</v>))`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1890,""],[2886,"../../hol-light/ind_types.ml.html"],[2870,"../../hol-light/define.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1834,"rh_activation_transfer_defs.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2862,"../../hol-light/bool.ml.html"],[1880,"rh_clock_params.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2288,"../Tensor/lib_ereal.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,43,0],[4,43,1],[0,36814,3444],[5,1910,68],[4,44,22],[4,49,2],[0,57722,6038],[6,960,40],[4,50,12],[3,1694,266],[0,39778,6278],[4,54,3],[4,55,13],[0,1065,6264],[7,114,75],[4,59,4],[4,60,14],[8,103,37],[4,64,5],[4,65,15],[4,69,6],[4,70,16],[4,75,7],[4,76,17],[4,81,8],[4,82,18],[4,87,9],[4,88,19],[4,93,10],[0,5776,631],[0,27952,2870],[9,150,27],[10,575,19],[4,94,20],[0,47602,6205],[11,134,696],[0,4771,6041],[12,98,68],[0,47585,6201],[11,117,692],[4,101,11],[4,102,21],[13,30,30],[0,29258,6269],[14,62,38],[0,4917,6043],[12,244,70],[15,75,564],[16,274,273],[0,29920,6079],[0,44686,6161],[17,44818,2800],[0,4832,6042],[12,159,69],[15,130,572],[16,146,271],[0,29792,6077],[0,44741,6169],[18,68,376],[19,447,126],[13,58,22],[15,78,565],[16,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[8,124,33],[0,47507,6189],[11,39,680],[15,105,570],[16,49,270],[0,29695,6076],[0,44716,6167],[20,2659,1253],[21,52,34],[22,54,76],[8,116,31],[13,66,24],[3,1783,261],[0,39867,6154],[18,76,378],[15,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[15,122,571],[16,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[20,2662,1254],[13,70,25],[0,5102,6047],[12,429,74]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[9,10],[13,14],[16,17],[20,21],[36,37,38,39],[41,42],[43,44],[45,46],[50,51],[52,53],[54,55,56,57,58],[59,60],[61,62,63,64,65,66],[68,69,70,71,72,73],[75,76],[77,78,79,80,81,82],[86,87,88],[89,90,91,92],[93,94,95,96,97,98,99],[101,102]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

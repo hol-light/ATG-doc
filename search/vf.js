@@ -1,0 +1,1 @@
+HOLDOC.shard("vf",[["vfree_in","Hol.vfree_in","value","hol-light/fusion.ml.html#L319","HOL Light: fusion.ml"],["vfree_in","Hol.vfree_in","value","hol-light/hol_lib_inlined.ml.html#L1270","HOL Light: hol_lib_inlined.ml"]]);

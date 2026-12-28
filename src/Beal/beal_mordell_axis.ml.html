@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_mordell_axis.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_mordell_axis.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_mordell_axis.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (4)</summary><ul class="outline"><li class="k-theorem"><a href="#L60" title="BEAL_MORDELL_AXIS_POW_SPLIT">BEAL_MORDELL_AXIS_POW_SPLIT</a></li>
+<li class="k-theorem"><a href="#L64" title="BEAL_MORDELL_SCORE_UPPER">BEAL_MORDELL_SCORE_UPPER</a></li>
+<li class="k-theorem"><a href="#L90" title="BEAL_MORDELL_AXIS_LEMMA">BEAL_MORDELL_AXIS_LEMMA</a></li>
+<li class="k-theorem"><a href="#L126" title="BEAL_MORDELL_CASE_AXIS">BEAL_MORDELL_CASE_AXIS</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_mordell_cubic.ml.html">Beal/beal_mordell_cubic.ml</a></li><li><a href="beal_mordell_equations.ml.html">Beal/beal_mordell_equations.ml</a></li><li><a href="beal_mordell_bounds.ml.html">Beal/beal_mordell_bounds.ml</a></li><li><a href="beal_mordell_congruence.ml.html">Beal/beal_mordell_congruence.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_mordell_key.ml.html">Beal/beal_mordell_key.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="151"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Beal's conjecture, signature (3,4,k), k &gt;= 11: the family of forms with   *)</c>
+<c>(* leading coefficient zero (the axis). There the radial test with the       *)</c>
+<c>(* witness (1,0) already excludes large discriminants, and the estimate is   *)</c>
+<c>(* done once, symbolically: |disc| &lt;= 204 b^2. This removes most of the      *)</c>
+<c>(* enumeration in that family.                                               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Main results:                                                             *)</c>
+<c>(*   BEAL_MORDELL_SCORE_UPPER  a case f m t has score(t) &lt; (2^65)^3          *)</c>
+<c>(*   BEAL_MORDELL_CASE_AXIS    a case (a,b,c,d,B) m t with a = 0 has         *)</c>
+<c>(*                             |disc| &lt;= 204 b^2                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Proof of BEAL_MORDELL_CASE_AXIS: for a = 0 one has A = b^2, F(1,0) = 0,   *)</c>
+<c>(* H(1,0) = A and score(1,0) = A^3. If |disc| &gt; 204 A, then                  *)</c>
+<c>(* BEAL_MORDELL_DET_CONGRUENCE with p = (1,0), n = F(t) = |disc|^m, k = 3    *)</c>
+<c>(* gives 68^5 &lt;= 3 |det|, so |det| &gt;= 480000000; BEAL_MORDELL_SCORE_BOUND    *)</c>
+<c>(* and BEAL_MORDELL_SCORE_UPPER then give                                    *)</c>
+<c>(* (A 2^65)^3 &lt;= (|disc| det^2)^3 &lt;= A^3 score(t) &lt; (A 2^65)^3.              *)</c>
+<c>(* The closed numerical facts used: (2^64)^3 + 2^168 &lt; (2^65)^3 and          *)</c>
+<c>(* 2^65 &lt;= 204 * 480000000^2.                                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Lemmas:                                                                   *)</c>
+<c>(*   BEAL_MORDELL_AXIS_POW_SPLIT  x (x^m)^2 = x^(2m+1) over the integers     *)</c>
+<c>(*   BEAL_MORDELL_AXIS_LEMMA      the arithmetic of BEAL_MORDELL_CASE_AXIS   *)</c>
+<c>(*                                for integer variables A, Z, D, S (H(1,0),  *)</c>
+<c>(*                                |disc|, det((1,0),t), score(t)): from      *)</c>
+<c>(*                                0 &lt; A, 5 &lt;= m, D &lt;&gt; 0, 0 &lt; Z,              *)</c>
+<c>(*                                Z^m | 3 (3 A)^m D,                         *)</c>
+<c>(*                                (Z D^2)^3 &lt;= A^3 S and S &lt; (2^65)^3        *)</c>
+<c>(*                                follows Z &lt;= 204 A                         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The cubic is a tuple, so the leading coefficient zero is the hypothesis   *)</c>
+<c>(* a = &amp;0 on the first component. The part of the proof of                   *)</c>
+<c>(* BEAL_MORDELL_CASE_AXIS after the facts about the cubic (from              *)</c>
+<c>(* 68^5 &lt;= 3 |det| to the final chain) is done once for integer variables in *)</c>
+<c>(* BEAL_MORDELL_AXIS_LEMMA, and the theorem is its instance with the         *)</c>
+<c>(* identities BEAL_MORDELL_F_ONE, BEAL_MORDELL_H_ONE. The lemma uses         *)</c>
+<c>(* INT_DIVIDES_LE, BEAL_MORDELL_BOUNDS_CUBE_MONO, INT_LE_MUL2 and            *)</c>
+<c>(* BEAL_MORDELL_BOUNDS_DET_BOUND, and INT_ARITH on generalized terms.        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Needs: Beal/beal_mordell_cubic.ml, Beal/beal_mordell_equations.ml,        *)</c>
+<c>(* Beal/beal_mordell_bounds.ml (beal_mordell_score,                          *)</c>
+<c>(* BEAL_MORDELL_SCORE_BOUND, BEAL_MORDELL_BOUNDS_CUBE_MONO,                  *)</c>
+<c>(* BEAL_MORDELL_BOUNDS_DET_BOUND), Beal/beal_mordell_congruence.ml           *)</c>
+<c>(* (BEAL_MORDELL_DET_CONGRUENCE).                                            *)</c>
+<c>(* Priority: num; integers annotated.                                        *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_mordell_cubic.ml.html"><g>"Beal/beal_mordell_cubic.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_mordell_equations.ml.html"><g>"Beal/beal_mordell_equations.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_mordell_bounds.ml.html"><g>"Beal/beal_mordell_bounds.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_mordell_congruence.ml.html"><g>"Beal/beal_mordell_congruence.ml"</g></a>;;
+
+<m c=0>prioritize_real</m>();;
+<m c=1>prioritize_num</m>();;
+
+<c>(* x (x^m)^2 = x^(2m+1) *)</c>
+
+<k>let</k> <d s=5>BEAL_MORDELL_AXIS_POW_SPLIT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>x</v>:<m c=4>int</m>) <v>m</v>. <v>x</v> <m c=5>*</m> (<v>x</v> <m c=6>pow</m> <v>m</v>) <m c=6>pow</m> 2 = <v>x</v> <m c=6>pow</m> (2 <m c=5>*</m> <v>m</v> <m c=7>+</m> 1)`</t>,
+  <m c=8>ASM_SMT_TAC</m>[<m c=9>INT_POW_ADD</m>; <m c=10>INT_POW_POW</m>]);;
+
+<k>let</k> <d s=36>BEAL_MORDELL_SCORE_UPPER</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>m</v> <v>t</v>. <a s=37>beal_mordell_case</a> <v>f</v> <v>m</v> <v>t</v>
+           <m c=11>==&gt;</m> <a s=40>beal_mordell_score</a> <v>f</v> <v>t</v> <m c=12>&lt;</m> (<m c=13>&amp;</m>2 <m c=6>pow</m> 65) <m c=6>pow</m> 3`</t>,
+  <m c=14>REPEAT</m> <m c=15>GEN_TAC</m> <m c=16>THEN</m> <m c=17>REWRITE_TAC</m>[<a s=59>BEAL_MORDELL_CASE_ALT</a>] <m c=16>THEN</m> <m c=18>STRIP_TAC</m> <m c=16>THEN</m>
+  <m c=17>REWRITE_TAC</m>[<a s=62>beal_mordell_score</a>] <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<m c=20>abs</m>(<a s=69>beal_mordell_disc</a> f) <m c=5>*</m> <a s=70>beal_mordell_fval</a> f t <m c=6>pow</m> 2 <m c=21>&lt;=</m> <m c=13>&amp;</m>2 <m c=6>pow</m> 167`</t>
+  <m c=22>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_REWRITE_TAC</m>[<a s=5>BEAL_MORDELL_AXIS_POW_SPLIT</a>]; <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=69>beal_mordell_disc</a> f <m c=5>*</m> <a s=70>beal_mordell_fval</a> f t <m c=6>pow</m> 2 <m c=21>&lt;=</m>
+    <m c=20>abs</m>(<a s=69>beal_mordell_disc</a> f) <m c=5>*</m> <a s=70>beal_mordell_fval</a> f t <m c=6>pow</m> 2`</t>
+  <m c=22>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=26>MATCH_MP_TAC</m> <m c=27>INT_LE_RMUL</m> <m c=16>THEN</m> <m c=17>REWRITE_TAC</m>[<m c=28>INT_ABS_LE</m>; <m c=29>INT_LE_POW_2</m>];
+    <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`<a s=92>beal_mordell_hval</a> f t <m c=6>pow</m> 3 <m c=21>&lt;=</m> (<m c=13>&amp;</m>2 <m c=6>pow</m> 64) <m c=6>pow</m> 3`</t> <m c=22>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=26>MATCH_MP_TAC</m> <a s=93>BEAL_MORDELL_BOUNDS_CUBE_MONO</a> <m c=16>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[];
+    <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=8>ASM_SMT_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The arithmetic of BEAL_MORDELL_CASE_AXIS for integer variables:           *)</c>
+<c>(* A = b^2 = H(1,0), Z = |disc|, D = det((1,0),t), S = score(t), and         *)</c>
+<c>(* F(t) = Z^m.                                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=94>BEAL_MORDELL_AXIS_LEMMA</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>m</v> (<v>A</v>:<m c=4>int</m>) <v>Z</v> <v>D</v> <v>S</v>.
+        <m c=13>&amp;</m>0 <m c=12>&lt;</m> <v>A</v> <m c=30>/\</m> 5 <m c=21>&lt;=</m> <v>m</v> <m c=30>/\</m> <m c=31>~</m>(<v>D</v> = <m c=13>&amp;</m>0) <m c=30>/\</m> <m c=13>&amp;</m>0 <m c=12>&lt;</m> <v>Z</v> <m c=30>/\</m>
+        <v>Z</v> <m c=6>pow</m> <v>m</v> <m c=32>divides</m> <m c=13>&amp;</m>3 <m c=5>*</m> (<m c=13>&amp;</m>3 <m c=5>*</m> <v>A</v>) <m c=6>pow</m> <v>m</v> <m c=5>*</m> <v>D</v> <m c=30>/\</m>
+        (<v>Z</v> <m c=5>*</m> <v>D</v> <m c=6>pow</m> 2) <m c=6>pow</m> 3 <m c=21>&lt;=</m> <v>A</v> <m c=6>pow</m> 3 <m c=5>*</m> <v>S</v> <m c=30>/\</m>
+        <v>S</v> <m c=12>&lt;</m> (<m c=13>&amp;</m>2 <m c=6>pow</m> 65) <m c=6>pow</m> 3
+        <m c=11>==&gt;</m> <v>Z</v> <m c=21>&lt;=</m> <m c=13>&amp;</m>204 <m c=5>*</m> <v>A</v>`</t>,
+  <m c=14>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=16>THEN</m> <m c=17>REWRITE_TAC</m>[<m c=33>GSYM</m> <m c=34>INT_NOT_LT</m>] <m c=16>THEN</m> <m c=35>DISCH_TAC</m> <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`(<m c=13>&amp;</m>68:<m c=4>int</m>) <m c=6>pow</m> 5 <m c=21>&lt;=</m> <m c=13>&amp;</m>3 <m c=5>*</m> <m c=20>abs</m> D`</t> <m c=36>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=37>TRANS_TAC</m> <m c=38>INT_LE_TRANS</m> <t>`(<m c=13>&amp;</m>68:<m c=4>int</m>) <m c=6>pow</m> m`</t> <m c=16>THEN</m> <m c=39>CONJ_TAC</m> <m c=23>THENL</m>
+     [<m c=8>ASM_SMT_TAC</m>[<m c=40>INT_POW_MONO</m>];
+      <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+    <m c=19>SUBGOAL_THEN</m> <t>`<m c=13>&amp;</m>0 <m c=12>&lt;</m> (Z:<m c=4>int</m>) <m c=6>pow</m> m <m c=30>/\</m> <m c=13>&amp;</m>0 <m c=12>&lt;</m> (<m c=13>&amp;</m>3 <m c=5>*</m> A:<m c=4>int</m>) <m c=6>pow</m> m`</t>
+    <m c=41>STRIP_ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=39>CONJ_TAC</m> <m c=16>THEN</m> <m c=26>MATCH_MP_TAC</m> <m c=42>INT_POW_LT</m> <m c=16>THEN</m> <m c=43>ASM_INT_ARITH_TAC</m>;
+      <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+    <m c=26>MATCH_MP_TAC</m> <m c=44>INT_LE_RCANCEL_IMP</m> <m c=16>THEN</m>
+    <m c=45>EXISTS_TAC</m> <t>`(<m c=13>&amp;</m>3 <m c=5>*</m> A:<m c=4>int</m>) <m c=6>pow</m> m`</t> <m c=16>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[<m c=33>GSYM</m> <m c=46>INT_POW_MUL</m>] <m c=16>THEN</m>
+    <m c=37>TRANS_TAC</m> <m c=38>INT_LE_TRANS</m> <t>`(Z:<m c=4>int</m>) <m c=6>pow</m> m`</t> <m c=16>THEN</m> <m c=8>ASM_SMT_TAC</m>[<m c=47>INT_POW_LE2</m>;
+      <m c=48>INT_DIVIDES_LE</m>; <m c=49>INT_ABS_MUL</m>; <m c=50>INT_ENTIRE</m>];
+    <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`(<m c=13>&amp;</m>480000000:<m c=4>int</m>) <m c=6>pow</m> 2 <m c=21>&lt;=</m> D <m c=6>pow</m> 2`</t> <m c=36>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=26>MATCH_MP_TAC</m> <a s=142>BEAL_MORDELL_BOUNDS_DET_BOUND</a> <m c=16>THEN</m>
+    <m c=51>POP_ASSUM</m> <m c=22>MP_TAC</m> <m c=16>THEN</m> <m c=52>CONV_TAC</m> <m c=53>INT_REDUCE_CONV</m> <m c=16>THEN</m> <m c=54>INT_ARITH_TAC</m>;
+    <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`((A:<m c=4>int</m>) <m c=5>*</m> <m c=13>&amp;</m>2 <m c=6>pow</m> 65) <m c=6>pow</m> 3 <m c=21>&lt;=</m> (Z <m c=5>*</m> D <m c=6>pow</m> 2) <m c=6>pow</m> 3`</t>
+  <m c=36>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=26>MATCH_MP_TAC</m> <a s=93>BEAL_MORDELL_BOUNDS_CUBE_MONO</a> <m c=16>THEN</m>
+    <m c=37>TRANS_TAC</m> <m c=38>INT_LE_TRANS</m> <t>`(<m c=13>&amp;</m>204 <m c=5>*</m> A) <m c=5>*</m> (<m c=13>&amp;</m>480000000:<m c=4>int</m>) <m c=6>pow</m> 2`</t> <m c=16>THEN</m>
+    <m c=8>ASM_SMT_TAC</m>[<m c=55>INT_LE_MUL2</m>];
+    <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`(A:<m c=4>int</m>) <m c=6>pow</m> 3 <m c=5>*</m> S <m c=12>&lt;</m> (A <m c=5>*</m> <m c=13>&amp;</m>2 <m c=6>pow</m> 65) <m c=6>pow</m> 3`</t> <m c=22>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=8>ASM_SMT_TAC</m>[<m c=46>INT_POW_MUL</m>; <m c=56>INT_LT_LMUL</m>; <m c=42>INT_POW_LT</m>];
+    <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=8>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=157>BEAL_MORDELL_CASE_AXIS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>a</v> <v>b</v> <v>c</v> <v>d</v> <v>B</v> <v>m</v> <v>t</v>.
+        <a s=37>beal_mordell_case</a> (<v>a</v>,<v>b</v>,<v>c</v>,<v>d</v>,<v>B</v>) <v>m</v> <v>t</v> <m c=30>/\</m> <v>a</v> = <m c=13>&amp;</m>0
+        <m c=11>==&gt;</m> <m c=20>abs</m>(<a s=69>beal_mordell_disc</a> (<v>a</v>,<v>b</v>,<v>c</v>,<v>d</v>,<v>B</v>)) <m c=21>&lt;=</m> <m c=13>&amp;</m>204 <m c=5>*</m> <v>b</v> <m c=6>pow</m> 2`</t>,
+  <m c=17>REWRITE_TAC</m>[<m c=57>FORALL_PAIR_THM</m>] <m c=16>THEN</m>
+  <m c=58>MAP_EVERY</m> <m c=59>X_GEN_TAC</m>
+   [<t>`a:<m c=4>int</m>`</t>; <t>`b:<m c=4>int</m>`</t>; <t>`c:<m c=4>int</m>`</t>; <t>`d:<m c=4>int</m>`</t>; <t>`B:<m c=4>int</m>`</t>; <t>`m:<m c=60>num</m>`</t>;
+    <t>`t1:<m c=4>int</m>`</t>; <t>`t2:<m c=4>int</m>`</t>] <m c=16>THEN</m>
+  <m c=61>DISCH_THEN</m>(<m c=62>CONJUNCTS_THEN2</m> <m c=36>ASSUME_TAC</m> <m c=63>SUBST_ALL_TAC</m>) <m c=16>THEN</m>
+  <m c=64>FIRST_ASSUM</m>(<m c=41>STRIP_ASSUME_TAC</m> <m c=65>o</m> <m c=66>GEN_REWRITE_RULE</m> <m c=67>I</m> [<a s=180>beal_mordell_case</a>]) <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`<a s=181>beal_mordell_hess_a</a> (<m c=13>&amp;</m>0,b,c,d,B) = b <m c=6>pow</m> 2`</t> <m c=36>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=17>REWRITE_TAC</m>[<a s=182>beal_mordell_hess_a</a>] <m c=16>THEN</m> <m c=54>INT_ARITH_TAC</m>; <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=40>beal_mordell_score</a> (<m c=13>&amp;</m>0,b,c,d,B) (<m c=13>&amp;</m>1,<m c=13>&amp;</m>0) = ((b:<m c=4>int</m>) <m c=6>pow</m> 2) <m c=6>pow</m> 3`</t>
+  <m c=36>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=68>ASM_SIMP_TAC</m>[<a s=62>beal_mordell_score</a>; <a s=185>BEAL_MORDELL_F_ONE</a>;
+      <a s=186>BEAL_MORDELL_H_ONE</a>] <m c=16>THEN</m> <m c=54>INT_ARITH_TAC</m>;
+    <m c=25>ALL_TAC</m>] <m c=16>THEN</m>
+  <m c=26>MATCH_MP_TAC</m> <a s=94>BEAL_MORDELL_AXIS_LEMMA</a> <m c=16>THEN</m>
+  <m c=58>MAP_EVERY</m> <m c=45>EXISTS_TAC</m>
+   [<t>`m:<m c=60>num</m>`</t>; <t>`<a s=187>beal_mordell_det</a> (<m c=13>&amp;</m>1,<m c=13>&amp;</m>0) (t1,t2)`</t>;
+    <t>`<a s=40>beal_mordell_score</a> (<m c=13>&amp;</m>0,b,c,d,B) (t1,t2)`</t>] <m c=16>THEN</m>
+  <m c=8>ASM_SMT_TAC</m>[<m c=42>INT_POW_LT</m>; <a s=188>beal_mordell_det</a>; <a s=189>beal_mordell_fval</a>;
+    <a s=190>BEAL_MORDELL_DET_CONGRUENCE</a>; <a s=185>BEAL_MORDELL_F_ONE</a>; <a s=186>BEAL_MORDELL_H_ONE</a>;
+    <a s=191>INT_DIVIDES_REFL</a>; <a s=192>INT_DIVIDES_0</a>; <m c=69>int_divides</m>; <a s=195>BEAL_MORDELL_SCORE_BOUND</a>;
+    <a s=36>BEAL_MORDELL_SCORE_UPPER</a>; <a s=196>beal_mordell_normal</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[641,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2913,"../../hol-light/smt.ml.html"],[657,"beal_mordell_equations.ml.html"],[642,"beal_mordell_bounds.ml.html"],[2912,"../../hol-light/simp.ml.html"],[655,"beal_mordell_cubic.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2766,"../../hol-light/Library/integer.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2891,"../../hol-light/lib.ml.html"],[654,"beal_mordell_congruence.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,1757,225],[2,39841,3823],[1,48,0],[2,38132,3598],[3,60,0],[2,6709,747],[4,907,115],[2,4917,6043],[5,244,70],[6,31,592],[2,44642,6279],[6,130,572],[7,146,271],[2,29792,6077],[2,44741,6169],[8,68,376],[9,447,126],[6,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[8,79,379],[10,1149,233],[6,105,570],[7,49,270],[2,29695,6076],[2,44716,6167],[11,2659,1253],[12,52,34],[2,27784,2842],[13,1875,62],[6,534,255],[2,45145,4563],[6,562,283],[2,45173,4591],[3,64,1],[14,52,6],[2,4832,6042],[5,159,69],[15,58,18],[6,78,565],[7,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[6,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[2,5985,648],[4,183,16],[2,6320,697],[4,518,65],[2,5936,640],[4,134,8],[2,7614,820],[16,666,55],[14,66,3],[2,6490,721],[4,688,89],[15,57,0],[2,6507,724],[4,705,92],[6,142,573],[1,1776,259],[2,39860,6152],[2,44753,6170],[17,71,34],[17,60,31],[6,75,564],[7,274,273],[2,29920,6079],[2,44686,6161],[18,44818,2800],[2,6248,690],[4,446,58],[2,5936,641],[4,134,9],[2,7623,824],[16,675,59],[2,5979,646],[4,177,14],[2,6384,705],[4,582,73],[6,412,133],[2,45023,4441],[6,332,53],[2,44943,4361],[6,408,129],[2,45019,4437],[17,83,36],[15,84,4],[3,90,2],[2,4771,6041],[5,98,68],[2,5102,6047],[5,429,74],[6,1184,580],[6,2121,585],[2,45795,6177],[2,46732,6182],[2,4637,541],[19,373,43],[6,510,231],[2,45121,4539],[2,6234,689],[4,432,57],[2,6051,664],[4,249,32],[2,6405,706],[4,603,74],[6,420,141],[2,45031,4449],[2,6340,699],[4,538,67],[6,556,277],[2,45167,4585],[2,6473,717],[4,671,85],[6,550,271],[2,45161,4579],[6,703,333],[6,2329,497],[2,45314,4641],[2,46940,4805],[6,410,131],[2,45021,4439],[2,6276,696],[4,474,64],[6,558,279],[2,45169,4587],[6,545,266],[2,45156,4574],[6,1186,376],[2,45797,4684],[20,867,175],[6,333,54],[2,44944,4362],[6,363,84],[2,44974,4392],[15,88,5],[2,6061,666],[4,259,34],[2,6152,678],[4,350,46],[6,1828,452],[2,46439,4760],[6,701,332],[6,2327,496],[2,45312,4640],[2,46938,4804],[6,401,122],[2,45012,4430],[6,444,165],[2,45055,4473],[3,126,3],[2,28152,2876],[21,350,33],[2,5994,651],[4,192,19],[2,6274,694],[4,472,62],[2,29258,6269],[22,62,38],[2,6441,711],[4,639,79],[2,6422,707],[4,620,75],[2,6209,686],[4,407,54],[2,6075,670],[4,273,38],[2,98,109],[23,28,7],[2,7588,809],[16,640,44],[2,90,105],[23,20,3],[14,51,2],[17,65,32],[17,64,4],[2,7686,841],[16,738,76],[17,153,18],[17,157,19],[17,49,28],[17,48,0],[17,59,3],[24,140,3],[20,13,0],[20,25,4],[6,1183,375],[2,45794,4683],[15,139,7],[14,43,1]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7],[8,9],[10,11],[12,13,14,15,16,17],[18,19,20,21,22,23],[24,25,26,27,28,29],[30,31],[32,33],[34,35],[38,39],[41,42,43,44,45,46],[47,48,49,50],[51,52],[53,54],[55,56],[57,58],[60,61],[63,64],[65,66,67,68],[71,72,73,74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[95,96],[97,98],[99,100,101,102],[103,104],[105,106],[107,108],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[123,124,125,126],[127,128],[129,130],[131,132],[133,134],[135,136,137],[138,139],[140,141],[143,144],[145,146],[147,148],[149,150,151,152],[153,154],[155,156],[158,159],[160,161],[162,163],[164,165],[166,167],[168,169],[170,171],[172,173],[174,175],[176,177],[178,179],[183,184],[193,194]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

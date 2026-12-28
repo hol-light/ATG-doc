@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_mordell_certificate_tools_c.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_mordell_certificate_tools_c.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_mordell_certificate_tools_c.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (22)</summary><ul class="outline"><li class="k-value"><a href="#L32" title="beal_mc_cert_file">beal_mc_cert_file</a></li>
+<li class="k-value"><a href="#L36" title="beal_mc_read_cert">beal_mc_read_cert</a></li>
+<li class="k-value"><a href="#L57" title="beal_mc_cert">beal_mc_cert</a></li>
+<li class="k-value"><a href="#L59" title="beal_mc_chains_of">beal_mc_chains_of</a></li>
+<li class="k-value"><a href="#L62" title="beal_mc_lines">beal_mc_lines</a></li>
+<li class="k-value"><a href="#L68" title="beal_mc_sieve">beal_mc_sieve</a></li>
+<li class="k-value"><a href="#L92" title="beal_mc_pair_thm">beal_mc_pair_thm</a></li>
+<li class="k-value"><a href="#L130" title="beal_mc_live">beal_mc_live</a></li>
+<li class="k-value"><a href="#L209" title="beal_mc_gcd">beal_mc_gcd</a></li>
+<li class="k-value"><a href="#L211" title="beal_mc_form_thm">beal_mc_form_thm</a></li>
+<li class="k-value"><a href="#L240" title="beal_mc_beta_binder">beal_mc_beta_binder</a></li>
+<li class="k-value"><a href="#L242" title="beal_mc_enum1">beal_mc_enum1</a></li>
+<li class="k-value"><a href="#L259" title="beal_mc_enum2">beal_mc_enum2</a></li>
+<li class="k-value"><a href="#L288" title="beal_mc_slice_make">beal_mc_slice_make</a></li>
+<li class="k-term"><a href="#L293" title="beal_mc_vB">beal_mc_vB</a></li>
+<li class="k-term"><a href="#L293" title="beal_mc_vc">beal_mc_vc</a></li>
+<li class="k-term"><a href="#L293" title="beal_mc_vd">beal_mc_vd</a></li>
+<li class="k-term"><a href="#L294" title="beal_mc_vbb">beal_mc_vbb</a></li>
+<li class="k-value"><a href="#L296" title="beal_mc_not_case">beal_mc_not_case</a></li>
+<li class="k-value"><a href="#L301" title="beal_mc_triple_thm">beal_mc_triple_thm</a></li>
+<li class="k-value"><a href="#L421" title="beal_mc_slice_thm">beal_mc_slice_thm</a></li>
+<li class="k-value"><a href="#L457" title="beal_mc_slice">beal_mc_slice</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="beal_mordell_certificate_tools_b.ml.html">Beal/beal_mordell_certificate_tools_b.ml</a></li></ul></details>
+<details><summary>Loaded by (5)</summary><ul><li><a href="beal_mordell_certificate_run_a.ml.html">Beal/beal_mordell_certificate_run_a.ml</a></li><li><a href="beal_mordell_certificate_run_b.ml.html">Beal/beal_mordell_certificate_run_b.ml</a></li><li><a href="beal_mordell_certificate_run_c.ml.html">Beal/beal_mordell_certificate_run_c.ml</a></li><li><a href="beal_mordell_certificate_run_d.ml.html">Beal/beal_mordell_certificate_run_d.ml</a></li><li><a href="beal_mordell_certificate_run_e.ml.html">Beal/beal_mordell_certificate_run_e.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="467"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* COMPUTATION support (OCaml functions; proves no theorem).                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Beal's conjecture, signature (3,4,k), k &gt;= 11: the prover of the          *)</c>
+<c>(* exclusion by inference, part c: the certificate data and the              *)</c>
+<c>(* enumeration.                                                              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* CERTIFICATE DATA. The witness vectors are read from the text file         *)</c>
+<c>(*   Beal/beal_mordell_certificate_data.txt                                  *)</c>
+<c>(* of the tree (found on the load path; sha256 aa91fdde...; format in the    *)</c>
+<c>(* header of Beal/beal_mordell_certificate.ml). The data are only read as    *)</c>
+<c>(* integers; every use is checked by inference.                              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - beal_mc_pair_thm: |- !t. ~case f m t for a form and an exponent (sieve  *)</c>
+<c>(*   modulo 9, lines, chains);                                               *)</c>
+<c>(* - beal_mc_live: all exponents of a form; beal_mc_form_thm: a form;        *)</c>
+<c>(* - beal_mc_triple_thm: all d for a triple (a,b,c) (intervals by            *)</c>
+<c>(*   monotonicity, parity); beal_mc_slice_thm a:                             *)</c>
+<c>(*       |- !b c d B m t. ~beal_mordell_case (&amp;a,b,c,d,B) m t.               *)</c>
+<c>(* OCaml values are beal_mc_... . Priority: num.                             *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="beal_mordell_certificate_tools_b.ml.html"><g>"Beal/beal_mordell_certificate_tools_b.ml"</g></a>;;
+
+<m c=0>prioritize_real</m>();;
+<m c=1>prioritize_num</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Part 4: the certificate data, pairs, forms, triples, slices.              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=5>beal_mc_cert_file</d> =
+  ref (<k>try</k> <a s=6>file_on_path</a> (!<a s=7>load_path</a>) <g>"Beal/beal_mordell_certificate_data.txt"</g>
+       <k>with</k> Failure _ -&gt; <g>"Beal/beal_mordell_certificate_data.txt"</g>);;
+
+<k>let</k> <d s=8>beal_mc_read_cert</d> file =
+  <k>let</k> tbl = Hashtbl.create 100000 <k>in</k>
+  <k>let</k> ic = open_in_gen [Open_rdonly; Open_text] 0 <a href="#L36">file</a> <k>in</k>
+  <k>let</k> parse l =
+    <k>let</k> v = Array.of_list (<m c=2>map</m> int_of_string
+              (<m c=3>filter</m> (<k>fun</k> s -&gt; <a href="#L41">s</a> &lt;&gt; <g>""</g>) (String.split_on_char ' ' <a href="#L39">l</a>))) <k>in</k>
+    <k>let</k> nb = v.(10) <k>in</k>
+    <k>let</k> <k>rec</k> bands k pos =
+      <k>if</k> <a href="#L43">k</a> = 0 <k>then</k> [] <k>else</k>
+      <k>let</k> u = v.(<a href="#L43">pos</a>) <k>and</k> w = v.(<a href="#L43">pos</a> + 1) <k>in</k>
+      <k>let</k> ws = <m c=2>map</m> (<k>fun</k> j -&gt; (v.(<a href="#L43">pos</a> + 2 + 2 * <a href="#L46">j</a>),v.(<a href="#L43">pos</a> + 3 + 2 * <a href="#L46">j</a>)))
+                   (0<m c=4>--</m>(<a href="#L45">w</a> - 1)) <k>in</k>
+      (<a href="#L45">u</a>,<a href="#L46">ws</a>)::<a href="#L43">bands</a> (<a href="#L43">k</a> - 1) (<a href="#L43">pos</a> + 2 + 2 * <a href="#L45">w</a>) <k>in</k>
+    <k>let</k> key = (v.(0),v.(1),v.(2),v.(3)) <k>in</k>
+    <k>let</k> ch = (v.(4),(v.(5),v.(6)),(v.(7),(v.(8),v.(9)),<a href="#L43">bands</a> <a href="#L42">nb</a> 11)) <k>in</k>
+    <k>let</k> old = <k>try</k> Hashtbl.find <a href="#L37">tbl</a> <a href="#L49">key</a> <k>with</k> Not_found -&gt; [] <k>in</k>
+    Hashtbl.replace <a href="#L37">tbl</a> <a href="#L49">key</a> (<a href="#L50">ch</a>::<a href="#L51">old</a>) <k>in</k>
+  (<k>try</k> <k>while</k> <k>true</k> <k>do</k> <a href="#L39">parse</a> (input_line <a href="#L38">ic</a>) <k>done</k>
+   <k>with</k> End_of_file -&gt; close_in <a href="#L38">ic</a>);
+  <a href="#L37">tbl</a>;;
+
+<k>let</k> <d s=15>beal_mc_cert</d> = <k>lazy</k> (<a s=8>beal_mc_read_cert</a> (!<a s=5>beal_mc_cert_file</a>));;
+
+<k>let</k> <d s=16>beal_mc_chains_of</d> key =
+  <k>try</k> Hashtbl.find (Lazy.force <a s=15>beal_mc_cert</a>) <a href="#L59">key</a> <k>with</k> Not_found -&gt; [];;
+
+<k>let</k> <d s=17>beal_mc_lines</d> = [(1,0); (0,1); (1,1); (1,-1)];;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A pair (form, exponent).                                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=18>beal_mc_sieve</d> =
+  <k>let</k> inst = <a s=19>beal_mc_inst</a> <a s=20>BEAL_MORDELL_CERTIFICATE_SIEVE</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"d"</g>; <g>"B"</g>; <g>"m"</g>; <g>"t"</g>; <g>"D"</g>; <g>"qd"</g>; <g>"rd"</g>; <g>"v"</g>; <g>"k3"</g>; <g>"k4"</g>;
+      <g>"q1"</g>; <g>"r1"</g>; <g>"q2"</g>; <g>"r2"</g>; <g>"q3"</g>; <g>"r3"</g>; <g>"q4"</g>; <g>"r4"</g>] <k>in</k>
+  <k>fun</k> (fc:beal_mc_form) (m:int) -&gt;
+    <k>let</k> tr = fc.f_tr <k>in</k>
+    <k>let</k> a = fc.f_a <k>and</k> b = fc.f_b <k>and</k> c = fc.f_c <k>and</k> d = fc.f_d <k>in</k>
+    <k>let</k> dd = fc.f_dd <k>in</k>
+    <k>let</k> rd = <a href="#L75">dd</a> <k>mod</k> 9 <k>and</k> qd = <a href="#L75">dd</a> / 9 <k>in</k>
+    <k>let</k> (v,pth) = <a s=21>beal_mc_pow9</a> <a href="#L76">rd</a> <a href="#L72">m</a> <k>in</k>
+    <k>let</k> k3 = <a href="#L74">a</a> + 3 * <a href="#L74">b</a> + 3 * <a href="#L74">c</a> <k>and</k> k4 = <a href="#L74">a</a> - 3 * <a href="#L74">b</a> + 3 * <a href="#L74">c</a> <k>in</k>
+    <k>let</k> res x = (<a s=22>beal_mc_fdiv</a> <a href="#L79">x</a> 9,<a s=23>beal_mc_fmod</a> <a href="#L79">x</a> 9) <k>in</k>
+    <k>let</k> (q1,r1) = <a href="#L79">res</a> <a href="#L74">a</a> <k>and</k> (q2,r2) = <a href="#L79">res</a> <a href="#L74">d</a>
+    <k>and</k> (q3,r3) = <a href="#L79">res</a> (<a href="#L78">k3</a> + <a href="#L74">d</a>) <k>and</k> (q4,r4) = <a href="#L79">res</a> (<a href="#L78">k4</a> - <a href="#L74">d</a>) <k>in</k>
+    <k>let</k> il = <a s=24>beal_mc_ilit</a> <k>in</k>
+    <k>let</k> ith = <a href="#L69">inst</a> (fc.f_lits @
+      [<a s=25>beal_mc_sn</a> <a href="#L72">m</a>; <a s=26>beal_mc_tv</a>; fc.f_dn; <a s=25>beal_mc_sn</a> <a href="#L76">qd</a>; <a s=25>beal_mc_sn</a> <a href="#L76">rd</a>; <a href="#L82">il</a> <a href="#L77">v</a>; <a href="#L82">il</a> <a href="#L78">k3</a>; <a href="#L82">il</a> <a href="#L78">k4</a>;
+       <a href="#L82">il</a> <a href="#L80">q1</a>; <a href="#L82">il</a> <a href="#L80">r1</a>; <a href="#L82">il</a> <a href="#L80">q2</a>; <a href="#L82">il</a> <a href="#L80">r2</a>; <a href="#L82">il</a> <a href="#L81">q3</a>; <a href="#L82">il</a> <a href="#L81">r3</a>; <a href="#L82">il</a> <a href="#L81">q4</a>; <a href="#L82">il</a> <a href="#L81">r4</a>]) <k>in</k>
+    <a s=27>beal_mc_mp</a> <a href="#L83">ith</a>
+      [fc.f_absd; <a href="#L77">pth</a>; <a s=28>beal_mc_res9</a> <a href="#L80">r1</a> <a href="#L77">v</a>; <a s=28>beal_mc_res9</a> <a href="#L80">r2</a> <a href="#L77">v</a>; Lazy.force tr.t_k3;
+       <a s=28>beal_mc_res9</a> <a href="#L81">r3</a> <a href="#L77">v</a>; Lazy.force tr.t_k4; <a s=28>beal_mc_res9</a> <a href="#L81">r4</a> <a href="#L77">v</a>];;
+
+<k>type</k> beal_mc_linestate = Beal_mc_dead <k>of</k> thm | Beal_mc_live;;
+
+<k>let</k> <d s=29>beal_mc_pair_thm</d> =
+  <k>let</k> lines_inst = <a s=19>beal_mc_inst</a> <a s=30>BEAL_MORDELL_CERTIFICATE_LINES</a> [<g>"f"</g>; <g>"m"</g>] <k>in</k>
+  <k>fun</k> (fc:beal_mc_form) (m:int) (states:beal_mc_linestate list) chains -&gt;
+    <k>let</k> f = fc.f_tm <k>and</k> mt = <a s=25>beal_mc_sn</a> <a href="#L94">m</a> <k>in</k>
+    <k>let</k> hct = <a s=31>beal_mc_case</a> <a href="#L95">f</a> <a href="#L95">mt</a> <k>in</k>
+    <a s=32>beal_mc_count</a> <g>"pairs"</g>;
+    <k>if</k> fc.f_dd <k>mod</k> 3 &lt;&gt; 0 <k>then</k>
+      (<k>match</k> <a href="#L94">chains</a> <k>with</k>
+         [] -&gt; <a s=32>beal_mc_count</a> <g>"pairs_sieve"</g>;
+               <m c=5>GEN</m> <a s=26>beal_mc_tv</a> (<a s=35>beal_mc_time</a> <g>"sieve"</g> (<k>fun</k> () -&gt; <a s=18>beal_mc_sieve</a> <a href="#L94">fc</a> <a href="#L94">m</a>))
+       | [((0,0),ch)] -&gt;
+           <a s=32>beal_mc_count</a> <g>"chains"</g>;
+           <k>let</k> pc = <a s=36>beal_mc_pair_make</a> <a href="#L94">fc</a> <a href="#L94">m</a> <k>in</k>
+           <k>let</k> th = <a s=35>beal_mc_time</a> <g>"chain"</g> (<k>fun</k> () -&gt; <a s=37>beal_mc_chain</a> <a href="#L94">fc</a> <a href="#L104">pc</a> None <a href="#L102">ch</a>) <k>in</k>
+           <m c=5>GEN</m> <a s=26>beal_mc_tv</a> (<m c=6>NOT_INTRO</m> (<m c=7>DISCH</m> <a href="#L96">hct</a> <a href="#L105">th</a>))
+       | _ -&gt; <a s=42>beal_mc_fail</a> <g>"beal_mc_pair_thm: unexpected chains"</g>)
+    <k>else</k>
+      <k>let</k> pc = <k>lazy</k> (<a s=36>beal_mc_pair_make</a> <a href="#L94">fc</a> <a href="#L94">m</a>) <k>in</k>
+      <k>let</k> one (r1,r2) st =
+        <k>match</k> <a href="#L110">st</a> <k>with</k>
+          Beal_mc_dead th -&gt; <m c=5>GEN</m> <a s=26>beal_mc_tv</a> (<m c=8>INST</m> [<a href="#L95">mt</a>,<a s=45>beal_mc_mv</a>] <a href="#L112">th</a>)
+        | Beal_mc_live -&gt;
+            <k>let</k> ch = <k>try</k> <m c=9>assoc</m> (<a href="#L110">r1</a>,<a href="#L110">r2</a>) <a href="#L94">chains</a>
+                     <k>with</k> Failure _ -&gt; <a s=42>beal_mc_fail</a> <g>"no chain for a live line"</g> <k>in</k>
+            <a s=32>beal_mc_count</a> <g>"chains"</g>;
+            <k>let</k> pcv = Lazy.force <a href="#L109">pc</a> <k>in</k>
+            <k>let</k> th = <a s=35>beal_mc_time</a> <g>"chain"</g> (<k>fun</k> () -&gt;
+                       <a s=37>beal_mc_chain</a> <a href="#L94">fc</a> <a href="#L117">pcv</a> (Some(<a href="#L110">r1</a>,<a href="#L110">r2</a>)) <a href="#L114">ch</a>) <k>in</k>
+            <k>let</k> hl = <m c=10>mk_comb</m>(<m c=10>mk_comb</m>(<a s=50>beal_mc_line_tm</a>,<a s=26>beal_mc_tv</a>),
+                             <m c=11>mk_pair</m>(<a s=24>beal_mc_ilit</a> <a href="#L110">r1</a>,<a s=24>beal_mc_ilit</a> <a href="#L110">r2</a>)) <k>in</k>
+            <m c=5>GEN</m> <a s=26>beal_mc_tv</a> (<m c=7>DISCH</m> <a href="#L96">hct</a> (<m c=7>DISCH</m> <a href="#L120">hl</a> <a href="#L118">th</a>)) <k>in</k>
+      <k>let</k> ths = <m c=12>map2</m> <a href="#L110">one</a> <a s=17>beal_mc_lines</a> <a href="#L94">states</a> <k>in</k>
+      <m c=13>MP</m> (<a href="#L93">lines_inst</a> [<a href="#L95">f</a>; <a href="#L95">mt</a>]) (<m c=14>end_itlist</m> <m c=15>CONJ</m> <a href="#L123">ths</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A live form: all exponents.                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=61>beal_mc_live</d> =
+  <k>let</k> values = <a s=19>beal_mc_inst</a> <a s=62>BEAL_MORDELL_CERTIFICATE_LINE_VALUES</a>
+                 [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"d"</g>; <g>"B"</g>]
+  <k>and</k> dead_f = <a s=19>beal_mc_inst</a> <a s=63>BEAL_MORDELL_CERTIFICATE_DEAD_F</a>
+                 [<g>"f"</g>; <g>"m"</g>; <g>"t"</g>; <g>"r"</g>; <g>"D"</g>; <g>"k"</g>; <g>"v"</g>; <g>"q"</g>; <g>"rho"</g>]
+  <k>and</k> dead_h = <a s=19>beal_mc_inst</a> <a s=64>BEAL_MORDELL_CERTIFICATE_DEAD_H</a>
+                 [<g>"f"</g>; <g>"m"</g>; <g>"t"</g>; <g>"r"</g>; <g>"D"</g>; <g>"k"</g>; <g>"v"</g>; <g>"q"</g>]
+  <k>and</k> lines_all = <a s=19>beal_mc_inst</a> <a s=65>BEAL_MORDELL_CERTIFICATE_LINES_ALL</a> [<g>"f"</g>]
+  <k>and</k> exp_start = <a s=19>beal_mc_inst</a> <a s=66>BEAL_MORDELL_CERTIFICATE_EXP_START</a> [<g>"f"</g>]
+  <k>and</k> exp_step = <a s=19>beal_mc_inst</a> <a s=67>BEAL_MORDELL_CERTIFICATE_EXP_STEP</a> [<g>"f"</g>; <g>"k"</g>; <g>"k'"</g>]
+  <k>and</k> exp_end = <a s=19>beal_mc_inst</a> <a s=68>BEAL_MORDELL_CERTIFICATE_EXP_END</a>
+                  [<g>"f"</g>; <g>"D"</g>; <g>"th"</g>; <g>"j"</g>]
+  <k>and</k> suc_tm = <t>`<m c=16>SUC</m>`</t> <k>in</k>
+  <k>let</k> exp_start_th f =
+    <k>let</k> th = <a href="#L138">exp_start</a> [<a href="#L143">f</a>] <k>in</k>
+    <m c=5>GEN</m> <a s=45>beal_mc_mv</a> (<m c=5>GEN</m> <a s=26>beal_mc_tv</a> <a href="#L144">th</a>) <k>in</k>
+  <k>fun</k> (fc:beal_mc_form) chains -&gt;
+    <k>let</k> f = fc.f_tm <k>and</k> dd = fc.f_dd <k>and</k> dn = fc.f_dn <k>in</k>
+    <k>let</k> a = fc.f_a <k>and</k> b = fc.f_b <k>and</k> c = fc.f_c <k>and</k> d = fc.f_d <k>in</k>
+    <k>let</k> dnum = <a s=71>num</a> <a href="#L147">dd</a> <k>in</k>
+    <a s=32>beal_mc_count</a> <g>"forms_live"</g>;
+    <k>let</k> states =
+      <k>if</k> <a href="#L147">dd</a> <k>mod</k> 3 &lt;&gt; 0 <k>then</k> [] <k>else</k>
+      <k>let</k> vth = <k>lazy</k> (<m c=17>CONJUNCTS</m> (<a href="#L131">values</a> fc.f_lits)) <k>in</k>
+      <k>let</k> fr = [<a href="#L148">a</a>; <a href="#L148">d</a>; <a href="#L148">a</a> + 3 * <a href="#L148">b</a> + 3 * <a href="#L148">c</a> + <a href="#L148">d</a>; <a href="#L148">a</a> - 3 * <a href="#L148">b</a> + 3 * <a href="#L148">c</a> - <a href="#L148">d</a>]
+      <k>and</k> hr = [fc.f_aa; fc.f_cc; fc.f_aa + 2 * fc.f_bb + fc.f_cc;
+                fc.f_aa - 2 * fc.f_bb + fc.f_cc] <k>in</k>
+      <k>let</k> k = <a href="#L147">dd</a> / 3 <k>in</k>
+      <k>let</k> one i (r1,r2) =
+        <k>let</k> r = <m c=11>mk_pair</m>(<a s=24>beal_mc_ilit</a> <a href="#L158">r1</a>,<a s=24>beal_mc_ilit</a> <a href="#L158">r2</a>) <k>in</k>
+        <k>let</k> fv = <m c=18>el</m> <a href="#L158">i</a> <a href="#L154">fr</a> <k>and</k> hv = <m c=18>el</m> <a href="#L158">i</a> <a href="#L155">hr</a> <k>in</k>
+        <k>if</k> <a s=23>beal_mc_fmod</a> <a href="#L160">fv</a> 9 &lt;&gt; 0 <k>then</k>
+          <k>let</k> th0 = <m c=18>el</m> <a href="#L158">i</a> (Lazy.force <a href="#L153">vth</a>) <k>in</k>
+          <k>let</k> th1 = <m c=19>TRANS</m> <a href="#L162">th0</a> (<a s=78>beal_mc_eval</a> (<m c=20>rand</m>(<m c=21>concl</m> <a href="#L162">th0</a>))) <k>in</k>
+          <k>let</k> ith = <a href="#L133">dead_f</a> [<a href="#L147">f</a>; <a s=45>beal_mc_mv</a>; <a s=26>beal_mc_tv</a>; <a href="#L159">r</a>; <a href="#L147">dn</a>; <a s=25>beal_mc_sn</a> <a href="#L157">k</a>; <a s=24>beal_mc_ilit</a> <a href="#L160">fv</a>;
+                            <a s=24>beal_mc_ilit</a> (<a s=22>beal_mc_fdiv</a> <a href="#L160">fv</a> 9); <a s=24>beal_mc_ilit</a> (<a s=23>beal_mc_fmod</a> <a href="#L160">fv</a> 9)] <k>in</k>
+          Beal_mc_dead (<a s=27>beal_mc_mp</a> <a href="#L164">ith</a> [fc.f_absd; <a href="#L163">th1</a>])
+        <k>else</k> <k>if</k> <a s=23>beal_mc_fmod</a> <a href="#L160">hv</a> 3 = 0 <k>then</k>
+          <k>let</k> th0 = <m c=18>el</m> (4 + <a href="#L158">i</a>) (Lazy.force <a href="#L153">vth</a>) <k>in</k>
+          <k>let</k> th1 = <m c=19>TRANS</m> <a href="#L168">th0</a> (<a s=78>beal_mc_eval</a> (<m c=20>rand</m>(<m c=21>concl</m> <a href="#L168">th0</a>))) <k>in</k>
+          <k>let</k> ith = <a href="#L135">dead_h</a> [<a href="#L147">f</a>; <a s=45>beal_mc_mv</a>; <a s=26>beal_mc_tv</a>; <a href="#L159">r</a>; <a href="#L147">dn</a>; <a s=25>beal_mc_sn</a> <a href="#L157">k</a>; <a s=24>beal_mc_ilit</a> <a href="#L160">hv</a>;
+                            <a s=24>beal_mc_ilit</a> (<a s=22>beal_mc_fdiv</a> <a href="#L160">hv</a> 3)] <k>in</k>
+          Beal_mc_dead (<a s=27>beal_mc_mp</a> <a href="#L170">ith</a> [fc.f_absd; <a href="#L169">th1</a>])
+        <k>else</k> Beal_mc_live <k>in</k>
+      <m c=12>map2</m> <a href="#L158">one</a> (0<m c=4>--</m>3) <a s=17>beal_mc_lines</a> <k>in</k>
+    <k>if</k> <a href="#L151">states</a> &lt;&gt; [] &amp;&amp;
+       <m c=22>forall</m> (<k>fun</k> s -&gt; <k>match</k> <a href="#L176">s</a> <k>with</k> Beal_mc_dead _ -&gt; <k>true</k> | _ -&gt; <k>false</k>) <a href="#L151">states</a>
+    <k>then</k>
+      (<a s=32>beal_mc_count</a> <g>"forms_no_line"</g>;
+       <k>let</k> ths = <m c=2>map</m> (<k>fun</k> s -&gt; <k>match</k> <a href="#L179">s</a> <k>with</k>
+                        Beal_mc_dead th -&gt; <m c=5>GEN</m> <a s=45>beal_mc_mv</a> (<m c=5>GEN</m> <a s=26>beal_mc_tv</a> <a href="#L180">th</a>)
+                      | _ -&gt; <a s=42>beal_mc_fail</a> <g>"beal_mc_live"</g>) <a href="#L151">states</a> <k>in</k>
+       <m c=13>MP</m> (<a href="#L137">lines_all</a> [<a href="#L147">f</a>]) (<m c=14>end_itlist</m> <m c=15>CONJ</m> <a href="#L179">ths</a>))
+    <k>else</k>
+      <k>let</k> <k>rec</k> mmax m =
+        <k>if</k> <a s=85>power_num</a> <a href="#L149">dnum</a> (<a s=71>num</a> (2 * <a href="#L184">m</a> + 3)) <a s=86>&lt;=/</a> <a s=87>beal_mc_lim167</a> <k>then</k> <a href="#L184">mmax</a> (<a href="#L184">m</a> + 1)
+        <k>else</k> <a href="#L184">m</a> <k>in</k>
+      <k>let</k> mm = <k>if</k> <a s=85>power_num</a> <a href="#L149">dnum</a> (<a s=71>num</a> 11) <a s=86>&lt;=/</a> <a s=87>beal_mc_lim167</a> <k>then</k> <a href="#L184">mmax</a> 5 <k>else</k> 4 <k>in</k>
+      <k>let</k> <k>rec</k> loop k th =
+        <k>if</k> <a href="#L188">k</a> &gt; <a href="#L187">mm</a> <k>then</k> <a href="#L188">th</a> <k>else</k>
+        <k>let</k> chs = <m c=2>map</m> (<k>fun</k> (_,r,ch) -&gt; (<a href="#L190">r</a>,<a href="#L190">ch</a>))
+                      (<m c=3>filter</m> (<k>fun</k> (m,_,_) -&gt; <a href="#L191">m</a> = <a href="#L188">k</a>) <a href="#L146">chains</a>) <k>in</k>
+        <k>let</k> thk = <a s=29>beal_mc_pair_thm</a> <a href="#L146">fc</a> <a href="#L188">k</a> <a href="#L151">states</a> <a href="#L190">chs</a> <k>in</k>
+        <k>let</k> kt = <a s=25>beal_mc_sn</a> <a href="#L188">k</a> <k>in</k>
+        <k>let</k> sth = <m c=23>NUM_SUC_CONV</m> (<m c=10>mk_comb</m>(<a href="#L142">suc_tm</a>,<a href="#L193">kt</a>)) <k>in</k>
+        <a href="#L188">loop</a> (<a href="#L188">k</a> + 1)
+             (<m c=13>MP</m> (<a href="#L139">exp_step</a> [<a href="#L147">f</a>; <a href="#L193">kt</a>; <m c=20>rand</m>(<m c=21>concl</m> <a href="#L194">sth</a>)])
+                 (<m c=15>CONJ</m> <a href="#L188">th</a> (<m c=15>CONJ</m> <a href="#L192">thk</a> <a href="#L194">sth</a>))) <k>in</k>
+      <k>let</k> th = <a href="#L188">loop</a> 5 (<a href="#L143">exp_start_th</a> <a href="#L147">f</a>) <k>in</k>
+      <k>let</k> j = <a href="#L187">mm</a> + 1 <k>in</k>
+      <k>let</k> (thv,tht,th1,th2) = <a s=90>beal_mc_expo_table</a> <a href="#L199">j</a> <k>in</k>
+      <k>if</k> <a href="#L200">thv</a> &gt; <a href="#L147">dd</a> <k>then</k> <a s=42>beal_mc_fail</a> <g>"beal_mc_live: exponent threshold"</g> <k>else</k>
+      <m c=13>MP</m> (<a href="#L140">exp_end</a> [<a href="#L147">f</a>; <a href="#L147">dn</a>; <a href="#L200">tht</a>; <a s=25>beal_mc_sn</a> <a href="#L199">j</a>])
+         (<m c=15>CONJ</m> fc.f_absd (<m c=15>CONJ</m> (<a s=91>beal_mc_nle</a> <a href="#L200">tht</a> <a href="#L147">dn</a>) (<m c=15>CONJ</m> <a href="#L200">th1</a> (<m c=15>CONJ</m> <a href="#L200">th2</a> <a href="#L198">th</a>))));;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A form (a,b,c,d) with b c - a d even and |raw| at least the bound K.      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <k>rec</k> <d s=92>beal_mc_gcd</d> a b = <k>if</k> <a href="#L209">b</a> = 0 <k>then</k> abs <a href="#L209">a</a> <k>else</k> <a s=92>beal_mc_gcd</a> <a href="#L209">b</a> (<a href="#L209">a</a> <k>mod</k> <a href="#L209">b</a>);;
+
+<k>let</k> <d s=93>beal_mc_form_thm</d> =
+  <k>let</k> content = <a s=19>beal_mc_inst</a> <a s=94>BEAL_MORDELL_CERTIFICATE_CONTENT</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"d"</g>; <g>"B"</g>; <g>"A"</g>; <g>"C"</g>; <g>"n"</g>; <g>"A'"</g>; <g>"B'"</g>; <g>"C'"</g>]
+  <k>and</k> bdet = <a s=19>beal_mc_inst</a> <a s=95>BEAL_MORDELL_CERTIFICATE_BDET</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"d"</g>; <g>"Bv"</g>] <k>in</k>
+  <k>fun</k> (tr:beal_mc_triple) (d:int) -&gt;
+    <k>let</k> fc = <a s=35>beal_mc_time</a> <g>"form_make"</g> (<k>fun</k> () -&gt; <a s=96>beal_mc_form_make</a> <a href="#L216">tr</a> <a href="#L216">d</a>) <k>in</k>
+    <a s=32>beal_mc_count</a> <g>"forms_candidate"</g>;
+    <k>let</k> g = <a s=92>beal_mc_gcd</a> (<a s=92>beal_mc_gcd</a> fc.f_aa fc.f_bb) fc.f_cc <k>in</k>
+    <k>let</k> th_mt =
+      <k>if</k> <a href="#L219">g</a> &lt;&gt; 1 <k>then</k>
+        (<a s=32>beal_mc_count</a> <g>"forms_content"</g>;
+         <k>let</k> il = <a s=24>beal_mc_ilit</a> <k>in</k>
+         <k>let</k> ith = <a href="#L212">content</a> (fc.f_lits @
+           [tr.t_lA; fc.f_lC; <a href="#L223">il</a> <a href="#L219">g</a>; <a href="#L223">il</a> (fc.f_aa / <a href="#L219">g</a>); <a href="#L223">il</a> (fc.f_bb / <a href="#L219">g</a>);
+            <a href="#L223">il</a> (fc.f_cc / <a href="#L219">g</a>)]) <k>in</k>
+         <a s=27>beal_mc_mp</a> <a href="#L224">ith</a> [tr.t_fA; fc.f_fC])
+      <k>else</k>
+        <a s=35>beal_mc_time</a> <g>"live"</g> (<k>fun</k> () -&gt;
+          <a s=61>beal_mc_live</a> <a href="#L217">fc</a> (<a s=16>beal_mc_chains_of</a> (fc.f_a,fc.f_b,fc.f_c,fc.f_d))) <k>in</k>
+    <k>let</k> th2 = <a s=78>beal_mc_eval</a> (<a s=97>beal_mc_sub</a> (<a s=98>beal_mc_mul</a> tr.t_lb tr.t_lc)
+                                (<a s=98>beal_mc_mul</a> tr.t_la fc.f_ld)) <k>in</k>
+    <k>let</k> ith = <a href="#L214">bdet</a> [tr.t_la; tr.t_lb; tr.t_lc; fc.f_ld; fc.f_lB] <k>in</k>
+    <m c=13>MP</m> <a href="#L233">ith</a> (<m c=15>CONJ</m> (<m c=19>TRANS</m> fc.f_fB2 (<m c=24>SYM</m> <a href="#L231">th2</a>)) <a href="#L220">th_mt</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Enumeration of an open interval of integers.                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=101>beal_mc_beta_binder</d> = <m c=25>CONV_RULE</m>(<m c=26>BINDER_CONV</m>(<m c=27>RAND_CONV</m> <m c=28>BETA_CONV</m>));;
+
+<k>let</k> <d s=110>beal_mc_enum1</d> =
+  <k>let</k> nil = <a s=19>beal_mc_inst</a> <a s=111>BEAL_MORDELL_CERTIFICATE_ENUM1_NIL</a> [<g>"P"</g>; <g>"lo"</g>; <g>"hi"</g>]
+  <k>and</k> step = <a s=19>beal_mc_inst</a> <a s=112>BEAL_MORDELL_CERTIFICATE_ENUM1_STEP</a>
+               [<g>"P"</g>; <g>"lo"</g>; <g>"lo1"</g>; <g>"hi"</g>] <k>in</k>
+  <k>fun</k> (pred:term) (lo:int) (hi:int) (elem:int -&gt; thm) -&gt;
+    <k>let</k> lhi = <a s=24>beal_mc_ilit</a> <a href="#L246">hi</a> <k>in</k>
+    <k>if</k> <a href="#L246">hi</a> &lt;= <a href="#L246">lo</a> + 1 <k>then</k> <a s=101>beal_mc_beta_binder</a> (<a s=27>beal_mc_mp</a> (<a href="#L243">nil</a> [<a href="#L246">pred</a>; <a s=24>beal_mc_ilit</a> <a href="#L246">lo</a>; <a href="#L247">lhi</a>]) [])
+    <k>else</k>
+      <k>let</k> <k>rec</k> go e le th =
+        <c>(* th: !x. e &lt; x /\ x &lt; hi ==&gt; P x; le the literal of e *)</c>
+        <k>if</k> <a href="#L250">e</a> = <a href="#L246">lo</a> <k>then</k> <a href="#L250">th</a> <k>else</k>
+        <k>let</k> le' = <a s=24>beal_mc_ilit</a> (<a href="#L250">e</a> - 1) <k>in</k>
+        <k>let</k> pth = <m c=29>EQ_MP</m> (<m c=24>SYM</m> (<m c=28>BETA_CONV</m> (<m c=10>mk_comb</m>(<a href="#L246">pred</a>,<a href="#L250">le</a>)))) (<a href="#L246">elem</a> <a href="#L250">e</a>) <k>in</k>
+        <a href="#L250">go</a> (<a href="#L250">e</a> - 1) <a href="#L253">le'</a> (<a s=27>beal_mc_mp</a> (<a href="#L244">step</a> [<a href="#L246">pred</a>; <a href="#L253">le'</a>; <a href="#L250">le</a>; <a href="#L247">lhi</a>]) [<a href="#L254">pth</a>; <a href="#L250">th</a>]) <k>in</k>
+      <k>let</k> ltop = <a s=24>beal_mc_ilit</a> (<a href="#L246">hi</a> - 1) <k>in</k>
+      <a s=101>beal_mc_beta_binder</a> (<a href="#L250">go</a> (<a href="#L246">hi</a> - 1) <a href="#L256">ltop</a> (<a s=27>beal_mc_mp</a> (<a href="#L243">nil</a> [<a href="#L246">pred</a>; <a href="#L256">ltop</a>; <a href="#L247">lhi</a>]) []));;
+
+<k>let</k> <d s=115>beal_mc_enum2</d> =
+  <k>let</k> nil = <a s=19>beal_mc_inst</a> <a s=116>BEAL_MORDELL_CERTIFICATE_ENUM_NIL</a>
+              [<g>"P"</g>; <g>"s"</g>; <g>"r"</g>; <g>"lo"</g>; <g>"hi"</g>]
+  <k>and</k> step = <a s=19>beal_mc_inst</a> <a s=117>BEAL_MORDELL_CERTIFICATE_ENUM_STEP</a>
+               [<g>"P"</g>; <g>"s"</g>; <g>"r"</g>; <g>"lo"</g>; <g>"lo1"</g>; <g>"hi"</g>; <g>"dv"</g>] <k>in</k>
+  <k>fun</k> (pred:term) (s:int) (r:int) (lo:int) (hi:int) (elem:int -&gt; thm) -&gt;
+    <k>let</k> lhi = <a s=24>beal_mc_ilit</a> <a href="#L264">hi</a> <k>and</k> ls = <a s=24>beal_mc_ilit</a> <a href="#L264">s</a> <k>and</k> lr = <a s=24>beal_mc_ilit</a> <a href="#L264">r</a> <k>in</k>
+    <k>if</k> <a href="#L264">hi</a> &lt;= <a href="#L264">lo</a> + 1 <k>then</k>
+      <a s=101>beal_mc_beta_binder</a> (<a s=27>beal_mc_mp</a> (<a href="#L260">nil</a> [<a href="#L264">pred</a>; <a href="#L265">ls</a>; <a href="#L265">lr</a>; <a s=24>beal_mc_ilit</a> <a href="#L264">lo</a>; <a href="#L265">lhi</a>]) [])
+    <k>else</k>
+      <k>let</k> <k>rec</k> go e le th =
+        <k>if</k> <a href="#L269">e</a> = <a href="#L264">lo</a> <k>then</k> <a href="#L269">th</a> <k>else</k>
+        <k>let</k> le' = <a s=24>beal_mc_ilit</a> (<a href="#L269">e</a> - 1) <k>in</k>
+        <k>let</k> dv = <a href="#L264">s</a> * <a href="#L269">e</a> + <a href="#L264">r</a> <k>in</k>
+        <k>let</k> ldv = <a s=24>beal_mc_ilit</a> <a href="#L272">dv</a> <k>in</k>
+        <k>let</k> pth = <m c=29>EQ_MP</m> (<m c=24>SYM</m> (<m c=28>BETA_CONV</m> (<m c=10>mk_comb</m>(<a href="#L264">pred</a>,<a href="#L273">ldv</a>)))) (<a href="#L264">elem</a> <a href="#L272">dv</a>) <k>in</k>
+        <a href="#L269">go</a> (<a href="#L269">e</a> - 1) <a href="#L271">le'</a>
+           (<a s=27>beal_mc_mp</a> (<a href="#L262">step</a> [<a href="#L264">pred</a>; <a href="#L265">ls</a>; <a href="#L265">lr</a>; <a href="#L271">le'</a>; <a href="#L269">le</a>; <a href="#L265">lhi</a>; <a href="#L273">ldv</a>]) [<a href="#L274">pth</a>; <a href="#L269">th</a>]) <k>in</k>
+      <k>let</k> ltop = <a s=24>beal_mc_ilit</a> (<a href="#L264">hi</a> - 1) <k>in</k>
+      <a s=101>beal_mc_beta_binder</a>
+        (<a href="#L269">go</a> (<a href="#L264">hi</a> - 1) <a href="#L277">ltop</a> (<a s=27>beal_mc_mp</a> (<a href="#L260">nil</a> [<a href="#L264">pred</a>; <a href="#L265">ls</a>; <a href="#L265">lr</a>; <a href="#L277">ltop</a>; <a href="#L265">lhi</a>]) []));;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A triple (a,b,c).                                                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>type</k> <a s=118>beal_mc_slice</a> = {
+  s_a : int; s_la : term; s_a2 : thm; s_la2 : term };;
+
+<k>let</k> <d s=119>beal_mc_slice_make</d> a =
+  <k>let</k> la = <a s=24>beal_mc_ilit</a> <a href="#L288">a</a> <k>in</k>
+  <k>let</k> th = <a s=120>beal_mc_imul</a> <a href="#L289">la</a> <a href="#L289">la</a> <k>in</k>
+  { s_a = <a href="#L288">a</a>; s_la = <a href="#L289">la</a>; s_a2 = <a href="#L290">th</a>; s_la2 = <m c=20>rand</m>(<m c=21>concl</m> <a href="#L290">th</a>) };;
+
+<k>let</k> <d s=121>beal_mc_vB</d> = <t>`B:<m c=30>int</m>`</t> <k>and</k> <d s=124>beal_mc_vd</d> = <t>`d:<m c=30>int</m>`</t> <k>and</k> <d s=125>beal_mc_vc</d> = <t>`c:<m c=30>int</m>`</t>
+<k>and</k> <d s=126>beal_mc_vbb</d> = <t>`b:<m c=30>int</m>`</t>;;
+
+<k>let</k> <d s=127>beal_mc_not_case</d> la lb lc ld vars =
+  <m c=31>list_mk_forall</m>(<a href="#L296">vars</a>,
+    <m c=32>mk_neg</m>(<m c=33>list_mk_comb</m>(<a s=134>beal_mc_case_tm</a>,
+      [<a s=135>beal_mc_tuple</a> <a href="#L296">la</a> <a href="#L296">lb</a> <a href="#L296">lc</a> <a href="#L296">ld</a> <a s=121>beal_mc_vB</a>; <a s=45>beal_mc_mv</a>; <a s=26>beal_mc_tv</a>])));;
+
+<k>let</k> <d s=136>beal_mc_triple_thm</d> =
+  <k>let</k> parity_dead = <a s=19>beal_mc_inst</a> <a s=137>BEAL_MORDELL_CERTIFICATE_PARITY_DEAD</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"a'"</g>; <g>"k"</g>]
+  <k>and</k> parity_odd = <a s=19>beal_mc_inst</a> <a s=138>BEAL_MORDELL_CERTIFICATE_PARITY_ODD</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"r"</g>; <g>"a'"</g>; <g>"k"</g>]
+  <k>and</k> poly = <a s=19>beal_mc_inst</a> <a s=139>BEAL_MORDELL_CERTIFICATE_POLY</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"a2"</g>; <g>"s0"</g>; <g>"r1"</g>; <g>"r0"</g>]
+  <k>and</k> bound_gen = <m c=34>SPEC_ALL</m> <a s=142>BEAL_MORDELL_CERTIFICATE_BOUND_GEN</a>
+  <k>and</k> bound_axis = <a s=19>beal_mc_inst</a> <a s=143>BEAL_MORDELL_CERTIFICATE_BOUND_AXIS</a>
+     [<g>"b"</g>; <g>"c"</g>; <g>"K0"</g>]
+  <k>and</k> triple1 = <a s=19>beal_mc_inst</a> <a s=144>BEAL_MORDELL_CERTIFICATE_TRIPLE1</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"K0"</g>; <g>"e0"</g>; <g>"e3"</g>; <g>"a2"</g>; <g>"s0"</g>; <g>"r1"</g>; <g>"r0"</g>]
+  <k>and</k> triple_mid1 = <a s=19>beal_mc_inst</a> <a s=145>BEAL_MORDELL_CERTIFICATE_TRIPLE_MID1</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"K0"</g>; <g>"K"</g>; <g>"e0"</g>; <g>"e1"</g>; <g>"e2"</g>; <g>"e3"</g>; <g>"a2"</g>; <g>"s0"</g>; <g>"r1"</g>;
+      <g>"r0"</g>; <g>"A"</g>]
+  <k>and</k> triple2 = <a s=19>beal_mc_inst</a> <a s=146>BEAL_MORDELL_CERTIFICATE_TRIPLE</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"s"</g>; <g>"r"</g>; <g>"K0"</g>; <g>"e0"</g>; <g>"e3"</g>; <g>"d0"</g>; <g>"d3"</g>; <g>"a2"</g>; <g>"s0"</g>;
+      <g>"r1"</g>; <g>"r0"</g>]
+  <k>and</k> triple_mid2 = <a s=19>beal_mc_inst</a> <a s=147>BEAL_MORDELL_CERTIFICATE_TRIPLE_MID</a>
+     [<g>"a"</g>; <g>"b"</g>; <g>"c"</g>; <g>"s"</g>; <g>"r"</g>; <g>"K0"</g>; <g>"K"</g>; <g>"e0"</g>; <g>"e1"</g>; <g>"e2"</g>; <g>"e3"</g>; <g>"d0"</g>; <g>"d1"</g>;
+      <g>"d2"</g>; <g>"d3"</g>; <g>"a2"</g>; <g>"s0"</g>; <g>"r1"</g>; <g>"r0"</g>; <g>"A"</g>] <k>in</k>
+  <k>let</k> gen_vars = [<t>`a:<m c=30>int</m>`</t>; <t>`b:<m c=30>int</m>`</t>; <t>`c:<m c=30>int</m>`</t>] <k>in</k>
+  <k>let</k> bound_gen_vars = <m c=2>map</m> (<k>fun</k> v -&gt; <m c=35>find</m> (<k>fun</k> x -&gt; <a href="#L323">x</a> = <a href="#L323">v</a>)
+                                          (<m c=36>frees</m>(<m c=21>concl</m> <a href="#L308">bound_gen</a>))) <a href="#L322">gen_vars</a> <k>in</k>
+  <k>fun</k> (sl:<a s=118>beal_mc_slice</a>) (b:int) (c:int) -&gt;
+    <k>let</k> a = sl.s_a <k>and</k> la = sl.s_la <k>in</k>
+    <k>let</k> il = <a s=24>beal_mc_ilit</a> <k>in</k>
+    <k>let</k> lb = <a href="#L327">il</a> <a href="#L325">b</a> <k>and</k> lc = <a href="#L327">il</a> <a href="#L325">c</a> <k>in</k>
+    <a s=32>beal_mc_count</a> <g>"triples"</g>;
+    <k>let</k> bc = <a href="#L325">b</a> * <a href="#L325">c</a> <k>in</k>
+    <k>if</k> <a href="#L326">a</a> <k>land</k> 1 = 0 &amp;&amp; <a href="#L330">bc</a> <k>land</k> 1 &lt;&gt; 0 <k>then</k>
+      <a s=27>beal_mc_mp</a> (<a href="#L302">parity_dead</a> [<a href="#L326">la</a>; <a href="#L328">lb</a>; <a href="#L328">lc</a>; <a href="#L327">il</a> (<a href="#L326">a</a> / 2); <a href="#L327">il</a> (<a s=22>beal_mc_fdiv</a> <a href="#L330">bc</a> 2)]) []
+    <k>else</k>
+    <k>let</k> fA = <a s=78>beal_mc_eval</a> (<a s=97>beal_mc_sub</a> (<a s=98>beal_mc_mul</a> <a href="#L328">lb</a> <a href="#L328">lb</a>) (<a s=98>beal_mc_mul</a> <a href="#L326">la</a> <a href="#L328">lc</a>)) <k>in</k>
+    <k>let</k> aa = <a href="#L325">b</a> * <a href="#L325">b</a> - <a href="#L326">a</a> * <a href="#L325">c</a> <k>in</k>
+    <k>let</k> tr =
+      { t_a = <a href="#L326">a</a>; t_b = <a href="#L325">b</a>; t_c = <a href="#L325">c</a>; t_aa = <a href="#L335">aa</a>;
+        t_la = <a href="#L326">la</a>; t_lb = <a href="#L328">lb</a>; t_lc = <a href="#L328">lc</a>; t_lA = <m c=20>rand</m>(<m c=21>concl</m> <a href="#L334">fA</a>); t_fA = <a href="#L334">fA</a>;
+        t_b3 = <k>lazy</k> (<a s=120>beal_mc_imul</a> <a s=152>beal_mc_l3</a> <a href="#L328">lb</a>);
+        t_c3 = <k>lazy</k> (<a s=120>beal_mc_imul</a> <a s=152>beal_mc_l3</a> <a href="#L328">lc</a>);
+        t_k3 = <k>lazy</k> (<a s=78>beal_mc_eval</a>
+                 (<a s=153>beal_mc_add</a> <a href="#L326">la</a> (<a s=153>beal_mc_add</a> (<a s=98>beal_mc_mul</a> <a s=152>beal_mc_l3</a> <a href="#L328">lb</a>) (<a s=98>beal_mc_mul</a> <a s=152>beal_mc_l3</a> <a href="#L328">lc</a>))));
+        t_k4 = <k>lazy</k> (<a s=78>beal_mc_eval</a>
+                 (<a s=153>beal_mc_add</a> (<a s=97>beal_mc_sub</a> <a href="#L326">la</a> (<a s=98>beal_mc_mul</a> <a s=152>beal_mc_l3</a> <a href="#L328">lb</a>))
+                          (<a s=98>beal_mc_mul</a> <a s=152>beal_mc_l3</a> <a href="#L328">lc</a>))) } <k>in</k>
+    <k>let</k> s,r = <k>if</k> <a href="#L326">a</a> <k>land</k> 1 = 0 <k>then</k> 1,0 <k>else</k> 2,<a s=23>beal_mc_fmod</a> <a href="#L330">bc</a> 2 <k>in</k>
+    <k>let</k> a2 = <a href="#L326">a</a> * <a href="#L326">a</a> <k>in</k>
+    <k>let</k> s0 = 2 * <a href="#L325">b</a> * <a href="#L335">aa</a> - <a href="#L326">a</a> * <a href="#L330">bc</a>
+    <k>and</k> r1 = 4 * <a href="#L325">b</a> * <a href="#L325">b</a> * <a href="#L325">b</a> - 6 * <a href="#L326">a</a> * <a href="#L330">bc</a>
+    <k>and</k> r0 = 4 * <a href="#L326">a</a> * <a href="#L325">c</a> * <a href="#L325">c</a> * <a href="#L325">c</a> - 3 * <a href="#L325">b</a> * <a href="#L325">b</a> * <a href="#L325">c</a> * <a href="#L325">c</a> <k>in</k>
+    <k>let</k> pth = <a s=27>beal_mc_mp</a> (<a href="#L306">poly</a> [<a href="#L326">la</a>; <a href="#L328">lb</a>; <a href="#L328">lc</a>; sl.s_la2; <a href="#L327">il</a> <a href="#L348">s0</a>; <a href="#L327">il</a> <a href="#L349">r1</a>; <a href="#L327">il</a> <a href="#L350">r0</a>])
+                     [sl.s_a2] <k>in</k>
+    <k>let</k> slope_th = <m c=37>CONJUNCT1</m> <a href="#L351">pth</a> <k>and</k> raw_th = <m c=38>CONJUNCT2</m> <a href="#L351">pth</a> <k>in</k>
+    <k>let</k> k0,h0 =
+      <k>if</k> <a href="#L326">a</a> = 0 &amp;&amp; 816 * <a href="#L325">b</a> * <a href="#L325">b</a> &lt; 148676 <k>then</k>
+        (<k>let</k> k0 = 816 * <a href="#L325">b</a> * <a href="#L325">b</a> <k>in</k>
+         <a href="#L356">k0</a>,<a s=27>beal_mc_mp</a> (<a href="#L309">bound_axis</a> [<a href="#L328">lb</a>; <a href="#L328">lc</a>; <a href="#L327">il</a> <a href="#L356">k0</a>]) [])
+      <k>else</k>
+        148676,
+        <m c=39>GENL</m> [<a s=124>beal_mc_vd</a>; <a s=121>beal_mc_vB</a>; <a s=45>beal_mc_mv</a>; <a s=26>beal_mc_tv</a>]
+             (<m c=8>INST</m> (<m c=40>zip</m> [<a href="#L326">la</a>; <a href="#L328">lb</a>; <a href="#L328">lc</a>] <a href="#L323">bound_gen_vars</a>) <a href="#L308">bound_gen</a>) <k>in</k>
+    <k>let</k> slope d = <a href="#L347">a2</a> * <a href="#L362">d</a> + <a href="#L348">s0</a> <k>and</k> raw d = (<a href="#L347">a2</a> * <a href="#L362">d</a> + <a href="#L349">r1</a>) * <a href="#L362">d</a> + <a href="#L350">r0</a> <k>in</k>
+    <k>let</k> dv e = <a href="#L346">s</a> * <a href="#L363">e</a> + <m c=41>r</m> <k>in</k>
+    <k>let</k> estart =
+      <k>if</k> <a href="#L326">a</a> = 0 <k>then</k> <a s=164>beal_mc_cdiv</a> (<a s=164>beal_mc_cdiv</a> (-<a href="#L354">k0</a> - <a href="#L350">r0</a>) <a href="#L349">r1</a> - <m c=41>r</m>) <a href="#L346">s</a>
+      <k>else</k> <a s=164>beal_mc_cdiv</a> (<a s=164>beal_mc_cdiv</a> (-<a href="#L348">s0</a>) <a href="#L347">a2</a> - <m c=41>r</m>) <a href="#L346">s</a> <k>in</k>
+    <k>let</k> <k>rec</k> up e = <k>if</k> <a href="#L362">raw</a> (<a href="#L363">dv</a> <a href="#L367">e</a>) &gt; <a href="#L354">k0</a> <k>then</k> <a href="#L367">e</a> <k>else</k> <a href="#L367">up</a> (<a href="#L367">e</a> + 1) <k>in</k>
+    <k>let</k> e3 = <a href="#L367">up</a> <a href="#L364">estart</a> <k>in</k>
+    <k>let</k> <k>rec</k> down e = <k>if</k> <a href="#L362">slope</a> (<a href="#L363">dv</a> <a href="#L369">e</a>) &gt;= 0 &amp;&amp; <a href="#L362">raw</a> (<a href="#L363">dv</a> <a href="#L369">e</a>) &gt;= -<a href="#L354">k0</a>
+                     <k>then</k> <a href="#L369">down</a> (<a href="#L369">e</a> - 1) <k>else</k> <a href="#L369">e</a> <k>in</k>
+    <k>let</k> e0 = <a href="#L369">down</a> (<a href="#L368">e3</a> - 1) <k>in</k>
+    <k>let</k> kk = max 8 (max (3 * <a href="#L335">aa</a> * <a href="#L335">aa</a>) ((27 * <a href="#L347">a2</a> * <a href="#L347">a2</a> + 63) / 64)) <k>in</k>
+    <k>let</k> <k>rec</k> first e = <k>if</k> <a href="#L373">e</a> &gt;= <a href="#L368">e3</a> || <a href="#L362">raw</a> (<a href="#L363">dv</a> <a href="#L373">e</a>) &gt; -<a href="#L372">kk</a> <k>then</k> <a href="#L373">e</a>
+                      <k>else</k> <a href="#L373">first</a> (<a href="#L373">e</a> + 1) <k>in</k>
+    <k>let</k> e1 = <a href="#L373">first</a> (<a href="#L371">e0</a> + 1) <k>in</k>
+    <k>let</k> <k>rec</k> last e = <k>if</k> <a href="#L376">e</a> &lt;= <a href="#L371">e0</a> || <a href="#L362">raw</a> (<a href="#L363">dv</a> <a href="#L376">e</a>) &lt; <a href="#L372">kk</a> <k>then</k> <a href="#L376">e</a> <k>else</k> <a href="#L376">last</a> (<a href="#L376">e</a> - 1) <k>in</k>
+    <k>let</k> e2 = <a href="#L376">last</a> (<a href="#L368">e3</a> - 1) <k>in</k>
+    <k>let</k> elem d = <a s=35>beal_mc_time</a> <g>"form"</g> (<k>fun</k> () -&gt; <a s=93>beal_mc_form_thm</a> <a href="#L336">tr</a> <a href="#L378">d</a>) <k>in</k>
+    <k>let</k> pred = <m c=42>mk_abs</m>(<a s=124>beal_mc_vd</a>,<a s=127>beal_mc_not_case</a> <a href="#L326">la</a> <a href="#L328">lb</a> <a href="#L328">lc</a> <a s=124>beal_mc_vd</a>
+                               [<a s=121>beal_mc_vB</a>; <a s=45>beal_mc_mv</a>; <a s=26>beal_mc_tv</a>]) <k>in</k>
+    <k>let</k> lk0 = <a href="#L327">il</a> <a href="#L354">k0</a> <k>in</k>
+    <k>let</k> th =
+      <k>if</k> <a href="#L346">s</a> = 1 <k>then</k>
+        <k>if</k> <a href="#L375">e1</a> &gt; <a href="#L377">e2</a> <k>then</k>
+          <k>let</k> en = <a s=110>beal_mc_enum1</a> <a href="#L379">pred</a> <a href="#L371">e0</a> <a href="#L368">e3</a> <a href="#L378">elem</a> <k>in</k>
+          <a s=27>beal_mc_mp</a> (<a href="#L311">triple1</a> [<a href="#L326">la</a>; <a href="#L328">lb</a>; <a href="#L328">lc</a>; <a href="#L381">lk0</a>; <a href="#L327">il</a> <a href="#L371">e0</a>; <a href="#L327">il</a> <a href="#L368">e3</a>; sl.s_la2; <a href="#L327">il</a> <a href="#L348">s0</a>;
+                           <a href="#L327">il</a> <a href="#L349">r1</a>; <a href="#L327">il</a> <a href="#L350">r0</a>])
+                 [h0; <a href="#L353">slope_th</a>; <a href="#L353">raw_th</a>; <a href="#L385">en</a>]
+        <k>else</k>
+          <k>let</k> en1 = <a s=110>beal_mc_enum1</a> <a href="#L379">pred</a> <a href="#L371">e0</a> <a href="#L375">e1</a> <a href="#L378">elem</a>
+          <k>and</k> en2 = <a s=110>beal_mc_enum1</a> <a href="#L379">pred</a> <a href="#L377">e2</a> <a href="#L368">e3</a> <a href="#L378">elem</a> <k>in</k>
+          <a s=27>beal_mc_mp</a> (<a href="#L313">triple_mid1</a> [<a href="#L326">la</a>; <a href="#L328">lb</a>; <a href="#L328">lc</a>; <a href="#L381">lk0</a>; <a href="#L327">il</a> <a href="#L372">kk</a>; <a href="#L327">il</a> <a href="#L371">e0</a>; <a href="#L327">il</a> <a href="#L375">e1</a>; <a href="#L327">il</a> <a href="#L377">e2</a>;
+                               <a href="#L327">il</a> <a href="#L368">e3</a>; sl.s_la2; <a href="#L327">il</a> <a href="#L348">s0</a>; <a href="#L327">il</a> <a href="#L349">r1</a>; <a href="#L327">il</a> <a href="#L350">r0</a>;
+                               tr.t_lA])
+                 [h0; <a href="#L353">slope_th</a>; <a href="#L353">raw_th</a>; sl.s_a2; <a href="#L334">fA</a>; <a href="#L390">en1</a>; <a href="#L391">en2</a>]
+      <k>else</k>
+        <k>let</k> ls = <a href="#L327">il</a> <a href="#L346">s</a> <k>and</k> lr = <a href="#L327">il</a> <m c=41>r</m> <k>in</k>
+        <k>let</k> th2 =
+          <k>if</k> <a href="#L375">e1</a> &gt; <a href="#L377">e2</a> <k>then</k>
+            <k>let</k> en = <a s=115>beal_mc_enum2</a> <a href="#L379">pred</a> <a href="#L346">s</a> <m c=41>r</m> <a href="#L371">e0</a> <a href="#L368">e3</a> <a href="#L378">elem</a> <k>in</k>
+            <a s=27>beal_mc_mp</a> (<a href="#L316">triple2</a> [<a href="#L326">la</a>; <a href="#L328">lb</a>; <a href="#L328">lc</a>; <a href="#L397">ls</a>; <a href="#L397">lr</a>; <a href="#L381">lk0</a>; <a href="#L327">il</a> <a href="#L371">e0</a>; <a href="#L327">il</a> <a href="#L368">e3</a>;
+                             <a href="#L327">il</a> (<a href="#L363">dv</a> <a href="#L371">e0</a>); <a href="#L327">il</a> (<a href="#L363">dv</a> <a href="#L368">e3</a>); sl.s_la2; <a href="#L327">il</a> <a href="#L348">s0</a>; <a href="#L327">il</a> <a href="#L349">r1</a>;
+                             <a href="#L327">il</a> <a href="#L350">r0</a>])
+                   [h0; <a href="#L353">slope_th</a>; <a href="#L353">raw_th</a>; <a href="#L400">en</a>]
+          <k>else</k>
+            <k>let</k> en1 = <a s=115>beal_mc_enum2</a> <a href="#L379">pred</a> <a href="#L346">s</a> <m c=41>r</m> <a href="#L371">e0</a> <a href="#L375">e1</a> <a href="#L378">elem</a>
+            <k>and</k> en2 = <a s=115>beal_mc_enum2</a> <a href="#L379">pred</a> <a href="#L346">s</a> <m c=41>r</m> <a href="#L377">e2</a> <a href="#L368">e3</a> <a href="#L378">elem</a> <k>in</k>
+            <a s=27>beal_mc_mp</a> (<a href="#L319">triple_mid2</a> [<a href="#L326">la</a>; <a href="#L328">lb</a>; <a href="#L328">lc</a>; <a href="#L397">ls</a>; <a href="#L397">lr</a>; <a href="#L381">lk0</a>; <a href="#L327">il</a> <a href="#L372">kk</a>; <a href="#L327">il</a> <a href="#L371">e0</a>;
+                                 <a href="#L327">il</a> <a href="#L375">e1</a>; <a href="#L327">il</a> <a href="#L377">e2</a>; <a href="#L327">il</a> <a href="#L368">e3</a>; <a href="#L327">il</a> (<a href="#L363">dv</a> <a href="#L371">e0</a>); <a href="#L327">il</a> (<a href="#L363">dv</a> <a href="#L375">e1</a>);
+                                 <a href="#L327">il</a> (<a href="#L363">dv</a> <a href="#L377">e2</a>); <a href="#L327">il</a> (<a href="#L363">dv</a> <a href="#L368">e3</a>); sl.s_la2; <a href="#L327">il</a> <a href="#L348">s0</a>;
+                                 <a href="#L327">il</a> <a href="#L349">r1</a>; <a href="#L327">il</a> <a href="#L350">r0</a>; tr.t_lA])
+                   [h0; <a href="#L353">slope_th</a>; <a href="#L353">raw_th</a>; sl.s_a2; <a href="#L334">fA</a>; <a href="#L406">en1</a>; <a href="#L407">en2</a>] <k>in</k>
+        <a s=27>beal_mc_mp</a> (<a href="#L304">parity_odd</a> [<a href="#L326">la</a>; <a href="#L328">lb</a>; <a href="#L328">lc</a>; <a href="#L397">lr</a>; <a href="#L327">il</a> (<a href="#L326">a</a> / 2); <a href="#L327">il</a> (<a s=22>beal_mc_fdiv</a> <a href="#L330">bc</a> 2)])
+               [<a href="#L398">th2</a>] <k>in</k>
+    <a href="#L382">th</a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A slice: all forms with leading coefficient a.                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=167>beal_mc_slice_thm</d> =
+  <k>let</k> level_b = <a s=19>beal_mc_inst</a> <a s=168>BEAL_MORDELL_CERTIFICATE_LEVEL_B</a> [<g>"a"</g>]
+  <k>and</k> level_c = <a s=19>beal_mc_inst</a> <a s=169>BEAL_MORDELL_CERTIFICATE_LEVEL_C</a>
+                  [<g>"a"</g>; <g>"b"</g>; <g>"c0"</g>; <g>"c3"</g>]
+  <k>and</k> level_b0 = <a s=170>BEAL_MORDELL_CERTIFICATE_LEVEL_B0</a>
+  <k>and</k> level_c0 = <a s=19>beal_mc_inst</a> <a s=171>BEAL_MORDELL_CERTIFICATE_LEVEL_C0</a> [<g>"b"</g>; <g>"c3"</g>] <k>in</k>
+  <k>fun</k> (a:int) -&gt;
+    <k>let</k> sl = <a s=119>beal_mc_slice_make</a> <a href="#L427">a</a> <k>in</k>
+    <k>let</k> la = sl.s_la <k>and</k> il = <a s=24>beal_mc_ilit</a> <k>in</k>
+    <k>let</k> predc lb = <m c=42>mk_abs</m>(<a s=125>beal_mc_vc</a>,<a s=127>beal_mc_not_case</a> <a href="#L429">la</a> <a href="#L430">lb</a> <a s=125>beal_mc_vc</a> <a s=124>beal_mc_vd</a>
+                             [<a s=124>beal_mc_vd</a>; <a s=121>beal_mc_vB</a>; <a s=45>beal_mc_mv</a>; <a s=26>beal_mc_tv</a>]) <k>in</k>
+    <k>let</k> predb = <m c=42>mk_abs</m>(<a s=126>beal_mc_vbb</a>,<a s=127>beal_mc_not_case</a> <a href="#L429">la</a> <a s=126>beal_mc_vbb</a> <a s=125>beal_mc_vc</a> <a s=124>beal_mc_vd</a>
+                             [<a s=125>beal_mc_vc</a>; <a s=124>beal_mc_vd</a>; <a s=121>beal_mc_vB</a>; <a s=45>beal_mc_mv</a>; <a s=26>beal_mc_tv</a>]) <k>in</k>
+    <k>if</k> <a href="#L427">a</a> = 0 <k>then</k>
+      <k>let</k> elemb b =
+        <k>let</k> lb = <a href="#L429">il</a> <a href="#L435">b</a> <k>in</k>
+        <k>let</k> en = <a s=110>beal_mc_enum1</a> (<a href="#L430">predc</a> <a href="#L436">lb</a>) (-1) (2 * <a href="#L435">b</a>)
+                           (<k>fun</k> c -&gt; <a s=136>beal_mc_triple_thm</a> <a href="#L428">sl</a> <a href="#L435">b</a> <a href="#L438">c</a>) <k>in</k>
+        <a s=27>beal_mc_mp</a> (<a href="#L426">level_c0</a> [<a href="#L436">lb</a>; <a href="#L429">il</a> (2 * <a href="#L435">b</a>)]) [<a href="#L437">en</a>] <k>in</k>
+      <k>let</k> en = <a s=110>beal_mc_enum1</a> <a href="#L432">predb</a> 0 15 <a href="#L435">elemb</a> <k>in</k>
+      <m c=13>MP</m> <a href="#L425">level_b0</a> <a href="#L440">en</a>
+    <k>else</k>
+      <k>let</k> elemb b =
+        <k>let</k> lb = <a href="#L429">il</a> <a href="#L443">b</a> <k>in</k>
+        <k>let</k> c0 = <a s=164>beal_mc_cdiv</a> (<a href="#L443">b</a> * <a href="#L443">b</a> - 222) <a href="#L427">a</a> - 1
+        <k>and</k> c3 = <a s=22>beal_mc_fdiv</a> (<a href="#L443">b</a> * <a href="#L443">b</a> + 222) <a href="#L427">a</a> + 1 <k>in</k>
+        <k>let</k> en = <a s=110>beal_mc_enum1</a> (<a href="#L430">predc</a> <a href="#L444">lb</a>) <a href="#L445">c0</a> <a href="#L446">c3</a>
+                           (<k>fun</k> c -&gt; <a s=136>beal_mc_triple_thm</a> <a href="#L428">sl</a> <a href="#L443">b</a> <a href="#L448">c</a>) <k>in</k>
+        <a s=27>beal_mc_mp</a> (<a href="#L423">level_c</a> [<a href="#L429">la</a>; <a href="#L444">lb</a>; <a href="#L429">il</a> <a href="#L445">c0</a>; <a href="#L429">il</a> <a href="#L446">c3</a>]) [<a href="#L447">en</a>] <k>in</k>
+      <k>let</k> en = <a s=110>beal_mc_enum1</a> <a href="#L432">predb</a> (-1) <a href="#L427">a</a> <a href="#L443">elemb</a> <k>in</k>
+      <a s=27>beal_mc_mp</a> (<a href="#L422">level_b</a> [<a href="#L429">la</a>]) [<a href="#L450">en</a>];;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A slice with a report of its size and time.                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=118>beal_mc_slice</d> a =
+  Hashtbl.clear <a s=172>beal_mc_stat</a>;
+  <k>let</k> t0 = Sys.time() <k>in</k>
+  <k>let</k> th = <a s=167>beal_mc_slice_thm</a> <a href="#L457">a</a> <k>in</k>
+  <k>let</k> get s = <k>try</k> Hashtbl.find <a s=172>beal_mc_stat</a> <a href="#L461">s</a> <k>with</k> Not_found -&gt; 0 <k>in</k>
+  Printf.printf
+    <g>"MORDELL SLICE a = %d: triples %d, live forms %d, pairs %d, chains %d, %.1f s\n%!"</g>
+    <a href="#L457">a</a> (<a href="#L461">get</a> <g>"triples"</g>) (<a href="#L461">get</a> <g>"forms_live"</g>)
+    (<a href="#L461">get</a> <g>"pairs"</g> + <a href="#L461">get</a> <g>"pairs_no_line"</g>) (<a href="#L461">get</a> <g>"chains"</g>)
+    (Sys.time() -. <a href="#L459">t0</a>);
+  <a href="#L460">th</a>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[653,""],[2891,"../../hol-light/lib.ml.html"],[651,"beal_mordell_certificate_tools_a.ml.html"],[644,"beal_mordell_certificate_lemmas_a.ml.html"],[652,"beal_mordell_certificate_tools_b.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2861,"../../hol-light/bignum_zarith.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2888,"../../hol-light/int.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2915,"../../hol-light/tactics.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,1757,225],[2,39841,3823],[1,48,0],[2,38132,3598],[3,32,0],[0,93,8],[0,48,5],[3,36,1],[2,118,114],[4,48,12],[2,285,140],[4,215,38],[2,258,135],[4,188,33],[3,57,2],[3,59,3],[3,62,4],[3,68,5],[5,432,63],[6,546,39],[5,688,99],[5,475,71],[5,476,72],[5,46,10],[5,481,74],[7,78,14],[5,412,62],[5,704,100],[3,92,6],[6,500,36],[7,80,18],[7,98,23],[2,4975,582],[8,302,37],[7,91,22],[7,237,33],[7,267,36],[2,5116,603],[8,443,58],[2,4854,565],[8,181,20],[5,34,0],[2,1514,283],[9,563,61],[7,78,15],[2,368,158],[4,298,56],[2,1220,249],[9,269,27],[7,79,17],[2,27923,2868],[10,121,25],[2,147,119],[4,77,17],[2,4836,564],[8,163,19],[2,198,127],[4,128,25],[2,4776,557],[8,103,12],[3,130,7],[6,438,32],[6,463,34],[6,486,35],[6,509,37],[6,412,29],[6,416,30],[6,424,31],[2,29265,6074],[11,69,36],[12,154,47],[2,4825,561],[8,152,16],[2,137,117],[4,67,15],[2,1452,276],[9,501,54],[5,236,44],[2,1361,263],[9,410,41],[2,1443,274],[9,492,52],[2,264,136],[4,194,34],[12,114,33],[12,138,42],[5,622,94],[2,32218,3343],[13,219,21],[5,624,95],[5,136,36],[3,209,8],[3,211,9],[6,402,28],[6,149,11],[7,123,31],[7,73,7],[7,71,5],[2,4330,505],[14,66,7],[3,240,10],[2,4608,538],[14,344,40],[2,4449,525],[14,185,27],[2,4403,520],[14,139,22],[2,4310,502],[14,46,4],[3,242,11],[6,163,12],[6,168,13],[2,1496,280],[9,545,58],[3,259,12],[6,101,7],[6,106,8],[3,457,21],[3,288,13],[5,143,38],[3,293,14],[15,31,592],[2,44642,6279],[3,293,15],[3,293,16],[3,294,17],[3,296,18],[2,4920,575],[8,247,30],[2,5104,601],[8,431,56],[2,1751,307],[16,102,10],[7,79,16],[7,82,19],[3,301,19],[6,133,10],[6,121,9],[6,224,18],[2,4950,579],[8,277,34],[6,237,19],[6,243,20],[6,343,25],[6,362,26],[6,281,23],[6,296,24],[2,305,143],[4,235,41],[2,1246,254],[9,295,32],[7,75,11],[7,72,6],[2,4797,558],[8,124,13],[2,4809,559],[8,136,14],[2,4987,583],[8,314,38],[2,382,160],[4,312,58],[2,6738,752],[17,936,120],[5,477,73],[2,1215,248],[9,264,26],[3,421,20],[6,179,14],[6,186,15],[6,203,16],[6,211,17],[7,89,20]];window.HOLDOC_SETS=[[1,2],[3,4],[9,10],[11,12],[13,14],[33,34],[38,39],[40,41],[43,44],[46,47],[48,49],[51,52],[53,54],[55,56],[57,58],[59,60],[69,70],[72,73],[74,75],[76,77],[79,80],[81,82],[83,84],[88,89],[99,100],[102,103],[104,105],[106,107],[108,109],[113,114],[122,123],[128,129],[130,131],[132,133],[140,141],[148,149],[150,151],[154,155],[156,157],[158,159],[160,161],[162,163],[165,166]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

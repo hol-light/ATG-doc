@@ -1,0 +1,1 @@
+HOLDOC.defs(1541,[["theorem","FAMILY_SUMMABLE_EXP_NEG_ABS_INT","|- !d. &0 < d\n       ==> family_summable (:int)\n             (\\m. lift(exp(--(d * abs(real_of_int m)))))","Modular/horocycle_decay.ml:21"]]);

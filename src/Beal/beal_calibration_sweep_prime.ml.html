@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_calibration_sweep_prime.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_calibration_sweep_prime.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_calibration_sweep_prime.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (9)</summary><ul class="outline"><li class="k-theorem"><a href="#L63" title="BEAL_CAL_SWEEP_BASIS">BEAL_CAL_SWEEP_BASIS</a></li>
+<li class="k-definition"><a href="#L76" title="beal_cal_sweep_prime_ok">beal_cal_sweep_prime_ok</a></li>
+<li class="k-constant"><a href="#L77" title="beal_cal_sweep_prime_ok">beal_cal_sweep_prime_ok</a></li>
+<li class="k-theorem"><a href="#L93" title="BEAL_CAL_SWEEP_PRIME_OK_LARGE">BEAL_CAL_SWEEP_PRIME_OK_LARGE</a></li>
+<li class="k-theorem"><a href="#L100" title="BEAL_CAL_SWEEP_PRIME_OK_SMALL">BEAL_CAL_SWEEP_PRIME_OK_SMALL</a></li>
+<li class="k-theorem"><a href="#L120" title="BEAL_CAL_SWEEP_PRIME_OK_HI">BEAL_CAL_SWEEP_PRIME_OK_HI</a></li>
+<li class="k-theorem"><a href="#L131" title="BEAL_CAL_SWEEP_PLACE_EXISTS">BEAL_CAL_SWEEP_PLACE_EXISTS</a></li>
+<li class="k-theorem"><a href="#L150" title="BEAL_CAL_SWEEP_SCALE_GAP">BEAL_CAL_SWEEP_SCALE_GAP</a></li>
+<li class="k-theorem"><a href="#L158" title="BEAL_CAL_SWEEP_PRIME_EXISTS">BEAL_CAL_SWEEP_PRIME_EXISTS</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_calibration_sweep_setup.ml.html">Beal/beal_calibration_sweep_setup.ml</a></li><li><a href="beal_residue.ml.html">Beal/beal_residue.ml</a></li><li><a href="beal_residue_norm.ml.html">Beal/beal_residue_norm.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_calibration_sweep_instantiate.ml.html">Beal/beal_calibration_sweep_instantiate.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="207"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The desired properties of a sweep place (a finite place whose residue     *)</c>
+<c>(* prime is large, with small representatives of the residue classes modulo  *)</c>
+<c>(* the square of the prime), and the existence of such places above every    *)</c>
+<c>(* bound for all large rates.                                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The constants and theorems (prefix beal_cal_sweep_).                      *)</c>
+<c>(*   beal_cal_sweep_prime_ok k g v     the desired properties of the place v *)</c>
+<c>(*   BEAL_CAL_SWEEP_PRIME_OK_LARGE, _PRIME_OK_SMALL                          *)</c>
+<c>(*                                     its two conditions                    *)</c>
+<c>(*   BEAL_CAL_SWEEP_PRIME_OK_HI        the first one, in the form            *)</c>
+<c>(*                                     exp r &lt;= exp (--r) * p (p the         *)</c>
+<c>(*                                     residue prime, r the power            *)</c>
+<c>(*                                     beal_rate_r g (&amp;70000))               *)</c>
+<c>(*   BEAL_CAL_SWEEP_PLACE_EXISTS       a place with residue prime above x    *)</c>
+<c>(*                                     and at most &amp;2 * x                    *)</c>
+<c>(*   BEAL_CAL_SWEEP_SCALE_GAP          &amp;6 * beal_rate_r g (&amp;70000) &lt;=        *)</c>
+<c>(*                                     beal_rate_r g (&amp;490000)               *)</c>
+<c>(*   BEAL_CAL_SWEEP_PRIME_EXISTS       the existence of the sweep places     *)</c>
+<c>(*   BEAL_CAL_SWEEP_BASIS              the chosen basis is a basis           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Generic in the field: k:K ring with number_field k. A finite place is   *)</c>
+<c>(*   v IN tr_arith_fin_place k (Tensor/tr_arith_place_defs.ml) and its       *)</c>
+<c>(*   residue prime is tr_arith_fin_place_res_prime k v : num.                *)</c>
+<c>(* - beal_cal_sweep_prime_ok is the conjunction of its two conditions, with  *)</c>
+<c>(*   one theorem for each. The ring of the integers modulo n is              *)</c>
+<c>(*   beal_residue_mod_o k n and a residue class is X IN ring_carrier         *)</c>
+<c>(*   (beal_residue_mod_o k n) (Beal/beal_residue.ml); an embedding of K into *)</c>
+<c>(*   the complex numbers is sg IN complex_embeddings k.                      *)</c>
+<c>(* - The chosen integral basis is, as in                                     *)</c>
+<c>(*   Beal/beal_scaled_model_construction.ml, the term                        *)</c>
+<c>(*     @w. free_basis (integer_ring,ring_of_integers k) (ring_of_int k)      *)</c>
+<c>(*                    (extension_degree (subfield_generated k {},k) I) w     *)</c>
+<c>(*   with the index set {i | i &lt; extension_degree ..}: no constant. It is a  *)</c>
+<c>(*   basis for a number field (BEAL_CAL_SWEEP_BASIS, from                    *)</c>
+<c>(*   RING_OF_INTEGERS_FREE). The representative of a residue class X in      *)</c>
+<c>(*   this basis is beal_residue_mod_o_rep k d w n X with this d and w.       *)</c>
+<c>(*   Beal/beal_calibration_sweep_instantiate.ml (the tile noise) must use    *)</c>
+<c>(*   the same term.                                                          *)</c>
+<c>(* - For all large rates g is ?g0. !g. beal_rate_le g0 g ==&gt; ..; the power   *)</c>
+<c>(*   n of the rate g is beal_rate_r g (&amp;n).                                  *)</c>
+<c>(* Inputs: Beal/beal_calibration_sweep_setup.ml (nothing of it is used       *)</c>
+<c>(* here), Beal/beal_residue.ml, Beal/beal_residue_norm.ml                    *)</c>
+<c>(* (beal_residue_mod_o_rep, beal_residue_mod_o_rep_constant,                 *)</c>
+<c>(* BEAL_RESIDUE_MOD_O_NORM_REP_LE); Tensor/tr_arith_place_padic.ml (a place  *)</c>
+<c>(* above every prime), Bertrand's postulate (BERTRAND of 100/bertrand.ml)    *)</c>
+<c>(* and TR_ARITH_P_PLACES_NONEMPTY (Tensor/tr_arith_place_below.ml).          *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_sweep_setup.ml.html"><g>"Beal/beal_calibration_sweep_setup.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_residue.ml.html"><g>"Beal/beal_residue.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_residue_norm.ml.html"><g>"Beal/beal_residue_norm.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* The chosen integral basis is a basis *)</c>
+<k>let</k> <d s=7>BEAL_CAL_SWEEP_BASIS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v>:K <a s=12>ring</a>.
+        <a s=13>number_field</a> <v>k</v>
+        <m c=5>==&gt;</m> <a s=16>free_basis</a> (<a s=17>integer_ring</a>,<a s=18>ring_of_integers</a> <v>k</v>) (<a s=19>ring_of_int</a> <v>k</v>)
+              (<a s=20>extension_degree</a> (<a s=21>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=6>I</m>)
+              (@<v>w</v>. <a s=16>free_basis</a> (<a s=17>integer_ring</a>,<a s=18>ring_of_integers</a> <v>k</v>) (<a s=19>ring_of_int</a> <v>k</v>)
+                     (<a s=20>extension_degree</a> (<a s=21>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=6>I</m>) <v>w</v>)`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=26>RING_OF_INTEGERS_FREE</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Desired properties of a sweep place.                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=27>beal_cal_sweep_prime_ok</d> = <m c=8>new_definition</m>
+ <t>`<d s=32>beal_cal_sweep_prime_ok</d> (k:K <a s=12>ring</a>) (g:<a s=33>beal_rate</a>) (v:K-&gt;<m c=9>bool</m>) &lt;=&gt;
+    <a s=36>exp</a> (<m c=10>&amp;</m>2 <m c=11>*</m> <a s=47>beal_rate_r</a> g (<m c=10>&amp;</m>70000)) <m c=12>&lt;=</m>
+    <m c=10>&amp;</m>(<a s=53>tr_arith_fin_place_res_prime</a> k v) <m c=13>/\</m>
+    (<m c=4>!</m><v>sg</v> <v>X</v>. <v>sg</v> <m c=14>IN</m> <a s=58>complex_embeddings</a> k <m c=13>/\</m>
+            <v>X</v> <m c=14>IN</m> <a s=59>ring_carrier</a>
+                   (<a s=60>beal_residue_mod_o</a> k
+                      (<a s=53>tr_arith_fin_place_res_prime</a> k v <m c=15>EXP</m> 2))
+            <m c=5>==&gt;</m> <a s=63>norm</a>(<v>sg</v> (<a s=64>beal_residue_mod_o_rep</a> k
+                           (<a s=20>extension_degree</a> (<a s=21>subfield_generated</a> k {},k) <m c=6>I</m>)
+                           (@<v>w</v>. <a s=16>free_basis</a> (<a s=17>integer_ring</a>,<a s=18>ring_of_integers</a> k)
+                                  (<a s=19>ring_of_int</a> k)
+                                  (<a s=20>extension_degree</a>
+                                     (<a s=21>subfield_generated</a> k {},k) <m c=6>I</m>) <v>w</v>)
+                           (<a s=53>tr_arith_fin_place_res_prime</a> k v <m c=15>EXP</m> 2) <v>X</v>)) <m c=12>&lt;=</m>
+                <a s=36>exp</a> (<a s=47>beal_rate_r</a> g (<m c=10>&amp;</m>490000)))`</t>;;
+
+<k>let</k> <d s=65>BEAL_CAL_SWEEP_PRIME_OK_LARGE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>g</v> <v>v</v>.
+        <a s=32>beal_cal_sweep_prime_ok</a> <v>k</v> <v>g</v> <v>v</v>
+        <m c=5>==&gt;</m> <a s=36>exp</a> (<m c=10>&amp;</m>2 <m c=11>*</m> <a s=47>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>70000)) <m c=12>&lt;=</m>
+            <m c=10>&amp;</m>(<a s=53>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>)`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=27>beal_cal_sweep_prime_ok</a>]);;
+
+<k>let</k> <d s=66>BEAL_CAL_SWEEP_PRIME_OK_SMALL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>g</v> <v>v</v>.
+        <a s=32>beal_cal_sweep_prime_ok</a> <v>k</v> <v>g</v> <v>v</v>
+        <m c=5>==&gt;</m> (<m c=4>!</m><v>sg</v> <v>X</v>. <v>sg</v> <m c=14>IN</m> <a s=58>complex_embeddings</a> <v>k</v> <m c=13>/\</m>
+                    <v>X</v> <m c=14>IN</m> <a s=59>ring_carrier</a>
+                           (<a s=60>beal_residue_mod_o</a> <v>k</v>
+                              (<a s=53>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v> <m c=15>EXP</m> 2))
+                    <m c=5>==&gt;</m> <a s=63>norm</a>(<v>sg</v> (<a s=64>beal_residue_mod_o_rep</a> <v>k</v>
+                                   (<a s=20>extension_degree</a>
+                                      (<a s=21>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=6>I</m>)
+                                   (@<v>w</v>. <a s=16>free_basis</a>
+                                          (<a s=17>integer_ring</a>,<a s=18>ring_of_integers</a> <v>k</v>)
+                                          (<a s=19>ring_of_int</a> <v>k</v>)
+                                          (<a s=20>extension_degree</a>
+                                             (<a s=21>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=6>I</m>) <v>w</v>)
+                                   (<a s=53>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v> <m c=15>EXP</m> 2)
+                                   <v>X</v>)) <m c=12>&lt;=</m>
+                        <a s=36>exp</a> (<a s=47>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>490000)))`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=27>beal_cal_sweep_prime_ok</a>]);;
+
+<k>let</k> <d s=67>BEAL_CAL_SWEEP_PRIME_OK_HI</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>g</v> <v>v</v>.
+        <a s=32>beal_cal_sweep_prime_ok</a> <v>k</v> <v>g</v> <v>v</v>
+        <m c=5>==&gt;</m> <a s=36>exp</a> (<a s=47>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>70000)) <m c=12>&lt;=</m>
+            <a s=36>exp</a> (<m c=16>--</m>(<a s=47>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>70000))) <m c=11>*</m>
+            <m c=10>&amp;</m>(<a s=53>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>)`</t>,
+  <m c=17>REPEAT</m> <m c=18>GEN_TAC</m> <m c=19>THEN</m> <m c=20>DISCH_THEN</m>(<m c=21>MP_TAC</m> <m c=22>o</m> <m c=23>MATCH_MP</m> <a s=65>BEAL_CAL_SWEEP_PRIME_OK_LARGE</a>) <m c=19>THEN</m> <m c=24>DISCH_TAC</m> <m c=19>THEN</m>
+  <m c=25>TRANS_TAC</m> <m c=26>REAL_LE_TRANS</m>
+   <t>`<a s=36>exp</a> (<m c=16>--</m>(<a s=47>beal_rate_r</a> g (<m c=10>&amp;</m>70000))) <m c=11>*</m> <a s=36>exp</a> (<m c=10>&amp;</m>2 <m c=11>*</m> <a s=47>beal_rate_r</a> g (<m c=10>&amp;</m>70000))`</t> <m c=19>THEN</m>
+  <m c=7>ASM_SMT_TAC</m>[<a s=91>REAL_EXP_ADD</a>; <m c=27>REAL_LE_LMUL</m>; <a s=94>REAL_EXP_POS_LE</a>]);;
+
+<k>let</k> <d s=95>BEAL_CAL_SWEEP_PLACE_EXISTS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>x</v>.
+        <a s=13>number_field</a> <v>k</v> <m c=13>/\</m> <m c=10>&amp;</m>1 <m c=12>&lt;=</m> <v>x</v>
+        <m c=5>==&gt;</m> <m c=28>?</m><v>v</v>. <v>v</v> <m c=14>IN</m> <a s=98>tr_arith_fin_place</a> <v>k</v> <m c=13>/\</m>
+                <v>x</v> <m c=29>&lt;</m> <m c=10>&amp;</m>(<a s=53>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=13>/\</m>
+                <m c=10>&amp;</m>(<a s=53>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=12>&lt;=</m> <m c=10>&amp;</m>2 <m c=11>*</m> <v>x</v>`</t>,
+  <m c=17>REPEAT</m> <m c=30>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=31>SPEC</m> <t>`x:<m c=32>real</m>`</t> <a s=111>FLOOR_POS</a>) <m c=19>THEN</m>
+  <m c=33>ANTS_TAC</m> <m c=34>THENL</m> [<m c=35>ASM_REAL_ARITH_TAC</m>; <m c=36>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=20>DISCH_THEN</m>(<m c=37>X_CHOOSE_TAC</m> <t>`n:<m c=38>num</m>`</t>) <m c=19>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=31>SPEC</m> <t>`x:<m c=32>real</m>`</t> <a s=124>FLOOR</a>) <m c=19>THEN</m> <m c=39>ASM_REWRITE_TAC</m>[] <m c=19>THEN</m> <m c=30>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=40>SUBGOAL_THEN</m> <t>`<m c=41>~</m>(n = 0)`</t> <m c=42>ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=20>DISCH_THEN</m> <m c=43>SUBST_ALL_TAC</m> <m c=19>THEN</m> <m c=35>ASM_REAL_ARITH_TAC</m>; <m c=36>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=44>FIRST_ASSUM</m>(<m c=21>MP_TAC</m> <m c=22>o</m> <m c=23>MATCH_MP</m> <a s=137>BERTRAND</a>) <m c=19>THEN</m>
+  <m c=20>DISCH_THEN</m>(<m c=45>X_CHOOSE_THEN</m> <t>`p:<m c=38>num</m>`</t> <m c=46>STRIP_ASSUME_TAC</m>) <m c=19>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=47>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`p:<m c=38>num</m>`</t>] <a s=144>TR_ARITH_P_PLACES_NONEMPTY</a>) <m c=19>THEN</m>
+  <m c=39>ASM_REWRITE_TAC</m>[<m c=48>GSYM</m> <m c=49>MEMBER_NOT_EMPTY</m>; <a s=149>tr_arith_p_place</a>; <m c=50>IN_ELIM_THM</m>] <m c=19>THEN</m>
+  <m c=7>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=152>BEAL_CAL_SWEEP_SCALE_GAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>g</v>. <m c=10>&amp;</m>6 <m c=11>*</m> <a s=47>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>70000) <m c=12>&lt;=</m> <a s=47>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>490000)`</t>,
+  <m c=18>GEN_TAC</m> <m c=19>THEN</m>
+  <m c=25>TRANS_TAC</m> <m c=26>REAL_LE_TRANS</m>
+   <t>`<a s=47>beal_rate_r</a> g (<m c=10>&amp;</m>1) <m c=11>*</m> <a s=47>beal_rate_r</a> g (<m c=10>&amp;</m>70000)`</t> <m c=19>THEN</m>
+  <m c=7>ASM_SMT_TAC</m>[<m c=51>REAL_LE_RMUL</m>; <a s=155>BEAL_RATE_R_POS</a>; <a s=156>BEAL_RATE_BIG</a>; <a s=157>BEAL_RATE_R_ADD</a>;
+    <a s=158>BEAL_RATE_R_MONOTONE</a>]);;
+
+<k>let</k> <d s=159>BEAL_CAL_SWEEP_PRIME_EXISTS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) (<v>N</v>:<m c=38>num</m>).
+        <a s=13>number_field</a> <v>k</v>
+        <m c=5>==&gt;</m> <m c=28>?</m><v>g0</v>. <m c=4>!</m><v>g</v>. <a s=160>beal_rate_le</a> <v>g0</v> <v>g</v>
+                     <m c=5>==&gt;</m> <m c=28>?</m><v>v</v>. <v>v</v> <m c=14>IN</m> <a s=98>tr_arith_fin_place</a> <v>k</v> <m c=13>/\</m>
+                             <v>N</v> <m c=29>&lt;</m> <a s=53>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v> <m c=13>/\</m>
+                             <a s=32>beal_cal_sweep_prime_ok</a> <v>k</v> <v>g</v> <v>v</v>`</t>,
+  <m c=17>REPEAT</m> <m c=30>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=44>FIRST_ASSUM</m>(<m c=42>ASSUME_TAC</m> <m c=22>o</m> <m c=23>MATCH_MP</m> <a s=7>BEAL_CAL_SWEEP_BASIS</a>) <m c=19>THEN</m>
+  <m c=52>ABBREV_TAC</m> <t>`d = <a s=20>extension_degree</a> (<a s=21>subfield_generated</a> (k:K <a s=12>ring</a>) {},k) <m c=6>I</m>`</t> <m c=19>THEN</m>
+  <m c=52>ABBREV_TAC</m>
+   <t>`w = @<v>w</v>. <a s=16>free_basis</a> (<a s=17>integer_ring</a>,<a s=18>ring_of_integers</a> (k:K <a s=12>ring</a>))
+                       (<a s=19>ring_of_int</a> k) d <v>w</v>`</t> <m c=19>THEN</m>
+  <m c=52>ABBREV_TAC</m> <t>`C = <a s=163>beal_residue_mod_o_rep_constant</a> (k:K <a s=12>ring</a>) d w`</t> <m c=19>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=31>SPEC</m> <t>`<m c=10>&amp;</m>N <m c=53>+</m> <m c=10>&amp;</m>4 <m c=11>*</m> C`</t> <a s=170>BEAL_RATE_BIG_R</a>) <m c=19>THEN</m>
+  <m c=54>MATCH_MP_TAC</m> <m c=55>MONO_EXISTS</m> <m c=19>THEN</m> <m c=56>X_GEN_TAC</m> <t>`g0:<a s=33>beal_rate</a>`</t> <m c=19>THEN</m>
+  <m c=54>MATCH_MP_TAC</m> <m c=57>MONO_FORALL</m> <m c=19>THEN</m> <m c=56>X_GEN_TAC</m> <t>`g:<a s=33>beal_rate</a>`</t> <m c=19>THEN</m>
+  <m c=20>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=24>DISCH_TAC</m> <m c=19>THEN</m> <m c=21>MP_TAC</m> <a href="#L175">th</a>) <m c=19>THEN</m> <m c=39>ASM_REWRITE_TAC</m>[] <m c=19>THEN</m>
+  <m c=24>DISCH_TAC</m> <m c=19>THEN</m>
+  <m c=52>ABBREV_TAC</m> <t>`E = <a s=36>exp</a>(<m c=10>&amp;</m>2 <m c=11>*</m> <a s=47>beal_rate_r</a> g (<m c=10>&amp;</m>70000))`</t> <m c=19>THEN</m>
+  <m c=40>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>1 <m c=12>&lt;=</m> E <m c=13>/\</m> <m c=10>&amp;</m>N <m c=12>&lt;=</m> E <m c=13>/\</m> <m c=10>&amp;</m>4 <m c=11>*</m> C <m c=12>&lt;=</m> E`</t> <m c=46>STRIP_ASSUME_TAC</m> <m c=34>THENL</m>
+   [<m c=7>ASM_SMT_TAC</m>[<a s=179>REAL_EXP_LE_X</a>; <a s=158>BEAL_RATE_R_MONOTONE</a>; <a s=180>BEAL_RESIDUE_MOD_O_REP_CONSTANT_NONNEG</a>];
+    <m c=36>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=58>SPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`E:<m c=32>real</m>`</t>] <a s=95>BEAL_CAL_SWEEP_PLACE_EXISTS</a>) <m c=19>THEN</m>
+  <m c=59>ASM_SIMP_TAC</m>[] <m c=19>THEN</m>
+  <m c=54>MATCH_MP_TAC</m> <m c=55>MONO_EXISTS</m> <m c=19>THEN</m> <m c=56>X_GEN_TAC</m> <t>`v:K-&gt;<m c=9>bool</m>`</t> <m c=19>THEN</m> <m c=30>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=59>ASM_SIMP_TAC</m>[<a s=27>beal_cal_sweep_prime_ok</a>] <m c=19>THEN</m>
+  <m c=52>ABBREV_TAC</m> <t>`p = <a s=53>tr_arith_fin_place_res_prime</a> (k:K <a s=12>ring</a>) v`</t> <m c=19>THEN</m>
+  <m c=60>CONJ_TAC</m> <m c=34>THENL</m>
+   [<m c=61>REWRITE_TAC</m>[<m c=48>GSYM</m> <m c=62>REAL_OF_NUM_LT</m>] <m c=19>THEN</m> <m c=35>ASM_REAL_ARITH_TAC</m>; <m c=36>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=60>CONJ_TAC</m> <m c=34>THENL</m> [<m c=35>ASM_REAL_ARITH_TAC</m>; <m c=36>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=17>REPEAT</m> <m c=18>GEN_TAC</m> <m c=19>THEN</m> <m c=30>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=25>TRANS_TAC</m> <m c=26>REAL_LE_TRANS</m> <t>`C <m c=11>*</m> <m c=10>&amp;</m>(p <m c=15>EXP</m> 2)`</t> <m c=19>THEN</m> <m c=60>CONJ_TAC</m> <m c=34>THENL</m>
+   [<m c=63>EXPAND_TAC</m> <g>"C"</g> <m c=19>THEN</m> <m c=54>MATCH_MP_TAC</m> <a s=193>BEAL_RESIDUE_MOD_O_NORM_REP_LE</a> <m c=19>THEN</m>
+    <m c=59>ASM_SIMP_TAC</m>[<m c=64>EXP_EQ_0</m>] <m c=19>THEN</m> <m c=60>CONJ_TAC</m> <m c=34>THENL</m>
+     [<m c=20>DISCH_THEN</m>(<m c=43>SUBST_ALL_TAC</m> <m c=22>o</m> <m c=65>CONJUNCT1</m>) <m c=19>THEN</m> <m c=35>ASM_REAL_ARITH_TAC</m>;
+      <m c=66>UNDISCH_TAC</m> <t>`(sg:K-&gt;<a s=200>complex</a>) <m c=14>IN</m> <a s=58>complex_embeddings</a> k`</t> <m c=19>THEN</m>
+      <m c=67>SIMP_TAC</m>[<a s=203>complex_embeddings</a>; <m c=50>IN_ELIM_THM</m>]];
+    <m c=36>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=25>TRANS_TAC</m> <m c=26>REAL_LE_TRANS</m> <t>`E <m c=11>*</m> E <m c=68>pow</m> 2`</t> <m c=19>THEN</m> <m c=60>CONJ_TAC</m> <m c=34>THENL</m>
+   [<m c=61>REWRITE_TAC</m>[<m c=48>GSYM</m> <m c=69>REAL_OF_NUM_POW</m>] <m c=19>THEN</m>
+    <m c=25>TRANS_TAC</m> <m c=26>REAL_LE_TRANS</m> <t>`C <m c=11>*</m> (<m c=10>&amp;</m>2 <m c=11>*</m> E) <m c=68>pow</m> 2`</t> <m c=19>THEN</m> <m c=60>CONJ_TAC</m> <m c=34>THENL</m>
+     [<m c=7>ASM_SMT_TAC</m>[<m c=27>REAL_LE_LMUL</m>; <m c=70>REAL_POW_LE2</m>; <a s=180>BEAL_RESIDUE_MOD_O_REP_CONSTANT_NONNEG</a>];
+      <m c=61>REWRITE_TAC</m>[<m c=71>REAL_POW_MUL</m>] <m c=19>THEN</m> <m c=72>CONV_TAC</m> <m c=73>REAL_RAT_REDUCE_CONV</m> <m c=19>THEN</m>
+      <m c=54>MATCH_MP_TAC</m>(<m c=74>REAL_ARITH</m>
+       <t>`(<m c=10>&amp;</m>4 <m c=11>*</m> C) <m c=11>*</m> e2 <m c=12>&lt;=</m> E <m c=11>*</m> e2 <m c=5>==&gt;</m> C <m c=11>*</m> <m c=10>&amp;</m>4 <m c=11>*</m> e2 <m c=12>&lt;=</m> E <m c=11>*</m> e2`</t>) <m c=19>THEN</m>
+      <m c=54>MATCH_MP_TAC</m> <m c=51>REAL_LE_RMUL</m> <m c=19>THEN</m> <m c=59>ASM_SIMP_TAC</m>[<m c=75>REAL_LE_POW_2</m>]];
+    <m c=7>ASM_SMT_TAC</m>[<a s=228>REAL_EXP_N</a>; <a s=91>REAL_EXP_ADD</a>; <a s=229>REAL_EXP_MONO_LE</a>; <a s=152>BEAL_CAL_SWEEP_SCALE_GAP</a>]]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[341,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[2779,"../../hol-light/Library/ring_det.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2667,"../../hol-light/ANT/ring_of_integers.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[839,"beal_rate.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2594,"../../hol-light/ANT/complex_embeddings.ml.html"],[845,"beal_residue.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2906,"../../hol-light/real.ml.html"],[2762,"../../hol-light/Library/floor.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2581,"../../hol-light/100/bertrand.ml.html"],[2373,"../Tensor/tr_arith_place_below.ml.html"],[2872,"../../hol-light/equal.ml.html"],[846,"beal_residue_norm.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2907,"../../hol-light/realarith.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,63,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[8,96,67],[0,4832,6042],[6,159,69],[9,4490,315],[7,22868,2931],[8,100,68],[7,508,2861],[10,4547,717],[10,294,708],[0,9442,6052],[11,22,18],[0,27784,2842],[12,1875,62],[13,502,9],[4,76,1],[0,5776,631],[0,27952,2870],[14,150,27],[15,575,19],[4,77,8],[16,57,48],[0,1065,6264],[17,114,75],[18,451,777],[19,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[19,130,572],[20,146,271],[0,29792,6077],[0,44741,6169],[21,68,376],[22,447,126],[16,81,43],[19,75,564],[20,274,273],[0,29920,6079],[0,44686,6161],[23,44818,2800],[24,107,57],[0,4771,6041],[6,98,68],[0,47507,6189],[25,39,680],[26,102,22],[7,45,2851],[27,98,38],[20,219,272],[0,29865,6078],[28,411,1243],[27,541,44],[4,93,2],[4,100,3],[4,120,4],[19,95,569],[0,44706,6166],[28,2656,1252],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,6441,711],[5,639,79],[0,6248,690],[5,446,58],[0,98,109],[29,28,7],[0,5702,629],[15,501,17],[0,6234,689],[5,432,57],[0,6405,706],[5,603,74],[3,1723,215],[0,39807,3813],[18,469,55],[0,41824,4048],[30,639,136],[18,506,64],[4,131,5],[0,4999,6044],[6,326,71],[24,103,56],[19,78,565],[20,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,6490,721],[5,688,89],[0,4922,576],[6,249,31],[3,1694,266],[0,39778,6278],[31,371,55],[0,6564,732],[5,762,100],[0,5936,641],[5,134,9],[0,43762,4289],[32,617,43],[0,5979,646],[5,177,14],[0,6275,695],[5,473,63],[0,29258,6269],[33,62,38],[31,336,47],[0,7623,824],[34,675,59],[0,6507,724],[5,705,92],[0,5102,6047],[6,429,74],[0,6051,664],[5,249,32],[0,6209,686],[5,407,54],[0,6075,670],[5,273,38],[35,512,19],[0,6444,712],[5,642,80],[0,6473,717],[5,671,85],[0,4967,581],[6,294,36],[36,32,1],[0,4637,541],[37,373,43],[0,47842,4930],[25,374,59],[24,130,7],[0,47531,4875],[25,63,4],[4,150,6],[0,41829,4049],[30,644,137],[16,117,14],[16,158,23],[16,134,18],[16,122,15],[4,158,7],[16,89,45],[0,7696,844],[34,748,79],[38,43,4],[19,105,570],[20,49,270],[0,29695,6076],[0,44716,6167],[28,2659,1253],[39,52,34],[16,277,39],[0,6384,705],[5,582,73],[40,366,63],[0,8094,909],[0,6274,694],[5,472,62],[40,361,62],[0,8089,908],[18,515,66],[38,47,1],[0,4936,577],[6,263,32],[0,7686,841],[34,738,76],[0,6340,699],[5,538,67],[0,7614,820],[34,666,55],[0,41202,3912],[30,17,0],[0,7714,845],[34,766,80],[38,113,3],[20,222,35],[0,29868,3058],[0,4797,558],[6,124,13],[0,6260,692],[5,458,60],[21,12,385],[0,7680,838],[34,732,73],[26,101,0],[19,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[21,79,379],[41,1149,233],[0,40203,3858],[42,152,21],[0,42265,4124],[30,1080,212],[0,41982,4076],[30,797,164],[0,6152,678],[5,350,46],[0,43570,4272],[32,425,26],[43,536,31],[43,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[32,557,40],[0,42394,4145],[30,1209,233],[18,494,61],[18,573,70]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[14,15],[22,23],[24,25],[28,29,30,31],[34,35],[37,38,39,40],[41,42,43,44,45,46],[48,49,50,51,52],[54,55],[56,57],[61,62],[68,69,70],[71,72],[73,74],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[87,88],[89,90],[92,93],[96,97],[99,100,101,102,103,104],[105,106],[107,108],[109,110],[112,113],[114,115],[116,117],[118,119],[120,121],[122,123],[125,126],[127,128],[129,130],[131,132],[133,134],[135,136],[138,139],[140,141],[142,143],[145,146],[147,148],[150,151],[153,154],[161,162],[164,165,166,167,168,169],[171,172],[173,174],[175,176],[177,178],[181,182],[183,184],[185,186],[187,188],[189,190],[191,192],[194,195],[196,197],[198,199],[201,202],[204,205,206,207,208,209],[210,211],[212,213],[214,215],[216,217],[218,219],[220,221,222,223,224,225],[226,227]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

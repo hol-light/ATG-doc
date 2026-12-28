@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_calibration_sweep_bookkeeping.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_calibration_sweep_bookkeeping.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_calibration_sweep_bookkeeping.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (20)</summary><ul class="outline"><li class="k-definition"><a href="#L48" title="beal_cal_sweep_data_leaf_term">beal_cal_sweep_data_leaf_term</a></li>
+<li class="k-constant"><a href="#L49" title="beal_cal_sweep_data_leaf_term">beal_cal_sweep_data_leaf_term</a></li>
+<li class="k-definition"><a href="#L52" title="beal_cal_sweep_data_band_term">beal_cal_sweep_data_band_term</a></li>
+<li class="k-constant"><a href="#L53" title="beal_cal_sweep_data_band_term">beal_cal_sweep_data_band_term</a></li>
+<li class="k-definition"><a href="#L60" title="beal_cal_sweep_data_marker_term">beal_cal_sweep_data_marker_term</a></li>
+<li class="k-constant"><a href="#L61" title="beal_cal_sweep_data_marker_term">beal_cal_sweep_data_marker_term</a></li>
+<li class="k-definition"><a href="#L70" title="beal_cal_sweep_data_pad_term">beal_cal_sweep_data_pad_term</a></li>
+<li class="k-constant"><a href="#L71" title="beal_cal_sweep_data_pad_term">beal_cal_sweep_data_pad_term</a></li>
+<li class="k-definition"><a href="#L77" title="beal_cal_sweep_data_reward_term">beal_cal_sweep_data_reward_term</a></li>
+<li class="k-constant"><a href="#L78" title="beal_cal_sweep_data_reward_term">beal_cal_sweep_data_reward_term</a></li>
+<li class="k-theorem"><a href="#L88" title="BEAL_CAL_SWEEP_DATA_PRED_SPLIT">BEAL_CAL_SWEEP_DATA_PRED_SPLIT</a></li>
+<li class="k-theorem"><a href="#L101" title="BEAL_CAL_SWEEP_DATA_LEAF_COST_EQ">BEAL_CAL_SWEEP_DATA_LEAF_COST_EQ</a></li>
+<li class="k-theorem"><a href="#L137" title="BEAL_CAL_SWEEP_DATA_BAND_BOUND">BEAL_CAL_SWEEP_DATA_BAND_BOUND</a></li>
+<li class="k-theorem"><a href="#L199" title="BEAL_CAL_SWEEP_DATA_VOL_BOUND">BEAL_CAL_SWEEP_DATA_VOL_BOUND</a></li>
+<li class="k-theorem"><a href="#L208" title="BEAL_CAL_SWEEP_DATA_DEPTH_ID">BEAL_CAL_SWEEP_DATA_DEPTH_ID</a></li>
+<li class="k-theorem"><a href="#L215" title="BEAL_CAL_SWEEP_DATA_LEAF_BOUND">BEAL_CAL_SWEEP_DATA_LEAF_BOUND</a></li>
+<li class="k-theorem"><a href="#L238" title="BEAL_CAL_SWEEP_DATA_DEPTH_MEAN">BEAL_CAL_SWEEP_DATA_DEPTH_MEAN</a></li>
+<li class="k-theorem"><a href="#L260" title="BEAL_CAL_SWEEP_DATA_COST_NORM_LEMMA_1">BEAL_CAL_SWEEP_DATA_COST_NORM_LEMMA_1</a></li>
+<li class="k-theorem"><a href="#L268" title="BEAL_CAL_SWEEP_DATA_COST_NORM">BEAL_CAL_SWEEP_DATA_COST_NORM</a></li>
+<li class="k-theorem"><a href="#L301" title="BEAL_CAL_SWEEP_DATA_DITHER_TEST_PRICE">BEAL_CAL_SWEEP_DATA_DITHER_TEST_PRICE</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_calibration_sweep_setup.ml.html">Beal/beal_calibration_sweep_setup.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_calibration_sweep_reduction.ml.html">Beal/beal_calibration_sweep_reduction.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="421"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The accounting that turns the dither inequality (a bound for a cost by    *)</c>
+<c>(* the leaf cost, the marker cost, the entropy bill and the padding, less    *)</c>
+<c>(* the reward) into the bound of the normalized cost by the predicted cost   *)</c>
+<c>(* beal_cal_sweep_data_pred plus the errors: the five per-packet terms,      *)</c>
+<c>(* their comparison with the terms of the predicted cost, and the theorem    *)</c>
+<c>(* BEAL_CAL_SWEEP_DATA_DITHER_TEST_PRICE.                                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   the five per-packet terms     beal_cal_sweep_data_leaf_term k sd a,     *)</c>
+<c>(*                                 _band_term J sd a, _marker_term J sd a,   *)</c>
+<c>(*                                 _pad_term J sd H a, _reward_term J sd H a *)</c>
+<c>(*   the comparisons               BEAL_CAL_SWEEP_DATA_PRED_SPLIT,           *)</c>
+<c>(*                                 _LEAF_COST_EQ, _BAND_BOUND, _VOL_BOUND,   *)</c>
+<c>(*                                 _DEPTH_ID, _LEAF_BOUND, _DEPTH_MEAN,      *)</c>
+<c>(*                                 _COST_NORM                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (see Beal/beal_calibration_sweep_setup.ml).                      *)</c>
+<c>(* - Generic in the field: k:K ring. Expectations over A are                 *)</c>
+<c>(*   sum A f / &amp;(CARD A); sums over the labels of a are sums over the set    *)</c>
+<c>(*   beal_cal_sweep_data_labels J sd a; the degree of the field over the     *)</c>
+<c>(*   rationals is extension_degree (subfield_generated k {},k) I; the powers *)</c>
+<c>(*   of the rate g are beal_rate_r g (&amp;n), beal_rate_r g (-- &amp;n).            *)</c>
+<c>(* - The hypothesis on the leaf bands (for all bands D, the leaf band of D   *)</c>
+<c>(*   is at most 4 eta longer) quantifies over the type beal_band.            *)</c>
+<c>(* - Hypotheses: number_field k, FINITE A, FINITE J, ~(A = {}), the typing   *)</c>
+<c>(*   of the sweep data (beal_cal_sweep_data k q A J sd) where the proof uses *)</c>
+<c>(*   the packet, and a IN A for the row index.                               *)</c>
+<c>(* Inputs: Beal/beal_calibration_sweep_setup.ml.                             *)</c>
+<c>(* Used in Beal/beal_calibration_sweep_reduction.ml                          *)</c>
+<c>(* (BEAL_CAL_SWEEP_DATA_DITHER_TEST_PRICE, with the error term               *)</c>
+<c>(* beal_cal_sweep_data_error of Beal/beal_calibration_sweep_instantiate.ml,  *)</c>
+<c>(* which is the bracket on the right of the theorem).                        *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_sweep_setup.ml.html"><g>"Beal/beal_calibration_sweep_setup.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The five per-packet terms.                                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>beal_cal_sweep_data_leaf_term</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_cal_sweep_data_leaf_term</d> (k:K <a s=13>ring</a>) (sd:<a s=14>beal_cal_sweep_data</a>) (a:<a s=15>idx</a>) =
+    <a s=16>beal_cal_sweep_data_base</a> sd <m c=4>*</m> <a s=23>beal_cal_sweep_data_vol</a> k sd a`</t>;;
+
+<k>let</k> <d s=24>beal_cal_sweep_data_band_term</d> = <m c=3>new_definition</m>
+ <t>`<d s=25>beal_cal_sweep_data_band_term</d> (J:<a s=15>idx</a>-&gt;<m c=5>bool</m>) (sd:<a s=14>beal_cal_sweep_data</a>)
+                                (a:<a s=15>idx</a>) =
+    <m c=6>sum</m> (<a s=30>beal_cal_sweep_data_labels</a> J sd a)
+        (\<v>j</v>. <m c=7>&amp;</m>2 <m c=4>*</m> <a s=35>beal_band_len</a> (<a s=36>beal_cal_sweep_data_band</a> sd <v>j</v>) <m c=4>*</m>
+             (<a s=37>beal_cal_sweep_data_top</a> sd <m c=8>-</m>
+              <a s=45>beal_cal_rebate_f</a> (<a s=46>beal_cal_sweep_data_reb</a> sd <v>j</v>) a))`</t>;;
+
+<k>let</k> <d s=47>beal_cal_sweep_data_marker_term</d> = <m c=3>new_definition</m>
+ <t>`<d s=48>beal_cal_sweep_data_marker_term</d> (J:<a s=15>idx</a>-&gt;<m c=5>bool</m>) (sd:<a s=14>beal_cal_sweep_data</a>)
+                                  (a:<a s=15>idx</a>) =
+    <m c=7>&amp;</m>2 <m c=4>*</m> <m c=6>sum</m> (<a s=30>beal_cal_sweep_data_labels</a> J sd a)
+             (\<v>j</v>. <a s=35>beal_band_len</a>
+                    (<a s=49>beal_angle_leaf</a>
+                       (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> sd))
+                       (<a s=36>beal_cal_sweep_data_band</a> sd <v>j</v>)) <m c=4>*</m>
+                  (<a s=37>beal_cal_sweep_data_top</a> sd <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> sd))`</t>;;
+
+<k>let</k> <d s=52>beal_cal_sweep_data_pad_term</d> = <m c=3>new_definition</m>
+ <t>`<d s=53>beal_cal_sweep_data_pad_term</d> (J:<a s=15>idx</a>-&gt;<m c=5>bool</m>) (sd:<a s=14>beal_cal_sweep_data</a>)
+                               (H:<m c=9>real</m>) (a:<a s=15>idx</a>) =
+    <m c=6>sum</m> (<a s=30>beal_cal_sweep_data_labels</a> J sd a)
+        (\<v>j</v>. <m c=7>&amp;</m>2 <m c=4>*</m> <a s=35>beal_band_len</a> (<a s=36>beal_cal_sweep_data_band</a> sd <v>j</v>) <m c=4>*</m>
+             (H <m c=8>-</m> <a s=56>beal_cal_sweep_data_level</a> sd a <v>j</v>))`</t>;;
+
+<k>let</k> <d s=57>beal_cal_sweep_data_reward_term</d> = <m c=3>new_definition</m>
+ <t>`<d s=58>beal_cal_sweep_data_reward_term</d> (J:<a s=15>idx</a>-&gt;<m c=5>bool</m>) (sd:<a s=14>beal_cal_sweep_data</a>)
+                                  (H:<m c=9>real</m>) (a:<a s=15>idx</a>) =
+    <m c=6>sum</m> (<a s=30>beal_cal_sweep_data_labels</a> J sd a)
+        (\<v>j</v>. <m c=7>&amp;</m>2 <m c=4>*</m> <a s=35>beal_band_len</a> (<a s=36>beal_cal_sweep_data_band</a> sd <v>j</v>) <m c=4>*</m>
+             (H <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> sd))`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The comparisons.                                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=59>BEAL_CAL_SWEEP_DATA_PRED_SPLIT</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>A</v> <v>J</v> <v>sd</v>.
+        <m c=12>FINITE</m> <v>A</v>
+        <m c=13>==&gt;</m> <a s=68>beal_cal_sweep_data_pred</a> <v>k</v> <v>A</v> <v>J</v> <v>sd</v> =
+            <m c=6>sum</m> <v>A</v> (\<v>a</v>. <a s=69>beal_cal_sweep_data_h</a> <v>sd</v> <v>a</v> <m c=4>*</m>
+                       <a s=23>beal_cal_sweep_data_vol</a> <v>k</v> <v>sd</v> <v>a</v>) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> <v>A</v>) <m c=16>+</m>
+            <m c=6>sum</m> <v>A</v> (\<v>a</v>. <a s=25>beal_cal_sweep_data_band_term</a> <v>J</v> <v>sd</v> <v>a</v>) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> <v>A</v>)`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=89>beal_cal_sweep_data_pred</a>; <a s=90>beal_cal_sweep_data_vol</a>;
+              <a s=24>beal_cal_sweep_data_band_term</a>; <a s=91>beal_cal_sweep_data_band</a>;
+              <a s=92>beal_cal_sweep_data_labels</a>; <m c=21>SUM_RESTRICT_SET</m>] <m c=19>THEN</m>
+  <m c=22>ASM_SIMP_TAC</m>[<m c=23>SUM_ADD</m>] <m c=19>THEN</m> <m c=24>REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=103>BEAL_CAL_SWEEP_DATA_LEAF_COST_EQ</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v>.
+        <a s=104>number_field</a> <v>k</v> <m c=25>/\</m> <m c=12>FINITE</m> <v>A</v> <m c=25>/\</m>
+        <a s=107>beal_cal_sweep_data</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=25>/\</m>
+        <a s=108>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v>
+        <m c=13>==&gt;</m> <a s=109>beal_cal_sweep_data_leaf_cost</a> <v>A</v> <v>sd</v> =
+            <m c=7>&amp;</m><v>q</v> <m c=4>*</m> <a s=110>beal_angle_omega</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)) <m c=4>*</m>
+            <m c=6>sum</m> <v>A</v> (\<v>a</v>. <a s=12>beal_cal_sweep_data_leaf_term</a> <v>k</v> <v>sd</v> <v>a</v>)`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=26>FIRST_ASSUM</m>(<m c=27>ASSUME_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=119>FINITE_COMPLEX_EMBEDDINGS</a>) <m c=19>THEN</m>
+  <m c=26>FIRST_ASSUM</m>(<m c=30>MP_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=122>COMPLEX_EMBEDDINGS_HAS_SIZE</a>) <m c=19>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<m c=31>HAS_SIZE</m>] <m c=19>THEN</m>
+  <m c=32>DISCH_THEN</m>(<m c=27>ASSUME_TAC</m> <m c=28>o</m> <m c=33>CONJUNCT2</m>) <m c=19>THEN</m>
+  <m c=26>FIRST_ASSUM</m>(<m c=30>MP_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=129>NUMBER_FIELD_DEGREE_POS</a>) <m c=19>THEN</m>
+  <m c=26>FIRST_ASSUM</m>(<m c=30>MP_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=130>BEAL_CAL_SWEEP_DATA_VALID_Q_POS</a>) <m c=19>THEN</m>
+  <m c=26>FIRST_ASSUM</m>(<m c=27>ASSUME_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=131>BEAL_CAL_SWEEP_DATA_VALID_TOTAL</a>) <m c=19>THEN</m>
+  <m c=17>REPEAT</m> <m c=34>DISCH_TAC</m> <m c=19>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=134>beal_cal_sweep_data_leaf_cost</a>; <a s=7>beal_cal_sweep_data_leaf_term</a>;
+              <a s=90>beal_cal_sweep_data_vol</a>; <m c=35>SUM_LMUL</m>] <m c=19>THEN</m>
+  <m c=36>W</m>(<m c=30>MP_TAC</m> <m c=28>o</m> <m c=37>PART_MATCH</m> (<m c=38>lhand</m> <m c=28>o</m> <m c=39>rand</m>) <m c=40>SUM_SWAP</m> <m c=28>o</m> <m c=39>rand</m> <m c=28>o</m> <m c=39>rand</m> <m c=28>o</m> <m c=39>rand</m> <m c=28>o</m>
+    <m c=39>rand</m> <m c=28>o</m> snd) <m c=19>THEN</m>
+  <m c=41>ASM_REWRITE_TAC</m>[] <m c=19>THEN</m> <m c=32>DISCH_THEN</m> <m c=42>SUBST1_TAC</m> <m c=19>THEN</m>
+  <m c=22>ASM_SIMP_TAC</m>[<m c=43>SUM_CONST</m>] <m c=19>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=153>beal_packet_leaf_width</a>; <m c=44>real_div</m>; <m c=35>SUM_LMUL</m>; <m c=45>SUM_RMUL</m>] <m c=19>THEN</m>
+  <m c=46>ABBREV_TAC</m>
+   <t>`ss = <m c=6>sum</m> (A:<a s=15>idx</a>-&gt;<m c=5>bool</m>)
+          (\<v>a</v>. <a s=160>log</a> (<m c=7>&amp;</m>(<m c=15>CARD</m> (<a s=161>beal_packet_leaf_alpha</a>
+                      (<a s=162>beal_packet_leaf</a> (<a s=51>beal_cal_sweep_data_p</a>
+                         (sd:<a s=14>beal_cal_sweep_data</a>)) <v>a</v>)))))`</t> <m c=19>THEN</m>
+  <m c=47>SUBGOAL_THEN</m>
+   <t>`<m c=48>~</m>(<m c=7>&amp;</m>q = <m c=7>&amp;</m>0) <m c=25>/\</m>
+    <m c=48>~</m>(<m c=7>&amp;</m>(<a s=167>extension_degree</a> (<a s=168>subfield_generated</a> (k:K <a s=13>ring</a>) {},k) <m c=49>I</m>) = <m c=7>&amp;</m>0)`</t>
+  <m c=30>MP_TAC</m> <m c=50>THENL</m>
+   [<m c=20>REWRITE_TAC</m>[<m c=51>REAL_OF_NUM_EQ</m>] <m c=19>THEN</m> <m c=52>ASM_ARITH_TAC</m>; <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=54>CONV_TAC</m> <m c=55>REAL_FIELD</m>);;
+
+<k>let</k> <d s=183>BEAL_CAL_SWEEP_DATA_BAND_BOUND</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m><v>J</v> (<v>sd</v>:<a s=14>beal_cal_sweep_data</a>) <v>H</v> <v>a</v>.
+        <m c=12>FINITE</m> <v>J</v> <m c=25>/\</m>
+        <a s=16>beal_cal_sweep_data_base</a> <v>sd</v> <m c=56>&lt;=</m> <a s=37>beal_cal_sweep_data_top</a> <v>sd</v> <m c=25>/\</m>
+        (<m c=11>!</m><v>D</v>. <a s=35>beal_band_len</a>
+               (<a s=49>beal_angle_leaf</a>
+                  (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)) <v>D</v>) <m c=56>&lt;=</m>
+             <a s=35>beal_band_len</a> <v>D</v> <m c=16>+</m>
+             <m c=7>&amp;</m>4 <m c=4>*</m> <a s=189>beal_angle_eta</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)))
+        <m c=13>==&gt;</m> <a s=48>beal_cal_sweep_data_marker_term</a> <v>J</v> <v>sd</v> <v>a</v> <m c=16>+</m>
+            <a s=53>beal_cal_sweep_data_pad_term</a> <v>J</v> <v>sd</v> <v>H</v> <v>a</v> <m c=8>-</m>
+            <a s=58>beal_cal_sweep_data_reward_term</a> <v>J</v> <v>sd</v> <v>H</v> <v>a</v> <m c=56>&lt;=</m>
+            <a s=25>beal_cal_sweep_data_band_term</a> <v>J</v> <v>sd</v> <v>a</v> <m c=16>+</m>
+            <m c=7>&amp;</m>(<m c=15>CARD</m> <v>J</v>) <m c=4>*</m>
+            (<m c=7>&amp;</m>8 <m c=4>*</m> <a s=189>beal_angle_eta</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)) <m c=4>*</m>
+             (<a s=37>beal_cal_sweep_data_top</a> <v>sd</v> <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> <v>sd</v>))`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=30>MP_TAC</m>(<m c=57>SPEC_ALL</m> <a s=192>BEAL_CAL_SWEEP_DATA_LABELS_FINITE</a>) <m c=19>THEN</m>
+  <m c=41>ASM_REWRITE_TAC</m>[] <m c=19>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`lb = <a s=30>beal_cal_sweep_data_labels</a> J (sd:<a s=14>beal_cal_sweep_data</a>) a`</t> <m c=19>THEN</m>
+  <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=22>ASM_SIMP_TAC</m>[<a s=47>beal_cal_sweep_data_marker_term</a>; <a s=52>beal_cal_sweep_data_pad_term</a>;
+    <a s=57>beal_cal_sweep_data_reward_term</a>; <a s=24>beal_cal_sweep_data_band_term</a>; <m c=58>GSYM</m> <m c=35>SUM_LMUL</m>;
+    <m c=58>GSYM</m> <m c=23>SUM_ADD</m>; <m c=58>GSYM</m> <m c=59>SUM_SUB</m>] <m c=19>THEN</m>
+  <m c=46>ABBREV_TAC</m>
+   <t>`eta = <a s=189>beal_angle_eta</a> (<a s=50>beal_packet_angle</a>
+            (<a s=51>beal_cal_sweep_data_p</a> (sd:<a s=14>beal_cal_sweep_data</a>)))`</t> <m c=19>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`top = <a s=37>beal_cal_sweep_data_top</a> (sd:<a s=14>beal_cal_sweep_data</a>)`</t> <m c=19>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`base = <a s=16>beal_cal_sweep_data_base</a> (sd:<a s=14>beal_cal_sweep_data</a>)`</t> <m c=19>THEN</m>
+  <m c=60>TRANS_TAC</m> <m c=61>REAL_LE_TRANS</m>
+   <t>`<m c=6>sum</m> (lb:<a s=15>idx</a>-&gt;<m c=5>bool</m>)
+      (\<v>j</v>. <m c=7>&amp;</m>2 <m c=4>*</m> <a s=35>beal_band_len</a> (<a s=36>beal_cal_sweep_data_band</a>
+                                 (sd:<a s=14>beal_cal_sweep_data</a>) <v>j</v>) <m c=4>*</m>
+           (top <m c=8>-</m> <a s=45>beal_cal_rebate_f</a> (<a s=46>beal_cal_sweep_data_reb</a> sd <v>j</v>) a) <m c=16>+</m>
+           <m c=7>&amp;</m>8 <m c=4>*</m> eta <m c=4>*</m> (top <m c=8>-</m> base))`</t> <m c=19>THEN</m>
+  <m c=62>CONJ_TAC</m> <m c=50>THENL</m>
+   [<m c=63>MATCH_MP_TAC</m> <m c=64>SUM_LE</m> <m c=19>THEN</m> <m c=22>ASM_SIMP_TAC</m>[] <m c=19>THEN</m> <m c=65>X_GEN_TAC</m> <t>`j:<a s=15>idx</a>`</t> <m c=19>THEN</m>
+    <m c=34>DISCH_TAC</m> <m c=19>THEN</m> <m c=22>ASM_SIMP_TAC</m>[<a s=209>beal_cal_sweep_data_level</a>] <m c=19>THEN</m>
+    <m c=66>FIRST_X_ASSUM</m>(<m c=30>MP_TAC</m> <m c=28>o</m> <m c=67>SPEC</m>
+     <t>`<a s=36>beal_cal_sweep_data_band</a> (sd:<a s=14>beal_cal_sweep_data</a>) j`</t>) <m c=19>THEN</m>
+    <m c=30>MP_TAC</m>(<m c=67>SPEC</m> <t>`<a s=36>beal_cal_sweep_data_band</a> (sd:<a s=14>beal_cal_sweep_data</a>) j`</t>
+      <a s=214>BEAL_BAND_LEN_POS</a>) <m c=19>THEN</m>
+    <m c=68>SPEC_TAC</m>(<t>`<a s=35>beal_band_len</a>
+               (<a s=49>beal_angle_leaf</a>
+                  (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> sd))
+                  (<a s=36>beal_cal_sweep_data_band</a> (sd:<a s=14>beal_cal_sweep_data</a>) j))`</t>,
+             <t>`ll:<m c=9>real</m>`</t>) <m c=19>THEN</m>
+    <m c=68>SPEC_TAC</m>(<t>`<a s=35>beal_band_len</a> (<a s=36>beal_cal_sweep_data_band</a>
+                (sd:<a s=14>beal_cal_sweep_data</a>) j)`</t>,<t>`ln:<m c=9>real</m>`</t>) <m c=19>THEN</m>
+    <m c=68>SPEC_TAC</m>(<t>`<a s=45>beal_cal_rebate_f</a> (<a s=46>beal_cal_sweep_data_reb</a>
+                (sd:<a s=14>beal_cal_sweep_data</a>) j) a`</t>,<t>`f:<m c=9>real</m>`</t>) <m c=19>THEN</m>
+    <m c=17>REPEAT</m> <m c=69>GEN_TAC</m> <m c=19>THEN</m> <m c=17>REPEAT</m> <m c=34>DISCH_TAC</m> <m c=19>THEN</m>
+    <m c=47>SUBGOAL_THEN</m>
+     <t>`ll <m c=4>*</m> (top <m c=8>-</m> base) <m c=56>&lt;=</m> (ln <m c=16>+</m> <m c=7>&amp;</m>4 <m c=4>*</m> eta) <m c=4>*</m> (top <m c=8>-</m> base) <m c=25>/\</m>
+      ln <m c=4>*</m> f <m c=56>&lt;=</m> ln <m c=4>*</m> max base f`</t>
+    <m c=30>MP_TAC</m> <m c=50>THENL</m>
+     [<m c=70>ASM_SMT_TAC</m>[<m c=71>REAL_LE_LMUL</m>];
+      <m c=24>REAL_ARITH_TAC</m>];
+    <m c=22>ASM_SIMP_TAC</m>[<m c=23>SUM_ADD</m>; <m c=43>SUM_CONST</m>] <m c=19>THEN</m>
+    <m c=63>MATCH_MP_TAC</m>(<m c=72>REAL_ARITH</m> <t>`x <m c=56>&lt;=</m> y <m c=13>==&gt;</m> a <m c=16>+</m> x <m c=56>&lt;=</m> a <m c=16>+</m> y`</t>) <m c=19>THEN</m>
+    <m c=70>ASM_SMT_TAC</m>[<m c=73>REAL_LE_RMUL</m>; <m c=74>CARD_SUBSET</m>; <m c=75>REAL_LE_MUL</m>; <a s=235>BEAL_ANGLE_POS</a>]]);;
+
+<k>let</k> <d s=236>BEAL_CAL_SWEEP_DATA_VOL_BOUND</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <v>a</v>.
+        <a s=104>number_field</a> <v>k</v> <m c=25>/\</m> <a s=108>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <m c=25>/\</m> <v>a</v> <m c=76>IN</m> <v>A</v>
+        <m c=13>==&gt;</m> <a s=23>beal_cal_sweep_data_vol</a> <v>k</v> <v>sd</v> <v>a</v> <m c=56>&lt;=</m>
+            <m c=7>&amp;</m>(<a s=167>extension_degree</a> (<a s=168>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=49>I</m>) <m c=4>*</m>
+            <a s=239>beal_rate_r</a> <v>g</v> (<m c=7>&amp;</m>600000)`</t>,
+  <m c=70>ASM_SMT_TAC</m>[<a s=122>COMPLEX_EMBEDDINGS_HAS_SIZE</a>; <m c=31>HAS_SIZE</m>; <a s=90>beal_cal_sweep_data_vol</a>; <m c=77>SUM_BOUND</m>;
+    <a s=242>BEAL_CAL_SWEEP_DATA_VALID_LEN</a>]);;
+
+<k>let</k> <d s=243>BEAL_CAL_SWEEP_DATA_DEPTH_ID</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>sd</v>:<a s=14>beal_cal_sweep_data</a>) <v>a</v>.
+        <a s=244>beal_cal_sweep_data_depth</a> <v>sd</v> <v>a</v> =
+        <a s=69>beal_cal_sweep_data_h</a> <v>sd</v> <v>a</v> <m c=16>+</m>
+        max (<a s=16>beal_cal_sweep_data_base</a> <v>sd</v> <m c=8>-</m> <a s=69>beal_cal_sweep_data_h</a> <v>sd</v> <v>a</v>) (<m c=7>&amp;</m>0)`</t>,
+  <m c=20>REWRITE_TAC</m>[<a s=245>beal_cal_sweep_data_depth</a>] <m c=19>THEN</m> <m c=24>REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=246>BEAL_CAL_SWEEP_DATA_LEAF_BOUND</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <v>a</v> <v>c</v>.
+        <a s=104>number_field</a> <v>k</v> <m c=25>/\</m> <a s=108>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <m c=25>/\</m> <v>a</v> <m c=76>IN</m> <v>A</v>
+        <m c=13>==&gt;</m> <a s=12>beal_cal_sweep_data_leaf_term</a> <v>k</v> <v>sd</v> <v>a</v> <m c=16>+</m>
+            (<a s=244>beal_cal_sweep_data_depth</a> <v>sd</v> <v>a</v> <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> <v>sd</v>) <m c=4>*</m>
+            (<a s=23>beal_cal_sweep_data_vol</a> <v>k</v> <v>sd</v> <v>a</v> <m c=16>+</m> <v>c</v>) <m c=56>&lt;=</m>
+            (<a s=69>beal_cal_sweep_data_h</a> <v>sd</v> <v>a</v> <m c=4>*</m> <a s=23>beal_cal_sweep_data_vol</a> <v>k</v> <v>sd</v> <v>a</v> <m c=16>+</m>
+             max (<a s=16>beal_cal_sweep_data_base</a> <v>sd</v> <m c=8>-</m> <a s=69>beal_cal_sweep_data_h</a> <v>sd</v> <v>a</v>)
+                 (<m c=7>&amp;</m>0) <m c=4>*</m>
+             (<m c=7>&amp;</m>(<a s=167>extension_degree</a> (<a s=168>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=49>I</m>) <m c=4>*</m>
+              <a s=239>beal_rate_r</a> <v>g</v> (<m c=7>&amp;</m>600000))) <m c=16>+</m>
+            (<a s=244>beal_cal_sweep_data_depth</a> <v>sd</v> <v>a</v> <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> <v>sd</v>) <m c=4>*</m> <v>c</v>`</t>,
+  <m c=17>REPEAT</m> <m c=69>GEN_TAC</m> <m c=19>THEN</m> <m c=32>DISCH_THEN</m>(<m c=30>MP_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=236>BEAL_CAL_SWEEP_DATA_VOL_BOUND</a>) <m c=19>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=7>beal_cal_sweep_data_leaf_term</a>; <a s=243>BEAL_CAL_SWEEP_DATA_DEPTH_ID</a>] <m c=19>THEN</m>
+  <m c=68>SPEC_TAC</m>(<t>`<m c=7>&amp;</m>(<a s=167>extension_degree</a> (<a s=168>subfield_generated</a> (k:K <a s=13>ring</a>) {},k) <m c=49>I</m>) <m c=4>*</m>
+            <a s=239>beal_rate_r</a> g (<m c=7>&amp;</m>600000)`</t>,<t>`B:<m c=9>real</m>`</t>) <m c=19>THEN</m>
+  <m c=69>GEN_TAC</m> <m c=19>THEN</m> <m c=34>DISCH_TAC</m> <m c=19>THEN</m>
+  <m c=30>MP_TAC</m>(<m c=78>ISPECL</m>
+   [<t>`max (<a s=16>beal_cal_sweep_data_base</a> (sd:<a s=14>beal_cal_sweep_data</a>) <m c=8>-</m>
+          <a s=69>beal_cal_sweep_data_h</a> sd a) (<m c=7>&amp;</m>0)`</t>;
+    <t>`<a s=23>beal_cal_sweep_data_vol</a> (k:K <a s=13>ring</a>) sd a`</t>; <t>`B:<m c=9>real</m>`</t>] <m c=71>REAL_LE_LMUL</m>) <m c=19>THEN</m>
+  <m c=70>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=249>BEAL_CAL_SWEEP_DATA_DEPTH_MEAN</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v>.
+        <m c=12>FINITE</m> <v>A</v> <m c=25>/\</m> <m c=48>~</m>(<v>A</v> = {}) <m c=25>/\</m> <a s=108>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v>
+        <m c=13>==&gt;</m> <m c=6>sum</m> <v>A</v> (\<v>a</v>. <a s=244>beal_cal_sweep_data_depth</a> <v>sd</v> <v>a</v> <m c=8>-</m>
+                       <a s=16>beal_cal_sweep_data_base</a> <v>sd</v>) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> <v>A</v>) <m c=56>&lt;=</m>
+            <a s=239>beal_rate_r</a> <v>g</v> (<m c=7>&amp;</m>6000) <m c=16>+</m> <a s=239>beal_rate_r</a> <v>g</v> (<m c=79>--</m> <m c=7>&amp;</m>9000000)`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=26>FIRST_ASSUM</m>(<m c=30>MP_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=253>BEAL_CAL_SWEEP_DATA_VALID_MEAN</a>) <m c=19>THEN</m>
+  <m c=26>FIRST_ASSUM</m>(<m c=30>MP_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=254>BEAL_CAL_SWEEP_DATA_VALID_TAIL</a>) <m c=19>THEN</m>
+  <m c=47>SUBGOAL_THEN</m> <t>`<m c=7>&amp;</m>0 <m c=80>&lt;</m> <m c=7>&amp;</m>(<m c=15>CARD</m> (A:<a s=15>idx</a>-&gt;<m c=5>bool</m>))`</t> <m c=27>ASSUME_TAC</m> <m c=50>THENL</m>
+   [<m c=22>ASM_SIMP_TAC</m>[<m c=81>REAL_OF_NUM_LT</m>; <m c=82>CARD_EQ_0</m>; <m c=83>LT_NZ</m>]; <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=243>BEAL_CAL_SWEEP_DATA_DEPTH_ID</a>; <m c=72>REAL_ARITH</m> <t>`(h <m c=16>+</m> m) <m c=8>-</m> b:<m c=9>real</m> = (h <m c=8>-</m> b) <m c=16>+</m> m`</t>] <m c=19>THEN</m>
+  <m c=22>ASM_SIMP_TAC</m>[<m c=23>SUM_ADD</m>; <m c=59>SUM_SUB</m>; <m c=43>SUM_CONST</m>] <m c=19>THEN</m>
+  <m c=47>SUBGOAL_THEN</m>
+   <t>`(<m c=7>&amp;</m>(<m c=15>CARD</m> (A:<a s=15>idx</a>-&gt;<m c=5>bool</m>)) <m c=4>*</m> <a s=16>beal_cal_sweep_data_base</a> (sd:<a s=14>beal_cal_sweep_data</a>)) <m c=14>/</m>
+    <m c=7>&amp;</m>(<m c=15>CARD</m> A) = <a s=16>beal_cal_sweep_data_base</a> sd`</t>
+  <m c=30>MP_TAC</m> <m c=50>THENL</m>
+   [<m c=84>UNDISCH_TAC</m> <t>`<m c=7>&amp;</m>0 <m c=80>&lt;</m> <m c=7>&amp;</m>(<m c=15>CARD</m> (A:<a s=15>idx</a>-&gt;<m c=5>bool</m>))`</t> <m c=19>THEN</m> <m c=54>CONV_TAC</m> <m c=55>REAL_FIELD</m>;
+    <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<m c=44>real_div</m>; <m c=85>REAL_ADD_RDISTRIB</m>; <m c=86>REAL_SUB_RDISTRIB</m>] <m c=19>THEN</m>
+  <m c=24>REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=273>BEAL_CAL_SWEEP_DATA_COST_NORM_LEMMA_1</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m><v>q</v> <v>w</v> <v>n</v> <v>l</v> <v>m</v> <v>cc</v> <v>p</v> <v>r</v> <v>e</v>.
+      <m c=7>&amp;</m>0 <m c=80>&lt;</m> <v>q</v> <m c=25>/\</m> <m c=7>&amp;</m>0 <m c=80>&lt;</m> <v>w</v> <m c=25>/\</m> <m c=7>&amp;</m>0 <m c=80>&lt;</m> <v>n</v>
+      <m c=13>==&gt;</m> (<v>q</v> <m c=4>*</m> <v>w</v> <m c=4>*</m> <v>l</v> <m c=16>+</m> (<m c=7>&amp;</m>2 <m c=4>*</m> <v>q</v> <m c=4>*</m> <v>w</v> <m c=4>*</m> <v>m</v>) <m c=16>+</m> ((<v>q</v> <m c=4>*</m> (<v>w</v> <m c=4>*</m> <v>cc</v>) <m c=16>+</m> <v>q</v> <m c=4>*</m> <v>n</v> <m c=4>*</m> <v>e</v>) <m c=16>+</m>
+           (<v>q</v> <m c=4>*</m> <v>w</v> <m c=4>*</m> <v>p</v> <m c=8>-</m> <v>q</v> <m c=4>*</m> <v>w</v> <m c=4>*</m> <v>r</v>))) <m c=14>/</m> (<v>q</v> <m c=4>*</m> <v>w</v> <m c=4>*</m> <v>n</v>) =
+          ((<v>l</v> <m c=16>+</m> <v>cc</v>) <m c=14>/</m> <v>n</v> <m c=16>+</m> (<m c=7>&amp;</m>2 <m c=4>*</m> <v>m</v> <m c=16>+</m> <v>p</v> <m c=8>-</m> <v>r</v>) <m c=14>/</m> <v>n</v>) <m c=16>+</m> <v>e</v> <m c=14>/</m> <v>w</v>`</t>,
+  <m c=54>CONV_TAC</m> <m c=55>REAL_FIELD</m>);;
+
+<k>let</k> <d s=274>BEAL_CAL_SWEEP_DATA_COST_NORM</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <v>H</v> <v>c</v> <v>e</v>.
+        <a s=104>number_field</a> <v>k</v> <m c=25>/\</m> <m c=12>FINITE</m> <v>A</v> <m c=25>/\</m> <m c=48>~</m>(<v>A</v> = {}) <m c=25>/\</m>
+        <a s=107>beal_cal_sweep_data</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=25>/\</m>
+        <a s=108>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v>
+        <m c=13>==&gt;</m> (<a s=109>beal_cal_sweep_data_leaf_cost</a> <v>A</v> <v>sd</v> <m c=16>+</m>
+             <a s=275>beal_cal_sweep_data_marker_cost</a> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=16>+</m>
+             <a s=276>beal_cal_sweep_data_entropy</a> <v>k</v> <v>q</v> <v>A</v> <v>sd</v> <v>c</v> <v>e</v> <m c=16>+</m>
+             <a s=277>beal_cal_sweep_data_padding</a> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>H</v> <m c=8>-</m>
+             <a s=278>beal_cal_sweep_data_reward</a> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>H</v>) <m c=14>/</m>
+            (<m c=7>&amp;</m><v>q</v> <m c=4>*</m> <a s=110>beal_angle_omega</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)) <m c=4>*</m>
+             <m c=7>&amp;</m>(<m c=15>CARD</m> <v>A</v>)) =
+            (<m c=6>sum</m> <v>A</v> (\<v>a</v>. <a s=12>beal_cal_sweep_data_leaf_term</a> <v>k</v> <v>sd</v> <v>a</v> <m c=16>+</m>
+                        (<a s=244>beal_cal_sweep_data_depth</a> <v>sd</v> <v>a</v> <m c=8>-</m>
+                         <a s=16>beal_cal_sweep_data_base</a> <v>sd</v>) <m c=4>*</m>
+                        (<a s=23>beal_cal_sweep_data_vol</a> <v>k</v> <v>sd</v> <v>a</v> <m c=16>+</m> <v>c</v>)) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> <v>A</v>) <m c=16>+</m>
+             <m c=6>sum</m> <v>A</v> (\<v>a</v>. <a s=48>beal_cal_sweep_data_marker_term</a> <v>J</v> <v>sd</v> <v>a</v> <m c=16>+</m>
+                        <a s=53>beal_cal_sweep_data_pad_term</a> <v>J</v> <v>sd</v> <v>H</v> <v>a</v> <m c=8>-</m>
+                        <a s=58>beal_cal_sweep_data_reward_term</a> <v>J</v> <v>sd</v> <v>H</v> <v>a</v>) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> <v>A</v>)) <m c=16>+</m>
+            <v>e</v> <m c=14>/</m> <a s=110>beal_angle_omega</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>))`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=22>ASM_SIMP_TAC</m>[<a s=103>BEAL_CAL_SWEEP_DATA_LEAF_COST_EQ</a>] <m c=19>THEN</m>
+  <m c=20>REWRITE_TAC</m>[<a s=279>beal_cal_sweep_data_marker_cost</a>; <a s=280>beal_cal_sweep_data_entropy</a>;
+              <a s=281>beal_cal_sweep_data_padding</a>; <a s=282>beal_cal_sweep_data_reward</a>;
+              <a s=47>beal_cal_sweep_data_marker_term</a>; <a s=52>beal_cal_sweep_data_pad_term</a>;
+              <a s=57>beal_cal_sweep_data_reward_term</a>] <m c=19>THEN</m>
+  <m c=70>ASM_SMT_TAC</m>[<m c=23>SUM_ADD</m>; <m c=59>SUM_SUB</m>; <m c=35>SUM_LMUL</m>; <a s=273>BEAL_CAL_SWEEP_DATA_COST_NORM_LEMMA_1</a>;
+    <a s=283>BEAL_ANGLE_OMEGA_POS</a>; <m c=82>CARD_EQ_0</m>; <a s=130>BEAL_CAL_SWEEP_DATA_VALID_Q_POS</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Billing the dither inequality: the bound of the normalized cost.          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=284>BEAL_CAL_SWEEP_DATA_DITHER_TEST_PRICE</d> = <m c=10>prove</m>
+ (<t>`<m c=11>!</m>(<v>k</v>:K <a s=13>ring</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <v>c</v> <v>e</v> <v>H</v> <v>cost</v>.
+        <a s=104>number_field</a> <v>k</v> <m c=25>/\</m> <m c=12>FINITE</m> <v>A</v> <m c=25>/\</m> <m c=48>~</m>(<v>A</v> = {}) <m c=25>/\</m> <m c=12>FINITE</m> <v>J</v> <m c=25>/\</m>
+        <a s=107>beal_cal_sweep_data</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=25>/\</m>
+        <a s=108>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <m c=25>/\</m>
+        <a s=16>beal_cal_sweep_data_base</a> <v>sd</v> <m c=56>&lt;=</m> <a s=37>beal_cal_sweep_data_top</a> <v>sd</v> <m c=25>/\</m>
+        (<m c=11>!</m><v>D</v>. <a s=35>beal_band_len</a>
+               (<a s=49>beal_angle_leaf</a>
+                  (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)) <v>D</v>) <m c=56>&lt;=</m>
+             <a s=35>beal_band_len</a> <v>D</v> <m c=16>+</m>
+             <m c=7>&amp;</m>4 <m c=4>*</m> <a s=189>beal_angle_eta</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>))) <m c=25>/\</m>
+        <m c=7>&amp;</m>0 <m c=56>&lt;=</m> <v>c</v> <m c=25>/\</m>
+        <v>cost</v> <m c=16>+</m> <a s=278>beal_cal_sweep_data_reward</a> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>H</v> <m c=56>&lt;=</m>
+        <a s=109>beal_cal_sweep_data_leaf_cost</a> <v>A</v> <v>sd</v> <m c=16>+</m>
+        <a s=275>beal_cal_sweep_data_marker_cost</a> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=16>+</m>
+        <a s=276>beal_cal_sweep_data_entropy</a> <v>k</v> <v>q</v> <v>A</v> <v>sd</v> <v>c</v> <v>e</v> <m c=16>+</m>
+        <a s=277>beal_cal_sweep_data_padding</a> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>H</v>
+        <m c=13>==&gt;</m> <v>cost</v> <m c=14>/</m>
+            (<m c=7>&amp;</m><v>q</v> <m c=4>*</m> <a s=110>beal_angle_omega</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)) <m c=4>*</m>
+             <m c=7>&amp;</m>(<m c=15>CARD</m> <v>A</v>)) <m c=56>&lt;=</m>
+            <a s=68>beal_cal_sweep_data_pred</a> <v>k</v> <v>A</v> <v>J</v> <v>sd</v> <m c=16>+</m>
+            (<a s=239>beal_rate_r</a> <v>g</v> (<m c=79>--</m> <m c=7>&amp;</m>9000000) <m c=4>*</m>
+             (<m c=7>&amp;</m>(<a s=167>extension_degree</a> (<a s=168>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=49>I</m>) <m c=4>*</m>
+              <a s=239>beal_rate_r</a> <v>g</v> (<m c=7>&amp;</m>600000)) <m c=16>+</m>
+             (<a s=239>beal_rate_r</a> <v>g</v> (<m c=7>&amp;</m>6000) <m c=16>+</m> <a s=239>beal_rate_r</a> <v>g</v> (<m c=79>--</m> <m c=7>&amp;</m>9000000)) <m c=4>*</m> <v>c</v> <m c=16>+</m>
+             <m c=7>&amp;</m>(<m c=15>CARD</m> <v>J</v>) <m c=4>*</m>
+             (<m c=7>&amp;</m>8 <m c=4>*</m> <a s=189>beal_angle_eta</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)) <m c=4>*</m>
+              (<a s=37>beal_cal_sweep_data_top</a> <v>sd</v> <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> <v>sd</v>)) <m c=16>+</m>
+             <v>e</v> <m c=14>/</m> <a s=110>beal_angle_omega</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> <v>sd</v>)))`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=19>THEN</m>
+  <m c=47>SUBGOAL_THEN</m> <t>`<m c=7>&amp;</m>0 <m c=80>&lt;</m> <m c=7>&amp;</m>(<m c=15>CARD</m> (A:<a s=15>idx</a>-&gt;<m c=5>bool</m>))`</t> <m c=27>ASSUME_TAC</m> <m c=50>THENL</m>
+   [<m c=22>ASM_SIMP_TAC</m>[<m c=81>REAL_OF_NUM_LT</m>; <m c=82>CARD_EQ_0</m>; <m c=83>LT_NZ</m>]; <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=47>SUBGOAL_THEN</m>
+   <t>`<m c=7>&amp;</m>0 <m c=80>&lt;</m> <m c=7>&amp;</m>q <m c=4>*</m> <a s=110>beal_angle_omega</a> (<a s=50>beal_packet_angle</a>
+             (<a s=51>beal_cal_sweep_data_p</a> (sd:<a s=14>beal_cal_sweep_data</a>))) <m c=4>*</m>
+          <m c=7>&amp;</m>(<m c=15>CARD</m> (A:<a s=15>idx</a>-&gt;<m c=5>bool</m>))`</t>
+  <m c=27>ASSUME_TAC</m> <m c=50>THENL</m>
+   [<m c=70>ASM_SMT_TAC</m>[<m c=87>REAL_LT_MUL</m>; <a s=283>BEAL_ANGLE_OMEGA_POS</a>; <a s=130>BEAL_CAL_SWEEP_DATA_VALID_Q_POS</a>];
+    <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=60>TRANS_TAC</m> <m c=61>REAL_LE_TRANS</m>
+   <t>`(<a s=109>beal_cal_sweep_data_leaf_cost</a> A sd <m c=16>+</m>
+     <a s=275>beal_cal_sweep_data_marker_cost</a> q A J sd <m c=16>+</m>
+     <a s=276>beal_cal_sweep_data_entropy</a> (k:K <a s=13>ring</a>) q A sd c e <m c=16>+</m>
+     <a s=277>beal_cal_sweep_data_padding</a> q A J sd H <m c=8>-</m>
+     <a s=278>beal_cal_sweep_data_reward</a> q A J sd H) <m c=14>/</m>
+    (<m c=7>&amp;</m>q <m c=4>*</m> <a s=110>beal_angle_omega</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a> sd)) <m c=4>*</m>
+     <m c=7>&amp;</m>(<m c=15>CARD</m> (A:<a s=15>idx</a>-&gt;<m c=5>bool</m>)))`</t> <m c=19>THEN</m>
+  <m c=62>CONJ_TAC</m> <m c=50>THENL</m>
+   [<m c=22>ASM_SIMP_TAC</m>[<m c=88>REAL_LE_DIV2_EQ</m>] <m c=19>THEN</m> <m c=89>ASM_REAL_ARITH_TAC</m>; <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=22>ASM_SIMP_TAC</m>[<a s=274>BEAL_CAL_SWEEP_DATA_COST_NORM</a>; <a s=59>BEAL_CAL_SWEEP_DATA_PRED_SPLIT</a>] <m c=19>THEN</m>
+  <m c=46>ABBREV_TAC</m>
+   <t>`BB = <m c=7>&amp;</m>(<a s=167>extension_degree</a> (<a s=168>subfield_generated</a> (k:K <a s=13>ring</a>) {},k) <m c=49>I</m>) <m c=4>*</m>
+         <a s=239>beal_rate_r</a> g (<m c=7>&amp;</m>600000)`</t> <m c=19>THEN</m>
+  <m c=47>SUBGOAL_THEN</m>
+   <t>`<m c=6>sum</m> A (\<v>a</v>. <a s=12>beal_cal_sweep_data_leaf_term</a> (k:K <a s=13>ring</a>) sd <v>a</v> <m c=16>+</m>
+               (<a s=244>beal_cal_sweep_data_depth</a> sd <v>a</v> <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> sd) <m c=4>*</m>
+               (<a s=23>beal_cal_sweep_data_vol</a> k sd <v>a</v> <m c=16>+</m> c)) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A) <m c=56>&lt;=</m>
+    <m c=6>sum</m> A (\<v>a</v>. <a s=69>beal_cal_sweep_data_h</a> sd <v>a</v> <m c=4>*</m> <a s=23>beal_cal_sweep_data_vol</a> k sd <v>a</v>) <m c=14>/</m>
+    <m c=7>&amp;</m>(<m c=15>CARD</m> A) <m c=16>+</m>
+    <a s=239>beal_rate_r</a> g (<m c=79>--</m> <m c=7>&amp;</m>9000000) <m c=4>*</m> BB <m c=16>+</m>
+    (<a s=239>beal_rate_r</a> g (<m c=7>&amp;</m>6000) <m c=16>+</m> <a s=239>beal_rate_r</a> g (<m c=79>--</m> <m c=7>&amp;</m>9000000)) <m c=4>*</m> c`</t>
+  <m c=27>ASSUME_TAC</m> <m c=50>THENL</m>
+   [<m c=60>TRANS_TAC</m> <m c=61>REAL_LE_TRANS</m>
+     <t>`<m c=6>sum</m> A (\<v>a</v>. (<a s=69>beal_cal_sweep_data_h</a> sd <v>a</v> <m c=4>*</m>
+                  <a s=23>beal_cal_sweep_data_vol</a> (k:K <a s=13>ring</a>) sd <v>a</v> <m c=16>+</m>
+                  max (<a s=16>beal_cal_sweep_data_base</a> sd <m c=8>-</m>
+                       <a s=69>beal_cal_sweep_data_h</a> sd <v>a</v>) (<m c=7>&amp;</m>0) <m c=4>*</m> BB) <m c=16>+</m>
+                 (<a s=244>beal_cal_sweep_data_depth</a> sd <v>a</v> <m c=8>-</m>
+                  <a s=16>beal_cal_sweep_data_base</a> sd) <m c=4>*</m> c) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A)`</t> <m c=19>THEN</m>
+    <m c=62>CONJ_TAC</m> <m c=50>THENL</m>
+     [<m c=70>ASM_SMT_TAC</m>[<m c=88>REAL_LE_DIV2_EQ</m>; <m c=64>SUM_LE</m>; <a s=246>BEAL_CAL_SWEEP_DATA_LEAF_BOUND</a>];
+      <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+    <m c=47>SUBGOAL_THEN</m>
+     <t>`<m c=6>sum</m> A (\<v>a</v>. (<a s=69>beal_cal_sweep_data_h</a> sd <v>a</v> <m c=4>*</m>
+                  <a s=23>beal_cal_sweep_data_vol</a> (k:K <a s=13>ring</a>) sd <v>a</v> <m c=16>+</m>
+                  max (<a s=16>beal_cal_sweep_data_base</a> sd <m c=8>-</m>
+                       <a s=69>beal_cal_sweep_data_h</a> sd <v>a</v>) (<m c=7>&amp;</m>0) <m c=4>*</m> BB) <m c=16>+</m>
+                 (<a s=244>beal_cal_sweep_data_depth</a> sd <v>a</v> <m c=8>-</m>
+                  <a s=16>beal_cal_sweep_data_base</a> sd) <m c=4>*</m> c) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A) =
+      <m c=6>sum</m> A (\<v>a</v>. <a s=69>beal_cal_sweep_data_h</a> sd <v>a</v> <m c=4>*</m>
+                 <a s=23>beal_cal_sweep_data_vol</a> (k:K <a s=13>ring</a>) sd <v>a</v>) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A) <m c=16>+</m>
+      (<m c=6>sum</m> A (\<v>a</v>. max (<a s=16>beal_cal_sweep_data_base</a> sd <m c=8>-</m>
+                       <a s=69>beal_cal_sweep_data_h</a> sd <v>a</v>) (<m c=7>&amp;</m>0)) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A)) <m c=4>*</m> BB <m c=16>+</m>
+      (<m c=6>sum</m> A (\<v>a</v>. <a s=244>beal_cal_sweep_data_depth</a> sd <v>a</v> <m c=8>-</m>
+                  <a s=16>beal_cal_sweep_data_base</a> sd) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A)) <m c=4>*</m> c`</t>
+    <m c=42>SUBST1_TAC</m> <m c=50>THENL</m>
+     [<m c=22>ASM_SIMP_TAC</m>[<m c=23>SUM_ADD</m>; <m c=45>SUM_RMUL</m>; <m c=44>real_div</m>] <m c=19>THEN</m>
+      <m c=24>REAL_ARITH_TAC</m>;
+      <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+    <m c=63>MATCH_MP_TAC</m>(<m c=72>REAL_ARITH</m>
+     <t>`y <m c=56>&lt;=</m> y' <m c=25>/\</m> z <m c=56>&lt;=</m> z' <m c=13>==&gt;</m> x <m c=16>+</m> y <m c=16>+</m> z <m c=56>&lt;=</m> x <m c=16>+</m> y' <m c=16>+</m> z'`</t>) <m c=19>THEN</m>
+    <m c=70>ASM_SMT_TAC</m>[<m c=73>REAL_LE_RMUL</m>; <a s=254>BEAL_CAL_SWEEP_DATA_VALID_TAIL</a>;
+      <a s=249>BEAL_CAL_SWEEP_DATA_DEPTH_MEAN</a>; <m c=75>REAL_LE_MUL</m>; <a s=291>BEAL_RATE_R_POS</a>];
+    <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=47>SUBGOAL_THEN</m>
+   <t>`<m c=6>sum</m> A (\<v>a</v>. <a s=48>beal_cal_sweep_data_marker_term</a> J sd <v>a</v> <m c=16>+</m>
+               <a s=53>beal_cal_sweep_data_pad_term</a> J sd H <v>a</v> <m c=8>-</m>
+               <a s=58>beal_cal_sweep_data_reward_term</a> J sd H <v>a</v>) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A) <m c=56>&lt;=</m>
+    <m c=6>sum</m> A (\<v>a</v>. <a s=25>beal_cal_sweep_data_band_term</a> J sd <v>a</v>) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A) <m c=16>+</m>
+    <m c=7>&amp;</m>(<m c=15>CARD</m> J) <m c=4>*</m>
+    (<m c=7>&amp;</m>8 <m c=4>*</m> <a s=189>beal_angle_eta</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a>
+                            (sd:<a s=14>beal_cal_sweep_data</a>))) <m c=4>*</m>
+     (<a s=37>beal_cal_sweep_data_top</a> sd <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> sd))`</t>
+  <m c=27>ASSUME_TAC</m> <m c=50>THENL</m>
+   [<m c=46>ABBREV_TAC</m>
+     <t>`KK = <m c=7>&amp;</m>(<m c=15>CARD</m> (J:<a s=15>idx</a>-&gt;<m c=5>bool</m>)) <m c=4>*</m>
+           (<m c=7>&amp;</m>8 <m c=4>*</m> <a s=189>beal_angle_eta</a> (<a s=50>beal_packet_angle</a> (<a s=51>beal_cal_sweep_data_p</a>
+                                   (sd:<a s=14>beal_cal_sweep_data</a>))) <m c=4>*</m>
+            (<a s=37>beal_cal_sweep_data_top</a> sd <m c=8>-</m> <a s=16>beal_cal_sweep_data_base</a> sd))`</t> <m c=19>THEN</m>
+    <m c=60>TRANS_TAC</m> <m c=61>REAL_LE_TRANS</m>
+     <t>`<m c=6>sum</m> A (\<v>a</v>. <a s=25>beal_cal_sweep_data_band_term</a> J
+                   (sd:<a s=14>beal_cal_sweep_data</a>) <v>a</v> <m c=16>+</m> KK) <m c=14>/</m> <m c=7>&amp;</m>(<m c=15>CARD</m> A)`</t> <m c=19>THEN</m>
+    <m c=62>CONJ_TAC</m> <m c=50>THENL</m>
+     [<m c=70>ASM_SMT_TAC</m>[<m c=88>REAL_LE_DIV2_EQ</m>; <m c=64>SUM_LE</m>; <a s=183>BEAL_CAL_SWEEP_DATA_BAND_BOUND</a>];
+      <m c=22>ASM_SIMP_TAC</m>[<m c=23>SUM_ADD</m>; <m c=43>SUM_CONST</m>] <m c=19>THEN</m>
+      <m c=63>MATCH_MP_TAC</m> <m c=90>REAL_EQ_IMP_LE</m> <m c=19>THEN</m>
+      <m c=84>UNDISCH_TAC</m> <t>`<m c=7>&amp;</m>0 <m c=80>&lt;</m> <m c=7>&amp;</m>(<m c=15>CARD</m> (A:<a s=15>idx</a>-&gt;<m c=5>bool</m>))`</t> <m c=19>THEN</m> <m c=54>CONV_TAC</m> <m c=55>REAL_FIELD</m>];
+    <m c=53>ALL_TAC</m>] <m c=19>THEN</m>
+  <m c=89>ASM_REAL_ARITH_TAC</m>);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[335,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[336,"beal_calibration_sweep_definitions.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[344,"beal_calibration_sweep_setup.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[283,"beal_band.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[684,"beal_packet.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[277,"beal_angle.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2594,"../../hol-light/ANT/complex_embeddings.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[839,"beal_rate.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,48,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,49,15],[7,37,2976],[8,260,83],[9,80,129],[8,300,76],[10,130,572],[11,146,271],[0,29792,6077],[0,44741,6169],[12,68,376],[13,447,126],[14,99,25],[4,52,1],[4,53,16],[0,1065,6264],[15,114,75],[0,54918,6250],[16,2070,351],[14,68,22],[10,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[17,141,38],[14,103,26],[8,276,70],[10,122,571],[11,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[18,2662,1254],[8,111,61],[8,283,72],[4,60,2],[4,61,17],[19,214,93],[19,329,101],[8,267,67],[4,70,3],[4,71,18],[3,1694,266],[0,39778,6278],[14,94,24],[4,77,4],[4,78,19],[4,88,5],[0,6709,747],[20,907,115],[0,4917,6043],[21,244,70],[0,47602,6205],[22,134,696],[0,4832,6042],[21,159,69],[8,386,79],[8,273,69],[3,1783,261],[0,39867,6154],[12,76,378],[0,49485,6215],[22,2017,706],[10,105,570],[11,49,270],[0,29695,6076],[0,44716,6167],[18,2659,1253],[23,52,34],[0,5985,648],[20,183,16],[0,6490,721],[20,688,89],[0,5936,640],[20,134,8],[0,7614,820],[24,666,55],[8,385,36],[14,98,5],[14,102,6],[14,67,0],[0,55226,5808],[16,2378,257],[0,7686,841],[24,738,76],[0,54965,5768],[16,2117,217],[0,41286,3925],[0,43711,4287],[25,566,41],[26,101,13],[4,101,6],[27,96,67],[0,4771,6041],[21,98,68],[8,324,77],[8,410,80],[14,122,27],[28,104,46],[0,6075,670],[20,273,38],[0,6051,664],[20,249,32],[0,98,109],[29,28,7],[0,5702,629],[6,501,17],[30,357,10],[0,6248,690],[20,446,58],[30,338,9],[0,49586,5190],[22,2118,319],[0,6441,711],[20,639,79],[0,4809,559],[21,136,14],[27,414,12],[8,490,38],[8,634,54],[0,6234,689],[20,432,57],[14,121,9],[0,54985,5772],[16,2137,221],[0,96,108],[29,26,6],[0,5648,627],[6,447,15],[0,4286,498],[31,22,0],[0,1361,263],[15,410,41],[0,55137,5793],[16,2289,242],[0,7623,824],[24,675,59],[0,6206,685],[20,404,53],[0,55069,5784],[16,2221,233],[19,445,35],[3,1782,232],[0,39866,3830],[0,54999,5773],[16,2151,222],[0,7696,844],[24,748,79],[32,954,780],[19,252,95],[19,335,103],[0,6507,724],[20,705,92],[0,5102,6047],[21,429,74],[33,4547,717],[33,294,708],[0,9442,6052],[34,22,18],[0,5936,641],[20,134,9],[3,1726,221],[0,39810,3819],[10,2192,494],[0,46803,4802],[0,5979,646],[20,177,14],[0,6152,678],[20,350,46],[0,43790,4293],[25,645,47],[4,137,7],[10,75,564],[11,274,273],[0,29920,6079],[0,44686,6161],[35,44818,2800],[28,101,45],[0,4950,579],[21,277,34],[14,79,2],[0,4637,541],[31,373,43],[0,55008,5775],[16,2160,224],[0,6405,706],[20,603,74],[3,1723,215],[0,39807,3813],[0,6340,699],[20,538,67],[0,6384,705],[20,582,73],[0,55012,5776],[16,2164,225],[0,6274,694],[20,472,62],[14,93,4],[0,6500,723],[20,698,91],[0,4922,576],[21,249,31],[17,143,18],[0,6268,693],[20,466,61],[0,6320,697],[20,518,65],[0,27784,2842],[36,1875,62],[0,41824,4048],[26,639,136],[37,536,31],[37,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[25,557,40],[0,41829,4049],[26,644,137],[0,49754,5201],[22,2286,330],[3,1724,218],[0,39808,3816],[28,181,15],[4,199,8],[0,47507,6189],[22,39,680],[38,81,43],[0,55180,5800],[16,2332,249],[8,643,55],[4,208,9],[14,88,23],[14,87,3],[4,215,10],[0,4967,581],[21,294,36],[4,238,11],[10,95,569],[0,44706,6166],[18,2656,1252],[8,651,56],[8,658,57],[10,78,565],[11,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,41202,3912],[26,17,0],[0,49543,5184],[22,2075,313],[11,459,78],[0,30105,3101],[0,6260,692],[20,458,60],[0,41266,3922],[26,81,10],[0,41576,3997],[26,391,85],[4,260,12],[4,268,13],[14,140,29],[14,131,28],[14,163,31],[14,154,30],[14,139,11],[14,130,10],[14,162,13],[14,153,12],[28,272,33],[4,301,14],[0,41278,3924],[26,93,12],[0,42132,4103],[26,947,191],[0,43762,4289],[25,617,43],[38,117,14],[0,41552,3991],[26,367,79]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[17,18,19,20,21,22],[26,27],[28,29],[31,32,33,34],[38,39,40,41,42,43,44],[54,55],[60,61],[62,63],[64,65],[66,67],[70,71,72],[73,74],[75,76,77,78,79,80],[81,82],[83,84],[85,86],[87,88],[93,94],[95,96],[97,98],[99,100,101,102],[105,106],[111,112],[113,114],[115,116],[117,118],[120,121],[123,124],[125,126],[127,128],[132,133],[135,136],[137,138],[139,140],[141,142],[143,144],[145,146],[147,148],[149,150],[151,152],[154,155],[156,157],[158,159],[163,164],[165,166],[169,170],[171,172],[173,174],[175,176],[177,178],[179,180],[181,182],[184,185,186,187,188],[190,191],[193,194],[195,196],[197,198],[199,200],[201,202],[203,204],[205,206],[207,208],[210,211],[212,213],[215,216],[217,218],[219,220],[221,222],[223,224,225,226,227,228],[229,230],[231,232],[233,234],[237,238],[240,241],[247,248],[250,251,252],[255,256,257,258,259,260],[261,262],[263,264],[265,266],[267,268],[269,270],[271,272],[285,286],[287,288],[289,290],[292,293]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

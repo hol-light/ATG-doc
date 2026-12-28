@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_calibration_calibrated.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_calibration_calibrated.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_calibration_calibrated.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (17)</summary><ul class="outline"><li class="k-definition"><a href="#L56" title="beal_cal_state_cost">beal_cal_state_cost</a></li>
+<li class="k-constant"><a href="#L57" title="beal_cal_state_cost">beal_cal_state_cost</a></li>
+<li class="k-definition"><a href="#L65" title="beal_cal_state_pure_test">beal_cal_state_pure_test</a></li>
+<li class="k-constant"><a href="#L66" title="beal_cal_state_pure_test">beal_cal_state_pure_test</a></li>
+<li class="k-definition"><a href="#L73" title="beal_cal_state_mix_test">beal_cal_state_mix_test</a></li>
+<li class="k-constant"><a href="#L74" title="beal_cal_state_mix_test">beal_cal_state_mix_test</a></li>
+<li class="k-theorem"><a href="#L81" title="BEAL_CAL_STATE_MIX_TEST">BEAL_CAL_STATE_MIX_TEST</a></li>
+<li class="k-definition"><a href="#L97" title="beal_cal_state_good">beal_cal_state_good</a></li>
+<li class="k-constant"><a href="#L98" title="beal_cal_state_good">beal_cal_state_good</a></li>
+<li class="k-theorem"><a href="#L142" title="BEAL_CAL_STATE_GOOD_REGULAR">BEAL_CAL_STATE_GOOD_REGULAR</a></li>
+<li class="k-theorem"><a href="#L148" title="BEAL_CAL_STATE_GOOD_PURE">BEAL_CAL_STATE_GOOD_PURE</a></li>
+<li class="k-theorem"><a href="#L161" title="BEAL_CAL_STATE_GOOD_MIXED">BEAL_CAL_STATE_GOOD_MIXED</a></li>
+<li class="k-theorem"><a href="#L174" title="BEAL_CAL_STATE_GOOD_PURE_BARE">BEAL_CAL_STATE_GOOD_PURE_BARE</a></li>
+<li class="k-theorem"><a href="#L183" title="BEAL_CAL_STATE_GOOD_MIXED_BARE">BEAL_CAL_STATE_GOOD_MIXED_BARE</a></li>
+<li class="k-theorem"><a href="#L194" title="BEAL_CAL_STATE_GOOD_SHARP">BEAL_CAL_STATE_GOOD_SHARP</a></li>
+<li class="k-definition"><a href="#L214" title="beal_cal_calibrated">beal_cal_calibrated</a></li>
+<li class="k-constant"><a href="#L215" title="beal_cal_calibrated">beal_cal_calibrated</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_calibration_state_identities.ml.html">Beal/beal_calibration_state_identities.ml</a></li><li><a href="beal_window_price_test_price.ml.html">Beal/beal_window_price_test_price.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="beal_calibration_calibrate.ml.html">Beal/beal_calibration_calibrate.ml</a></li><li><a href="beal_calibration_polar.ml.html">Beal/beal_calibration_polar.ml</a></li><li><a href="beal_spectral_bound_test.ml.html">Beal/beal_spectral_bound_test.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="235"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The system-normalized cost of a test on a state, the pure and mixed       *)</c>
+<c>(* tests, the good snapshots, and the predicate beal_cal_calibrated k s C    *)</c>
+<c>(* (entropy calibration at the input s for the test price C): all that the   *)</c>
+<c>(* last step of the spectral synthesis needs about the packet construction.  *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_cal_state_cost s q A st C tt        the system-normalized cost     *)</c>
+<c>(*   beal_cal_state_pure_test k s q A st U t  the pure test                  *)</c>
+<c>(*   beal_cal_state_mix_test k s q A st U t v the mixed test                 *)</c>
+<c>(*   beal_cal_state_good k s q A st C U t small g e m                        *)</c>
+<c>(*                                            a good snapshot                *)</c>
+<c>(*   beal_cal_calibrated k s C                entropy calibration            *)</c>
+<c>(*   BEAL_CAL_STATE_MIX_TEST                  the typing of the mixed test   *)</c>
+<c>(*   BEAL_CAL_STATE_GOOD_REGULAR, _GOOD_PURE, _GOOD_MIXED, _GOOD_PURE_BARE,  *)</c>
+<c>(*   _GOOD_MIXED_BARE, _GOOD_SHARP            the six conjuncts of           *)</c>
+<c>(*                                            beal_cal_state_good            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (see Beal/beal_calibration_state.ml).                            *)</c>
+<c>(* - A test price is a function C:beal_env-&gt;test-&gt;real                       *)</c>
+<c>(*   (Beal/beal_window_price_test_price.ml), here at the field type complex; *)</c>
+<c>(*   the cost of a test tt on the environment of the state is                *)</c>
+<c>(*   C (beal_packet_env (beal_cal_state_ix s A) (beal_cal_state_p st)) tt.   *)</c>
+<c>(*   The abbreviation beal_wp_test_price contains the type variable K: at    *)</c>
+<c>(*   the type complex C is left unannotated (its type is inferred) or the    *)</c>
+<c>(*   type is written out. The variable of a test is tt.                      *)</c>
+<c>(* - beal_cal_state_good is the conjunction of beal_cal_state_regular and    *)</c>
+<c>(*   five conditions, with one projection per conjunct. small is a set of    *)</c>
+<c>(*   places; the conjuncts of BEAL_CAL_STATE_GOOD_MIXED and _GOOD_MIXED_BARE *)</c>
+<c>(*   quantify over v IN tr_arith_fin_place k /\ v IN small.                  *)</c>
+<c>(* - beal_cal_calibrated k s C asks for a finite nonempty set A of indices:  *)</c>
+<c>(*   ?q A st m with FINITE A, ~(A = {}), beal_cal_state k s q A st. For all  *)</c>
+<c>(*   sufficiently large rates r is ?r0. !r. beal_rate_le r0 r ==&gt; .. (and    *)</c>
+<c>(*   inside it the same for g, so g0 may depend on r); small is a finite     *)</c>
+<c>(*   subset of tr_arith_fin_place k; the quantifiers over v are over the     *)</c>
+<c>(*   finite places. The accuracy is beal_rate_r r (-- &amp;500).                 *)</c>
+<c>(* Inputs: Beal/beal_calibration_state_identities.ml,                        *)</c>
+<c>(* Beal/beal_window_price_test_price.ml.                                     *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 12 of the 14 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_state_identities.ml.html"><g>"Beal/beal_calibration_state_identities.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_test_price.ml.html"><g>"Beal/beal_window_price_test_price.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The normalized cost and the two tests.                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The system-normalized cost *)</c>
+<k>let</k> <d s=7>beal_cal_state_cost</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_cal_state_cost</d> (s:<a s=13>beal_input</a>) (q:<m c=4>num</m>) (A:<a s=16>idx</a>-&gt;<m c=5>bool</m>)
+                      (st:<a s=19>beal_cal_state</a>)
+                      (C:<a s=20>beal_env</a>-&gt;((<a s=21>complex</a>)<a s=22>beal_wp_cmd</a>#<m c=6>real</m>-&gt;<m c=4>num</m>)-&gt;<m c=6>real</m>)
+                      (tt:(<a s=21>complex</a>)<a s=22>beal_wp_cmd</a>#<m c=6>real</m>-&gt;<m c=4>num</m>) =
+    C (<a s=25>beal_packet_env</a> (<a s=26>beal_cal_state_ix</a> s A) (<a s=27>beal_cal_state_p</a> st)) tt <m c=7>/</m>
+    <a s=31>beal_cal_state_denom</a> q A st`</t>;;
+
+<c>(* The pure test: pure move on X only, with both sets of markers *)</c>
+<k>let</k> <d s=32>beal_cal_state_pure_test</d> = <m c=3>new_definition</m>
+ <t>`<d s=33>beal_cal_state_pure_test</d> (k:<a s=21>complex</a> <a s=34>ring</a>) (s:<a s=13>beal_input</a>) (q:<m c=4>num</m>)
+                           (A:<a s=16>idx</a>-&gt;<m c=5>bool</m>) (st:<a s=19>beal_cal_state</a>) (U:<m c=6>real</m>)
+                           (t:<m c=6>real</m>) =
+    <a s=35>beal_wp_test_add</a> (<a s=36>beal_cal_state_marks</a> k s q A st)
+      (<a s=37>beal_cal_state_taps</a> k s q A st (<a s=38>beal_cal_act_pure</a> k s U t))`</t>;;
+
+<c>(* The mixed test: mixed move with both sets of markers *)</c>
+<k>let</k> <d s=39>beal_cal_state_mix_test</d> = <m c=3>new_definition</m>
+ <t>`<d s=40>beal_cal_state_mix_test</d> (k:<a s=21>complex</a> <a s=34>ring</a>) (s:<a s=13>beal_input</a>) (q:<m c=4>num</m>)
+                          (A:<a s=16>idx</a>-&gt;<m c=5>bool</m>) (st:<a s=19>beal_cal_state</a>) (U:<m c=6>real</m>)
+                          (t:<m c=6>real</m>) (v:<a s=21>complex</a>-&gt;<m c=5>bool</m>) =
+    <a s=35>beal_wp_test_add</a> (<a s=36>beal_cal_state_marks</a> k s q A st)
+      (<a s=37>beal_cal_state_taps</a> k s q A st (<a s=41>beal_cal_act_mix</a> k s U t v))`</t>;;
+
+<c>(* The typing of the mixed test *)</c>
+<k>let</k> <d s=42>BEAL_CAL_STATE_MIX_TEST</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>U</v> <v>t</v> <v>v</v>.
+        <a s=47>beal_wp_test</a> <v>k</v> (<a s=25>beal_packet_env</a> (<a s=26>beal_cal_state_ix</a> <v>s</v> <v>A</v>)
+                                        (<a s=27>beal_cal_state_p</a> <v>st</v>))
+                     (<a s=40>beal_cal_state_mix_test</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>U</v> <v>t</v> <v>v</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>GEN_TAC</m> <m c=12>THEN</m> <m c=13>ASM_SMT_TAC</m>[<a s=39>beal_cal_state_mix_test</a>; <a s=56>BEAL_WP_TEST_ADD</a>;
+    <a s=57>BEAL_CAL_STATE_MARKS</a>; <a s=58>BEAL_CAL_STATE_TAPS</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A good snapshot for the common cipher depth increment U and the flag      *)</c>
+<c>(* depth increment t, with accuracy e. Two comparisons use the pure move as  *)</c>
+<c>(* an anchor, the other two crudely show that the markers contribute close   *)</c>
+<c>(* to their nominal price (used for recession); finally the basal state is   *)</c>
+<c>(* supplied a sharp reserve.                                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=59>beal_cal_state_good</d> = <m c=3>new_definition</m>
+ <t>`<d s=60>beal_cal_state_good</d> (k:<a s=21>complex</a> <a s=34>ring</a>) (s:<a s=13>beal_input</a>) (q:<m c=4>num</m>)
+                      (A:<a s=16>idx</a>-&gt;<m c=5>bool</m>) (st:<a s=19>beal_cal_state</a>)
+                      (C:<a s=20>beal_env</a>-&gt;((<a s=21>complex</a>)<a s=22>beal_wp_cmd</a>#<m c=6>real</m>-&gt;<m c=4>num</m>)-&gt;<m c=6>real</m>)
+                      (U:<m c=6>real</m>) (t:<m c=6>real</m>) (small:(<a s=21>complex</a>-&gt;<m c=5>bool</m>)-&gt;<m c=5>bool</m>)
+                      (g:<a s=61>beal_rate</a>) (e:<m c=6>real</m>) (m:<m c=4>num</m>) &lt;=&gt;
+    <a s=62>beal_cal_state_regular</a> k s q A st g e <m c=14>/\</m>
+    <a s=12>beal_cal_state_cost</a> s q A st C
+      (<a s=33>beal_cal_state_pure_test</a> k s q A st U
+         (t <m c=15>-</m> <a s=72>beal_band_width</a> (<a s=73>beal_spectral_input_band</a> s))) <m c=16>&lt;=</m>
+    <a s=12>beal_cal_state_cost</a> s q A st C (<a s=33>beal_cal_state_pure_test</a> k s q A st U t) <m c=15>-</m>
+    <a s=72>beal_band_width</a> (<a s=73>beal_spectral_input_band</a> s) <m c=17>*</m>
+    (<m c=18>&amp;</m>2 <m c=17>*</m> <a s=89>beal_cal_state_b</a> k s q A st <m c=15>-</m>
+     <m c=18>&amp;</m>(<a s=90>extension_degree</a> (<a s=91>subfield_generated</a> k {},k) <m c=19>I</m>) <m c=17>*</m>
+     (<a s=94>beal_spectral_input_j</a> k s <m c=20>+</m> <m c=18>&amp;</m>2 <m c=17>*</m> <a s=101>beal_band_len</a> (<a s=73>beal_spectral_input_band</a> s))) <m c=20>+</m> e <m c=14>/\</m>
+    (<m c=9>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> <a s=104>tr_arith_fin_place</a> k <m c=14>/\</m> <v>v</v> <m c=21>IN</m> small
+         <m c=22>==&gt;</m> <a s=12>beal_cal_state_cost</a> s q A st C
+               (<a s=40>beal_cal_state_mix_test</a> k s q A st U t <v>v</v>) <m c=16>&lt;=</m>
+             <a s=12>beal_cal_state_cost</a> s q A st C (<a s=33>beal_cal_state_pure_test</a> k s q A st U t) <m c=20>+</m>
+             <m c=18>&amp;</m>(<a s=90>extension_degree</a> (<a s=91>subfield_generated</a> k {},k) <m c=19>I</m>) <m c=17>*</m>
+             (<m c=18>&amp;</m>2 <m c=17>*</m> <a s=101>beal_band_len</a> (<a s=73>beal_spectral_input_band</a> s) <m c=17>*</m> t <m c=20>+</m>
+              <a s=107>beal_spectral_flag_w</a> (<a s=108>beal_spectral_input_flag</a> s <v>v</v>) <m c=17>*</m>
+              <a s=109>beal_spectral_input_s</a> k s <v>v</v>) <m c=20>+</m> e) <m c=14>/\</m>
+    <a s=12>beal_cal_state_cost</a> s q A st C
+      (<a s=37>beal_cal_state_taps</a> k s q A st (<a s=38>beal_cal_act_pure</a> k s U t)) <m c=16>&lt;=</m>
+    <a s=12>beal_cal_state_cost</a> s q A st C (<a s=33>beal_cal_state_pure_test</a> k s q A st U t) <m c=15>-</m>
+    <a s=110>beal_cal_state_budget</a> k s A st <m c=20>+</m> <a s=111>beal_rate_r</a> g (<m c=18>&amp;</m>40000) <m c=14>/\</m>
+    (<m c=9>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> <a s=104>tr_arith_fin_place</a> k <m c=14>/\</m> <v>v</v> <m c=21>IN</m> small
+         <m c=22>==&gt;</m> <a s=12>beal_cal_state_cost</a> s q A st C
+               (<a s=37>beal_cal_state_taps</a> k s q A st
+                  (<a s=41>beal_cal_act_mix</a> k s U t <v>v</v>)) <m c=16>&lt;=</m>
+             <a s=12>beal_cal_state_cost</a> s q A st C (<a s=33>beal_cal_state_pure_test</a> k s q A st U t) <m c=15>-</m>
+             <a s=110>beal_cal_state_budget</a> k s A st <m c=20>+</m> <a s=111>beal_rate_r</a> g (<m c=18>&amp;</m>40000)) <m c=14>/\</m>
+    <a s=12>beal_cal_state_cost</a> s q A st C
+      (<a s=35>beal_wp_test_add</a> (<a s=112>beal_cal_state_old_marks</a> k s q A st)
+         (<a s=37>beal_cal_state_taps</a> k s q A st (<a s=113>beal_cal_act_idle</a> k))) <m c=20>+</m>
+    <a s=114>beal_cal_state_res_cost</a> k s A st (<a s=113>beal_cal_act_idle</a> k) m
+      (<a s=111>beal_rate_r</a> g (<m c=18>&amp;</m>500000)) <m c=16>&lt;=</m>
+    <a s=12>beal_cal_state_cost</a> s q A st C
+      (<a s=35>beal_wp_test_add</a>
+         (<a s=35>beal_wp_test_add</a> (<a s=112>beal_cal_state_old_marks</a> k s q A st)
+            (<a s=37>beal_cal_state_taps</a> k s q A st (<a s=113>beal_cal_act_idle</a> k)))
+         (<a s=115>beal_cal_state_reserve</a> k s q A st (<a s=113>beal_cal_act_idle</a> k) m
+            (<a s=111>beal_rate_r</a> g (<m c=18>&amp;</m>500000)))) <m c=20>+</m> e`</t>;;
+
+<k>let</k> <d s=116>BEAL_CAL_STATE_GOOD_REGULAR</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>.
+        <a s=60>beal_cal_state_good</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>
+        <m c=22>==&gt;</m> <a s=62>beal_cal_state_regular</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>g</v> <v>e</v>`</t>,
+  <m c=13>ASM_SMT_TAC</m>[<a s=59>beal_cal_state_good</a>]);;
+
+<k>let</k> <d s=117>BEAL_CAL_STATE_GOOD_PURE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>.
+        <a s=60>beal_cal_state_good</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>
+        <m c=22>==&gt;</m> <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v>
+              (<a s=33>beal_cal_state_pure_test</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>U</v>
+                 (<v>t</v> <m c=15>-</m> <a s=72>beal_band_width</a> (<a s=73>beal_spectral_input_band</a> <v>s</v>))) <m c=16>&lt;=</m>
+            <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> (<a s=33>beal_cal_state_pure_test</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>U</v> <v>t</v>) <m c=15>-</m>
+            <a s=72>beal_band_width</a> (<a s=73>beal_spectral_input_band</a> <v>s</v>) <m c=17>*</m>
+            (<m c=18>&amp;</m>2 <m c=17>*</m> <a s=89>beal_cal_state_b</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <m c=15>-</m>
+             <m c=18>&amp;</m>(<a s=90>extension_degree</a> (<a s=91>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=19>I</m>) <m c=17>*</m>
+             (<a s=94>beal_spectral_input_j</a> <v>k</v> <v>s</v> <m c=20>+</m> <m c=18>&amp;</m>2 <m c=17>*</m> <a s=101>beal_band_len</a> (<a s=73>beal_spectral_input_band</a> <v>s</v>))) <m c=20>+</m> <v>e</v>`</t>,
+  <m c=13>ASM_SMT_TAC</m>[<a s=59>beal_cal_state_good</a>]);;
+
+<k>let</k> <d s=118>BEAL_CAL_STATE_GOOD_MIXED</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>.
+        <a s=60>beal_cal_state_good</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>
+        <m c=22>==&gt;</m> (<m c=9>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> <a s=104>tr_arith_fin_place</a> <v>k</v> <m c=14>/\</m> <v>v</v> <m c=21>IN</m> <v>small</v>
+                 <m c=22>==&gt;</m> <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v>
+                       (<a s=40>beal_cal_state_mix_test</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>U</v> <v>t</v> <v>v</v>) <m c=16>&lt;=</m>
+                     <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> (<a s=33>beal_cal_state_pure_test</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>U</v> <v>t</v>) <m c=20>+</m>
+                     <m c=18>&amp;</m>(<a s=90>extension_degree</a> (<a s=91>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=19>I</m>) <m c=17>*</m>
+                     (<m c=18>&amp;</m>2 <m c=17>*</m> <a s=101>beal_band_len</a> (<a s=73>beal_spectral_input_band</a> <v>s</v>) <m c=17>*</m> <v>t</v> <m c=20>+</m>
+                      <a s=107>beal_spectral_flag_w</a> (<a s=108>beal_spectral_input_flag</a> <v>s</v> <v>v</v>) <m c=17>*</m>
+                      <a s=109>beal_spectral_input_s</a> <v>k</v> <v>s</v> <v>v</v>) <m c=20>+</m> <v>e</v>)`</t>,
+  <m c=13>ASM_SMT_TAC</m>[<a s=59>beal_cal_state_good</a>]);;
+
+<k>let</k> <d s=119>BEAL_CAL_STATE_GOOD_PURE_BARE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>.
+        <a s=60>beal_cal_state_good</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>
+        <m c=22>==&gt;</m> <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v>
+              (<a s=37>beal_cal_state_taps</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> (<a s=38>beal_cal_act_pure</a> <v>k</v> <v>s</v> <v>U</v> <v>t</v>)) <m c=16>&lt;=</m>
+            <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> (<a s=33>beal_cal_state_pure_test</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>U</v> <v>t</v>) <m c=15>-</m>
+            <a s=110>beal_cal_state_budget</a> <v>k</v> <v>s</v> <v>A</v> <v>st</v> <m c=20>+</m> <a s=111>beal_rate_r</a> <v>g</v> (<m c=18>&amp;</m>40000)`</t>,
+  <m c=13>ASM_SMT_TAC</m>[<a s=59>beal_cal_state_good</a>]);;
+
+<k>let</k> <d s=120>BEAL_CAL_STATE_GOOD_MIXED_BARE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>.
+        <a s=60>beal_cal_state_good</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>
+        <m c=22>==&gt;</m> (<m c=9>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> <a s=104>tr_arith_fin_place</a> <v>k</v> <m c=14>/\</m> <v>v</v> <m c=21>IN</m> <v>small</v>
+                 <m c=22>==&gt;</m> <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v>
+                       (<a s=37>beal_cal_state_taps</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>
+                          (<a s=41>beal_cal_act_mix</a> <v>k</v> <v>s</v> <v>U</v> <v>t</v> <v>v</v>)) <m c=16>&lt;=</m>
+                     <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> (<a s=33>beal_cal_state_pure_test</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>U</v> <v>t</v>) <m c=15>-</m>
+                     <a s=110>beal_cal_state_budget</a> <v>k</v> <v>s</v> <v>A</v> <v>st</v> <m c=20>+</m> <a s=111>beal_rate_r</a> <v>g</v> (<m c=18>&amp;</m>40000))`</t>,
+  <m c=13>ASM_SMT_TAC</m>[<a s=59>beal_cal_state_good</a>]);;
+
+<k>let</k> <d s=121>BEAL_CAL_STATE_GOOD_SHARP</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>.
+        <a s=60>beal_cal_state_good</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v> <v>U</v> <v>t</v> <v>small</v> <v>g</v> <v>e</v> <v>m</v>
+        <m c=22>==&gt;</m> <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v>
+              (<a s=35>beal_wp_test_add</a> (<a s=112>beal_cal_state_old_marks</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>)
+                 (<a s=37>beal_cal_state_taps</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> (<a s=113>beal_cal_act_idle</a> <v>k</v>))) <m c=20>+</m>
+            <a s=114>beal_cal_state_res_cost</a> <v>k</v> <v>s</v> <v>A</v> <v>st</v> (<a s=113>beal_cal_act_idle</a> <v>k</v>) <v>m</v>
+              (<a s=111>beal_rate_r</a> <v>g</v> (<m c=18>&amp;</m>500000)) <m c=16>&lt;=</m>
+            <a s=12>beal_cal_state_cost</a> <v>s</v> <v>q</v> <v>A</v> <v>st</v> <v>C</v>
+              (<a s=35>beal_wp_test_add</a>
+                 (<a s=35>beal_wp_test_add</a> (<a s=112>beal_cal_state_old_marks</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v>)
+                    (<a s=37>beal_cal_state_taps</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> (<a s=113>beal_cal_act_idle</a> <v>k</v>)))
+                 (<a s=115>beal_cal_state_reserve</a> <v>k</v> <v>s</v> <v>q</v> <v>A</v> <v>st</v> (<a s=113>beal_cal_act_idle</a> <v>k</v>) <v>m</v>
+                    (<a s=111>beal_rate_r</a> <v>g</v> (<m c=18>&amp;</m>500000)))) <m c=20>+</m> <v>e</v>`</t>,
+  <m c=13>ASM_SMT_TAC</m>[<a s=59>beal_cal_state_good</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Entropy calibration at the input s: beal_cal_calibrated k s C.            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=122>beal_cal_calibrated</d> = <m c=3>new_definition</m>
+ <t>`<d s=123>beal_cal_calibrated</d> (k:<a s=21>complex</a> <a s=34>ring</a>) (s:<a s=13>beal_input</a>)
+                      (C:<a s=20>beal_env</a>-&gt;((<a s=21>complex</a>)<a s=22>beal_wp_cmd</a>#<m c=6>real</m>-&gt;<m c=4>num</m>)-&gt;<m c=6>real</m>) &lt;=&gt;
+    <m c=9>!</m><v>U</v> <v>t</v>. <a s=72>beal_band_width</a> (<a s=73>beal_spectral_input_band</a> s) <m c=23>&lt;</m> <v>t</v> <m c=14>/\</m> <v>t</v> <m c=23>&lt;</m> <v>U</v> <m c=14>/\</m>
+          (<m c=9>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> <a s=104>tr_arith_fin_place</a> k
+               <m c=22>==&gt;</m> <a s=107>beal_spectral_flag_w</a> (<a s=108>beal_spectral_input_flag</a> s <v>v</v>) <m c=7>/</m> <m c=18>&amp;</m>2 <m c=23>&lt;</m>
+                   <v>t</v>) <m c=14>/\</m>
+          (<m c=9>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> <a s=104>tr_arith_fin_place</a> k
+               <m c=22>==&gt;</m> <v>t</v> <m c=20>+</m> <a s=107>beal_spectral_flag_w</a> (<a s=108>beal_spectral_input_flag</a> s <v>v</v>) <m c=7>/</m>
+                       <m c=18>&amp;</m>2 <m c=23>&lt;</m> <v>U</v>)
+          <m c=22>==&gt;</m> <m c=9>!</m><v>small</v> (<v>M</v>:<m c=4>num</m>).
+                <m c=24>FINITE</m> <v>small</v> <m c=14>/\</m> <v>small</v> <m c=25>SUBSET</m> <a s=104>tr_arith_fin_place</a> k <m c=14>/\</m> 0 <m c=23>&lt;</m> <v>M</v>
+                <m c=22>==&gt;</m> <m c=26>?</m><v>r0</v>. <m c=9>!</m><v>r</v>. <a s=136>beal_rate_le</a> <v>r0</v> <v>r</v>
+                      <m c=22>==&gt;</m> <m c=26>?</m><v>g0</v>. <m c=9>!</m><v>g</v>. <a s=136>beal_rate_le</a> <v>g0</v> <v>g</v>
+                            <m c=22>==&gt;</m> <m c=26>?</m>(<v>q</v>:<m c=4>num</m>) <v>A</v> <v>st</v> (<v>m</v>:<m c=4>num</m>).
+                                  <m c=24>FINITE</m> <v>A</v> <m c=14>/\</m> <m c=27>~</m>(<v>A</v> = {}) <m c=14>/\</m>
+                                  <a s=139>beal_cal_state</a> k s <v>q</v> <v>A</v> <v>st</v> <m c=14>/\</m>
+                                  0 <m c=23>&lt;</m> <v>m</v> <m c=14>/\</m> <v>M</v> <m c=28>divides</m> <v>m</v> <m c=14>/\</m>
+                                  <a s=60>beal_cal_state_good</a> k s <v>q</v> <v>A</v> <v>st</v> C <v>U</v> <v>t</v> <v>small</v>
+                                    <v>g</v> (<a s=111>beal_rate_r</a> <v>r</v> (<m c=29>--</m> <m c=18>&amp;</m>500)) <v>m</v>`</t>;;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[315,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[929,"beal_spectral.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[330,"beal_calibration_state.ml.html"],[375,"beal_cone_environment.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[993,"beal_window_price_test.ml.html"],[684,"beal_packet.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[319,"beal_calibration_move.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2913,"../../hol-light/smt.ml.html"],[839,"beal_rate.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[283,"beal_band.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,56,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,57,12],[7,429,98],[0,29258,6269],[8,62,38],[9,80,129],[0,1065,6264],[10,114,75],[11,116,76],[12,145,95],[13,12,385],[14,360,152],[3,1694,266],[0,39778,6278],[15,557,117],[11,149,58],[11,123,52],[3,1783,261],[0,39867,6154],[13,76,378],[11,323,64],[4,65,1],[4,66,13],[16,37,2976],[14,402,129],[11,340,67],[11,347,68],[17,375,65],[4,73,2],[4,74,14],[17,380,66],[4,81,3],[0,6709,747],[18,907,115],[0,4917,6043],[19,244,70],[14,381,127],[0,5985,648],[18,183,16],[0,6320,697],[18,518,65],[0,5936,640],[18,134,8],[0,27784,2842],[20,1875,62],[14,422,40],[11,427,38],[11,436,39],[4,97,4],[4,98,15],[21,57,48],[11,457,75],[0,4771,6041],[19,98,68],[22,122,571],[23,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[24,2662,1254],[25,158,39],[7,434,81],[22,75,564],[23,274,273],[0,29920,6079],[0,44686,6161],[26,44818,2800],[22,130,572],[23,146,271],[0,29792,6077],[0,44741,6169],[13,68,376],[27,447,126],[22,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[11,404,74],[28,4547,717],[28,294,708],[0,9442,6052],[29,22,18],[7,567,89],[22,105,570],[23,49,270],[0,29695,6076],[0,44716,6167],[24,2659,1253],[30,52,34],[25,141,38],[0,47507,6189],[31,39,680],[32,103,56],[0,4832,6042],[19,159,69],[7,199,63],[7,440,83],[7,575,90],[11,395,73],[21,81,43],[11,328,65],[17,275,59],[11,367,70],[11,356,69],[4,142,5],[4,148,6],[4,161,7],[4,174,8],[4,183,9],[4,194,10],[4,214,11],[4,215,16],[22,78,565],[23,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,47602,6205],[31,134,696],[0,47585,6201],[31,117,692],[0,4999,6044],[19,326,71],[21,89,45],[0,5102,6047],[19,429,74],[11,155,59],[22,1184,580],[22,2121,585],[0,45795,6177],[0,46732,6182],[22,95,569],[0,44706,6166],[24,2656,1252]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[17,18],[23,24],[28,29,30],[43,44],[45,46],[48,49],[50,51],[52,53],[54,55],[63,64],[65,66,67,68,69,70,71],[74,75,76,77,78],[79,80,81,82,83,84],[85,86,87,88],[92,93],[95,96,97,98,99,100],[102,103],[105,106],[124,125,126,127,128,129],[130,131],[132,133],[134,135],[137,138],[140,141,142,143],[144,145,146]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

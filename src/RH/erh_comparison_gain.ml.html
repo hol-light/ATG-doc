@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/erh_comparison_gain.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/erh_comparison_gain.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/erh_comparison_gain.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (8)</summary><ul class="outline"><li class="k-definition"><a href="#L85" title="erh_view_with_final">erh_view_with_final</a></li>
+<li class="k-constant"><a href="#L86" title="erh_view_with_final">erh_view_with_final</a></li>
+<li class="k-definition"><a href="#L96" title="erh_admissible">erh_admissible</a></li>
+<li class="k-constant"><a href="#L97" title="erh_admissible">erh_admissible</a></li>
+<li class="k-definition"><a href="#L120" title="erh_gain">erh_gain</a></li>
+<li class="k-constant"><a href="#L121" title="erh_gain">erh_gain</a></li>
+<li class="k-definition"><a href="#L133" title="erh_unbounded_gain">erh_unbounded_gain</a></li>
+<li class="k-constant"><a href="#L134" title="erh_unbounded_gain">erh_unbounded_gain</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="../../hol-light/ANT/numfield.ml.html">ANT/numfield.ml</a></li><li><a href="erh_comparison_tag_test.ml.html">RH/erh_comparison_tag_test.ml</a></li><li><a href="../Tensor/rh_price_view_cost.ml.html">Tensor/rh_price_view_cost.ml</a></li><li><a href="rh_comparison_gain.ml.html">RH/rh_comparison_gain.ml</a></li></ul></details>
+<details><summary>Loaded by (8)</summary><ul><li><a href="erh_activation_extraction_statement.ml.html">RH/erh_activation_extraction_statement.ml</a></li><li><a href="erh_activation_low_statement.ml.html">RH/erh_activation_low_statement.ml</a></li><li><a href="erh_activation_low_test.ml.html">RH/erh_activation_low_test.ml</a></li><li><a href="erh_activation_statement.ml.html">RH/erh_activation_statement.ml</a></li><li><a href="erh_comparison_critical_line.ml.html">RH/erh_comparison_critical_line.ml</a></li><li><a href="erh_comparison_unbounded_gain.ml.html">RH/erh_comparison_unbounded_gain.ml</a></li><li><a href="erh_digit_sum_invariant.ml.html">RH/erh_digit_sum_invariant.ml</a></li><li><a href="erh_digit_sum_unbounded_gain.ml.html">RH/erh_digit_sum_unbounded_gain.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="146"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The finite comparison interface, for a general number field K: the view   *)</c>
+<c>(* T plus (low residues, then the outputs as one tuple at the final site),   *)</c>
+<c>(* admissibility of a configuration at one scale, the gain per lane,         *)</c>
+<c>(* unbounded gain (admissible examples with arbitrarily large gain at all    *)</c>
+<c>(* large scales). The gain lower bound is the statement of                   *)</c>
+<c>(* ERH_GAIN_LOWER_BOUND (RH/erh_comparison_unbounded_gain.ml); no            *)</c>
+<c>(* proposition names it. General version of RH/rh_comparison_gain.ml.        *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   rh_final_site                       the final site (of                  *)</c>
+<c>(*                                       RH/rh_comparison_gain.ml)           *)</c>
+<c>(*   erh_view_with_final Q V J lows n y  the view T plus                     *)</c>
+<c>(*   erh_admissible kh Q s C V J lows n y (:K) (:B)                          *)</c>
+<c>(*                                       admissibility at the scale s        *)</c>
+<c>(*   erh_gain kh H Q Jq V J lows n y     the gain per lane                   *)</c>
+<c>(*   erh_unbounded_gain kh Q sa H Jq (:K) (:B)                               *)</c>
+<c>(*                                       unbounded gain                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (RH/erh_comparison_low_signal.ml,                                *)</c>
+<c>(* RH/erh_comparison_tag_test.ml and Tensor/rh_price_view_cost.ml; otherwise *)</c>
+<c>(* as in RH/rh_comparison_gain.ml).                                          *)</c>
+<c>(*  - The number field K is kh:A ring, a digit prime is                      *)</c>
+<c>(*    Q:(A)erh_digit_prime_data with erh_digit_prime kh Q (with              *)</c>
+<c>(*    erh_digit_prime_q Q and erh_digit_prime_c kh Q), a scale is            *)</c>
+<c>(*    s:rh_scale, scale parameters are sa:num#real. Views are                *)</c>
+<c>(*    V:(real^2)view with the label set rh_view_carrier V; the low signals   *)</c>
+<c>(*    are lows:I-&gt;(A)erh_low on an index set J:I-&gt;bool; the outputs are      *)</c>
+<c>(*    y:num-&gt;idx-&gt;A used on lanes j &lt; n and labels of V.                     *)</c>
+<c>(*  - The cold price over K is H:(real^2)layout-&gt;(idx-&gt;A)-&gt;real option       *)</c>
+<c>(*    (valid: rh_cold_price kh H); the cold price over the integers modulo   *)</c>
+<c>(*    erh_digit_prime_q Q is Jq:(real^2)layout-&gt;(idx-&gt;int)-&gt;real option (J   *)</c>
+<c>(*    is the index set of the low signals). The center price of a view V     *)</c>
+<c>(*    under H is rh_price_center kh H V.                                     *)</c>
+<c>(*  - The final site does not depend on K: it is rh_final_site of            *)</c>
+<c>(*    RH/rh_comparison_gain.ml.                                              *)</c>
+<c>(*  - erh_view_with_final: the tuple of the outputs is                       *)</c>
+<c>(*    \e i. if i &lt; n then y i e else ARB (the lanes i &gt;= n do not separate   *)</c>
+<c>(*    labels), copied at the final site on the labels of V.                  *)</c>
+<c>(*  - erh_admissible: the width bound on y is erh_width_le                   *)</c>
+<c>(*    (ring_of_integers kh), which also says that y has values in O_K on     *)</c>
+<c>(*    the lanes j &lt; n and the labels of V. As in RH/rh_comparison_gain.ml    *)</c>
+<c>(*    the predicate takes two phantom arguments (kty:K-&gt;bool)                *)</c>
+<c>(*    (bty:B-&gt;bool), used only through their types (pass (:K) and (:B)),     *)</c>
+<c>(*    and quantifies over all fields k:K ring and spectral algebras          *)</c>
+<c>(*    (A,alg,spec) on the carrier type B (rh_spectral_algebra), and over     *)</c>
+<c>(*    all tag tests (red, ph, l) on the labels of V (erh_tag_test) that are  *)</c>
+<c>(*    good for V and lows (erh_tag_test_good). The momenta P are those with  *)</c>
+<c>(*    rh_momentum_s P = lib_ereal(&amp;1); the logarithm is                      *)</c>
+<c>(*    log(&amp;(rh_primes_scale_m s)) (rh_primes_scale_m s &gt;= 1).                *)</c>
+<c>(*  - erh_gain: the division by the lane count is division by &amp;n (the gain   *)</c>
+<c>(*    is 0 for n = 0).                                                       *)</c>
+<c>(*  - erh_unbounded_gain: as in RH/rh_comparison_gain.ml the labels are      *)</c>
+<c>(*    the carrier of the view V (FINITE, nonempty), the index set of the     *)</c>
+<c>(*    low signals is a FINITE set J:idx-&gt;bool with lows:idx-&gt;(A)erh_low,     *)</c>
+<c>(*    and the validity of the lows is explicit:                              *)</c>
+<c>(*    erh_low kh Q (rh_view_carrier V) (lows i) on J. The lane count is not  *)</c>
+<c>(*    zero: ~(n = 0). For all large scales is                                *)</c>
+<c>(*    rh_primes_scale_large (erh_digit_prime_q Q) sa.                        *)</c>
+<c>(*  - The gain lower bound: the theorem ERH_GAIN_LOWER_BOUND                 *)</c>
+<c>(*    (RH/erh_comparison_unbounded_gain.ml) is polymorphic in the type A     *)</c>
+<c>(*    of the number fields kh:A ring (with erh_digit_prime kh Q, which       *)</c>
+<c>(*    includes number_field kh) and in the phantom types K, B of the         *)</c>
+<c>(*    spectral algebras (users take A = complex for the number fields        *)</c>
+<c>(*    inside C). It states the unbounded gain for every digit prime Q with   *)</c>
+<c>(*    1000000 &lt;= erh_digit_prime_q Q, valid scale parameters sa              *)</c>
+<c>(*    (rh_primes_scale_params sa) and cold prices H over kh and Jq over the  *)</c>
+<c>(*    integers modulo erh_digit_prime_q Q.                                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Overload priority: prioritize_real (stated in the preamble).              *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../../hol-light/ANT/numfield.ml.html"><g>"ANT/numfield.ml"</g></a>;;
+<a s=2>needs</a> <a href="erh_comparison_tag_test.ml.html"><g>"RH/erh_comparison_tag_test.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/rh_price_view_cost.ml.html"><g>"Tensor/rh_price_view_cost.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_comparison_gain.ml.html"><g>"RH/rh_comparison_gain.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The view with outputs (the final site rh_final_site is reused).           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>erh_view_with_final</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>erh_view_with_final</d> (Q:(A)<a s=13>erh_digit_prime_data</a>) (V:(<m c=4>real</m>^2)<a s=16>view</a>) (J:I-&gt;<m c=5>bool</m>)
+                      (lows:I-&gt;(A)<a s=19>erh_low</a>) (n:<m c=6>num</m>) (y:<m c=6>num</m>-&gt;<a s=22>idx</a>-&gt;A) =
+    <a s=23>rh_view_sup</a> (<a s=24>erh_view_with_lows</a> Q V J lows)
+      (<a s=25>rh_view_copy</a> (<a s=26>rh_view_carrier</a> V) <a s=27>rh_final_site</a>
+                    (\<v>e</v>:<a s=22>idx</a>. \<v>i</v>:<m c=6>num</m>. if <v>i</v> <m c=7>&lt;</m> n then y <v>i</v> <v>e</v> else (<m c=8>ARB</m>:A)))`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Admissible configurations.                                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=36>erh_admissible</d> = <m c=3>new_definition</m>
+ <t>`<d s=37>erh_admissible</d> (kh:A <a s=38>ring</a>) (Q:(A)<a s=13>erh_digit_prime_data</a>) (s:<a s=39>rh_scale</a>)
+                 (C:<m c=6>num</m>) (V:(<m c=4>real</m>^2)<a s=16>view</a>)
+                 (J:I-&gt;<m c=5>bool</m>) (lows:I-&gt;(A)<a s=19>erh_low</a>) (n:<m c=6>num</m>) (y:<m c=6>num</m>-&gt;<a s=22>idx</a>-&gt;A)
+                 (kty:K-&gt;<m c=5>bool</m>) (bty:B-&gt;<m c=5>bool</m>) &lt;=&gt;
+    <a s=40>erh_low_ok</a> V n J lows
+      ((<m c=9>&amp;</m>(<a s=45>rh_primes_scale_m</a> s)) <m c=10>pow</m> 2 <m c=11>*</m> (<m c=9>&amp;</m>(<a s=58>rh_primes_scale_b</a> s)) <m c=10>pow</m> 50)
+      ((<m c=9>&amp;</m>(<a s=45>rh_primes_scale_m</a> s)) <m c=10>pow</m> C) <m c=12>/\</m>
+    (<m c=13>!</m><v>j</v> <v>e</v>. <v>j</v> <m c=7>&lt;</m> n <m c=12>/\</m> <v>e</v> <m c=14>IN</m> <a s=26>rh_view_carrier</a> V
+           <m c=15>==&gt;</m> <a s=67>erh_width_le</a> (<a s=68>ring_of_integers</a> kh) (y <v>j</v> <v>e</v>)
+                 (<m c=9>&amp;</m>(<a s=45>rh_primes_scale_m</a> s) <m c=11>*</m> <a s=69>erh_digit_prime_c</a> kh Q <m c=16>+</m>
+                  <m c=9>&amp;</m>C <m c=11>*</m> <m c=17>sqrt</m>(<a s=78>log</a>(<m c=9>&amp;</m>(<a s=45>rh_primes_scale_m</a> s))))) <m c=12>/\</m>
+    (<m c=13>!</m>(<v>k</v>:K <a s=38>ring</a>) (<v>A</v>:B <a s=38>ring</a>) <v>alg</v> <v>spec</v> <v>red</v> <v>ph</v> <v>l</v>.
+        <a s=79>rh_spectral_algebra</a> <v>k</v> (<a s=45>rh_primes_scale_m</a> s) <v>A</v> <v>alg</v> <v>spec</v> <m c=12>/\</m>
+        <a s=80>erh_tag_test</a> kh Q s <v>k</v> <v>A</v> <v>alg</v> (<a s=26>rh_view_carrier</a> V) <v>red</v> <v>ph</v> <v>l</v> <m c=12>/\</m>
+        <a s=81>erh_tag_test_good</a> s <v>k</v> <v>spec</v> <v>red</v> <v>ph</v> <v>l</v> V J lows
+        <m c=15>==&gt;</m> <m c=13>!</m><v>j</v> <v>P</v>. <v>j</v> <m c=7>&lt;</m> n <m c=12>/\</m> <a s=82>rh_momentum_s</a> <v>P</v> = lib_ereal(<m c=9>&amp;</m>1)
+                  <m c=15>==&gt;</m> <a s=83>rh_spectral_algebra_pass</a> <v>spec</v> (<a s=45>rh_primes_scale_m</a> s)
+                        (<a s=84>erh_core_test_eval</a> <v>red</v> <v>ph</v> (y <v>j</v>)) <v>P</v>)`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Gain per lane.                                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=85>erh_gain</d> = <m c=3>new_definition</m>
+ <t>`<d s=86>erh_gain</d> (kh:A <a s=38>ring</a>) (H:<a s=87>plane_price</a>)
+           (Q:(A)<a s=13>erh_digit_prime_data</a>)
+           (Jq:<a s=88>plane_price_int</a>) (V:(<m c=4>real</m>^2)<a s=16>view</a>)
+           (J:I-&gt;<m c=5>bool</m>) (lows:I-&gt;(A)<a s=19>erh_low</a>) (n:<m c=6>num</m>) (y:<m c=6>num</m>-&gt;<a s=22>idx</a>-&gt;A) =
+    (<a s=89>rh_price_center</a> (<a s=90>integer_mod_ring</a> (<a s=91>erh_digit_prime_q</a> Q)) Jq
+       (<a s=12>erh_view_with_final</a> Q V J lows n y) <m c=18>-</m>
+     <a s=89>rh_price_center</a> kh H V <m c=18>-</m> <a s=99>erh_charge</a> Q J lows) <m c=19>/</m> <m c=9>&amp;</m>n`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Unbounded gain.                                                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=103>erh_unbounded_gain</d> = <m c=3>new_definition</m>
+ <t>`<d s=104>erh_unbounded_gain</d> (kh:A <a s=38>ring</a>) (Q:(A)<a s=13>erh_digit_prime_data</a>) (sa:<m c=6>num</m>#<m c=4>real</m>)
+                     (H:<a s=87>plane_price</a>)
+                     (Jq:<a s=88>plane_price_int</a>)
+                     (kty:K-&gt;<m c=5>bool</m>) (bty:B-&gt;<m c=5>bool</m>) &lt;=&gt;
+    <m c=20>?</m><v>C</v>:<m c=6>num</m>. <m c=13>!</m><v>R</v>:<m c=4>real</m>.
+      <a s=107>rh_primes_scale_large</a> (<a s=91>erh_digit_prime_q</a> Q) sa
+        (\<v>s</v>. <m c=20>?</m>(<v>V</v>:(<m c=4>real</m>^2)<a s=16>view</a>) (<v>J</v>:<a s=22>idx</a>-&gt;<m c=5>bool</m>) (<v>lows</v>:<a s=22>idx</a>-&gt;(A)<a s=19>erh_low</a>) (<v>n</v>:<m c=6>num</m>)
+              (<v>y</v>:<m c=6>num</m>-&gt;<a s=22>idx</a>-&gt;A).
+               <m c=21>FINITE</m> (<a s=26>rh_view_carrier</a> <v>V</v>) <m c=12>/\</m> <m c=22>~</m>(<a s=26>rh_view_carrier</a> <v>V</v> = {}) <m c=12>/\</m>
+               <m c=21>FINITE</m> <v>J</v> <m c=12>/\</m> <m c=22>~</m>(<v>n</v> = 0) <m c=12>/\</m>
+               (<m c=13>!</m><v>i</v>. <v>i</v> <m c=14>IN</m> <v>J</v> <m c=15>==&gt;</m> <a s=112>erh_low</a> kh Q (<a s=26>rh_view_carrier</a> <v>V</v>) (<v>lows</v> <v>i</v>)) <m c=12>/\</m>
+               <a s=37>erh_admissible</a> kh Q <v>s</v> <v>C</v> <v>V</v> <v>J</v> <v>lows</v> <v>n</v> <v>y</v> kty bty <m c=12>/\</m>
+               <v>R</v> <m c=23>&lt;=</m> <a s=86>erh_gain</a> kh H Q Jq <v>V</v> <v>J</v> <v>lows</v> <v>n</v> <v>y</v>)`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1647,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[1679,"erh_primes_digit_defs.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1649,"erh_comparison_low_signal.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[1914,"rh_comparison_gain.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2105,"rh_primes_scale.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2906,"../../hol-light/real.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[1834,"rh_activation_transfer_defs.ml.html"],[1651,"erh_comparison_tag_test.ml.html"],[1644,"erh_comparison_core_test.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2340,"../Tensor/rh_price_view_cost.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,85,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,86,4],[7,89,37],[3,1694,266],[0,39778,6278],[8,62,76],[0,1065,6264],[9,114,75],[10,73,54],[0,29258,6269],[11,62,38],[12,80,129],[8,206,63],[10,140,51],[8,270,65],[8,66,55],[13,79,5],[14,78,565],[15,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,50411,6218],[16,2943,709],[4,96,1],[4,97,5],[17,37,2976],[18,106,48],[10,152,53],[14,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[18,113,39],[14,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[19,79,379],[20,1149,233],[14,130,572],[15,146,271],[0,29792,6077],[0,44741,6169],[19,68,376],[21,447,126],[18,110,38],[0,4771,6041],[22,98,68],[0,4917,6043],[22,244,70],[0,47507,6189],[16,39,680],[0,4832,6042],[22,159,69],[7,72,24],[23,100,68],[7,160,33],[14,105,570],[15,49,270],[0,29695,6076],[0,44716,6167],[24,2659,1253],[25,52,34],[0,42803,6158],[26,1618,335],[27,954,780],[28,232,34],[29,57,5],[29,66,6],[28,116,31],[28,272,35],[30,81,14],[4,120,2],[4,121,6],[31,380,90],[31,383,91],[32,35,3],[17,23052,2932],[7,93,26],[14,122,571],[15,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[24,2662,1254],[10,148,52],[3,1783,261],[0,39867,6154],[19,76,378],[4,133,3],[4,134,7],[0,4999,6044],[22,326,71],[18,147,45],[0,47602,6205],[16,134,696],[0,5102,6047],[22,429,74],[10,95,45],[14,75,564],[15,274,273],[0,29920,6079],[0,44686,6161],[33,44818,2800]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[17,18],[20,21],[28,29,30,31,32,33],[34,35],[41,42,43,44],[46,47,48,49,50,51],[52,53,54,55,56,57],[59,60],[61,62],[63,64],[65,66],[70,71,72,73,74,75],[76,77],[92,93,94,95,96,97,98],[100,101,102],[105,106],[108,109],[110,111],[113,114,115,116,117]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

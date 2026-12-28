@@ -1,0 +1,1 @@
+HOLDOC.shard("nr",[["nred","Beal_edwards_search_shear.nred","value","src/Beal/beal_edwards_search_shear.ml.html#L567","Beal/beal_edwards_search_shear.ml"],["nrowmods","Beal_edwards_search_sieve.nrowmods","value","src/Beal/beal_edwards_search_sieve_tools.ml.html#L777","Beal/beal_edwards_search_sieve_tools.ml"]]);

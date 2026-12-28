@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>H10/integers.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">H10/integers.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/H10/integers.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (23)</summary><ul class="outline"><li class="k-theorem"><a href="#L84" title="NF_EC_TCOORD_ZPOW_QUOTIENT">NF_EC_TCOORD_ZPOW_QUOTIENT</a></li>
+<li class="k-theorem"><a href="#L143" title="NF_EC_TCOORD_ZPOW_MULTIPLIER">NF_EC_TCOORD_ZPOW_MULTIPLIER</a></li>
+<li class="k-theorem"><a href="#L230" title="H10I_MOD3">H10I_MOD3</a></li>
+<li class="k-definition"><a href="#L248" title="sqrt2_p3">sqrt2_p3</a></li>
+<li class="k-constant"><a href="#L249" title="sqrt2_p3">sqrt2_p3</a></li>
+<li class="k-theorem"><a href="#L251" title="SQRT2_P3_PRIME">SQRT2_P3_PRIME</a></li>
+<li class="k-theorem"><a href="#L283" title="SQRT2_P3">SQRT2_P3</a></li>
+<li class="k-theorem"><a href="#L293" title="SQRT2_P3_IN">SQRT2_P3_IN</a></li>
+<li class="k-theorem"><a href="#L318" title="SQRT2_P3_PINT">SQRT2_P3_PINT</a></li>
+<li class="k-theorem"><a href="#L371" title="SQRT2_P3_VALUATION_RATIONAL">SQRT2_P3_VALUATION_RATIONAL</a></li>
+<li class="k-theorem"><a href="#L386" title="H10Q_GOOD_REDUCTION_P3">H10Q_GOOD_REDUCTION_P3</a></li>
+<li class="k-theorem"><a href="#L400" title="H10I_PT">H10I_PT</a></li>
+<li class="k-value"><a href="#L412" title="H10I_AT_P3">H10I_AT_P3</a></li>
+<li class="k-theorem"><a href="#L425" title="H10_N3_REDCARD">H10_N3_REDCARD</a></li>
+<li class="k-theorem"><a href="#L436" title="H10_N3_EXISTS">H10_N3_EXISTS</a></li>
+<li class="k-theorem"><a href="#L443" title="H10_INT_LEVEL">H10_INT_LEVEL</a></li>
+<li class="k-theorem"><a href="#L460" title="H10_INT_LOCAL">H10_INT_LOCAL</a></li>
+<li class="k-theorem"><a href="#L489" title="H10_INT_QUOTIENT">H10_INT_QUOTIENT</a></li>
+<li class="k-theorem"><a href="#L516" title="H10I_POW4">H10I_POW4</a></li>
+<li class="k-theorem"><a href="#L530" title="H10_INT_BOUND">H10_INT_BOUND</a></li>
+<li class="k-theorem"><a href="#L555" title="H10_INT_SOUND_GEN">H10_INT_SOUND_GEN</a></li>
+<li class="k-theorem"><a href="#L592" title="H10_INT_SOUND">H10_INT_SOUND</a></li>
+<li class="k-theorem"><a href="#L610" title="H10_INT_COMPLETE">H10_INT_COMPLETE</a></li></ul></details>
+<details open><summary>Loads (9)</summary><ul><li><a href="../ABC/abc_app_odd_radical.ml.html">ABC/abc_app_odd_radical.ml</a></li><li><a href="../Elliptic/formalgroup.ml.html">Elliptic/formalgroup.ml</a></li><li><a href="../Elliptic/h10nonstd.ml.html">Elliptic/h10nonstd.ml</a></li><li><a href="../Elliptic/nagell.ml.html">Elliptic/nagell.ml</a></li><li><a href="contact.ml.html">H10/contact.ml</a></li><li><a href="defs.ml.html">H10/defs.ml</a></li><li><a href="model.ml.html">H10/model.ml</a></li><li><a href="squaring.ml.html">H10/squaring.ml</a></li><li><a href="complete.ml.html">H10/complete.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="dioph.ml.html">H10/dioph.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="632"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Hilbert's tenth problem over Q: the integer behind a point.               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The integer n is represented by the point h10_pt n of the curve           *)</c>
+<c>(* E: y^2 = x^3 - d^2 x over F = Q(sqrt 2) (H10/defs.ml). This file shows    *)</c>
+<c>(* that the relation h10_int m1 N3 b n between a rational number b and an    *)</c>
+<c>(* index n holds exactly when b = n, after M. Bhargava and A. Burungale,     *)</c>
+<c>(* "Hilbert's tenth problem over number fields" (arXiv 2612.08971),          *)</c>
+<c>(* Proposition 4.2, here at the prime 3, which is inert in F.                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The relation says: for some m &gt;= max(m1,|n|) the test relation holds at   *)</c>
+<c>(* the pair (O, h10_pt m) with the list [b], and with V = h10_pt(3^m N3)     *)</c>
+<c>(* and U = h10_pt(n 3^m N3) = [n]V one has t(U) - b t(V) = t(V)^2 Y for a Y  *)</c>
+<c>(* in F with both coordinates integral at 3. Here t = x / y is the           *)</c>
+<c>(* parameter at the origin, and N3 is such that W = h10_pt N3 reduces to O   *)</c>
+<c>(* modulo 3.                                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - Two lemmas about a point Q in the kernel of reduction of                *)</c>
+<c>(*   y^2 = x^3 + a x^2 + b x + c over a number field, at any prime P where   *)</c>
+<c>(*   a, b, c are integral: t([n]Q) - n t(Q) = t(Q)^2 y with y integral at P  *)</c>
+<c>(*   (NF_EC_TCOORD_ZPOW_QUOTIENT); and if t([n]Q) - x t(Q) = t(Q)^2 y with   *)</c>
+<c>(*   y integral at P, then x = n or v_P(x - n) &gt;= v_P(t(Q))                  *)</c>
+<c>(*   (NF_EC_TCOORD_ZPOW_MULTIPLIER).                                         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - The prime: sqrt2_p3 = 3 Z[sqrt 2] is a prime ideal, since 2 is not a    *)</c>
+<c>(*   square modulo 3 (SQRT2_P3_PRIME), with residue characteristic 3 and     *)</c>
+<c>(*   ramification index 1 (SQRT2_P3). An element x + y sqrt 2 is integral    *)</c>
+<c>(*   at it exactly when x and y are integral at 3 (SQRT2_P3_PINT), and its   *)</c>
+<c>(*   valuation restricts to the 3-adic valuation of Q                        *)</c>
+<c>(*   (SQRT2_P3_VALUATION_RATIONAL). E has good reduction there               *)</c>
+<c>(*   (H10Q_GOOD_REDUCTION_P3), and the number of points of the reduced       *)</c>
+<c>(*   curve is an N3 as above (H10_N3_REDCARD, H10_N3_EXISTS).                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - Soundness (H10_INT_SOUND): for every m1 beyond a bound,                 *)</c>
+<c>(*   h10_int m1 N3 b n implies b = n. The point V has v(t(V)) &gt;= m + 1       *)</c>
+<c>(*   (H10_INT_LEVEL), so b = n or v_3(b - n) &gt;= m + 1 (H10_INT_LOCAL), and   *)</c>
+<c>(*   then the height of b - n is at least 3^(m+1). But the test relation     *)</c>
+<c>(*   bounds the height of b by 2 C^2 m^2, for a constant C with              *)</c>
+<c>(*   h10_height_bound C (H10_HEIGHT_BOUND of H10/squaring.ml), hence that    *)</c>
+<c>(*   of b - n by (1 + m) 2 C^2 m^2, which is smaller for large m             *)</c>
+<c>(*   (H10_INT_BOUND).                                                        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - Completeness (H10_INT_COMPLETE): h10_int m1 N3 n n holds for every      *)</c>
+<c>(*   integer n: the test relation holds at (O, h10_pt m) for the multiples   *)</c>
+<c>(*   m of a suitable number, and the quotient Y is integral                  *)</c>
+<c>(*   (H10_INT_QUOTIENT).                                                     *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 21 of the 22 theorems of this file are kept.  *)</c>
+
+<c>(* The formal group at a prime of a number field, the field Q(sqrt 2) and    *)</c>
+<c>(* its primes above odd rational primes, integrality at a rational prime,    *)</c>
+<c>(* heights of rationals; then the model, the bound for the heights in the    *)</c>
+<c>(* test relation, and the completeness of the test relation.                 *)</c>
+
+<c>(* The proof of the abc conjecture, which H10/squaring.ml needs for the      *)</c>
+<c>(* height bound, is loaded first, as in H10/hilbert_tenth_over_q.ml: its     *)</c>
+<c>(* files load the complex library whole (Multivariate/make_complex.ml),      *)</c>
+<c>(* which cannot be read after its parts, and they leave type_invention_error *)</c>
+<c>(* on; the files of this directory are read in the state in which HOL Light  *)</c>
+<c>(* starts.                                                                   *)</c>
+
+<a s=0>needs</a> <a href="../ABC/abc_app_odd_radical.ml.html"><g>"ABC/abc_app_odd_radical.ml"</g></a>;;
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=0>needs</a> <a href="../Elliptic/formalgroup.ml.html"><g>"Elliptic/formalgroup.ml"</g></a>;;
+<a s=0>needs</a> <a href="../Elliptic/h10nonstd.ml.html"><g>"Elliptic/h10nonstd.ml"</g></a>;;
+<a s=0>needs</a> <a href="../Elliptic/nagell.ml.html"><g>"Elliptic/nagell.ml"</g></a>;;
+<a s=0>needs</a> <a href="contact.ml.html"><g>"H10/contact.ml"</g></a>;;
+<a s=0>needs</a> <a href="defs.ml.html"><g>"H10/defs.ml"</g></a>;;
+<a s=0>needs</a> <a href="model.ml.html"><g>"H10/model.ml"</g></a>;;
+<a s=0>needs</a> <a href="squaring.ml.html"><g>"H10/squaring.ml"</g></a>;;
+<a s=0>needs</a> <a href="complete.ml.html"><g>"H10/complete.ml"</g></a>;;
+
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Integer multiples in the kernel of reduction, to second order. For a      *)</c>
+<c>(* point Q of E_1 other than O, of level mu = v(t(Q)), the tree has          *)</c>
+<c>(* t([n]Q) - n t(Q) in P^(3 mu) (SVI_FILT_ZPOW). So the quotient by t(Q)^2   *)</c>
+<c>(* is in P^mu; and a multiplier x with t([n]Q) - x t(Q) in t(Q)^2 O_P        *)</c>
+<c>(* satisfies (x - n) t(Q) in P^(2 mu).                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>NF_EC_TCOORD_ZPOW_QUOTIENT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v>:A <a s=12>ring</a> P a b c Q (n:<m c=5>int</m>).
+        <a s=15>number_field</a> <v>k</v> <m c=6>/\</m> <a s=18>prime_ideal</a> (<a s=19>ring_of_integers</a> <v>k</v>) P <m c=6>/\</m>
+        <m c=7>~</m>(P = {<a s=22>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        <a s=23>nf_pint</a> <v>k</v> P a <m c=6>/\</m> <a s=23>nf_pint</a> <v>k</v> P b <m c=6>/\</m> <a s=23>nf_pint</a> <v>k</v> P c <m c=6>/\</m>
+        <a s=24>ec_curve</a>(<v>k</v>,<a s=22>ring_0</a> <v>k</v>,a,<a s=22>ring_0</a> <v>k</v>,b,c) Q <m c=6>/\</m> <a s=25>nf_ec_filt</a> <v>k</v> P 1 Q
+        <m c=8>==&gt;</m> <m c=9>?</m><v>y</v>. <a s=23>nf_pint</a> <v>k</v> P <v>y</v> <m c=6>/\</m>
+                <a s=30>ring_sub</a> <v>k</v>
+                  (<a s=31>nf_ec_tcoord</a> <v>k</v>
+                    (<a s=32>group_zpow</a> (<a s=33>ec_group</a>(<v>k</v>,<a s=22>ring_0</a> <v>k</v>,a,<a s=22>ring_0</a> <v>k</v>,b,c)) Q n))
+                  (<a s=34>ring_mul</a> <v>k</v> (<a s=35>ring_of_int</a> <v>k</v> n) (<a s=31>nf_ec_tcoord</a> <v>k</v> Q)) =
+                <a s=34>ring_mul</a> <v>k</v> (<a s=36>ring_pow</a> <v>k</v> (<a s=31>nf_ec_tcoord</a> <v>k</v> Q) 2) <v>y</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>FIRST_ASSUM</m>(<m c=14>ASSUME_TAC</m> <m c=15>o</m> <m c=16>MATCH_MP</m> <a s=51>NUMBER_FIELD_IMP_FIELD</a>) <m c=12>THEN</m>
+  <m c=17>ASM_CASES_TAC</m> <t>`Q:(A#A)<m c=18>option</m> = NONE`</t> <m c=19>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=60>EC_GROUP</a>; <a s=61>RING_0</a>; <a s=62>GROUP_ZPOW_ID</a>; <a s=63>nf_ec_tcoord</a>; <a s=64>nf_pint</a>;
+      <a s=65>RING_MUL_RZERO</a>; <a s=66>RING_OF_INT</a>; <a s=67>RING_POW</a>; <a s=68>RING_SUB_REFL</a>];
+    <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=23>SPEC_ALL</m> <a s=75>SVI_EXACT_LEVEL</a>) <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=25>DISCH_THEN</m>(<m c=26>X_CHOOSE_THEN</m> <t>`mu:<m c=27>num</m>`</t> <m c=28>STRIP_ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`P:A-&gt;<m c=30>bool</m>`</t>; <t>`mu:<m c=27>num</m>`</t>; <t>`a:A`</t>; <t>`b:A`</t>; <t>`c:A`</t>;
+                 <t>`Q:(A#A)<m c=18>option</m>`</t>; <t>`n:<m c=5>int</m>`</t>] <a s=90>SVI_FILT_ZPOW</a>) <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=31>ABBREV_TAC</m>
+   <t>`U = <a s=32>group_zpow</a> (<a s=33>ec_group</a>(k,<a s=22>ring_0</a> k,a,<a s=22>ring_0</a> k,b,c))
+                   (Q:(A#A)<m c=18>option</m>) n`</t> <m c=12>THEN</m>
+  <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>) <m c=33>IN</m> <a s=97>ring_carrier</a> k <m c=6>/\</m>
+    <a s=31>nf_ec_tcoord</a> k (U:(A#A)<m c=18>option</m>) <m c=33>IN</m> <a s=97>ring_carrier</a> k`</t>
+  <m c=28>STRIP_ASSUME_TAC</m> <m c=19>THENL</m>
+   [<m c=34>CONJ_TAC</m> <m c=12>THEN</m> <m c=35>ASM_SIMP_TAC</m>[<a s=102>NFF_TCOORD_CARRIER</a>];
+    <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=31>ABBREV_TAC</m> <t>`t = <a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>)`</t> <m c=12>THEN</m>
+  <m c=31>ABBREV_TAC</m>
+   <t>`D = <a s=30>ring_sub</a> k (<a s=31>nf_ec_tcoord</a> k (U:(A#A)<m c=18>option</m>))
+                   (<a s=34>ring_mul</a> k (<a s=35>ring_of_int</a> k n) t)`</t> <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`(D:A) <m c=33>IN</m> <a s=97>ring_carrier</a> k`</t> <m c=14>ASSUME_TAC</m> <m c=19>THENL</m>
+   [<m c=36>EXPAND_TAC</m> <g>"D"</g> <m c=12>THEN</m> <m c=35>ASM_SIMP_TAC</m>[<a s=105>RING_SUB</a>; <a s=106>RING_MUL</a>; <a s=66>RING_OF_INT</a>];
+    <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=36>ring_pow</a> k t 2 <m c=33>IN</m> <a s=97>ring_carrier</a> k <m c=6>/\</m> <m c=7>~</m>(<a s=36>ring_pow</a> k t 2 = <a s=22>ring_0</a> k:A)`</t>
+  <m c=28>STRIP_ASSUME_TAC</m> <m c=19>THENL</m>
+   [<m c=35>ASM_SIMP_TAC</m>[<a s=67>RING_POW</a>; <a s=107>INTEGRAL_DOMAIN_POW_EQ_0</a>;
+                 <a s=108>FIELD_IMP_INTEGRAL_DOMAIN</a>];
+    <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=37>EXISTS_TAC</m> <t>`<a s=111>ring_div</a> k D (<a s=36>ring_pow</a> k t 2):A`</t> <m c=12>THEN</m> <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+   [<m c=38>REWRITE_TAC</m>[<m c=39>GSYM</m> <a s=116>NF_PMULT_0</a>] <m c=12>THEN</m> <m c=40>MATCH_MP_TAC</m> <a s=119>NF_PMULT_MONO</a> <m c=12>THEN</m>
+    <m c=37>EXISTS_TAC</m> <t>`mu:<m c=27>num</m>`</t> <m c=12>THEN</m> <m c=38>REWRITE_TAC</m>[<m c=41>LE_0</m>] <m c=12>THEN</m>
+    <m c=40>MATCH_MP_TAC</m> <a s=122>SVI_PMULT_DIV</a> <m c=12>THEN</m> <m c=37>EXISTS_TAC</m> <t>`2 <m c=42>*</m> mu`</t> <m c=12>THEN</m>
+    <m c=20>ASM_SMT_TAC</m>[<a s=129>NUMBER_FIELD_VALUATION_POW</a>];
+    <m c=43>UNDISCH_TAC</m> <t>`<m c=7>~</m>(<a s=36>ring_pow</a> k t 2 = <a s=22>ring_0</a> k:A)`</t> <m c=12>THEN</m>
+    <m c=43>UNDISCH_TAC</m> <t>`<a s=36>ring_pow</a> k t 2 <m c=33>IN</m> <a s=97>ring_carrier</a> (k:A <a s=12>ring</a>)`</t> <m c=12>THEN</m>
+    <m c=44>SPEC_TAC</m>(<t>`<a s=36>ring_pow</a> k t 2:A`</t>,<t>`w:A`</t>) <m c=12>THEN</m>
+    <m c=43>UNDISCH_TAC</m> <t>`(D:A) <m c=33>IN</m> <a s=97>ring_carrier</a> k`</t> <m c=12>THEN</m>
+    <m c=43>UNDISCH_TAC</m> <t>`<a s=134>field</a>(k:A <a s=12>ring</a>)`</t> <m c=12>THEN</m>
+    <m c=45>POP_ASSUM_LIST</m>(<m c=46>K</m> <m c=21>ALL_TAC</m>) <m c=12>THEN</m> <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <a s=139>FIELD_TAC</a>]);;
+
+<k>let</k> <d s=140>NF_EC_TCOORD_ZPOW_MULTIPLIER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v>:A <a s=12>ring</a> P a b c Q (n:<m c=5>int</m>) x y.
+        <a s=15>number_field</a> <v>k</v> <m c=6>/\</m> <a s=18>prime_ideal</a> (<a s=19>ring_of_integers</a> <v>k</v>) P <m c=6>/\</m>
+        <m c=7>~</m>(P = {<a s=22>ring_0</a> <v>k</v>}) <m c=6>/\</m>
+        <a s=23>nf_pint</a> <v>k</v> P a <m c=6>/\</m> <a s=23>nf_pint</a> <v>k</v> P b <m c=6>/\</m> <a s=23>nf_pint</a> <v>k</v> P c <m c=6>/\</m>
+        <a s=24>ec_curve</a>(<v>k</v>,<a s=22>ring_0</a> <v>k</v>,a,<a s=22>ring_0</a> <v>k</v>,b,c) Q <m c=6>/\</m> <a s=25>nf_ec_filt</a> <v>k</v> P 1 Q <m c=6>/\</m>
+        <m c=7>~</m>(Q = NONE) <m c=6>/\</m>
+        x <m c=33>IN</m> <a s=97>ring_carrier</a> <v>k</v> <m c=6>/\</m> <a s=23>nf_pint</a> <v>k</v> P y <m c=6>/\</m>
+        <a s=30>ring_sub</a> <v>k</v>
+          (<a s=31>nf_ec_tcoord</a> <v>k</v>
+            (<a s=32>group_zpow</a> (<a s=33>ec_group</a>(<v>k</v>,<a s=22>ring_0</a> <v>k</v>,a,<a s=22>ring_0</a> <v>k</v>,b,c)) Q n))
+          (<a s=34>ring_mul</a> <v>k</v> x (<a s=31>nf_ec_tcoord</a> <v>k</v> Q)) =
+        <a s=34>ring_mul</a> <v>k</v> (<a s=36>ring_pow</a> <v>k</v> (<a s=31>nf_ec_tcoord</a> <v>k</v> Q) 2) y
+        <m c=8>==&gt;</m> x = <a s=35>ring_of_int</a> <v>k</v> n <m c=47>\/</m>
+            <a s=143>dedekind_valuation</a> (<a s=19>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=48>I</m> P
+              (<a s=31>nf_ec_tcoord</a> <v>k</v> Q) <m c=49>&lt;=</m>
+            <a s=143>dedekind_valuation</a> (<a s=19>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=48>I</m> P
+              (<a s=30>ring_sub</a> <v>k</v> x (<a s=35>ring_of_int</a> <v>k</v> n))`</t>,
+  <m c=10>REPEAT</m> <m c=50>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>FIRST_ASSUM</m>(<m c=14>ASSUME_TAC</m> <m c=15>o</m> <m c=16>MATCH_MP</m> <a s=51>NUMBER_FIELD_IMP_FIELD</a>) <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=23>SPEC_ALL</m> <a s=75>SVI_EXACT_LEVEL</a>) <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=25>DISCH_THEN</m>(<m c=26>X_CHOOSE_THEN</m> <t>`mu:<m c=27>num</m>`</t> <m c=28>STRIP_ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`P:A-&gt;<m c=30>bool</m>`</t>; <t>`mu:<m c=27>num</m>`</t>; <t>`a:A`</t>; <t>`b:A`</t>; <t>`c:A`</t>;
+                 <t>`Q:(A#A)<m c=18>option</m>`</t>; <t>`n:<m c=5>int</m>`</t>] <a s=90>SVI_FILT_ZPOW</a>) <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=43>UNDISCH_TAC</m>
+   <t>`<a s=30>ring_sub</a> k
+     (<a s=31>nf_ec_tcoord</a> k
+       (<a s=32>group_zpow</a> (<a s=33>ec_group</a>(k,<a s=22>ring_0</a> k,a,<a s=22>ring_0</a> k,b,c)) Q n))
+     (<a s=34>ring_mul</a> k x (<a s=31>nf_ec_tcoord</a> k Q)) =
+    <a s=34>ring_mul</a> k (<a s=36>ring_pow</a> k (<a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>)) 2) (y:A)`</t> <m c=12>THEN</m>
+  <m c=31>ABBREV_TAC</m>
+   <t>`U = <a s=32>group_zpow</a> (<a s=33>ec_group</a>(k,<a s=22>ring_0</a> k,a,<a s=22>ring_0</a> k,b,c))
+                   (Q:(A#A)<m c=18>option</m>) n`</t> <m c=12>THEN</m>
+  <m c=51>DISCH_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>) <m c=33>IN</m> <a s=97>ring_carrier</a> k <m c=6>/\</m>
+    <a s=31>nf_ec_tcoord</a> k (U:(A#A)<m c=18>option</m>) <m c=33>IN</m> <a s=97>ring_carrier</a> k`</t>
+  <m c=28>STRIP_ASSUME_TAC</m> <m c=19>THENL</m>
+   [<m c=34>CONJ_TAC</m> <m c=12>THEN</m> <m c=35>ASM_SIMP_TAC</m>[<a s=102>NFF_TCOORD_CARRIER</a>];
+    <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>FIRST_ASSUM</m>(<m c=14>ASSUME_TAC</m> <m c=15>o</m> <m c=16>MATCH_MP</m> <a s=155>NFF_PINT_CARRIER</a> <m c=15>o</m> <m c=52>check</m>
+   ((=) <t>`y:A`</t> <m c=15>o</m> <m c=53>rand</m> <m c=15>o</m> <m c=54>concl</m>)) <m c=12>THEN</m>
+  <m c=17>ASM_CASES_TAC</m> <t>`x:A = <a s=35>ring_of_int</a> k n`</t> <m c=12>THEN</m> <m c=35>ASM_SIMP_TAC</m>[] <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=162>nf_pmult</a> k P (2 <m c=42>*</m> mu)
+      (<a s=34>ring_mul</a> k (<a s=30>ring_sub</a> k x (<a s=35>ring_of_int</a> k n))
+                  (<a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>)))`</t>
+  <m c=22>MP_TAC</m> <m c=19>THENL</m>
+   [<m c=32>SUBGOAL_THEN</m>
+     <t>`<a s=34>ring_mul</a> k (<a s=30>ring_sub</a> k x (<a s=35>ring_of_int</a> k n))
+                 (<a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>)) =
+      <a s=30>ring_sub</a> k
+       (<a s=30>ring_sub</a> k (<a s=31>nf_ec_tcoord</a> k (U:(A#A)<m c=18>option</m>))
+                   (<a s=34>ring_mul</a> k (<a s=35>ring_of_int</a> k n) (<a s=31>nf_ec_tcoord</a> k Q)))
+       (<a s=34>ring_mul</a> k (<a s=36>ring_pow</a> k (<a s=31>nf_ec_tcoord</a> k Q) 2) y)`</t>
+    <m c=55>SUBST1_TAC</m> <m c=19>THENL</m>
+     [<m c=56>FIRST_X_ASSUM</m>(<m c=55>SUBST1_TAC</m> <m c=15>o</m> <m c=57>SYM</m> <m c=15>o</m> <m c=52>check</m> (<k>fun</k> th -&gt;
+        <m c=58>is_eq</m>(<m c=54>concl</m> <a href="#L201">th</a>) &amp;&amp;
+        <m c=53>rand</m>(<m c=54>concl</m> <a href="#L201">th</a>) =
+        <t>`<a s=34>ring_mul</a> k (<a s=36>ring_pow</a> k (<a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>)) 2)
+                    (y:A)`</t>)) <m c=12>THEN</m>
+      <m c=22>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`n:<m c=5>int</m>`</t>] <a s=66>RING_OF_INT</a>) <m c=12>THEN</m>
+      <m c=43>UNDISCH_TAC</m> <t>`(x:A) <m c=33>IN</m> <a s=97>ring_carrier</a> k`</t> <m c=12>THEN</m>
+      <m c=43>UNDISCH_TAC</m> <t>`<a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>) <m c=33>IN</m> <a s=97>ring_carrier</a> k`</t> <m c=12>THEN</m>
+      <m c=43>UNDISCH_TAC</m> <t>`<a s=31>nf_ec_tcoord</a> k (U:(A#A)<m c=18>option</m>) <m c=33>IN</m> <a s=97>ring_carrier</a> k`</t> <m c=12>THEN</m>
+      <m c=44>SPEC_TAC</m>(<t>`<a s=31>nf_ec_tcoord</a> k (U:(A#A)<m c=18>option</m>)`</t>,<t>`u:A`</t>) <m c=12>THEN</m>
+      <m c=44>SPEC_TAC</m>(<t>`<a s=31>nf_ec_tcoord</a> k (Q:(A#A)<m c=18>option</m>)`</t>,<t>`t:A`</t>) <m c=12>THEN</m>
+      <m c=44>SPEC_TAC</m>(<t>`<a s=35>ring_of_int</a> k n:A`</t>,<t>`z:A`</t>) <m c=12>THEN</m>
+      <m c=45>POP_ASSUM_LIST</m>(<m c=46>K</m> <m c=21>ALL_TAC</m>) <m c=12>THEN</m> <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <a s=171>RING_TAC</a>;
+      <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=40>MATCH_MP_TAC</m> <a s=172>NF_PMULT_SUB</a> <m c=12>THEN</m> <m c=35>ASM_SIMP_TAC</m>[] <m c=12>THEN</m>
+    <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+     [<m c=40>MATCH_MP_TAC</m> <a s=119>NF_PMULT_MONO</a> <m c=12>THEN</m> <m c=20>ASM_SMT_TAC</m>[];
+      <m c=55>SUBST1_TAC</m>(<m c=59>ARITH_RULE</m> <t>`2 <m c=42>*</m> mu = 2 <m c=42>*</m> mu <m c=60>+</m> 0`</t>) <m c=12>THEN</m>
+      <m c=20>ASM_SMT_TAC</m>[<a s=181>NF_PMULT_MUL</a>; <a s=116>NF_PMULT_0</a>; <a s=182>NF_PMULT_POW</a>; <a s=183>SVA_FILT_TCOORD</a>]];
+    <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=105>RING_SUB</a>; <a s=66>RING_OF_INT</a>; <a s=184>RING_SUB_EQ_0</a>; <a s=185>NF_PMULT_VALUATION</a>;
+    <a s=106>RING_MUL</a>; <a s=186>INTEGRAL_DOMAIN_MUL_EQ_0</a>; <a s=108>FIELD_IMP_INTEGRAL_DOMAIN</a>;
+    <a s=187>NUMBER_FIELD_VALUATION_MUL</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The prime 3 of Z[sqrt 2]. The norm x^2 - 2 y^2 of x + y sqrt 2 is         *)</c>
+<c>(* divisible by 3 only if x and y are, because 2 is not a square modulo 3.   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=188>H10I_MOD3</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>m</v>:<m c=5>int</m>) (<v>n</v>:<m c=5>int</m>).
+        <m c=61>&amp;</m>3 <m c=62>divides</m> (<v>m</v> <m c=63>pow</m> 2 <m c=64>-</m> <m c=61>&amp;</m>2 <m c=42>*</m> <v>n</v> <m c=63>pow</m> 2)
+        <m c=8>==&gt;</m> <m c=61>&amp;</m>3 <m c=62>divides</m> <v>m</v> <m c=6>/\</m> <m c=61>&amp;</m>3 <m c=62>divides</m> <v>n</v>`</t>,
+  <m c=10>REPEAT</m> <m c=50>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>x</v> <v>y</v>:<m c=5>int</m>. (<v>x</v> <m c=63>pow</m> 2 <m c=64>-</m> <m c=61>&amp;</m>2 <m c=42>*</m> <v>y</v> <m c=63>pow</m> 2) rem <m c=61>&amp;</m>3 = <m c=61>&amp;</m>0 <m c=6>/\</m>
+              (<m c=61>&amp;</m>0 <m c=49>&lt;=</m> <v>x</v> <m c=6>/\</m> <v>x</v> <m c=65>&lt;</m> <m c=61>&amp;</m>3) <m c=6>/\</m> (<m c=61>&amp;</m>0 <m c=49>&lt;=</m> <v>y</v> <m c=6>/\</m> <v>y</v> <m c=65>&lt;</m> <m c=61>&amp;</m>3)
+              <m c=8>==&gt;</m> <v>x</v> = <m c=61>&amp;</m>0 <m c=6>/\</m> <v>y</v> = <m c=61>&amp;</m>0`</t>
+   (<m c=22>MP_TAC</m> <m c=15>o</m> <m c=66>SPECL</m> [<t>`(m:<m c=5>int</m>) rem <m c=61>&amp;</m>3`</t>; <t>`(n:<m c=5>int</m>) rem <m c=61>&amp;</m>3`</t>])
+  <m c=19>THENL</m>
+   [<m c=38>REWRITE_TAC</m>[<m c=67>INT_ARITH</m>
+     <t>`<m c=4>!</m><v>y</v>:<m c=5>int</m>. <m c=61>&amp;</m>0 <m c=49>&lt;=</m> <v>y</v> <m c=6>/\</m> <v>y</v> <m c=65>&lt;</m> <m c=61>&amp;</m>3 &lt;=&gt; <v>y</v> = <m c=61>&amp;</m>0 <m c=47>\/</m> <v>y</v> = <m c=61>&amp;</m>1 <m c=47>\/</m> <v>y</v> = <m c=61>&amp;</m>2`</t>] <m c=12>THEN</m>
+    <m c=20>ASM_SMT_TAC</m>[];
+    <m c=68>SIMP_TAC</m>[<m c=39>GSYM</m> <m c=69>INT_REM_EQ_0</m>; <m c=70>INT_REM_POS</m>; <m c=71>INT_LT_REM</m>;
+      <m c=67>INT_ARITH</m> <t>`<m c=7>~</m>(<m c=61>&amp;</m>3:<m c=5>int</m> = <m c=61>&amp;</m>0)`</t>; <m c=67>INT_ARITH</m> <t>`<m c=61>&amp;</m>0:<m c=5>int</m> <m c=65>&lt;</m> <m c=61>&amp;</m>3`</t>] <m c=12>THEN</m>
+    <m c=72>CONV_TAC</m> <m c=73>INT_REM_DOWN_CONV</m> <m c=12>THEN</m> <m c=38>REWRITE_TAC</m>[]]);;
+
+<k>let</k> <d s=234>sqrt2_p3</d> = <m c=74>new_definition</m>
+ <t>`<d s=239>sqrt2_p3</d> = <a s=240>ideal_generated</a> (<a s=19>ring_of_integers</a> <a s=241>sqrt2_field</a>) {(<m c=61>&amp;</m>3,<m c=61>&amp;</m>0)}`</t>;;
+
+<k>let</k> <d s=242>SQRT2_P3_PRIME</d> = <m c=3>prove</m>
+ (<t>`<a s=18>prime_ideal</a> (<a s=19>ring_of_integers</a> <a s=241>sqrt2_field</a>) <a s=239>sqrt2_p3</a> <m c=6>/\</m>
+   <a s=243>ring_of_num</a> <a s=241>sqrt2_field</a> 3 <m c=33>IN</m> <a s=239>sqrt2_p3</a>`</t>,
+  <m c=38>REWRITE_TAC</m>[<a s=234>sqrt2_p3</a>] <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`(<m c=61>&amp;</m>3,<m c=61>&amp;</m>0):<m c=75>real</m>#<m c=75>real</m> = <a s=243>ring_of_num</a> <a s=241>sqrt2_field</a> 3`</t> <m c=55>SUBST1_TAC</m>
+  <m c=19>THENL</m> [<m c=38>REWRITE_TAC</m>[<a s=246>SQRT2_FIELD_CLAUSES</a>]; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<a s=247>IN_IDEAL_GENERATED_SELF</a>; <a s=248>NFV_INTEGERS</a>] <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`<a s=241>sqrt2_field</a>`</t>; <t>`(<m c=61>&amp;</m>0,<m c=61>&amp;</m>1):<m c=75>real</m>#<m c=75>real</m>`</t>; <t>`<m c=61>&amp;</m>2:<m c=5>int</m>`</t>; <t>`3`</t>]
+    <a s=249>QUADRATIC_FIELD_ODD_PRIME</a>) <m c=12>THEN</m>
+  <m c=76>ANTS_TAC</m> <m c=19>THENL</m>
+   [<m c=10>REPEAT</m> <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+     [<m c=38>REWRITE_TAC</m>[<a s=252>SQRT2_FIELD_NUMBER_FIELD</a>];
+      <m c=20>ASM_SMT_TAC</m>[<a s=253>sqrt2_field</a>; <a s=254>SQO_EXTENSION_DEGREE</a>; <a s=255>RATIONAL_NUM</a>;
+        <a s=256>QUADRATIC_RATIONAL_NONSQUARE</a>; <m c=77>INT_ABS_NUM</m>; <m c=78>NUM_OF_INT_OF_NUM</m>;
+        <a s=261>SQUAREFREE_EXAMPLES</a>; <m c=79>int_of_num_th</m>];
+      <m c=38>REWRITE_TAC</m>[<a s=246>SQRT2_FIELD_CLAUSES</a>; <a s=255>RATIONAL_NUM</a>];
+      <m c=68>SIMP_TAC</m>[<a s=246>SQRT2_FIELD_CLAUSES</a>; <a s=264>RING_POW_2</a>; <a s=255>RATIONAL_NUM</a>; <m c=79>int_of_num_th</m>;
+        <m c=80>PAIR_EQ</m>] <m c=12>THEN</m>
+      <m c=72>CONV_TAC</m> <m c=81>REAL_RAT_REDUCE_CONV</m>;
+      <m c=38>REWRITE_TAC</m>[<m c=77>INT_ABS_NUM</m>; <m c=78>NUM_OF_INT_OF_NUM</m>; <a s=261>SQUAREFREE_EXAMPLES</a>];
+      <m c=72>CONV_TAC</m> <m c=82>INT_REDUCE_CONV</m>;
+      <m c=72>CONV_TAC</m> <a s=271>PRIME_CONV</a>;
+      <m c=72>CONV_TAC</m> <m c=83>NUM_REDUCE_CONV</m>;
+      <m c=38>REWRITE_TAC</m>[<m c=39>GSYM</m> <m c=69>INT_REM_EQ_0</m>] <m c=12>THEN</m> <m c=72>CONV_TAC</m> <m c=82>INT_REDUCE_CONV</m>];
+    <m c=25>DISCH_THEN</m>(<m c=55>SUBST1_TAC</m> <m c=15>o</m> <m c=84>CONJUNCT2</m>)] <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<m c=85>NOT_EXISTS_THM</m>] <m c=12>THEN</m> <m c=86>X_GEN_TAC</m> <t>`y:<m c=5>int</m>`</t> <m c=12>THEN</m> <m c=51>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`y:<m c=5>int</m>`</t>; <t>`<m c=61>&amp;</m>1:<m c=5>int</m>`</t>] <a s=188>H10I_MOD3</a>) <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<m c=87>NOT_IMP</m>] <m c=12>THEN</m> <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+   [<m c=88>POP_ASSUM</m> <m c=22>MP_TAC</m> <m c=12>THEN</m> <m c=72>CONV_TAC</m> <m c=82>INT_REDUCE_CONV</m> <m c=12>THEN</m>
+    <m c=72>CONV_TAC</m> <m c=89>INTEGER_RULE</m>;
+    <m c=38>REWRITE_TAC</m>[<m c=39>GSYM</m> <m c=69>INT_REM_EQ_0</m>] <m c=12>THEN</m> <m c=72>CONV_TAC</m> <m c=82>INT_REDUCE_CONV</m>]);;
+
+<k>let</k> <d s=288>SQRT2_P3</d> = <m c=3>prove</m>
+ (<t>`<m c=7>~</m>(<a s=239>sqrt2_p3</a> = {<a s=22>ring_0</a> <a s=241>sqrt2_field</a>}) <m c=6>/\</m>
+   ring_char(<a s=289>nf_residue_field</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a>) = 3 <m c=6>/\</m>
+   <a s=290>ramification_index</a> (<a s=291>integer_ring</a>,<a s=19>ring_of_integers</a> <a s=241>sqrt2_field</a>)
+     (<a s=35>ring_of_int</a> <a s=241>sqrt2_field</a>) <a s=239>sqrt2_p3</a> = 1 <m c=6>/\</m>
+   <a s=143>dedekind_valuation</a> (<a s=19>ring_of_integers</a> <a s=241>sqrt2_field</a>,<a s=241>sqrt2_field</a>) <m c=48>I</m> <a s=239>sqrt2_p3</a>
+     (<a s=243>ring_of_num</a> <a s=241>sqrt2_field</a> 3) = <m c=61>&amp;</m>1`</t>,
+  <m c=40>MATCH_MP_TAC</m> <a s=292>SIM_PRIME_ABOVE</a> <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<a s=242>SQRT2_P3_PRIME</a>; <m c=90>ARITH_EQ</m>] <m c=12>THEN</m> <m c=72>CONV_TAC</m> <a s=271>PRIME_CONV</a>);;
+
+<k>let</k> <d s=295>SQRT2_P3_IN</d> = <m c=3>prove</m>
+ (<t>`(<m c=4>!</m><v>z</v>. <v>z</v> <m c=33>IN</m> <a s=239>sqrt2_p3</a> <m c=8>==&gt;</m> <v>z</v> <m c=33>IN</m> <a s=97>ring_carrier</a>(<a s=19>ring_of_integers</a> <a s=241>sqrt2_field</a>)) <m c=6>/\</m>
+   (<m c=4>!</m><v>m</v> <v>n</v>. (real_of_int <v>m</v>,real_of_int <v>n</v>) <m c=33>IN</m> <a s=239>sqrt2_p3</a> &lt;=&gt;
+          <m c=61>&amp;</m>3 <m c=62>divides</m> <v>m</v> <m c=6>/\</m> <m c=61>&amp;</m>3 <m c=62>divides</m> <v>n</v>)`</t>,
+  <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+   [<m c=38>REWRITE_TAC</m>[<a s=234>sqrt2_p3</a>; <m c=39>GSYM</m> <m c=91>SUBSET</m>; <a s=298>IDEAL_GENERATED_SUBSET</a>]; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=10>REPEAT</m> <m c=50>GEN_TAC</m> <m c=12>THEN</m> <m c=68>SIMP_TAC</m>[<a s=234>sqrt2_p3</a>; <a s=299>IN_IDEAL_GENERATED_SING_EQ</a>;
+    <a s=300>SWP_INTEGERS_PAIR</a>; <a s=301>INTEGER_CLOSED</a>; <a s=302>ring_divides</a>; <a s=303>RING_OF_INTEGERS</a>;
+    <m c=92>EXISTS_PAIR_THM</m>; <m c=93>INTEGER_REAL_OF_INT</m>; <a s=246>SQRT2_FIELD_CLAUSES</a>; <m c=80>PAIR_EQ</m>;
+    <a s=308>INTEGER_AS_REAL_OF_INT</a>; <m c=94>int_divides</m>] <m c=12>THEN</m> <m c=95>EQ_TAC</m> <m c=19>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[];
+    <m c=25>DISCH_THEN</m>(<m c=96>CONJUNCTS_THEN2</m> (<m c=26>X_CHOOSE_THEN</m> <t>`a:<m c=5>int</m>`</t> <m c=55>SUBST1_TAC</m>)
+                               (<m c=26>X_CHOOSE_THEN</m> <t>`b:<m c=5>int</m>`</t> <m c=55>SUBST1_TAC</m>)) <m c=12>THEN</m>
+    <m c=97>MAP_EVERY</m> <m c=37>EXISTS_TAC</m> [<t>`real_of_int a`</t>; <t>`real_of_int b`</t>] <m c=12>THEN</m>
+    <m c=38>REWRITE_TAC</m>[<m c=98>int_mul_th</m>; <m c=79>int_of_num_th</m>] <m c=12>THEN</m>
+    <m c=34>CONJ_TAC</m> <m c=19>THENL</m> [<m c=99>MESON_TAC</m>[]; <m c=100>REAL_ARITH_TAC</m>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Integrality at the prime in rational coordinates. If x + y sqrt 2 is      *)</c>
+<c>(* integral there, it is a / b with a, b in Z[sqrt 2] and b outside the      *)</c>
+<c>(* prime; multiplying by the conjugate of b gives x and y the denominator    *)</c>
+<c>(* N(b), which 3 does not divide. The converse holds at every prime above    *)</c>
+<c>(* an odd rational prime.                                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=325>SQRT2_P3_PINT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>y1</v> <v>y2</v>. <a s=23>nf_pint</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> (<v>y1</v>,<v>y2</v>) &lt;=&gt;
+           <a s=326>rat_pint</a> 3 <v>y1</v> <m c=6>/\</m> <a s=326>rat_pint</a> 3 <v>y2</v>`</t>,
+  <m c=10>REPEAT</m> <m c=50>GEN_TAC</m> <m c=12>THEN</m> <m c=95>EQ_TAC</m> <m c=19>THENL</m>
+   [<m c=51>DISCH_TAC</m> <m c=12>THEN</m>
+    <m c=22>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`<a s=241>sqrt2_field</a>`</t>; <t>`<a s=239>sqrt2_p3</a>`</t>; <t>`(y1,y2):<m c=75>real</m>#<m c=75>real</m>`</t>]
+      <a s=327>NF_PINT_REPRESENTATION</a>) <m c=12>THEN</m>
+    <m c=24>ASM_REWRITE_TAC</m>[<a s=252>SQRT2_FIELD_NUMBER_FIELD</a>; <a s=242>SQRT2_P3_PRIME</a>; <a s=288>SQRT2_P3</a>;
+      <m c=92>EXISTS_PAIR_THM</m>; <a s=300>SWP_INTEGERS_PAIR</a>; <a s=246>SQRT2_FIELD_CLAUSES</a>; <m c=80>PAIR_EQ</m>;
+      <a s=308>INTEGER_AS_REAL_OF_INT</a>; <m c=101>LEFT_IMP_EXISTS_THM</m>] <m c=12>THEN</m>
+    <m c=97>MAP_EVERY</m> <m c=86>X_GEN_TAC</m> [<t>`a1:<m c=75>real</m>`</t>; <t>`a2:<m c=75>real</m>`</t>; <t>`b1:<m c=75>real</m>`</t>; <t>`b2:<m c=75>real</m>`</t>] <m c=12>THEN</m>
+    <m c=25>DISCH_THEN</m>(<m c=96>CONJUNCTS_THEN2</m>
+      (<m c=96>CONJUNCTS_THEN2</m> (<m c=102>X_CHOOSE_TAC</m> <t>`A1:<m c=5>int</m>`</t>) (<m c=102>X_CHOOSE_TAC</m> <t>`A2:<m c=5>int</m>`</t>))
+      (<m c=96>CONJUNCTS_THEN2</m>
+        (<m c=96>CONJUNCTS_THEN2</m> (<m c=102>X_CHOOSE_TAC</m> <t>`B1:<m c=5>int</m>`</t>) (<m c=102>X_CHOOSE_TAC</m> <t>`B2:<m c=5>int</m>`</t>))
+        <m c=22>MP_TAC</m>)) <m c=12>THEN</m>
+    <m c=24>ASM_REWRITE_TAC</m>[<a s=295>SQRT2_P3_IN</a>] <m c=12>THEN</m>
+    <m c=25>DISCH_THEN</m>(<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m>
+      (<m c=96>CONJUNCTS_THEN2</m> (<m c=103>LABEL_TAC</m> <g>"e1"</g>) (<m c=103>LABEL_TAC</m> <g>"e2"</g>))) <m c=12>THEN</m>
+    <m c=32>SUBGOAL_THEN</m> <t>`<m c=7>~</m>(<m c=61>&amp;</m>3 <m c=62>divides</m> ((B1:<m c=5>int</m>) <m c=63>pow</m> 2 <m c=64>-</m> <m c=61>&amp;</m>2 <m c=42>*</m> B2 <m c=63>pow</m> 2))`</t>
+    <m c=14>ASSUME_TAC</m> <m c=19>THENL</m>
+     [<m c=104>ASM_MESON_TAC</m>[<a s=188>H10I_MOD3</a>]; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=32>SUBGOAL_THEN</m> <t>`<m c=7>~</m>(real_of_int(B1 <m c=63>pow</m> 2 <m c=64>-</m> <m c=61>&amp;</m>2 <m c=42>*</m> B2 <m c=63>pow</m> 2) = <m c=61>&amp;</m>0)`</t>
+     (<m c=103>LABEL_TAC</m> <g>"nz"</g>)
+    <m c=19>THENL</m>
+     [<m c=38>REWRITE_TAC</m>[<m c=39>GSYM</m> <m c=79>int_of_num_th</m>; <m c=39>GSYM</m> <m c=105>int_eq</m>] <m c=12>THEN</m>
+      <m c=104>ASM_MESON_TAC</m>[<a s=338>INT_DIVIDES_0</a>];
+      <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=38>REWRITE_TAC</m>[<a s=339>rat_pint</a>] <m c=12>THEN</m> <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+     [<m c=97>MAP_EVERY</m> <m c=37>EXISTS_TAC</m>
+       [<t>`(A1:<m c=5>int</m>) <m c=42>*</m> B1 <m c=64>-</m> <m c=61>&amp;</m>2 <m c=42>*</m> A2 <m c=42>*</m> B2`</t>;
+        <t>`(B1:<m c=5>int</m>) <m c=63>pow</m> 2 <m c=64>-</m> <m c=61>&amp;</m>2 <m c=42>*</m> B2 <m c=63>pow</m> 2`</t>];
+      <m c=97>MAP_EVERY</m> <m c=37>EXISTS_TAC</m>
+       [<t>`(A2:<m c=5>int</m>) <m c=42>*</m> B1 <m c=64>-</m> A1 <m c=42>*</m> B2`</t>;
+        <t>`(B1:<m c=5>int</m>) <m c=63>pow</m> 2 <m c=64>-</m> <m c=61>&amp;</m>2 <m c=42>*</m> B2 <m c=63>pow</m> 2`</t>]] <m c=12>THEN</m>
+    <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+    <m c=106>REMOVE_THEN</m> <g>"e1"</g> <m c=22>MP_TAC</m> <m c=12>THEN</m> <m c=106>REMOVE_THEN</m> <g>"e2"</g> <m c=22>MP_TAC</m> <m c=12>THEN</m>
+    <m c=106>REMOVE_THEN</m> <g>"nz"</g> <m c=22>MP_TAC</m> <m c=12>THEN</m>
+    <m c=38>REWRITE_TAC</m>[<m c=107>int_sub_th</m>; <m c=98>int_mul_th</m>; <m c=108>int_pow_th</m>; <m c=79>int_of_num_th</m>] <m c=12>THEN</m>
+    <m c=72>CONV_TAC</m> <m c=109>REAL_FIELD</m>;
+    <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=32>SUBGOAL_THEN</m> <t>`<a s=348>rational</a> y1 <m c=6>/\</m> <a s=348>rational</a> y2`</t> <m c=28>STRIP_ASSUME_TAC</m> <m c=19>THENL</m>
+     [<m c=104>ASM_MESON_TAC</m>[<a s=349>RAT_PINT_RATIONAL</a>]; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=24>ASM_REWRITE_TAC</m>[<a s=64>nf_pint</a>; <a s=246>SQRT2_FIELD_CLAUSES</a>] <m c=12>THEN</m>
+    <m c=17>ASM_CASES_TAC</m> <t>`(y1,y2) = ((<m c=61>&amp;</m>0,<m c=61>&amp;</m>0):<m c=75>real</m>#<m c=75>real</m>)`</t> <m c=12>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+    <m c=40>MATCH_MP_TAC</m> <a s=350>SIB_PVAL_PAIR</a> <m c=12>THEN</m> <m c=37>EXISTS_TAC</m> <t>`3`</t> <m c=12>THEN</m>
+    <m c=24>ASM_REWRITE_TAC</m>[<a s=242>SQRT2_P3_PRIME</a>; <m c=90>ARITH_EQ</m>; <a s=246>SQRT2_FIELD_CLAUSES</a>] <m c=12>THEN</m>
+    <m c=72>CONV_TAC</m>(<m c=110>ONCE_DEPTH_CONV</m> <a s=271>PRIME_CONV</a>) <m c=12>THEN</m> <m c=38>REWRITE_TAC</m>[] <m c=12>THEN</m>
+    <m c=97>MAP_EVERY</m> <m c=43>UNDISCH_TAC</m> [<t>`<a s=326>rat_pint</a> 3 y1`</t>; <t>`<a s=326>rat_pint</a> 3 y2`</t>] <m c=12>THEN</m>
+    <m c=68>SIMP_TAC</m>[<a s=353>RAT_PINT_NF</a>; <a s=271>PRIME_CONV</a> <t>`<m c=111>prime</m> 3`</t>; <a s=64>nf_pint</a>;
+      <a s=356>RATIONAL_FIELD_CLAUSES</a>] <m c=12>THEN</m>
+    <m c=72>CONV_TAC</m> <m c=112>TAUT</m>]);;
+
+<k>let</k> <d s=361>SQRT2_P3_VALUATION_RATIONAL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>x</v>. <a s=348>rational</a> <v>x</v> <m c=6>/\</m> <m c=7>~</m>(<v>x</v> = <m c=61>&amp;</m>0)
+       <m c=8>==&gt;</m> <a s=143>dedekind_valuation</a> (<a s=19>ring_of_integers</a> <a s=241>sqrt2_field</a>,<a s=241>sqrt2_field</a>) <m c=48>I</m>
+             <a s=239>sqrt2_p3</a> (<v>x</v>,<m c=61>&amp;</m>0) =
+           <a s=143>dedekind_valuation</a>
+             (<a s=19>ring_of_integers</a> <a s=362>rational_field</a>,<a s=362>rational_field</a>) <m c=48>I</m>
+             (<a s=363>rat_prime</a> 3) <v>x</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=40>MATCH_MP_TAC</m> <a s=364>SIB_PVAL_RAT</a> <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<a s=242>SQRT2_P3_PRIME</a>; <m c=90>ARITH_EQ</m>] <m c=12>THEN</m> <m c=72>CONV_TAC</m> <a s=271>PRIME_CONV</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The curve at this prime: integral coefficients and a discriminant that    *)</c>
+<c>(* is a unit (its norm is 2^12 7^6).                                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=365>H10Q_GOOD_REDUCTION_P3</d> = <m c=3>prove</m>
+ (<t>`<a s=23>nf_pint</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> (<m c=61>&amp;</m>0,<m c=61>&amp;</m>0) <m c=6>/\</m>
+   <a s=23>nf_pint</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> (<m c=113>--</m> <m c=61>&amp;</m>11243,<m c=61>&amp;</m>7950) <m c=6>/\</m>
+   <m c=7>~</m>(<a s=369>ec_disc</a> <a s=370>h10q_curve</a> = <a s=22>ring_0</a> <a s=241>sqrt2_field</a>) <m c=6>/\</m>
+   <m c=7>~</m><a s=162>nf_pmult</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1 (<a s=369>ec_disc</a> <a s=370>h10q_curve</a>)`</t>,
+  <m c=20>ASM_SMT_TAC</m>[<a s=371>h10q_curve</a>; <a s=372>SWG_DISC_NONZERO</a>; <a s=373>SWG_PINT</a>; <a s=374>SWG_DISC_UNIT</a>;
+    <a s=242>SQRT2_P3_PRIME</a>; <a s=288>SQRT2_P3</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The points of the model at the prime. The facts about n |-&gt; h10_pt n      *)</c>
+<c>(* that are used: it is injective with h10_pt 0 = O, its values lie on the   *)</c>
+<c>(* curve, and [k](h10_pt n) = h10_pt(k n).                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=375>H10I_PT</d> = <m c=3>prove</m>
+ (<t>`<a s=376>h10_pt</a>(<m c=61>&amp;</m>0) = NONE <m c=6>/\</m>
+   (<m c=4>!</m><v>m</v> <v>n</v>. <a s=376>h10_pt</a> <v>m</v> = <a s=376>h10_pt</a> <v>n</v> <m c=8>==&gt;</m> <v>m</v> = <v>n</v>) <m c=6>/\</m>
+   (<m c=4>!</m><v>n</v>. <a s=24>ec_curve</a> <a s=370>h10q_curve</a> (<a s=376>h10_pt</a> <v>n</v>)) <m c=6>/\</m>
+   (<m c=4>!</m><v>n</v> <v>k</v>. <a s=32>group_zpow</a> (<a s=33>ec_group</a> <a s=370>h10q_curve</a>) (<a s=376>h10_pt</a> <v>n</v>) <v>k</v> = <a s=376>h10_pt</a>(<v>k</v> <m c=42>*</m> <v>n</v>))`</t>,
+  <m c=38>REWRITE_TAC</m>[<a s=377>H10_PT_CLAUSES</a>]);;
+
+<c>(* A theorem about a curve y^2 = x^3 + a x^2 + b x + c over a number field   *)</c>
+<c>(* k at a prime P, quantified over k, P, the terms pre, a, b, c in this      *)</c>
+<c>(* order, specialized to Q(sqrt 2), the prime above 3 and the curve E, with  *)</c>
+<c>(* the hypotheses on the field, the prime and the coefficients discharged.   *)</c>
+
+<k>let</k> <d s=378>H10I_AT_P3</d> =
+  <k>let</k> ths = <m c=114>map</m> (<m c=115>REWRITE_RULE</m>[<a s=383>SWG_RING_0</a>])
+                [<a s=288>SQRT2_P3</a>; <a s=365>H10Q_GOOD_REDUCTION_P3</a>] <k>in</k>
+  <k>fun</k> pre th -&gt;
+    <m c=115>REWRITE_RULE</m> (<a s=252>SQRT2_FIELD_NUMBER_FIELD</a> :: <a s=242>SQRT2_P3_PRIME</a> :: <a href="#L413">ths</a>)
+     (<m c=115>REWRITE_RULE</m>[<a s=383>SWG_RING_0</a>; <m c=39>GSYM</m> <a s=371>h10q_curve</a>]
+       (<m c=29>ISPECL</m> ([<t>`<a s=241>sqrt2_field</a>`</t>; <t>`<a s=239>sqrt2_p3</a>`</t>] @ <a href="#L415">pre</a> @
+                [<t>`(<m c=61>&amp;</m>0,<m c=61>&amp;</m>0):<m c=75>real</m>#<m c=75>real</m>`</t>; <t>`(<m c=113>--</m> <m c=61>&amp;</m>11243,<m c=61>&amp;</m>7950):<m c=75>real</m>#<m c=75>real</m>`</t>;
+                 <t>`(<m c=61>&amp;</m>0,<m c=61>&amp;</m>0):<m c=75>real</m>#<m c=75>real</m>`</t>]) <a href="#L415">th</a>));;
+
+<c>(* Every multiple of a point by the order of the reduced curve reduces to    *)</c>
+<c>(* O.                                                                        *)</c>
+
+<k>let</k> <d s=384>H10_N3_REDCARD</d> = <m c=3>prove</m>
+ (<t>`0 <m c=65>&lt;</m> <a s=385>h10q_redcard</a> <a s=239>sqrt2_p3</a> (<m c=113>--</m> <m c=61>&amp;</m>11243,<m c=61>&amp;</m>7950) <m c=6>/\</m>
+   <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1
+     (<a s=376>h10_pt</a>(<m c=61>&amp;</m>(<a s=385>h10q_redcard</a> <a s=239>sqrt2_p3</a> (<m c=113>--</m> <m c=61>&amp;</m>11243,<m c=61>&amp;</m>7950))))`</t>,
+  <m c=38>REWRITE_TAC</m>[<m c=116>LT_NZ</m>; <m c=115>REWRITE_RULE</m>[<m c=39>GSYM</m> <a s=388>h10q_redcard</a>]
+                      (<a s=378>H10I_AT_P3</a> [] <a s=389>SVT_RESIDUE_GROUP</a>)] <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`<a s=376>h10_pt</a>(<m c=61>&amp;</m>1)`</t>;
+                <t>`<m c=61>&amp;</m>(<a s=385>h10q_redcard</a> <a s=239>sqrt2_p3</a> (<m c=113>--</m> <m c=61>&amp;</m>11243,<m c=61>&amp;</m>7950)):<m c=5>int</m>`</t>]
+   (<m c=115>REWRITE_RULE</m>[<m c=39>GSYM</m> <a s=388>h10q_redcard</a>] (<a s=378>H10I_AT_P3</a> [] <a s=390>SVT_FILT_MULTIPLE</a>))) <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<a s=375>H10I_PT</a>; <a s=391>INT_DIVIDES_REFL</a>; <m c=117>INT_MUL_RID</m>]);;
+
+<k>let</k> <d s=394>H10_N3_EXISTS</d> = <m c=3>prove</m>
+ (<t>`<m c=9>?</m><v>N3</v>. 0 <m c=65>&lt;</m> <v>N3</v> <m c=6>/\</m> <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1 (<a s=376>h10_pt</a>(<m c=61>&amp;</m><v>N3</v>))`</t>,
+  <m c=99>MESON_TAC</m>[<a s=384>H10_N3_REDCARD</a>]);;
+
+<c>(* Each multiplication by 3 raises the level by one: V = [3^m]W has          *)</c>
+<c>(* v(t(V)) = m + v(t(W)).                                                    *)</c>
+
+<k>let</k> <d s=395>H10_INT_LEVEL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>N3</v> <v>m</v>. 0 <m c=65>&lt;</m> <v>N3</v> <m c=6>/\</m> <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1 (<a s=376>h10_pt</a>(<m c=61>&amp;</m><v>N3</v>))
+          <m c=8>==&gt;</m> <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1
+                (<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>))) <m c=6>/\</m>
+              <m c=7>~</m>(<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>)) = NONE) <m c=6>/\</m>
+              <m c=61>&amp;</m>(<v>m</v> <m c=60>+</m> 1) <m c=49>&lt;=</m>
+              <a s=143>dedekind_valuation</a> (<a s=19>ring_of_integers</a> <a s=241>sqrt2_field</a>,<a s=241>sqrt2_field</a>)
+                <m c=48>I</m> <a s=239>sqrt2_p3</a>
+                (<a s=31>nf_ec_tcoord</a> <a s=241>sqrt2_field</a> (<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>))))`</t>,
+  <m c=10>REPEAT</m> <m c=50>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`m:<m c=27>num</m>`</t>; <t>`<a s=376>h10_pt</a>(<m c=61>&amp;</m>N3)`</t>]
+   (<a s=378>H10I_AT_P3</a> [] <a s=398>SVI_TCOORD_PPOW</a>)) <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=119>SPEC</m> <t>`<a s=376>h10_pt</a>(<m c=61>&amp;</m>N3)`</t> (<a s=378>H10I_AT_P3</a> [] <a s=75>SVI_EXACT_LEVEL</a>)) <m c=12>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=375>H10I_PT</a>; <a s=401>GROUP_ZPOW_POW</a>; <m c=120>INT_OF_NUM_MUL</m>]);;
+
+<c>(* The congruence of h10_int determines b modulo 3^(m+1).                    *)</c>
+
+<k>let</k> <d s=404>H10_INT_LOCAL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>N3</v> <v>m</v> <v>b</v> <v>n</v> <v>y1</v> <v>y2</v>.
+        0 <m c=65>&lt;</m> <v>N3</v> <m c=6>/\</m> <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1 (<a s=376>h10_pt</a>(<m c=61>&amp;</m><v>N3</v>)) <m c=6>/\</m>
+        <a s=348>rational</a> <v>b</v> <m c=6>/\</m> <a s=326>rat_pint</a> 3 <v>y1</v> <m c=6>/\</m> <a s=326>rat_pint</a> 3 <v>y2</v> <m c=6>/\</m>
+        <a s=30>ring_sub</a> <a s=241>sqrt2_field</a>
+          (<a s=31>nf_ec_tcoord</a> <a s=241>sqrt2_field</a> (<a s=376>h10_pt</a>(<v>n</v> <m c=42>*</m> <m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>))))
+          (<a s=34>ring_mul</a> <a s=241>sqrt2_field</a> (<v>b</v>,<m c=61>&amp;</m>0)
+             (<a s=31>nf_ec_tcoord</a> <a s=241>sqrt2_field</a> (<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>))))) =
+        <a s=34>ring_mul</a> <a s=241>sqrt2_field</a>
+          (<a s=36>ring_pow</a> <a s=241>sqrt2_field</a>
+             (<a s=31>nf_ec_tcoord</a> <a s=241>sqrt2_field</a> (<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>)))) 2)
+          (<v>y1</v>,<v>y2</v>)
+        <m c=8>==&gt;</m> <v>b</v> = real_of_int <v>n</v> <m c=47>\/</m>
+            <m c=61>&amp;</m>(<v>m</v> <m c=60>+</m> 1) <m c=49>&lt;=</m>
+            <a s=143>dedekind_valuation</a>
+              (<a s=19>ring_of_integers</a> <a s=362>rational_field</a>,<a s=362>rational_field</a>) <m c=48>I</m>
+              (<a s=363>rat_prime</a> 3) (<v>b</v> <m c=64>-</m> real_of_int <v>n</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=50>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> m <m c=42>*</m> N3))`</t>; <t>`n:<m c=5>int</m>`</t>; <t>`(b,<m c=61>&amp;</m>0):<m c=75>real</m>#<m c=75>real</m>`</t>;
+                <t>`(y1,y2):<m c=75>real</m>#<m c=75>real</m>`</t>]
+   (<a s=378>H10I_AT_P3</a> [] <a s=140>NF_EC_TCOORD_ZPOW_MULTIPLIER</a>)) <m c=12>THEN</m>
+  <m c=35>ASM_SIMP_TAC</m>[<a s=375>H10I_PT</a>; <a s=325>SQRT2_P3_PINT</a>; <a s=246>SQRT2_FIELD_CLAUSES</a>;
+                  <a s=255>RATIONAL_NUM</a>; <m c=80>PAIR_EQ</m>; <m c=121>REAL_SUB_REFL</m>; <a s=395>H10_INT_LEVEL</a>] <m c=12>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=361>SQRT2_P3_VALUATION_RATIONAL</a>; <a s=407>RATIONAL_CLOSED</a>;
+    <a s=408>RATIONAL_REAL_OF_INT</a>; <a s=395>H10_INT_LEVEL</a>]);;
+
+<c>(* For b = n the congruence holds, with a quotient whose coordinates are     *)</c>
+<c>(* integral at 3.                                                            *)</c>
+
+<k>let</k> <d s=409>H10_INT_QUOTIENT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>N3</v> <v>m</v> <v>n</v>.
+        <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1 (<a s=376>h10_pt</a>(<m c=61>&amp;</m><v>N3</v>))
+        <m c=8>==&gt;</m> <m c=9>?</m><v>y1</v> <v>y2</v>.
+              <a s=326>rat_pint</a> 3 <v>y1</v> <m c=6>/\</m> <a s=326>rat_pint</a> 3 <v>y2</v> <m c=6>/\</m>
+              <a s=30>ring_sub</a> <a s=241>sqrt2_field</a>
+                (<a s=31>nf_ec_tcoord</a> <a s=241>sqrt2_field</a> (<a s=376>h10_pt</a>(<v>n</v> <m c=42>*</m> <m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>))))
+                (<a s=34>ring_mul</a> <a s=241>sqrt2_field</a> (real_of_int <v>n</v>,<m c=61>&amp;</m>0)
+                   (<a s=31>nf_ec_tcoord</a> <a s=241>sqrt2_field</a> (<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>))))) =
+              <a s=34>ring_mul</a> <a s=241>sqrt2_field</a>
+                (<a s=36>ring_pow</a> <a s=241>sqrt2_field</a>
+                   (<a s=31>nf_ec_tcoord</a> <a s=241>sqrt2_field</a> (<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> <v>m</v> <m c=42>*</m> <v>N3</v>)))) 2)
+                (<v>y1</v>,<v>y2</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`<a s=376>h10_pt</a>(<m c=61>&amp;</m>N3)`</t>; <t>`<m c=61>&amp;</m>(3 <m c=118>EXP</m> m):<m c=5>int</m>`</t>]
+   (<a s=378>H10I_AT_P3</a> [<t>`1`</t>] <a s=90>SVI_FILT_ZPOW</a>)) <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<a s=375>H10I_PT</a>; <m c=122>LE_REFL</m>; <m c=120>INT_OF_NUM_MUL</m>] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`<a s=376>h10_pt</a>(<m c=61>&amp;</m>(3 <m c=118>EXP</m> m <m c=42>*</m> N3))`</t>; <t>`n:<m c=5>int</m>`</t>]
+   (<a s=378>H10I_AT_P3</a> [] <a s=7>NF_EC_TCOORD_ZPOW_QUOTIENT</a>)) <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<a s=375>H10I_PT</a>; <a s=246>SQRT2_FIELD_CLAUSES</a>; <m c=92>EXISTS_PAIR_THM</m>; <a s=325>SQRT2_P3_PINT</a>;
+    <m c=39>GSYM</m> <m c=123>CONJ_ASSOC</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The bound: (1 + m) A m^2 &lt; 3^(m+1) for all large m (k^4 &lt;= 3^k from       *)</c>
+<c>(* k = 8 on, and A &lt;= m).                                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=414>H10I_POW4</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>k</v>. 8 <m c=49>&lt;=</m> <v>k</v> <m c=8>==&gt;</m> (<m c=61>&amp;</m><v>k</v>:<m c=75>real</m>) <m c=63>pow</m> 4 <m c=49>&lt;=</m> <m c=61>&amp;</m>3 <m c=63>pow</m> <v>k</v>`</t>,
+  <m c=124>INDUCT_TAC</m> <m c=19>THENL</m> [<m c=125>ARITH_TAC</m>; <m c=21>ALL_TAC</m>] <m c=12>THEN</m> <m c=51>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=17>ASM_CASES_TAC</m> <t>`8 <m c=49>&lt;=</m> k`</t> <m c=19>THENL</m>
+   [<m c=38>REWRITE_TAC</m>[<m c=126>real_pow</m>; <m c=39>GSYM</m> <m c=127>REAL_OF_NUM_SUC</m>] <m c=12>THEN</m>
+    <m c=128>TRANS_TAC</m> <m c=129>REAL_LE_TRANS</m> <t>`(<m c=61>&amp;</m>3:<m c=75>real</m>) <m c=42>*</m> <m c=61>&amp;</m>k <m c=63>pow</m> 4`</t> <m c=12>THEN</m>
+    <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+     [<m c=40>MATCH_MP_TAC</m> <m c=129>REAL_LE_TRANS</m> <m c=12>THEN</m>
+      <m c=37>EXISTS_TAC</m> <t>`(<m c=61>&amp;</m>9 <m c=130>/</m> <m c=61>&amp;</m>8 <m c=42>*</m> <m c=61>&amp;</m>k) <m c=63>pow</m> 4`</t> <m c=12>THEN</m> <m c=20>ASM_SMT_TAC</m>[<m c=131>REAL_POW_LE2</m>;
+        <m c=132>REAL_POW_LE</m>];
+      <m c=40>MATCH_MP_TAC</m> <m c=133>REAL_LE_LMUL</m> <m c=12>THEN</m> <m c=35>ASM_SIMP_TAC</m>[<m c=134>REAL_POS</m>]];
+    <m c=32>SUBGOAL_THEN</m> <t>`k = 7`</t> <m c=55>SUBST1_TAC</m> <m c=19>THENL</m> [<m c=135>ASM_ARITH_TAC</m>; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=72>CONV_TAC</m> <m c=83>NUM_REDUCE_CONV</m> <m c=12>THEN</m> <m c=72>CONV_TAC</m> <m c=81>REAL_RAT_REDUCE_CONV</m>]);;
+
+<k>let</k> <d s=440>H10_INT_BOUND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>A</v>:<m c=75>real</m>. <m c=9>?</m><v>M</v>. 1 <m c=49>&lt;=</m> <v>M</v> <m c=6>/\</m>
+                <m c=4>!</m><v>m</v>. <v>M</v> <m c=49>&lt;=</m> <v>m</v>
+                    <m c=8>==&gt;</m> (<m c=61>&amp;</m>1 <m c=60>+</m> <m c=61>&amp;</m><v>m</v>) <m c=42>*</m> (<v>A</v> <m c=42>*</m> <m c=61>&amp;</m><v>m</v> <m c=63>pow</m> 2) <m c=65>&lt;</m> <m c=61>&amp;</m>3 <m c=63>pow</m> (<v>m</v> <m c=60>+</m> 1)`</t>,
+  <m c=50>GEN_TAC</m> <m c=12>THEN</m> <m c=22>MP_TAC</m>(<m c=119>SPEC</m> <t>`<m c=136>abs</m>(A:<m c=75>real</m>)`</t> <m c=137>REAL_ARCH_SIMPLE</m>) <m c=12>THEN</m>
+  <m c=25>DISCH_THEN</m>(<m c=102>X_CHOOSE_TAC</m> <t>`N:<m c=27>num</m>`</t>) <m c=12>THEN</m>
+  <m c=37>EXISTS_TAC</m> <t>`N <m c=60>+</m> 8`</t> <m c=12>THEN</m> <m c=34>CONJ_TAC</m> <m c=19>THENL</m> [<m c=125>ARITH_TAC</m>; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=86>X_GEN_TAC</m> <t>`m:<m c=27>num</m>`</t> <m c=12>THEN</m> <m c=51>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=119>SPEC</m> <t>`m <m c=60>+</m> 1`</t> <a s=414>H10I_POW4</a>) <m c=12>THEN</m>
+  <m c=76>ANTS_TAC</m> <m c=19>THENL</m> [<m c=135>ASM_ARITH_TAC</m>; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=40>MATCH_MP_TAC</m>(<m c=138>REAL_ARITH</m> <t>`x:<m c=75>real</m> <m c=65>&lt;</m> y <m c=8>==&gt;</m> y <m c=49>&lt;=</m> z <m c=8>==&gt;</m> x <m c=65>&lt;</m> z`</t>) <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<m c=39>GSYM</m> <m c=139>REAL_OF_NUM_ADD</m>] <m c=12>THEN</m>
+  <m c=40>MATCH_MP_TAC</m> <m c=140>REAL_LET_TRANS</m> <m c=12>THEN</m>
+  <m c=37>EXISTS_TAC</m> <t>`(<m c=61>&amp;</m>1 <m c=60>+</m> <m c=61>&amp;</m>m) <m c=42>*</m> (<m c=61>&amp;</m>m <m c=42>*</m> (<m c=61>&amp;</m>m:<m c=75>real</m>) <m c=63>pow</m> 2)`</t> <m c=12>THEN</m> <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<m c=141>REAL_LE_RMUL</m>; <m c=142>REAL_LE_POW_2</m>];
+    <m c=22>MP_TAC</m>(<m c=119>SPEC</m> <t>`m:<m c=27>num</m>`</t> <m c=134>REAL_POS</m>) <m c=12>THEN</m>
+    <m c=22>MP_TAC</m>(<m c=119>SPEC</m> <t>`<m c=61>&amp;</m>m:<m c=75>real</m>`</t> <m c=142>REAL_LE_POW_2</m>) <m c=12>THEN</m>
+    <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`<m c=61>&amp;</m>m:<m c=75>real</m>`</t>; <t>`3`</t>] <m c=132>REAL_POW_LE</m>) <m c=12>THEN</m>
+    <m c=38>REWRITE_TAC</m>[<m c=134>REAL_POS</m>] <m c=12>THEN</m> <m c=100>REAL_ARITH_TAC</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Soundness. First from any bound H(b) &lt;= A m^2 for the test relation at    *)</c>
+<c>(* the pair (O, h10_pt m), then from the height bound.                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=461>H10_INT_SOUND_GEN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>A</v>:<m c=75>real</m>.
+        (<m c=4>!</m><v>m</v> <v>b</v>. <m c=7>~</m>(<v>m</v> = 0) <m c=6>/\</m> <a s=462>h10_test</a> (NONE,<a s=376>h10_pt</a>(<m c=61>&amp;</m><v>m</v>)) [<v>b</v>]
+               <m c=8>==&gt;</m> <m c=61>&amp;</m>(<a s=463>rat_height</a> <v>b</v>) <m c=49>&lt;=</m> <v>A</v> <m c=42>*</m> <m c=61>&amp;</m><v>m</v> <m c=63>pow</m> 2)
+        <m c=8>==&gt;</m> <m c=9>?</m><v>M</v>. <m c=4>!</m><v>m1</v> <v>N3</v> <v>b</v> <v>n</v>.
+                  <v>M</v> <m c=49>&lt;=</m> <v>m1</v> <m c=6>/\</m> 0 <m c=65>&lt;</m> <v>N3</v> <m c=6>/\</m>
+                  <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1 (<a s=376>h10_pt</a>(<m c=61>&amp;</m><v>N3</v>)) <m c=6>/\</m>
+                  <a s=464>h10_int</a> <v>m1</v> <v>N3</v> <v>b</v> <v>n</v>
+                  <m c=8>==&gt;</m> <v>b</v> = real_of_int <v>n</v>`</t>,
+  <m c=50>GEN_TAC</m> <m c=12>THEN</m> <m c=25>DISCH_THEN</m>(<m c=103>LABEL_TAC</m> <g>"ht"</g>) <m c=12>THEN</m>
+  <m c=26>X_CHOOSE_THEN</m> <t>`M:<m c=27>num</m>`</t> (<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m> (<m c=103>LABEL_TAC</m> <g>"bd"</g>))
+   (<m c=119>SPEC</m> <t>`A:<m c=75>real</m>`</t> <a s=440>H10_INT_BOUND</a>) <m c=12>THEN</m>
+  <m c=37>EXISTS_TAC</m> <t>`M:<m c=27>num</m>`</t> <m c=12>THEN</m> <m c=10>REPEAT</m> <m c=50>GEN_TAC</m> <m c=12>THEN</m> <m c=38>REWRITE_TAC</m>[<a s=465>h10_int</a>] <m c=12>THEN</m>
+  <m c=25>DISCH_THEN</m>(<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m> (<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m>
+   (<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m> (<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m> <m c=22>MP_TAC</m>)))) <m c=12>THEN</m>
+  <m c=25>DISCH_THEN</m>(<m c=26>X_CHOOSE_THEN</m> <t>`m:<m c=27>num</m>`</t> (<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m>
+   (<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m> (<m c=96>CONJUNCTS_THEN2</m> <m c=14>ASSUME_TAC</m>
+     (<m c=26>X_CHOOSE_THEN</m> <t>`y1:<m c=75>real</m>`</t> (<m c=26>X_CHOOSE_THEN</m> <t>`y2:<m c=75>real</m>`</t>
+        <m c=28>STRIP_ASSUME_TAC</m>)))))) <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=23>SPEC_ALL</m> <a s=404>H10_INT_LOCAL</a>) <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=17>ASM_CASES_TAC</m> <t>`b = real_of_int n`</t> <m c=12>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=51>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`b <m c=64>-</m> real_of_int n`</t>; <t>`3`</t>; <t>`m <m c=60>+</m> 1`</t>]
+    <a s=466>H10_RAT_HEIGHT_VALUATION</a>) <m c=12>THEN</m>
+  <m c=35>ASM_SIMP_TAC</m>[<a s=407>RATIONAL_CLOSED</a>; <a s=408>RATIONAL_REAL_OF_INT</a>; <m c=143>REAL_SUB_0</m>] <m c=12>THEN</m>
+  <m c=72>CONV_TAC</m>(<m c=110>ONCE_DEPTH_CONV</m> <a s=271>PRIME_CONV</a>) <m c=12>THEN</m> <m c=38>REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=51>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=66>SPECL</m> [<t>`b:<m c=75>real</m>`</t>; <t>`n:<m c=5>int</m>`</t>] <a s=469>H10_RAT_HEIGHT_SUB_INT</a>) <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=51>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=106>REMOVE_THEN</m> <g>"ht"</g> (<m c=22>MP_TAC</m> <m c=15>o</m> <m c=66>SPECL</m> [<t>`m:<m c=27>num</m>`</t>; <t>`b:<m c=75>real</m>`</t>]) <m c=12>THEN</m>
+  <m c=76>ANTS_TAC</m> <m c=19>THENL</m> [<m c=24>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=135>ASM_ARITH_TAC</m>; <m c=51>DISCH_TAC</m>] <m c=12>THEN</m>
+  <m c=106>REMOVE_THEN</m> <g>"bd"</g> (<m c=22>MP_TAC</m> <m c=15>o</m> <m c=119>SPEC</m> <t>`m:<m c=27>num</m>`</t>) <m c=12>THEN</m>
+  <m c=76>ANTS_TAC</m> <m c=19>THENL</m> [<m c=135>ASM_ARITH_TAC</m>; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<m c=144>REAL_NOT_LT</m>] <m c=12>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<m c=129>REAL_LE_TRANS</m>; <m c=145>REAL_OF_NUM_POW</m>; <m c=146>REAL_OF_NUM_LE</m>; <m c=147>REAL_LE_MUL2</m>]);;
+
+<k>let</k> <d s=478>H10_INT_SOUND</d> = <m c=3>prove</m>
+ (<t>`<m c=9>?</m><v>M</v>. <m c=4>!</m><v>m1</v> <v>N3</v> <v>b</v> <v>n</v>.
+         <v>M</v> <m c=49>&lt;=</m> <v>m1</v> <m c=6>/\</m> 0 <m c=65>&lt;</m> <v>N3</v> <m c=6>/\</m>
+         <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1 (<a s=376>h10_pt</a>(<m c=61>&amp;</m><v>N3</v>)) <m c=6>/\</m>
+         <a s=464>h10_int</a> <v>m1</v> <v>N3</v> <v>b</v> <v>n</v>
+         <m c=8>==&gt;</m> <v>b</v> = real_of_int <v>n</v>`</t>,
+  <m c=102>X_CHOOSE_TAC</m> <t>`C:<m c=75>real</m>`</t> <a s=479>H10_HEIGHT_BOUND</a> <m c=12>THEN</m>
+  <m c=40>MATCH_MP_TAC</m> <a s=461>H10_INT_SOUND_GEN</a> <m c=12>THEN</m>
+  <m c=37>EXISTS_TAC</m> <t>`<m c=61>&amp;</m>2 <m c=42>*</m> (C:<m c=75>real</m>) <m c=63>pow</m> 2`</t> <m c=12>THEN</m>
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>FIRST_ASSUM</m>(<m c=22>MP_TAC</m> <m c=15>o</m> <m c=66>SPECL</m> [<t>`<m c=61>&amp;</m>0:<m c=5>int</m>`</t>; <t>`<m c=61>&amp;</m>m:<m c=5>int</m>`</t>; <t>`[b:<m c=75>real</m>]`</t>; <t>`b:<m c=75>real</m>`</t>] <m c=15>o</m>
+    <m c=16>MATCH_MP</m> <a s=480>H10_TEST_HEIGHT</a>) <m c=12>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=375>H10I_PT</a>; <m c=148>MEM</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Completeness.                                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=483>H10_INT_COMPLETE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>m1</v> <v>N3</v> <v>n</v>.
+      <a s=25>nf_ec_filt</a> <a s=241>sqrt2_field</a> <a s=239>sqrt2_p3</a> 1 (<a s=376>h10_pt</a>(<m c=61>&amp;</m><v>N3</v>))
+      <m c=8>==&gt;</m> <a s=464>h10_int</a> <v>m1</v> <v>N3</v> (real_of_int <v>n</v>) <v>n</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=22>MP_TAC</m>(<m c=119>SPEC</m> <t>`[real_of_int n]`</t> <a s=484>H10_TEST_COMPLETE</a>) <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<m c=148>MEM</m>] <m c=12>THEN</m>
+  <m c=76>ANTS_TAC</m> <m c=19>THENL</m> [<m c=99>MESON_TAC</m>[<a s=408>RATIONAL_REAL_OF_INT</a>]; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=25>DISCH_THEN</m>(<m c=26>X_CHOOSE_THEN</m> <t>`N:<m c=27>num</m>`</t> <m c=28>STRIP_ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=9>?</m><v>k</v>. <m c=136>abs</m>(n:<m c=5>int</m>) = <m c=61>&amp;</m><v>k</v>`</t> (<m c=102>X_CHOOSE_TAC</m> <t>`k:<m c=27>num</m>`</t>) <m c=19>THENL</m>
+   [<m c=38>REWRITE_TAC</m>[<m c=149>INT_OF_NUM_EXISTS</m>; <m c=150>INT_ABS_POS</m>]; <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`(m1:<m c=27>num</m>) <m c=60>+</m> k <m c=49>&lt;=</m> N <m c=42>*</m> (m1 <m c=60>+</m> k)`</t> <m c=14>ASSUME_TAC</m> <m c=19>THENL</m>
+   [<m c=151>GEN_REWRITE_TAC</m> <m c=152>LAND_CONV</m> [<m c=59>ARITH_RULE</m> <t>`x = 1 <m c=42>*</m> x`</t>] <m c=12>THEN</m>
+    <m c=38>REWRITE_TAC</m>[<m c=153>LE_MULT_RCANCEL</m>] <m c=12>THEN</m> <m c=135>ASM_ARITH_TAC</m>;
+    <m c=21>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=38>REWRITE_TAC</m>[<a s=465>h10_int</a>; <a s=408>RATIONAL_REAL_OF_INT</a>] <m c=12>THEN</m>
+  <m c=37>EXISTS_TAC</m> <t>`(N:<m c=27>num</m>) <m c=42>*</m> (m1 <m c=60>+</m> k)`</t> <m c=12>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<m c=154>INT_OF_NUM_LE</m>] <m c=12>THEN</m> <m c=10>REPEAT</m> <m c=34>CONJ_TAC</m> <m c=19>THENL</m>
+   [<m c=135>ASM_ARITH_TAC</m>;
+    <m c=135>ASM_ARITH_TAC</m>;
+    <m c=55>SUBST1_TAC</m>(<m c=57>SYM</m>(<m c=155>CONJUNCT1</m> <a s=375>H10I_PT</a>)) <m c=12>THEN</m> <m c=56>FIRST_X_ASSUM</m> <m c=40>MATCH_MP_TAC</m> <m c=12>THEN</m>
+    <m c=38>REWRITE_TAC</m>[<m c=39>GSYM</m> <m c=120>INT_OF_NUM_MUL</m>] <m c=12>THEN</m> <m c=72>CONV_TAC</m> <m c=89>INTEGER_RULE</m>;
+    <m c=40>MATCH_MP_TAC</m> <a s=409>H10_INT_QUOTIENT</a> <m c=12>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[]]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1484,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2888,"../../hol-light/int.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[1196,"../Elliptic/nfreduce.ml.html"],[1127,"../Elliptic/ecgroup.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2868,"../../hol-light/class.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2913,"../../hol-light/smt.ml.html"],[1149,"../Elliptic/formalgroup.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2647,"../../hol-light/ANT/nf_valuation.ml.html"],[2615,"../../hol-light/ANT/dedekind_valuation.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2901,"../../hol-light/pair.ml.html"],[1159,"../Elliptic/h10curve.ml.html"],[2659,"../../hol-light/ANT/quadratic_split.ml.html"],[1160,"../Elliptic/h10examples.ml.html"],[2762,"../../hol-light/Library/floor.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2774,"../../hol-light/Library/pocklington.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[2655,"../../hol-light/ANT/prime_split.ml.html"],[1161,"../Elliptic/h10nonstd.ml.html"],[1186,"../Elliptic/nagell.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2906,"../../hol-light/real.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2766,"../../hol-light/Library/integer.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[1476,"defs.ml.html"],[1489,"model.ml.html"],[1205,"../Elliptic/qheight.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[1475,"contact.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[1491,"squaring.ml.html"],[2892,"../../hol-light/lists.ml.html"],[1474,"complete.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,3200,453],[2,27,2],[3,48,0],[1,38132,3598],[3,1757,225],[1,39841,3823],[4,84,0],[1,6709,747],[5,907,115],[1,4917,6043],[6,244,70],[7,37,2976],[8,31,592],[1,44642,6279],[9,96,67],[1,4771,6041],[6,98,68],[7,14882,2912],[9,100,68],[1,5102,6047],[6,429,74],[7,49,2852],[10,52,152],[11,41,70],[10,88,157],[1,4832,6042],[6,159,69],[1,4999,6044],[6,326,71],[7,69,2857],[10,84,156],[12,487,1534],[11,156,82],[7,65,2856],[7,508,2861],[7,718,2862],[1,5985,648],[5,183,16],[1,6490,721],[5,688,89],[1,5936,640],[5,134,8],[1,6075,670],[5,273,38],[1,6051,664],[5,249,32],[1,98,109],[13,28,7],[1,5702,629],[14,501,17],[9,363,7],[1,9082,952],[15,165,18],[1,35876,6272],[16,972,91],[1,5936,641],[5,134,9],[1,27784,2842],[17,1875,62],[11,1687,65],[7,92,10],[12,512,83],[10,83,6],[10,51,2],[7,315,47],[7,517,78],[7,721,107],[7,348,51],[1,5979,646],[5,177,14],[1,6248,690],[5,446,58],[1,4950,579],[6,277,34],[18,82,4],[1,7623,824],[19,675,59],[1,6441,711],[5,639,79],[1,6444,712],[5,642,80],[1,29258,6269],[20,62,38],[1,6473,717],[5,671,85],[1,4967,581],[6,294,36],[1,1065,6264],[21,114,75],[18,126,6],[1,7696,844],[19,748,79],[1,6507,724],[5,705,92],[1,47507,6189],[22,39,680],[7,45,2851],[1,6340,699],[5,538,67],[1,7686,841],[19,738,76],[10,1547,94],[1,7714,845],[19,766,80],[7,109,14],[7,114,15],[7,5642,593],[7,5941,618],[1,6276,696],[5,474,64],[7,2445,2873],[1,7614,820],[19,666,55],[1,4637,541],[23,373,43],[10,126,11],[1,6384,705],[5,582,73],[10,134,13],[24,322,55],[1,29968,3078],[18,246,9],[8,130,572],[24,146,271],[1,29792,6077],[1,44741,6169],[25,68,376],[26,447,126],[27,193,7],[1,6260,692],[5,458,60],[1,6268,693],[5,466,61],[7,5587,2882],[1,6069,668],[5,267,36],[1,92,106],[13,22,4],[7,41138,2607],[4,143,1],[1,5046,6045],[6,373,72],[28,82,42],[1,9442,6052],[29,22,18],[8,75,564],[24,274,273],[1,29920,6079],[1,44686,6161],[30,44818,2800],[1,6320,697],[5,518,65],[1,6234,689],[5,432,57],[10,950,58],[1,165,122],[13,95,20],[1,1361,263],[21,410,41],[1,1443,274],[21,492,52],[10,58,153],[1,6206,685],[5,404,53],[1,6500,723],[5,698,91],[1,4330,505],[23,66,7],[1,1603,293],[21,652,71],[7,10204,951],[10,153,16],[8,2159,492],[1,46770,4800],[8,105,570],[24,49,270],[1,29695,6076],[1,44716,6167],[31,2659,1253],[32,52,34],[10,161,17],[10,170,18],[10,1556,95],[7,360,54],[10,218,21],[7,5635,592],[27,144,4],[4,230,2],[8,87,568],[3,397,242],[1,38481,6135],[1,44698,6165],[8,1184,580],[8,2121,585],[1,45795,6177],[1,46732,6182],[8,173,577],[3,1779,260],[1,39863,6153],[1,44784,6174],[25,79,379],[33,1149,233],[8,122,571],[24,842,281],[3,1764,255],[1,30488,6087],[1,39848,6148],[1,44733,6168],[31,2662,1254],[8,78,565],[24,278,274],[3,1767,256],[1,29924,6080],[1,39851,6149],[1,44689,6162],[1,4936,577],[6,263,32],[8,670,331],[8,2200,495],[1,45281,4639],[1,46811,4803],[1,7680,838],[19,732,73],[8,1420,395],[1,46031,4703],[8,830,349],[1,45441,4657],[8,852,354],[1,45463,4662],[1,6152,678],[5,350,46],[8,1883,459],[1,46494,4767],[4,248,3],[1,5776,631],[1,27952,2870],[34,150,27],[14,575,19],[4,249,22],[7,4785,2880],[35,60,123],[4,251,4],[7,504,2860],[3,1694,266],[1,39778,6278],[35,91,6],[7,4992,556],[10,361,26],[36,945,16],[1,6564,732],[5,762,100],[35,122,7],[35,59,2],[37,524,22],[38,175,27],[37,456,17],[8,335,56],[1,44946,4364],[8,2080,479],[1,46691,4787],[37,588,25],[8,89,14],[1,44700,4322],[7,740,111],[1,27875,2859],[34,73,16],[1,43570,4272],[39,425,26],[8,1828,452],[1,46439,4760],[40,2616,227],[1,33477,3362],[41,1478,40],[1,4809,559],[6,136,14],[1,9150,961],[15,233,27],[1,6274,694],[5,472,62],[1,9108,956],[15,191,22],[1,6061,666],[5,259,34],[8,1333,382],[8,2071,477],[1,45944,4690],[1,46682,4785],[4,283,5],[10,68,154],[42,75,27],[7,22868,2931],[43,507,31],[1,32160,3337],[41,161,15],[4,293,6],[1,47584,4886],[22,116,15],[7,4854,536],[7,4983,554],[35,535,28],[38,23,2],[7,2407,224],[9,800,29],[1,28156,2877],[34,354,34],[8,43,6],[1,44654,4314],[44,303,22],[8,1183,375],[1,45794,4683],[1,6253,691],[5,451,59],[1,6422,707],[5,620,75],[1,5994,651],[5,192,19],[8,132,22],[1,44743,4330],[1,11269,1108],[45,981,71],[1,41286,3925],[1,43711,4287],[39,566,41],[46,101,13],[4,318,7],[44,34,73],[10,278,25],[47,333,54],[1,8061,900],[1,6275,695],[5,473,63],[1,6046,663],[5,244,31],[1,11267,1107],[45,979,70],[8,51,7],[1,44662,4315],[48,25,4],[44,33,2],[1,6093,673],[5,291,41],[8,124,20],[1,44735,4328],[8,175,32],[1,44786,4340],[1,43790,4293],[39,645,47],[38,167,108],[44,37,3],[43,454,30],[1,4478,529],[23,214,31],[10,3237,151],[8,2621,590],[1,47232,6187],[49,1650,127],[1,9088,953],[1,9288,986],[15,171,19],[15,371,52],[4,371,8],[49,1637,709],[10,105,159],[43,404,28],[4,386,9],[8,95,569],[1,44706,6166],[31,2656,1252],[11,136,80],[43,45,32],[43,44,2],[35,2561,115],[35,2585,118],[35,2616,121],[4,400,10],[50,67,21],[51,130,15],[4,412,11],[1,118,114],[13,48,12],[1,7592,811],[19,644,46],[35,2541,112],[4,425,12],[43,63,35],[24,459,78],[1,30105,3101],[43,62,5],[18,261,10],[18,294,11],[48,13,0],[8,490,211],[1,45101,4519],[4,436,13],[4,443,14],[24,219,272],[1,29865,6078],[18,204,8],[1,4922,576],[6,249,31],[12,531,86],[8,521,242],[1,45132,4550],[4,460,15],[1,41424,3959],[46,239,47],[38,234,36],[52,36,2],[4,489,16],[24,334,57],[1,29980,3080],[47,59,8],[1,7787,854],[4,516,17],[1,29361,3010],[20,165,21],[8,2190,493],[1,46801,4801],[3,1778,231],[1,39862,3829],[1,41222,3917],[46,37,5],[1,6405,706],[5,603,74],[3,1723,215],[1,39807,3813],[3,1783,261],[1,39867,6154],[25,76,378],[1,42265,4124],[46,1080,212],[1,41807,4045],[46,622,133],[1,41824,4048],[46,639,136],[53,145,26],[1,40616,3904],[8,2192,494],[1,46803,4802],[4,530,18],[8,142,573],[3,1776,259],[1,39860,6152],[1,44753,6170],[1,42595,4174],[46,1410,262],[53,536,31],[53,690,33],[1,41007,3909],[1,41161,3911],[1,43702,4286],[39,557,40],[3,1726,223],[1,39810,3821],[53,32,4],[1,40503,3882],[1,41829,4049],[46,644,137],[1,42394,4145],[46,1209,233],[4,555,19],[50,196,35],[52,42,17],[50,219,39],[50,218,19],[54,269,14],[53,70,13],[1,40541,3891],[54,238,13],[53,66,12],[1,40537,3890],[1,40203,3858],[55,152,21],[3,1726,222],[1,39810,3820],[1,42147,4106],[46,962,194],[4,592,20],[56,149,4],[56,71,1],[1,37138,3463],[57,77,14],[4,610,21],[58,1025,35],[8,723,337],[1,45334,4645],[8,337,58],[1,44948,4366],[1,7610,818],[19,662,53],[1,4409,521],[23,145,23],[24,598,98],[1,30244,3121],[8,516,237],[1,45127,4545],[1,4797,558],[6,124,13]];window.HOLDOC_SETS=[[1,2],[3,4],[5,6],[8,9],[10,11],[13,14],[16,17],[20,21],[26,27],[28,29],[37,38],[39,40],[41,42],[43,44],[45,46],[47,48],[49,50],[52,53],[54,55],[56,57],[58,59],[69,70],[71,72],[73,74],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[91,92],[93,94],[95,96],[98,99],[100,101],[103,104],[109,110],[112,113],[114,115],[117,118],[120,121],[123,124,125,126,127,128],[130,131],[132,133],[135,136],[137,138],[141,142],[144,145],[146,147,148,149,150],[151,152],[153,154],[156,157],[158,159],[160,161],[163,164],[165,166],[167,168],[169,170],[173,174],[175,176,177,178,179,180],[189,190,191,192],[193,194,195,196],[197,198,199,200,201,202],[203,204,205,206,207,208,209],[210,211,212,213,214,215],[216,217],[218,219,220,221],[222,223],[224,225],[226,227],[228,229],[230,231],[232,233],[235,236,237,238],[244,245],[250,251],[257,258],[259,260],[262,263],[265,266],[267,268],[269,270],[272,273],[274,275],[276,277],[278,279],[280,281],[282,283],[284,285,286,287],[293,294],[296,297],[304,305],[306,307],[309,310],[311,312],[313,314],[315,316],[317,318],[319,320],[321,322,323,324],[328,329],[330,331],[332,333],[334,335],[336,337],[340,341],[342,343],[344,345],[346,347],[351,352],[354,355],[357,358,359,360],[366,367,368],[379,380],[381,382],[386,387],[392,393],[396,397],[399,400],[402,403],[405,406],[410,411],[412,413],[415,416],[417,418],[419,420],[421,422],[423,424],[425,426],[427,428,429],[430,431],[432,433],[434,435],[436,437],[438,439],[441,442,443,444],[445,446],[447,448,449,450,451,452],[453,454],[455,456],[457,458],[459,460],[467,468],[470,471],[472,473],[474,475],[476,477],[481,482],[485,486],[487,488],[489,490],[491,492],[493,494],[495,496],[497,498]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

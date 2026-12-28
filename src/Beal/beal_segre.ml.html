@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_segre.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_segre.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_segre.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (8)</summary><ul class="outline"><li class="k-theorem"><a href="#L117" title="BEAL_SEGRE_ENC_MOD_CHAR">BEAL_SEGRE_ENC_MOD_CHAR</a></li>
+<li class="k-theorem"><a href="#L135" title="BEAL_SEGRE_ENC_PRIME_MAP">BEAL_SEGRE_ENC_PRIME_MAP</a></li>
+<li class="k-theorem"><a href="#L174" title="BEAL_SEGRE_ENC_COORDS">BEAL_SEGRE_ENC_COORDS</a></li>
+<li class="k-theorem"><a href="#L261" title="BEAL_SEGRE_ENCODE">BEAL_SEGRE_ENCODE</a></li>
+<li class="k-theorem"><a href="#L322" title="BEAL_SEGRE_MASK_TEST">BEAL_SEGRE_MASK_TEST</a></li>
+<li class="k-theorem"><a href="#L457" title="BEAL_SEGRE_STANDARD">BEAL_SEGRE_STANDARD</a></li>
+<li class="k-theorem"><a href="#L569" title="BEAL_SEGRE_TEST">BEAL_SEGRE_TEST</a></li>
+<li class="k-theorem"><a href="#L633" title="BEAL_SEGRE_SATURATED">BEAL_SEGRE_SATURATED</a></li></ul></details>
+<details open><summary>Loads (11)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_segre_laws.ml.html">Beal/beal_segre_laws.ml</a></li><li><a href="beal_window_price_system.ml.html">Beal/beal_window_price_system.ml</a></li><li><a href="beal_profile_rules.ml.html">Beal/beal_profile_rules.ml</a></li><li><a href="beal_degree_degree_bound.ml.html">Beal/beal_degree_degree_bound.ml</a></li><li><a href="beal_segre_thermal.ml.html">Beal/beal_segre_thermal.ml</a></li><li><a href="beal_segre_read.ml.html">Beal/beal_segre_read.ml</a></li><li><a href="beal_degree_segre.ml.html">Beal/beal_degree_segre.ml</a></li><li><a href="beal_bose_existence.ml.html">Beal/beal_bose_existence.ml</a></li><li><a href="beal_profile_existence.ml.html">Beal/beal_profile_existence.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_calibration_calibrate.ml.html">Beal/beal_calibration_calibrate.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="715"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Finite-field Segre saturation (beal_segre_saturated of                    *)</c>
+<c>(* Beal/beal_segre_laws.ml) for the series of every scaled model whose test  *)</c>
+<c>(* price agrees with the cold price of a pricing system on the tests made of *)</c>
+<c>(* taps: the taps of a convolution gate over a finite field F are the        *)</c>
+<c>(* reading of a test of taps modulo the characteristic (through an additive  *)</c>
+<c>(* embedding of F into a power of O_K / p), the cold price of that test is   *)</c>
+<c>(* its warm price at a place above the characteristic, and the warm prices   *)</c>
+<c>(* are simulated by scaled models with kappa = 1, where the thermal bound    *)</c>
+<c>(* BEAL_SEGRE_THERMAL of Beal/beal_segre_thermal.ml holds.                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The theorems: BEAL_SEGRE_ENCODE, BEAL_SEGRE_MASK_TEST,                    *)</c>
+<c>(* BEAL_SEGRE_STANDARD, BEAL_SEGRE_TEST, BEAL_SEGRE_SATURATED.               *)</c>
+<c>(* This file proves none of the laws: the Segre bound is a theorem of        *)</c>
+<c>(* Beal/beal_degree_segre.ml. The proof of BEAL_SEGRE_SATURATED cites the    *)</c>
+<c>(* profile laws (BEAL_PROFILES_LAWS); the Bose laws and the Segre bound      *)</c>
+<c>(* enter through BEAL_SEGRE_THERMAL.                                         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - The number field is k:K ring with number_field k (in                    *)</c>
+<c>(*   BEAL_SEGRE_SATURATED it is part of beal_wp_system). The finite field F  *)</c>
+<c>(*   is ff:(idx)ring with field ff /\ FINITE (ring_carrier ff), the form of  *)</c>
+<c>(*   beal_segre_saturated; its characteristic is p with prime p /\           *)</c>
+<c>(*   ring_char ff = p.                                                       *)</c>
+<c>(* - O_K / p is the residue ring on codes beal_stap_mod_ring k p             *)</c>
+<c>(*   (Beal/beal_sector_tap_support_mod_o.ml) and its power n the group       *)</c>
+<c>(*   beal_ix_pi_group (ixnums n) (\j. ring_additive_group                    *)</c>
+<c>(*   (beal_stap_mod_ring k p)) (Beal/beal_lib_ix.ml; the family of the law   *)</c>
+<c>(*   BEAL_PC_WORLD_HAS_MASK_PI at J = ixnums n); an injective additive map e *)</c>
+<c>(*   of F into it is group_monomorphism (ring_additive_group ff,..) e.       *)</c>
+<c>(* - An environment is A:beal_env with a finite nonempty carrier; a test is  *)</c>
+<c>(*   ta:beal_wp_test with beal_wp_test k A ta, that it is made of taps is    *)</c>
+<c>(*   beal_wp_test_taps ta, its reading is beal_wp_test_read k v kappa Z A    *)</c>
+<c>(*   ta, its test price is beal_sm_test_price k v kappa Z A ta               *)</c>
+<c>(*   (Beal/beal_window_price_read.ml); the readings are readings of          *)</c>
+<c>(*   beal_sm_series Z on the constant family \z. A.                          *)</c>
+<c>(* - The mask on the constant family of F is beal_pc_probe_mask (series)     *)</c>
+<c>(*   (beal_cut_i c) (\z. ring_additive_group ff) (beal_cut_j c) (vec 0)      *)</c>
+<c>(*   (beal_cone_up t); the constant family of f is \z. f.                    *)</c>
+<c>(* - A pricing system is P:beal_wp_system with the hypothesis                *)</c>
+<c>(*   beal_wp_system (:B) (:I) k P (head of                                   *)</c>
+<c>(*   Beal/beal_window_price_system.ml); its cold price is                    *)</c>
+<c>(*   beal_wp_system_c P; agreement on the tests made of taps is              *)</c>
+<c>(*   beal_wp_test_price_same_taps k.                                         *)</c>
+<c>(* - The constant with the standard part of x is \i. beal_asym_st u x; an    *)</c>
+<c>(*   equation of costs is beal_asym_eq.                                      *)</c>
+<c>(* - THE TYPES OF THE SCALED MODELS. In BEAL_SEGRE_MASK_TEST and             *)</c>
+<c>(*   BEAL_SEGRE_TEST the quantifier over Z under the existential ranges over *)</c>
+<c>(*   the scaled models Z:beal_sm of one pair of types B, I (the statement is *)</c>
+<c>(*   polymorphic in them, but each instance has its own witness).            *)</c>
+<c>(*   Accordingly BEAL_SEGRE_SATURATED is stated for a scaled model Z over    *)</c>
+<c>(*   the phantom types (:B) (:I) of the system P: its proof uses the test at *)</c>
+<c>(*   Z and at the laboratories of the warm transfer of P, which have the     *)</c>
+<c>(*   phantom types. This is the form in which it is used (in                 *)</c>
+<c>(*   Beal/beal_calibration_calibrate.ml, as the saturation hypothesis of     *)</c>
+<c>(*   BEAL_WIDTH_OF_SATURATED: the scaled models of the cold transfer of P).  *)</c>
+<c>(*   A statement for a scaled model of other types would need the test of    *)</c>
+<c>(*   BEAL_SEGRE_MASK_TEST and BEAL_SEGRE_TEST at two pairs of types at once. *)</c>
+<c>(* - BEAL_SEGRE_MASK_TEST: the map f is typed into the carrier of ff on the  *)</c>
+<c>(*   carrier of A; BEAL_SEGRE_STANDARD is stated for a series L.             *)</c>
+<c>(* Inputs: Beal/beal_segre_laws.ml (beal_segre_env, beal_segre_taps,         *)</c>
+<c>(* beal_segre_saturated, BEAL_SEGRE_TYPED);                                  *)</c>
+<c>(* Beal/beal_window_price_system.ml (the system: BEAL_WP_SYSTEM_W_TRANSFER,  *)</c>
+<c>(* BEAL_WP_SYSTEM_TAPS; through it Beal/beal_window_price_read.ml:           *)</c>
+<c>(* beal_wp_test_read, BEAL_WP_TEST_READ_SUM, BEAL_WP_TEST_READ_TAP,          *)</c>
+<c>(* beal_sm_test_price; Beal/beal_window_price_test.ml: BEAL_WP_TAP_MK,       *)</c>
+<c>(* BEAL_WP_TEST_TAP, the sums of tests;                                      *)</c>
+<c>(* Beal/beal_sector_tap_definitions.ml: beal_pc_read_tap_mod and             *)</c>
+<c>(* BEAL_PC_READ_TAP_MOD_NE_ZERO, the residue rings on codes);                *)</c>
+<c>(* Beal/beal_profile_rules.ml; Beal/beal_degree_degree_bound.ml;             *)</c>
+<c>(* Beal/beal_segre_thermal.ml (BEAL_SEGRE_THERMAL); Beal/beal_segre_read.ml  *)</c>
+<c>(* (BEAL_SEGRE_TYPED_OUTPUT); Tensor/tr_arith_place_below.ml                 *)</c>
+<c>(* (TR_ARITH_P_PLACES_NONEMPTY, TR_ARITH_MEM_P_PLACES; it is in the          *)</c>
+<c>(* prelude); Beal/beal_degree_segre.ml (the Segre bound, used through        *)</c>
+<c>(* BEAL_SEGRE_THERMAL); Beal/beal_bose_existence.ml (the Bose laws) and      *)</c>
+<c>(* Beal/beal_profile_existence.ml (the profile laws); no load cycle arises.  *)</c>
+<c>(* Used in Beal/beal_calibration_calibrate.ml (BEAL_SEGRE_SATURATED, as the  *)</c>
+<c>(* saturation hypothesis of BEAL_WIDTH_OF_SATURATED).                        *)</c>
+<c>(* Lemmas for BEAL_SEGRE_ENCODE: BEAL_SEGRE_ENC_MOD_CHAR (the residue ring   *)</c>
+<c>(* modulo a prime p has characteristic p), BEAL_SEGRE_ENC_PRIME_MAP (an      *)</c>
+<c>(* additive injection between the prime subrings of two rings of one         *)</c>
+<c>(* characteristic), BEAL_SEGRE_ENC_COORDS (additive coordinates of a finite  *)</c>
+<c>(* field in a basis over its prime subring; Library/fieldtheory.ml:          *)</c>
+<c>(* FINITE_EXTENSION_BASIS, RING_SPAN_FINITE, RING_INDEPENDENT_FINITE_EQ).    *)</c>
+<c>(* BEAL_SEGRE_CMP_GROUPS of Beal/beal_segre_comparison.ml and                *)</c>
+<c>(* BEAL_SEGRE_THM_ALPHA_CONV of Beal/beal_segre_thermal.ml are used.         *)</c>
+<c>(* Proofs. BEAL_SEGRE_ENCODE: the coordinates in a basis over the prime      *)</c>
+<c>(* subring, each sent to the residue ring through the two isomorphisms with  *)</c>
+<c>(* the integers modulo p; BEAL_SEGRE_MASK_TEST: the readings are compared    *)</c>
+<c>(* through BEAL_PC_READ_EXT (the signals agree on the carrier of A only);    *)</c>
+<c>(* BEAL_SEGRE_SATURATED: the window laws of the laboratories are             *)</c>
+<c>(* BEAL_PROFILES_LAWS, and BEAL_SEGRE_THERMAL is applied.                    *)</c>
+<c>(* Arithmetic priority: real; natural number variables are annotated.        *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_segre_laws.ml.html"><g>"Beal/beal_segre_laws.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_system.ml.html"><g>"Beal/beal_window_price_system.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_profile_rules.ml.html"><g>"Beal/beal_profile_rules.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_degree_degree_bound.ml.html"><g>"Beal/beal_degree_degree_bound.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_segre_thermal.ml.html"><g>"Beal/beal_segre_thermal.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_segre_read.ml.html"><g>"Beal/beal_segre_read.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_degree_segre.ml.html"><g>"Beal/beal_degree_segre.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_bose_existence.ml.html"><g>"Beal/beal_bose_existence.ml"</g></a>;;        <c>(* the Bose laws *)</c>
+<a s=2>needs</a> <a href="beal_profile_existence.ml.html"><g>"Beal/beal_profile_existence.ml"</g></a>;;     <c>(* the profile laws *)</c>
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Lemmas for BEAL_SEGRE_ENCODE.                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The residue ring modulo a prime p has characteristic p *)</c>
+<k>let</k> <d s=7>BEAL_SEGRE_ENC_MOD_CHAR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>p</v>.
+        <a s=13>number_field</a> <v>k</v> <m c=5>/\</m> <m c=6>prime</m> <v>p</v>
+        <m c=7>==&gt;</m> ring_char (<a s=20>beal_stap_mod_ring</a> <v>k</v> <v>p</v>) = <v>p</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`M = <a s=20>beal_stap_mod_ring</a> (k:K <a s=12>ring</a>) p`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<a s=31>ring_of_num</a> (M:(<a s=32>idx</a>)<a s=12>ring</a>) p = <a s=33>ring_0</a> M`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=40>BEAL_STAP_MOD_MAP</a>; <a s=41>RING_HOMOMORPHISM_RING_OF_NUM</a>;
+     <a s=42>BEAL_STAP_MOD_MAP_EQ_ZERO</a>; <a s=43>RING_OF_NUM</a>; <a s=44>ring_of_integers</a>;
+     <a s=45>RING_OF_NUM_SUBRING_GENERATED</a>; <a s=46>RING_DIVIDES_REFL</a>; <a s=47>PRIME_GE_2</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=15>ASM_SMT_TAC</m>[<a s=50>TRIVIAL_RING_HAS_SIZE_1</a>; <m c=17>HAS_SIZE</m>; <a s=53>BEAL_STAP_MOD_RING_CARD</a>;
+    <a s=54>BEAL_RESIDUE_MOD_O_CARD</a>; <m c=18>EXP_1</m>; <m c=19>LE_EXP</m>; <a s=59>number_field</a>; <a s=60>EXTENSION_DEGREE_EQ_0</a>;
+    <a s=61>FINITE_IMP_FIELD_EXTENSION</a>; <a s=62>RING_OF_NUM_EQ_0</a>; <a s=63>RING_CHAR_EQ_1</a>; <m c=20>prime</m>;
+      <a s=47>PRIME_GE_2</a>]);;
+
+<c>(* A map between the prime subrings of two rings of the same characteristic, *)</c>
+<c>(* additive and injective                                                    *)</c>
+<k>let</k> <d s=66>BEAL_SEGRE_ENC_PRIME_MAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:B <a s=12>ring</a>).
+        ring_char <v>r</v> = ring_char <v>s</v>
+        <m c=7>==&gt;</m> <m c=21>?</m><v>th</v>. (<m c=4>!</m><v>y</v>. <v>th</v> <v>y</v> <m c=22>IN</m> <a s=71>ring_carrier</a> <v>s</v>) <m c=5>/\</m>
+                 (<m c=4>!</m><v>y</v> <v>y'</v>. <v>y</v> <m c=22>IN</m> <a s=71>ring_carrier</a> (<a s=72>subring_generated</a> <v>r</v>
+                              {<a s=73>ring_of_int</a> <v>r</v> n | n <m c=22>IN</m> (:<m c=23>int</m>)}) <m c=5>/\</m>
+                         <v>y'</v> <m c=22>IN</m> <a s=71>ring_carrier</a> (<a s=72>subring_generated</a> <v>r</v>
+                              {<a s=73>ring_of_int</a> <v>r</v> n | n <m c=22>IN</m> (:<m c=23>int</m>)})
+                         <m c=7>==&gt;</m> <v>th</v> (<a s=76>ring_add</a> <v>r</v> <v>y</v> <v>y'</v>) =
+                             <a s=76>ring_add</a> <v>s</v> (<v>th</v> <v>y</v>) (<v>th</v> <v>y'</v>)) <m c=5>/\</m>
+                 (<m c=4>!</m><v>y</v> <v>y'</v>. <v>y</v> <m c=22>IN</m> <a s=71>ring_carrier</a> (<a s=72>subring_generated</a> <v>r</v>
+                              {<a s=73>ring_of_int</a> <v>r</v> n | n <m c=22>IN</m> (:<m c=23>int</m>)}) <m c=5>/\</m>
+                         <v>y'</v> <m c=22>IN</m> <a s=71>ring_carrier</a> (<a s=72>subring_generated</a> <v>r</v>
+                              {<a s=73>ring_of_int</a> <v>r</v> n | n <m c=22>IN</m> (:<m c=23>int</m>)}) <m c=5>/\</m>
+                         <v>th</v> <v>y</v> = <v>th</v> <v>y'</v>
+                         <m c=7>==&gt;</m> <v>y</v> = <v>y'</v>)`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>SPEC_ALL</m> <a s=81>RING_ISOMORPHISM_PRIME_SUBRING</a>) <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=26>ISPEC</m> <t>`s:B <a s=12>ring</a>`</t> <a s=81>RING_ISOMORPHISM_PRIME_SUBRING</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<a s=86>ring_isomorphism</a>; <a s=87>ring_isomorphisms</a>] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`zq = <a s=88>integer_mod_ring</a> (ring_char (s:B <a s=12>ring</a>))`</t> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m>
+   <t>`kr = <a s=72>subring_generated</a> (r:A <a s=12>ring</a>) {<a s=73>ring_of_int</a> r n | n <m c=22>IN</m> (:<m c=23>int</m>)}`</t> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m>
+   <t>`ks = <a s=72>subring_generated</a> (s:B <a s=12>ring</a>) {<a s=73>ring_of_int</a> s n | n <m c=22>IN</m> (:<m c=23>int</m>)}`</t> <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=29>X_CHOOSE_THEN</m> <t>`g':B-&gt;<m c=23>int</m>`</t> <m c=30>STRIP_ASSUME_TAC</m>) <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=29>X_CHOOSE_THEN</m> <t>`g:A-&gt;<m c=23>int</m>`</t> <m c=30>STRIP_ASSUME_TAC</m>) <m c=10>THEN</m>
+  <m c=31>EXISTS_TAC</m> <t>`\<v>y</v>:A. <a s=73>ring_of_int</a> (s:B <a s=12>ring</a>) (g <v>y</v>)`</t> <m c=10>THEN</m>
+  <m c=32>REWRITE_TAC</m>[<a s=99>RING_OF_INT</a>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>y</v>:A. <v>y</v> <m c=22>IN</m> <a s=71>ring_carrier</a> kr <m c=7>==&gt;</m> (g:A-&gt;<m c=23>int</m>) <v>y</v> <m c=22>IN</m> <a s=71>ring_carrier</a> zq`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=33>UNDISCH_TAC</m> <t>`<a s=102>ring_homomorphism</a> (kr:A <a s=12>ring</a>,zq:<m c=23>int</m> <a s=12>ring</a>) g`</t> <m c=10>THEN</m>
+    <m c=32>REWRITE_TAC</m>[<a s=103>ring_homomorphism</a>] <m c=10>THEN</m> <m c=34>SET_TAC</m>[];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=15>ASM_SMT_TAC</m>[<a s=106>RING_HOMOMORPHISM_ADD</a>; <a s=107>SUBRING_GENERATED</a>]);;
+
+<c>(* A finite field has a finite basis over its prime subring; the coordinates *)</c>
+<c>(* are additive and determine the element *)</c>
+<k>let</k> <d s=108>BEAL_SEGRE_ENC_COORDS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ff</v>:A <a s=12>ring</a>).
+        <a s=109>field</a> <v>ff</v> <m c=5>/\</m> <m c=35>FINITE</m> (<a s=71>ring_carrier</a> <v>ff</v>)
+        <m c=7>==&gt;</m> <m c=21>?</m>(<v>b</v>:A-&gt;<m c=36>bool</m>) <v>crd</v>.
+              <m c=35>FINITE</m> <v>b</v> <m c=5>/\</m>
+              (<m c=4>!</m><v>x</v> <v>v</v>. <v>x</v> <m c=22>IN</m> <a s=71>ring_carrier</a> <v>ff</v> <m c=5>/\</m> <v>v</v> <m c=22>IN</m> <v>b</v>
+                     <m c=7>==&gt;</m> <v>crd</v> <v>x</v> <v>v</v> <m c=22>IN</m>
+                         <a s=71>ring_carrier</a> (<a s=72>subring_generated</a> <v>ff</v>
+                            {<a s=73>ring_of_int</a> <v>ff</v> n | n <m c=22>IN</m> (:<m c=23>int</m>)})) <m c=5>/\</m>
+              (<m c=4>!</m><v>x</v> <v>y</v> <v>v</v>. <v>x</v> <m c=22>IN</m> <a s=71>ring_carrier</a> <v>ff</v> <m c=5>/\</m> <v>y</v> <m c=22>IN</m> <a s=71>ring_carrier</a> <v>ff</v> <m c=5>/\</m> <v>v</v> <m c=22>IN</m> <v>b</v>
+                       <m c=7>==&gt;</m> <v>crd</v> (<a s=76>ring_add</a> <v>ff</v> <v>x</v> <v>y</v>) <v>v</v> =
+                           <a s=76>ring_add</a> <v>ff</v> (<v>crd</v> <v>x</v> <v>v</v>) (<v>crd</v> <v>y</v> <v>v</v>)) <m c=5>/\</m>
+              (<m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=22>IN</m> <a s=71>ring_carrier</a> <v>ff</v> <m c=5>/\</m> <v>y</v> <m c=22>IN</m> <a s=71>ring_carrier</a> <v>ff</v> <m c=5>/\</m>
+                     (<m c=4>!</m><v>v</v>. <v>v</v> <m c=22>IN</m> <v>b</v> <m c=7>==&gt;</m> <v>crd</v> <v>x</v> <v>v</v> = <v>crd</v> <v>y</v> <v>v</v>)
+                     <m c=7>==&gt;</m> <v>x</v> = <v>y</v>)`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m>
+   <t>`k0 = <a s=72>subring_generated</a> (ff:A <a s=12>ring</a>) {<a s=73>ring_of_int</a> ff n | n <m c=22>IN</m> (:<m c=23>int</m>)}`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=6>prime</m> (ring_char (ff:A <a s=12>ring</a>))`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=37>ASM_SIMP_TAC</m>[<a s=116>FINITE_INTEGRAL_DOMAIN_CHAR</a>; <a s=117>FIELD_IMP_INTEGRAL_DOMAIN</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<a s=118>field_extension</a> (k0:A <a s=12>ring</a>,ff) <m c=38>I</m>`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=39>EXPAND_TAC</m> <g>"k0"</g> <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[<a s=123>FIELD_EXTENSION_FROM_PRIME_SUBRING</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`<m c=38>I</m>:A-&gt;A`</t>; <t>`k0:A <a s=12>ring</a>`</t>; <t>`ff:A <a s=12>ring</a>`</t>]
+    <a s=126>FINITE_EQ_FIELD_EXTENSION</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<a s=127>FINITE_EXTENSION_BASIS</a>; <a s=128>ring_basis</a>; <a s=129>ring_spanning</a>] <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=29>X_CHOOSE_THEN</m> <t>`b:A-&gt;<m c=36>bool</m>`</t> <m c=30>STRIP_ASSUME_TAC</m>) <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<a s=109>field</a> (k0:A <a s=12>ring</a>) <m c=5>/\</m> <a s=102>ring_homomorphism</a> (k0,ff) (<m c=38>I</m>:A-&gt;A) <m c=5>/\</m>
+    <a s=76>ring_add</a> k0 = <a s=76>ring_add</a> ff <m c=5>/\</m>
+    (<m c=4>!</m><v>a</v>:A. <v>a</v> <m c=22>IN</m> <a s=71>ring_carrier</a> k0 <m c=7>==&gt;</m> <v>a</v> <m c=22>IN</m> <a s=71>ring_carrier</a> ff)`</t>
+  <m c=30>STRIP_ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=130>field_extension</a>; <a s=131>ring_monomorphism</a>; <a s=107>SUBRING_GENERATED</a>;
+     <a s=132>RING_CARRIER_SUBRING_GENERATED_SUBSET</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`<m c=38>I</m>:A-&gt;A`</t>; <t>`k0:A <a s=12>ring</a>`</t>; <t>`ff:A <a s=12>ring</a>`</t>; <t>`b:A-&gt;<m c=36>bool</m>`</t>]
+    <a s=133>RING_SPAN_FINITE</a>) <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`<m c=38>I</m>:A-&gt;A`</t>; <t>`k0:A <a s=12>ring</a>`</t>; <t>`ff:A <a s=12>ring</a>`</t>; <t>`b:A-&gt;<m c=36>bool</m>`</t>]
+    <a s=134>RING_INDEPENDENT_FINITE_EQ</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=41>I_THM</m>] <m c=10>THEN</m>
+  <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=43>GEN_REWRITE_TAC</m> <m c=44>LAND_CONV</m> [<m c=45>EXTENSION</m>] <m c=10>THEN</m>
+  <m c=32>REWRITE_TAC</m>[<m c=46>IN_ELIM_THM</m>] <m c=10>THEN</m> <m c=28>DISCH_THEN</m>(<m c=47>LABEL_TAC</m> <g>"span"</g>) <m c=10>THEN</m>
+  <c>(* the coordinates crd of an element in the basis b *)</c>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=21>?</m><v>crd</v>:A-&gt;A-&gt;A.
+        <m c=4>!</m><v>x</v>. <v>x</v> <m c=22>IN</m> <a s=71>ring_carrier</a> ff
+            <m c=7>==&gt;</m> (<m c=4>!</m><v>v</v>. <v>v</v> <m c=22>IN</m> b <m c=7>==&gt;</m> <v>crd</v> <v>x</v> <v>v</v> <m c=22>IN</m> <a s=71>ring_carrier</a> k0) <m c=5>/\</m>
+                <v>x</v> = <a s=149>ring_sum</a> ff b (\<v>v</v>. <a s=150>ring_mul</a> ff (<v>crd</v> <v>x</v> <v>v</v>) <v>v</v>)`</t>
+  (<m c=48>X_CHOOSE_TAC</m> <t>`crd:A-&gt;A-&gt;A`</t>) <m c=14>THENL</m>
+   [<m c=32>REWRITE_TAC</m>[<m c=49>GSYM</m> <m c=50>SKOLEM_THM</m>; <m c=49>GSYM</m> <m c=51>RIGHT_IMP_EXISTS_THM</m>] <m c=10>THEN</m>
+    <m c=52>ASM_MESON_TAC</m>[];
+    <m c=53>REMOVE_THEN</m> <g>"span"</g> (<m c=54>K</m> <m c=16>ALL_TAC</m>)] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>v</v>:A. <v>v</v> <m c=22>IN</m> b <m c=7>==&gt;</m> <v>v</v> <m c=22>IN</m> <a s=71>ring_carrier</a> ff`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=55>ASM</m> <m c=34>SET_TAC</m>[]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=56>MAP_EVERY</m> <m c=31>EXISTS_TAC</m> [<t>`b:A-&gt;<m c=36>bool</m>`</t>; <t>`crd:A-&gt;A-&gt;A`</t>] <m c=10>THEN</m>
+  <m c=57>CONJ_TAC</m> <m c=14>THENL</m> [<m c=27>ASM_REWRITE_TAC</m>[]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=57>CONJ_TAC</m> <m c=14>THENL</m>
+   [<m c=37>ASM_SIMP_TAC</m>[];
+    <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+    <m c=58>FIRST_X_ASSUM</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=60>SPECL</m>
+     [<t>`(crd:A-&gt;A-&gt;A) (<a s=76>ring_add</a> ff x y)`</t>;
+      <t>`\<v>v</v>:A. <a s=76>ring_add</a> ff ((crd:A-&gt;A-&gt;A) x <v>v</v>) (crd y <v>v</v>)`</t>] <m c=59>o</m>
+     <m c=61>check</m> (<k>fun</k> th -&gt; <m c=62>is_forall</m>(<m c=63>concl</m> <a href="#L239">th</a>) &amp;&amp;
+       (<k>try</k> fst(<m c=64>dest_var</m>(fst(<m c=65>dest_forall</m>(<m c=63>concl</m> <a href="#L239">th</a>)))) = <g>"c"</g>
+        <k>with</k> Failure _ -&gt; <k>false</k>))) <m c=10>THEN</m>
+    <m c=32>REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=66>ANTS_TAC</m> <m c=14>THENL</m>
+     [<m c=16>ALL_TAC</m>; <m c=28>DISCH_THEN</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=67>SPEC</m> <t>`v:A`</t>) <m c=10>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[]] <m c=10>THEN</m>
+    <m c=57>CONJ_TAC</m> <m c=14>THENL</m>
+     [<m c=24>MP_TAC</m>(<m c=40>ISPECL</m>
+       [<t>`ff:A <a s=12>ring</a>`</t>; <t>`\<v>v</v>:A. <a s=150>ring_mul</a> ff ((crd:A-&gt;A-&gt;A) x <v>v</v>) <v>v</v>`</t>;
+        <t>`\<v>v</v>:A. <a s=150>ring_mul</a> ff ((crd:A-&gt;A-&gt;A) y <v>v</v>) <v>v</v>`</t>; <t>`b:A-&gt;<m c=36>bool</m>`</t>]
+       <a s=191>RING_SUM_ADD</a>) <m c=10>THEN</m>
+      <m c=37>ASM_SIMP_TAC</m>[<a s=192>RING_MUL</a>] <m c=10>THEN</m>
+      <m c=68>MATCH_MP_TAC</m>(<m c=69>MESON</m>[]
+       <t>`(s:A) = s' <m c=5>/\</m> a = x <m c=7>==&gt;</m> s = a <m c=7>==&gt;</m> x = s'`</t>) <m c=10>THEN</m>
+      <m c=15>ASM_SMT_TAC</m>[<a s=197>RING_SUM_EQ</a>; <a s=198>RING_ADD_RDISTRIB</a>; <a s=199>RING_ADD</a>];
+      <m c=15>ASM_SMT_TAC</m>[<a s=199>RING_ADD</a>]];
+    <m c=15>ASM_SMT_TAC</m>[<a s=197>RING_SUM_EQ</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The taps over a finite field as a test of taps modulo the characteristic. *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* An injective additive map of F into a power of the integers of K modulo p *)</c>
+<k>let</k> <d s=200>BEAL_SEGRE_ENCODE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) (<v>ff</v>:(<a s=32>idx</a>)<a s=12>ring</a>) (<v>p</v>:<m c=70>num</m>).
+        <a s=13>number_field</a> <v>k</v> <m c=5>/\</m> <a s=109>field</a> <v>ff</v> <m c=5>/\</m> <m c=35>FINITE</m> (<a s=71>ring_carrier</a> <v>ff</v>) <m c=5>/\</m>
+        <m c=6>prime</m> <v>p</v> <m c=5>/\</m> ring_char <v>ff</v> = <v>p</v>
+        <m c=7>==&gt;</m> <m c=21>?</m>(<v>n</v>:<m c=70>num</m>) <v>e</v>.
+                <a s=203>group_monomorphism</a>
+                  (<a s=204>ring_additive_group</a> <v>ff</v>,
+                   <a s=205>beal_ix_pi_group</a> (<a s=206>ixnums</a> <v>n</v>)
+                     (\<v>j</v>. <a s=204>ring_additive_group</a> (<a s=20>beal_stap_mod_ring</a> <v>k</v> <v>p</v>))) <v>e</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`M = <a s=20>beal_stap_mod_ring</a> (k:K <a s=12>ring</a>) p`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`ring_char (M:(<a s=32>idx</a>)<a s=12>ring</a>) = p`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=7>BEAL_SEGRE_ENC_MOD_CHAR</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`ff:(<a s=32>idx</a>)<a s=12>ring</a>`</t>; <t>`M:(<a s=32>idx</a>)<a s=12>ring</a>`</t>] <a s=66>BEAL_SEGRE_ENC_PRIME_MAP</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=29>X_CHOOSE_THEN</m> <t>`th:<a s=32>idx</a>-&gt;<a s=32>idx</a>`</t> (<m c=71>CONJUNCTS_THEN2</m> <m c=13>ASSUME_TAC</m>
+   (<m c=71>CONJUNCTS_THEN2</m> <m c=13>ASSUME_TAC</m> (<m c=47>LABEL_TAC</m> <g>"thinj"</g>)))) <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=26>ISPEC</m> <t>`ff:(<a s=32>idx</a>)<a s=12>ring</a>`</t> <a s=108>BEAL_SEGRE_ENC_COORDS</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=72>LEFT_IMP_EXISTS_THM</m>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=73>GEN_TAC</m> <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=71>CONJUNCTS_THEN2</m> <m c=13>ASSUME_TAC</m> (<m c=71>CONJUNCTS_THEN2</m> <m c=13>ASSUME_TAC</m>
+   (<m c=71>CONJUNCTS_THEN2</m> <m c=13>ASSUME_TAC</m> (<m c=47>LABEL_TAC</m> <g>"crdinj"</g>)))) <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`b:<a s=32>idx</a>-&gt;<m c=36>bool</m>`</t>; <t>`<m c=74>CARD</m>(b:<a s=32>idx</a>-&gt;<m c=36>bool</m>)`</t>] <m c=75>HAS_SIZE_INDEX</m>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=17>HAS_SIZE</m>] <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=29>X_CHOOSE_THEN</m> <t>`be:<m c=70>num</m>-&gt;<a s=32>idx</a>`</t>
+   (<m c=71>CONJUNCTS_THEN2</m> <m c=13>ASSUME_TAC</m> (<m c=47>LABEL_TAC</m> <g>"index"</g>))) <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`n = <m c=74>CARD</m>(b:<a s=32>idx</a>-&gt;<m c=36>bool</m>)`</t> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`J = <a s=206>ixnums</a> n`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=35>FINITE</m> (J:<a s=32>idx</a>-&gt;<m c=36>bool</m>)`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=39>EXPAND_TAC</m> <g>"J"</g> <m c=10>THEN</m> <m c=32>REWRITE_TAC</m>[<a s=217>TR_BASIC_FINITE_IXNUMS</a>]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`nm = \<v>j</v>:<a s=32>idx</a>. @<v>i</v>:<m c=70>num</m>. <v>j</v> = Ixn <v>i</v>`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>i</v>:<m c=70>num</m>. (nm:<a s=32>idx</a>-&gt;<m c=70>num</m>) (Ixn <v>i</v>) = <v>i</v>`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>j</v>:<a s=32>idx</a>. <v>j</v> <m c=22>IN</m> J <m c=7>==&gt;</m> (be:<m c=70>num</m>-&gt;<a s=32>idx</a>) (nm <v>j</v>) <m c=22>IN</m> b`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=218>TR_BASIC_IN_IXNUMS</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=56>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+   [<t>`n:<m c=70>num</m>`</t>;
+    <t>`\<v>x</v>:<a s=32>idx</a>. <a s=219>ixfun</a> J (\<v>j</v>:<a s=32>idx</a>. (th:<a s=32>idx</a>-&gt;<a s=32>idx</a>)
+                 ((crd:<a s=32>idx</a>-&gt;<a s=32>idx</a>-&gt;<a s=32>idx</a>) <v>x</v> ((be:<m c=70>num</m>-&gt;<a s=32>idx</a>) (nm <v>j</v>))))`</t>] <m c=10>THEN</m>
+  <m c=53>REMOVE_THEN</m> <g>"crdinj"</g> (<k>fun</k> crdinj -&gt; <m c=53>REMOVE_THEN</m> <g>"thinj"</g> (<k>fun</k> thinj -&gt;
+  <m c=37>ASM_SIMP_TAC</m>[<a s=220>group_monomorphism</a>; <a s=221>GROUP_HOMOMORPHISM</a>;
+               <a s=222>BEAL_IX_PI_GROUP_COMPONENTS</a>; <a s=223>RING_ADDITIVE_GROUP</a>;
+               <m c=76>SUBSET</m>; <m c=77>FORALL_IN_IMAGE</m>; <a s=228>TR_BASIC_IXFUN_IN_IXPI</a>;
+               <a s=229>TR_BASIC_IXFUN_EQ</a>; <a s=230>TR_BASIC_IXAPP_IXFUN</a>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=68>MATCH_MP_TAC</m> <a href="#L303">crdinj</a> <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=78>X_GEN_TAC</m> <t>`v:<a s=32>idx</a>`</t> <m c=10>THEN</m> <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=53>REMOVE_THEN</m> <g>"index"</g> (<m c=24>MP_TAC</m> <m c=59>o</m> <m c=67>SPEC</m> <t>`v:<a s=32>idx</a>`</t>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=79>EXISTS_UNIQUE_THM</m>] <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=29>X_CHOOSE_THEN</m> <t>`m:<m c=70>num</m>`</t> <m c=30>STRIP_ASSUME_TAC</m> <m c=59>o</m> <m c=80>CONJUNCT1</m>) <m c=10>THEN</m>
+  <m c=58>FIRST_X_ASSUM</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=67>SPEC</m> <t>`Ixn m`</t>) <m c=10>THEN</m>
+  <m c=66>ANTS_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=218>TR_BASIC_IN_IXNUMS</a>];
+    <m c=27>ASM_REWRITE_TAC</m>[]] <m c=10>THEN</m>
+  <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=68>MATCH_MP_TAC</m> <a href="#L303">thinj</a> <m c=10>THEN</m>
+  <m c=37>ASM_SIMP_TAC</m>[])));;
+
+<k>let</k> <d s=237>BEAL_SEGRE_MASK_TEST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) (<v>ff</v>:(<a s=32>idx</a>)<a s=12>ring</a>) (<v>p</v>:<m c=70>num</m>) (<v>A</v>:<a s=238>beal_env</a>) <v>c</v> <v>f</v> <v>t</v>.
+        <a s=13>number_field</a> <v>k</v> <m c=5>/\</m> <a s=109>field</a> <v>ff</v> <m c=5>/\</m> <m c=35>FINITE</m> (<a s=71>ring_carrier</a> <v>ff</v>) <m c=5>/\</m>
+        <m c=6>prime</m> <v>p</v> <m c=5>/\</m> ring_char <v>ff</v> = <v>p</v> <m c=5>/\</m>
+        <m c=35>FINITE</m> (<a s=239>beal_cone_env_carrier</a> <v>A</v>) <m c=5>/\</m>
+        <m c=81>~</m>(<a s=239>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=22>IN</m> <a s=239>beal_cone_env_carrier</a> <v>A</v> <m c=7>==&gt;</m> <v>f</v> <v>x</v> <m c=22>IN</m> <a s=71>ring_carrier</a> <v>ff</v>) <m c=5>/\</m>
+        <a s=242>beal_cone_env_typed</a> <v>A</v> (<a s=243>beal_cut_i</a> <v>c</v>) <v>f</v>
+        <m c=7>==&gt;</m> <m c=21>?</m><v>ta</v>. <a s=244>beal_wp_test</a> <v>k</v> <v>A</v> <v>ta</v> <m c=5>/\</m> <a s=245>beal_wp_test_taps</a> <v>ta</v> <m c=5>/\</m>
+                 <m c=4>!</m><v>v</v> <v>kappa</v> (<v>Z</v>:<a s=246>beal_sm</a>).
+                    <a s=247>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                    <m c=7>==&gt;</m> <a s=248>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>A</v> <v>ta</v> =
+                        <a s=249>beal_pc_probe_read</a> (<a s=250>beal_sm_series</a> <v>Z</v>) (<a s=243>beal_cut_i</a> <v>c</v>)
+                          (\<v>z</v>. <a s=204>ring_additive_group</a> <v>ff</v>) (\<v>z</v>. <v>A</v>)
+                          (<a s=251>beal_pc_probe_mask</a> (<a s=250>beal_sm_series</a> <v>Z</v>)
+                             (<a s=243>beal_cut_i</a> <v>c</v>) (\<v>z</v>. <a s=204>ring_additive_group</a> <v>ff</v>)
+                             (<a s=252>beal_cut_j</a> <v>c</v>) (<a s=253>vec</a> 0) (<a s=254>beal_cone_up</a> <v>t</v>))
+                          (\<v>z</v>. <v>f</v>)`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=81>~</m>(p = 0)`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=52>ASM_MESON_TAC</m>[<a s=255>PRIME_0</a>]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>SPEC_ALL</m> <a s=200>BEAL_SEGRE_ENCODE</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=72>LEFT_IMP_EXISTS_THM</m>; <a s=220>group_monomorphism</a>] <m c=10>THEN</m>
+  <m c=56>MAP_EVERY</m> <m c=78>X_GEN_TAC</m> [<t>`m:<m c=70>num</m>`</t>; <t>`e:<a s=32>idx</a>-&gt;<a s=32>idx</a>`</t>] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`M = <a s=20>beal_stap_mod_ring</a> (k:K <a s=12>ring</a>) p`</t> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`J = <a s=206>ixnums</a> m`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=35>FINITE</m> (J:<a s=32>idx</a>-&gt;<m c=36>bool</m>)`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=39>EXPAND_TAC</m> <g>"J"</g> <m c=10>THEN</m> <m c=32>REWRITE_TAC</m>[<a s=217>TR_BASIC_FINITE_IXNUMS</a>]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=35>FINITE</m> (<a s=71>ring_carrier</a> (M:(<a s=32>idx</a>)<a s=12>ring</a>))`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=39>EXPAND_TAC</m> <g>"M"</g> <m c=10>THEN</m> <m c=37>ASM_SIMP_TAC</m>[<a s=256>BEAL_STAP_MOD_RING_FINITE</a>]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m>
+   <t>`G = <a s=205>beal_ix_pi_group</a> J (\<v>j</v>:<a s=32>idx</a>. <a s=204>ring_additive_group</a> (M:(<a s=32>idx</a>)<a s=12>ring</a>))`</t> <m c=10>THEN</m>
+  <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>x</v>. <v>x</v> <m c=22>IN</m> <a s=71>ring_carrier</a> ff
+        <m c=7>==&gt;</m> (e:<a s=32>idx</a>-&gt;<a s=32>idx</a>) <v>x</v> <m c=22>IN</m> <a s=257>ixpi</a> J (\<v>j</v>:<a s=32>idx</a>. <a s=71>ring_carrier</a> (M:(<a s=32>idx</a>)<a s=12>ring</a>))`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=82>FIRST_ASSUM</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=80>CONJUNCT1</m> <m c=59>o</m>
+      <m c=83>GEN_REWRITE_RULE</m> <m c=84>I</m> [<a s=264>group_homomorphism</a>]) <m c=10>THEN</m>
+    <m c=39>EXPAND_TAC</m> <g>"G"</g> <m c=10>THEN</m>
+    <m c=37>ASM_SIMP_TAC</m>[<a s=265>BEAL_IX_PI_GROUP</a>; <a s=223>RING_ADDITIVE_GROUP</a>; <m c=76>SUBSET</m>;
+                 <m c=77>FORALL_IN_IMAGE</m>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=85>GEN</m> <t>`y:<a s=32>idx</a>`</t> (<m c=40>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`p:<m c=70>num</m>`</t>; <t>`y:<a s=32>idx</a>`</t>]
+    <a s=268>BEAL_STAP_MOD_MAP_SURJECTIVE</a>)) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=48>X_CHOOSE_TAC</m> <t>`lf:<a s=32>idx</a>-&gt;K`</t> <m c=59>o</m>
+    <m c=86>REWRITE_RULE</m>[<m c=51>RIGHT_IMP_EXISTS_THM</m>; <m c=50>SKOLEM_THM</m>]) <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>a</v> (<v>j</v>:<a s=32>idx</a>). <v>a</v> <m c=22>IN</m> <a s=239>beal_cone_env_carrier</a> A <m c=5>/\</m> <v>j</v> <m c=22>IN</m> J
+          <m c=7>==&gt;</m> <a s=271>ixapp</a> J ((e:<a s=32>idx</a>-&gt;<a s=32>idx</a>) (f <v>a</v>)) <v>j</v> <m c=22>IN</m> <a s=71>ring_carrier</a> (M:(<a s=32>idx</a>)<a s=12>ring</a>)`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=272>TR_BASIC_IXAPP_IN_IXPI</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m>
+   <t>`ts = \<v>j</v>:<a s=32>idx</a>. <a s=273>beal_wp_tap_mk</a> A c
+                   (\<v>x</v>:<a s=32>idx</a>. (lf:<a s=32>idx</a>-&gt;K) (<a s=271>ixapp</a> J ((e:<a s=32>idx</a>-&gt;<a s=32>idx</a>) (f <v>x</v>)) <v>j</v>)) p`</t> <m c=10>THEN</m>
+  <m c=87>POP_ASSUM</m>(<m c=47>LABEL_TAC</m> <g>"ts"</g>) <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>j</v>:<a s=32>idx</a>. <v>j</v> <m c=22>IN</m> J <m c=7>==&gt;</m> <a s=276>beal_wp_tap</a> (k:K <a s=12>ring</a>) A ((ts:<a s=32>idx</a>-&gt;<a s=277>beal_wp_tap</a>) <v>j</v>)`</t>
+  (<m c=47>LABEL_TAC</m> <g>"tap"</g>) <m c=14>THENL</m>
+   [<m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m> <m c=39>EXPAND_TAC</m> <g>"ts"</g> <m c=10>THEN</m>
+    <m c=68>MATCH_MP_TAC</m> <a s=278>BEAL_WP_TAP_MK</a> <m c=10>THEN</m> <m c=37>ASM_SIMP_TAC</m>[] <m c=10>THEN</m>
+    <m c=24>MP_TAC</m>(<m c=40>ISPECL</m>
+     [<t>`A:<a s=238>beal_env</a>`</t>; <t>`<a s=243>beal_cut_i</a> c`</t>; <t>`f:<a s=32>idx</a>-&gt;<a s=32>idx</a>`</t>;
+      <t>`\<v>a</v>:<a s=32>idx</a>. (lf:<a s=32>idx</a>-&gt;K) (<a s=271>ixapp</a> J ((e:<a s=32>idx</a>-&gt;<a s=32>idx</a>) <v>a</v>) (j:<a s=32>idx</a>))`</t>]
+     <a s=279>BEAL_CONE_ENV_TYPED_POST</a>) <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>j</v>:<a s=32>idx</a>. <v>j</v> <m c=22>IN</m> J
+        <m c=7>==&gt;</m> <a s=244>beal_wp_test</a> (k:K <a s=12>ring</a>) A
+              (<a s=280>beal_wp_test_tap</a> ((ts:<a s=32>idx</a>-&gt;<a s=277>beal_wp_tap</a>) <v>j</v>) t)`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=37>ASM_SIMP_TAC</m>[<a s=281>BEAL_WP_TEST_TAP</a>]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=31>EXISTS_TAC</m>
+   <t>`<a s=282>beal_wp_test_sum</a> (k:K <a s=12>ring</a>) A J
+      (\<v>j</v>. <a s=280>beal_wp_test_tap</a> ((ts:<a s=32>idx</a>-&gt;<a s=277>beal_wp_tap</a>) <v>j</v>) t)`</t> <m c=10>THEN</m>
+  <m c=37>ASM_SIMP_TAC</m>[<a s=283>BEAL_WP_TEST_SUM</a>; <a s=284>beal_wp_test_taps</a>; <a s=285>BEAL_WP_TEST_ALL_SUM</a>;
+    <a s=286>BEAL_WP_TEST_ALL_TAP</a>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=73>GEN_TAC</m> <m c=10>THEN</m>
+  <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=37>ASM_SIMP_TAC</m>[<a s=287>BEAL_WP_TEST_READ_SUM</a>] <m c=10>THEN</m>
+  <m c=82>FIRST_ASSUM</m>(<m c=13>ASSUME_TAC</m> <m c=59>o</m> <m c=88>MATCH_MP</m> <a s=290>BEAL_SM_SERIES</a>) <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>j</v>:<a s=32>idx</a>. <v>j</v> <m c=22>IN</m> J
+        <m c=7>==&gt;</m> <a s=291>beal_wp_tap_cut</a> ((ts:<a s=32>idx</a>-&gt;<a s=277>beal_wp_tap</a>) <v>j</v>) = c <m c=5>/\</m>
+            <a s=292>beal_wp_tap_m</a> (ts <v>j</v>) = p <m c=5>/\</m>
+            (<m c=4>!</m><v>a</v>. <v>a</v> <m c=22>IN</m> <a s=239>beal_cone_env_carrier</a> A
+                 <m c=7>==&gt;</m> <a s=293>beal_stap_mod_map</a> (k:K <a s=12>ring</a>) p (<a s=294>beal_wp_tap_x</a> (ts <v>j</v>) <v>a</v>) =
+                     <a s=271>ixapp</a> J ((e:<a s=32>idx</a>-&gt;<a s=32>idx</a>) (f <v>a</v>)) <v>j</v>) <m c=5>/\</m>
+            <a s=242>beal_cone_env_typed</a> A (<a s=243>beal_cut_i</a> c) (<a s=294>beal_wp_tap_x</a> (ts <v>j</v>))`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=78>X_GEN_TAC</m> <t>`j:<a s=32>idx</a>`</t> <m c=10>THEN</m> <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+    <m c=53>REMOVE_THEN</m> <g>"tap"</g> (<m c=24>MP_TAC</m> <m c=59>o</m> <m c=67>SPEC</m> <t>`j:<a s=32>idx</a>`</t>) <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[<a s=295>beal_wp_tap</a>] <m c=10>THEN</m>
+    <m c=39>EXPAND_TAC</m> <g>"ts"</g> <m c=10>THEN</m> <m c=37>ASM_SIMP_TAC</m>[<a s=296>BEAL_WP_TAP_MK_CLAUSES</a>; <m c=89>RESTRICTION</m>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=53>REMOVE_THEN</m> <g>"ts"</g> (<m c=54>K</m> <m c=16>ALL_TAC</m>) <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<a s=299>beal_pc_groups</a> (\<v>z</v>:<a s=300>beal_sm_iota</a>. <a s=204>ring_additive_group</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>)) <m c=5>/\</m>
+    <a s=299>beal_pc_groups</a> (\<v>z</v>:<a s=300>beal_sm_iota</a>. <a s=204>ring_additive_group</a> (M:(<a s=32>idx</a>)<a s=12>ring</a>)) <m c=5>/\</m>
+    <a s=301>beal_pc_envs</a> (\<v>z</v>:<a s=300>beal_sm_iota</a>. (A:<a s=238>beal_env</a>))`</t>
+  <m c=30>STRIP_ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=37>ASM_SIMP_TAC</m>[<a s=302>beal_pc_envs</a>; <a s=303>BEAL_SEGRE_CMP_GROUPS</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=68>MATCH_MP_TAC</m> <a s=304>BEAL_PC_READ_EXT</a> <m c=10>THEN</m>
+  <m c=56>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+   [<t>`<a s=250>beal_sm_series</a> (Z:<a s=246>beal_sm</a>)`</t>; <t>`\<v>z</v>:<a s=300>beal_sm_iota</a>. (A:<a s=238>beal_env</a>)`</t>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=57>CONJ_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=305>BEAL_PC_READ_FSUP</a>; <a s=306>BEAL_WP_TEST_READ</a>];
+    <m c=37>ASM_SIMP_TAC</m>[<a s=307>BEAL_PC_PROBE_READ</a>; <a s=223>RING_ADDITIVE_GROUP</a>; <a s=308>BEAL_PC_PROBE_MASK</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=73>GEN_TAC</m> <m c=10>THEN</m>
+  <m c=32>REWRITE_TAC</m>[<a s=309>beal_pc_val</a>] <m c=10>THEN</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=37>ASM_SIMP_TAC</m>[<a s=310>BEAL_PC_WORLD_SEES_FINSET_SUP</a>; <a s=309>beal_pc_val</a>; <a s=311>BEAL_WP_TEST_READ_TAP</a>;
+    <a s=312>beal_wp_tap_read</a>; <a s=313>BEAL_PC_READ_TAP_MOD_NE_ZERO</a>; <a s=314>BEAL_PC_WORLD_SEES_READ</a>;
+    <a s=308>BEAL_PC_PROBE_MASK</a>; <a s=223>RING_ADDITIVE_GROUP</a>; <a s=279>BEAL_CONE_ENV_TYPED_POST</a>; <m c=90>ETA_AX</m>;
+    <a s=317>EVENTUALLY_TRUE</a>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<a s=299>beal_pc_groups</a> (\<v>z</v>:<a s=300>beal_sm_iota</a>. (G:(<a s=32>idx</a>)<a s=318>group</a>))`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=319>beal_pc_groups</a>; <a s=265>BEAL_IX_PI_GROUP</a>; <a s=320>TR_BASIC_FINITE_IXPI</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=37>ASM_SIMP_TAC</m>[<m c=49>GSYM</m> <a s=321>BEAL_PC_WORLD_HAS_MASK_PI</a>; <a s=322>BEAL_CUT_LE</a>; <a s=223>RING_ADDITIVE_GROUP</a>;
+    <a s=309>beal_pc_val</a>] <m c=10>THEN</m> <m c=91>EQ_TAC</m> <m c=14>THENL</m>
+   [<m c=42>DISCH_TAC</m> <m c=10>THEN</m> <m c=68>MATCH_MP_TAC</m> <a s=325>BEAL_PC_WORLD_HAS_MASK_OF_INJECTIVE</a> <m c=10>THEN</m>
+    <m c=56>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+     [<t>`\<v>z</v>:<a s=300>beal_sm_iota</a>. (G:(<a s=32>idx</a>)<a s=318>group</a>)`</t>; <t>`\<v>z</v>:<a s=300>beal_sm_iota</a>. (e:<a s=32>idx</a>-&gt;<a s=32>idx</a>)`</t>] <m c=10>THEN</m>
+    <m c=15>ASM_SMT_TAC</m>[<a s=322>BEAL_CUT_LE</a>; <a s=223>RING_ADDITIVE_GROUP</a>; <a s=309>beal_pc_val</a>;
+      <a s=326>ALWAYS_EVENTUALLY</a>];
+    <m c=28>DISCH_THEN</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=60>SPECL</m>
+     [<t>`\<v>z</v>:<a s=300>beal_sm_iota</a>. (G:(<a s=32>idx</a>)<a s=318>group</a>)`</t>; <t>`\<v>z</v>:<a s=300>beal_sm_iota</a>. (e:<a s=32>idx</a>-&gt;<a s=32>idx</a>)`</t>] <m c=59>o</m>
+     <m c=88>MATCH_MP</m> (<m c=86>REWRITE_RULE</m>[<m c=92>IMP_CONJ_ALT</m>] <a s=329>BEAL_PC_WORLD_HAS_MASK_MAP</a>)) <m c=10>THEN</m>
+    <m c=37>ASM_SIMP_TAC</m>[<a s=322>BEAL_CUT_LE</a>]]);;
+
+<k>let</k> <d s=330>BEAL_SEGRE_STANDARD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=331>beal_series</a>) <v>g</v> (<v>n</v>:<m c=70>num</m>) <v>t</v> (<v>ff</v>:(<a s=32>idx</a>)<a s=12>ring</a>).
+        <a s=332>beal_pc_series</a> <v>L</v> <m c=5>/\</m> <a s=109>field</a> <v>ff</v> <m c=5>/\</m> <m c=35>FINITE</m> (<a s=71>ring_carrier</a> <v>ff</v>)
+        <m c=7>==&gt;</m> <a s=333>beal_asym_eq</a> (<m c=93>FST</m> <v>L</v>)
+              (\<v>i</v>. <a s=336>beal_asym_st</a> (<m c=93>FST</m> <v>L</v>)
+                     (<a s=337>beal_pc_read_cost</a> <v>L</v>
+                        (\<v>i</v>. <a s=338>beal_segre_env</a> <v>g</v> <v>n</v> (<a s=71>ring_carrier</a> <v>ff</v>))
+                        (<a s=339>beal_segre_taps</a> <v>L</v> <v>g</v> <v>n</v> <v>ff</v> <v>t</v>)))
+              (<a s=337>beal_pc_read_cost</a> <v>L</v>
+                 (\<v>i</v>. <a s=338>beal_segre_env</a> <v>g</v> <v>n</v> (<a s=71>ring_carrier</a> <v>ff</v>))
+                 (<a s=339>beal_segre_taps</a> <v>L</v> <v>g</v> <v>n</v> <v>ff</v> <v>t</v>))`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`X = \<v>i</v>:I. <a s=204>ring_additive_group</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>)`</t> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`A = \<v>i</v>:I. <a s=338>beal_segre_env</a> g n (<a s=71>ring_carrier</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>))`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<a s=299>beal_pc_groups</a> (X:I-&gt;(<a s=32>idx</a>)<a s=318>group</a>)`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=39>EXPAND_TAC</m> <g>"X"</g> <m c=10>THEN</m>
+    <m c=37>ASM_SIMP_TAC</m>[<a s=303>BEAL_SEGRE_CMP_GROUPS</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<a s=301>beal_pc_envs</a> (A:I-&gt;<a s=238>beal_env</a>)`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=39>EXPAND_TAC</m> <g>"A"</g> <m c=10>THEN</m>
+    <m c=37>ASM_SIMP_TAC</m>[<a s=340>BEAL_SEGRE_ENVS</a>; <a s=341>RING_CARRIER_NONEMPTY</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m>
+   <t>`P = <a s=251>beal_pc_probe_mask</a> (L:<a s=331>beal_series</a>) (<a s=342>beal_angle_all</a> g) X
+          (<a s=343>beal_angle_mid</a> g) (<a s=253>vec</a> 0) (<a s=254>beal_cone_up</a> t)`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<a s=344>beal_pc_probe</a> (L:<a s=331>beal_series</a>) (<a s=342>beal_angle_all</a> g) X P`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=39>EXPAND_TAC</m> <g>"P"</g> <m c=10>THEN</m> <m c=37>ASM_SIMP_TAC</m>[<a s=308>BEAL_PC_PROBE_MASK</a>]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<a s=339>beal_segre_taps</a> (L:<a s=331>beal_series</a>) g n ff t =
+    <a s=345>beal_pc_read_fsup</a> L A {k:<m c=70>num</m> | k <m c=94>&lt;</m> 2 <m c=95>*</m> n <m c=96>-</m> 1}
+      (\<v>k</v>. <a s=249>beal_pc_probe_read</a> L (<a s=342>beal_angle_all</a> g) X A P
+             (\<v>i</v> <v>x</v>. <a s=365>beal_segre_coeff</a> ff n (<a s=366>beal_segre_dec</a> n <v>x</v>) <v>k</v>))`</t>
+  (<m c=47>LABEL_TAC</m> <g>"taps"</g>) <m c=14>THENL</m>
+   [<m c=37>ASM_SIMP_TAC</m>[<a s=367>beal_segre_taps</a>; <a s=368>beal_segre_outputs</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>k</v>:<m c=70>num</m>. <a s=369>beal_pc_read</a> (L:<a s=331>beal_series</a>) A
+              (<a s=249>beal_pc_probe_read</a> L (<a s=342>beal_angle_all</a> g) X A P
+                 (\<v>i</v> <v>x</v>. <a s=365>beal_segre_coeff</a> ff n (<a s=366>beal_segre_dec</a> n <v>x</v>) <v>k</v>))`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=307>BEAL_PC_PROBE_READ</a>; <a s=223>RING_ADDITIVE_GROUP</a>; <a s=370>BEAL_SEGRE_COEFF</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<a s=369>beal_pc_read</a> (L:<a s=331>beal_series</a>) A (<a s=339>beal_segre_taps</a> L g n ff t) <m c=5>/\</m>
+    <a s=369>beal_pc_read</a> L A (<a s=371>beal_pc_read_bot</a> L A)`</t>
+  <m c=30>STRIP_ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=37>ASM_SIMP_TAC</m>[<a s=372>BEAL_PC_READ_BOT</a>; <a s=305>BEAL_PC_READ_FSUP</a>; <m c=97>FINITE_NUMSEG_LT</m>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m>
+   <t>`E0 = <a s=375>beal_cone_sector_width</a> (<a s=343>beal_angle_mid</a> g)
+           (\<v>r</v>. max (<a s=376>beal_cone_temp</a> <v>r</v> (<a s=254>beal_cone_up</a> t) <m c=96>-</m>
+                     <a s=376>beal_cone_temp</a> <v>r</v> (<a s=253>vec</a> 0)) (<m c=98>&amp;</m>0)) <m c=95>*</m>
+         <a s=381>lib_rlog</a>(<m c=98>&amp;</m>(<m c=74>CARD</m>(<a s=71>ring_carrier</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>))))`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<a s=333>beal_asym_eq</a> (<m c=93>FST</m> (L:<a s=331>beal_series</a>))
+      (<a s=382>beal_pc_probe_defect</a> L (<a s=342>beal_angle_all</a> g) X P
+         (<a s=383>beal_pc_probe_tap</a> L (<a s=342>beal_angle_all</a> g) X (<a s=253>vec</a> 0)))
+      (\<v>i</v>. E0)`</t>
+  (<m c=47>LABEL_TAC</m> <g>"E0"</g>) <m c=14>THENL</m>
+   [<m c=37>ASM_SIMP_TAC</m>[<m c=49>GSYM</m> <a s=384>BEAL_PC_PROBE_FOCUS_TAP</a>; <a s=385>BEAL_ANGLE_MID_LE</a>] <m c=10>THEN</m>
+    <m c=39>EXPAND_TAC</m> <g>"P"</g> <m c=10>THEN</m> <m c=32>REWRITE_TAC</m>[<a s=386>beal_pc_probe_mask</a>] <m c=10>THEN</m>
+    <m c=99>W</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=100>PART_MATCH</m> (<m c=101>lhand</m> <m c=59>o</m> <m c=102>rand</m>) <a s=395>BEAL_PC_PROBE_DEFECT_FOCUS</a> <m c=59>o</m>
+      <m c=101>lhand</m> <m c=59>o</m> snd) <m c=10>THEN</m>
+    <m c=37>ASM_SIMP_TAC</m>[<a s=396>BEAL_PC_PROBE_TAP</a>; <a s=385>BEAL_ANGLE_MID_LE</a>] <m c=10>THEN</m>
+    <m c=28>DISCH_THEN</m>(<m c=68>MATCH_MP_TAC</m> <m c=59>o</m>
+      <m c=88>MATCH_MP</m> (<m c=86>REWRITE_RULE</m>[<m c=103>IMP_CONJ</m>] <a s=399>BEAL_ASYM_EQ_TRANS</a>)) <m c=10>THEN</m>
+    <m c=99>W</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=100>PART_MATCH</m> (<m c=101>lhand</m> <m c=59>o</m> <m c=102>rand</m>) <a s=400>BEAL_PC_PROBE_DEFECT_TAP</a> <m c=59>o</m>
+      <m c=101>lhand</m> <m c=59>o</m> snd) <m c=10>THEN</m>
+    <m c=39>EXPAND_TAC</m> <g>"X"</g> <m c=10>THEN</m> <m c=37>ASM_SIMP_TAC</m>[<a s=223>RING_ADDITIVE_GROUP</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=68>MATCH_MP_TAC</m> <a s=401>BEAL_ASYM_CONST_ST_OF_NONNEG</a> <m c=10>THEN</m>
+  <m c=31>EXISTS_TAC</m> <t>`<m c=98>&amp;</m>(<m c=74>CARD</m> {k:<m c=70>num</m> | k <m c=94>&lt;</m> 2 <m c=95>*</m> n <m c=96>-</m> 1}) <m c=95>*</m> E0`</t> <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=57>CONJ_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=402>beal_pc_series</a>];
+    <m c=68>MATCH_MP_TAC</m> <a s=403>BEAL_PC_READ_COST_NONNEG</a> <m c=10>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`L:<a s=331>beal_series</a>`</t>; <t>`A:I-&gt;<a s=238>beal_env</a>`</t>; <t>`{k:<m c=70>num</m> | k <m c=94>&lt;</m> 2 <m c=95>*</m> n <m c=96>-</m> 1}`</t>;
+    <t>`\<v>k</v>:<m c=70>num</m>. <a s=249>beal_pc_probe_read</a> (L:<a s=331>beal_series</a>) (<a s=342>beal_angle_all</a> g) X A P
+             (\<v>i</v> <v>x</v>. <a s=365>beal_segre_coeff</a> ff n (<a s=366>beal_segre_dec</a> n <v>x</v>) <v>k</v>)`</t>;
+    <t>`\<v>k</v>:<m c=70>num</m>. <a s=371>beal_pc_read_bot</a> (L:<a s=331>beal_series</a>) A`</t>;
+    <t>`\<v>k</v>:<m c=70>num</m>. <a s=382>beal_pc_probe_defect</a> (L:<a s=331>beal_series</a>) (<a s=342>beal_angle_all</a> g) X P
+         (<a s=383>beal_pc_probe_tap</a> L (<a s=342>beal_angle_all</a> g) X (<a s=253>vec</a> 0))`</t>]
+   <a s=404>BEAL_PC_READ_UB_FINSET_SUP</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=97>FINITE_NUMSEG_LT</m>] <m c=10>THEN</m> <m c=66>ANTS_TAC</m> <m c=14>THENL</m>
+   [<m c=78>X_GEN_TAC</m> <t>`j:<m c=70>num</m>`</t> <m c=10>THEN</m> <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+    <m c=68>MATCH_MP_TAC</m> <a s=405>BEAL_PC_PROBE_READ_UB_BOT</a> <m c=10>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+    <m c=57>CONJ_TAC</m> <m c=14>THENL</m>
+     [<m c=39>EXPAND_TAC</m> <g>"X"</g> <m c=10>THEN</m> <m c=32>REWRITE_TAC</m>[<a s=223>RING_ADDITIVE_GROUP</a>; <a s=370>BEAL_SEGRE_COEFF</a>];
+      <m c=39>EXPAND_TAC</m> <g>"A"</g> <m c=10>THEN</m>
+      <m c=37>ASM_SIMP_TAC</m>[<a s=406>BEAL_SEGRE_TYPED_OUTPUT</a>]];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<a s=345>beal_pc_read_fsup</a> (L:<a s=331>beal_series</a>) A {k:<m c=70>num</m> | k <m c=94>&lt;</m> 2 <m c=95>*</m> n <m c=96>-</m> 1}
+      (\<v>k</v>. <a s=371>beal_pc_read_bot</a> L A) = <a s=371>beal_pc_read_bot</a> L A`</t>
+  <m c=104>SUBST1_TAC</m> <m c=14>THENL</m>
+   [<m c=32>REWRITE_TAC</m>[<a s=409>beal_pc_read_fsup</a>; <m c=105>FUN_EQ_THM</m>] <m c=10>THEN</m> <m c=106>MESON_TAC</m>[];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=107>USE_THEN</m> <g>"taps"</g> (<m c=104>SUBST1_TAC</m> <m c=59>o</m> <m c=108>SYM</m>) <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=88>MATCH_MP</m> (<m c=86>REWRITE_RULE</m>[<m c=103>IMP_CONJ</m>] (<m c=109>ONCE_REWRITE_RULE</m>
+   [<m c=110>TAUT</m> <t>`a <m c=5>/\</m> b <m c=5>/\</m> c <m c=5>/\</m> d <m c=7>==&gt;</m> e &lt;=&gt; d <m c=5>/\</m> a <m c=5>/\</m> b <m c=5>/\</m> c <m c=7>==&gt;</m> e`</t>]
+   <a s=424>BEAL_PC_READ_UB_COST</a>))) <m c=10>THEN</m>
+  <m c=37>ASM_SIMP_TAC</m>[<m c=111>SUM_CONST</m>; <m c=97>FINITE_NUMSEG_LT</m>] <m c=10>THEN</m>
+  <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>SPEC_ALL</m> <a s=427>BEAL_PC_READ_COST_BOT</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=107>USE_THEN</m> <g>"E0"</g> (<m c=24>MP_TAC</m> <m c=59>o</m> <m c=67>SPEC</m> <t>`<m c=98>&amp;</m>(<m c=74>CARD</m> {k:<m c=70>num</m> | k <m c=94>&lt;</m> 2 <m c=95>*</m> n <m c=96>-</m> 1})`</t> <m c=59>o</m>
+    <m c=88>MATCH_MP</m> <a s=428>BEAL_ASYM_EQ_LMUL</a>) <m c=10>THEN</m>
+  <m c=32>REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+  <a s=429>BEAL_ASYM_ASM_ARITH_TAC</a>[]);;
+
+<k>let</k> <d s=430>BEAL_SEGRE_TEST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) (<v>ff</v>:(<a s=32>idx</a>)<a s=12>ring</a>) (<v>p</v>:<m c=70>num</m>) <v>g</v> (<v>n</v>:<m c=70>num</m>) <v>t</v>.
+        <a s=13>number_field</a> <v>k</v> <m c=5>/\</m> <a s=109>field</a> <v>ff</v> <m c=5>/\</m> <m c=35>FINITE</m> (<a s=71>ring_carrier</a> <v>ff</v>) <m c=5>/\</m>
+        <m c=6>prime</m> <v>p</v> <m c=5>/\</m> ring_char <v>ff</v> = <v>p</v>
+        <m c=7>==&gt;</m> <m c=21>?</m><v>ta</v>. <a s=244>beal_wp_test</a> <v>k</v> (<a s=338>beal_segre_env</a> <v>g</v> <v>n</v> (<a s=71>ring_carrier</a> <v>ff</v>)) <v>ta</v> <m c=5>/\</m>
+                 <a s=245>beal_wp_test_taps</a> <v>ta</v> <m c=5>/\</m>
+                 <m c=4>!</m><v>v</v> <v>kappa</v> (<v>Z</v>:<a s=246>beal_sm</a>).
+                    <a s=247>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                    <m c=7>==&gt;</m> <a s=333>beal_asym_eq</a> (<a s=431>beal_sm_uu</a> <v>Z</v>)
+                          (\<v>z</v>. <a s=432>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                                 (<a s=338>beal_segre_env</a> <v>g</v> <v>n</v> (<a s=71>ring_carrier</a> <v>ff</v>)) <v>ta</v>)
+                          (<a s=337>beal_pc_read_cost</a> (<a s=250>beal_sm_series</a> <v>Z</v>)
+                             (\<v>z</v>. <a s=338>beal_segre_env</a> <v>g</v> <v>n</v> (<a s=71>ring_carrier</a> <v>ff</v>))
+                             (<a s=339>beal_segre_taps</a> (<a s=250>beal_sm_series</a> <v>Z</v>) <v>g</v> <v>n</v> <v>ff</v> <v>t</v>))`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`A = <a s=338>beal_segre_env</a> g n (<a s=71>ring_carrier</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>))`</t> <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`c = <a s=433>beal_cut_mk</a> (<a s=342>beal_angle_all</a> g) (<a s=343>beal_angle_mid</a> g)`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<a s=243>beal_cut_i</a> c = <a s=342>beal_angle_all</a> g <m c=5>/\</m> <a s=252>beal_cut_j</a> c = <a s=343>beal_angle_mid</a> g`</t>
+  <m c=30>STRIP_ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=434>BEAL_CUT_MK</a>; <a s=385>BEAL_ANGLE_MID_LE</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=35>FINITE</m> (<a s=239>beal_cone_env_carrier</a> A) <m c=5>/\</m> <m c=81>~</m>(<a s=239>beal_cone_env_carrier</a> A = {})`</t>
+  <m c=30>STRIP_ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`g:<a s=435>beal_angle</a>`</t>; <t>`n:<m c=70>num</m>`</t>;
+                   <t>`\<v>i</v>:<m c=70>num</m>. <a s=71>ring_carrier</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>)`</t>] <a s=340>BEAL_SEGRE_ENVS</a>) <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[<a s=341>RING_CARRIER_NONEMPTY</a>; <a s=302>beal_pc_envs</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=21>?</m><v>ts</v>:<m c=70>num</m>-&gt;<a s=436>beal_wp_test</a>.
+       <m c=4>!</m><v>j</v>. <a s=244>beal_wp_test</a> (k:K <a s=12>ring</a>) A (<v>ts</v> <v>j</v>) <m c=5>/\</m> <a s=245>beal_wp_test_taps</a> (<v>ts</v> <v>j</v>) <m c=5>/\</m>
+           <m c=4>!</m><v>v</v> <v>kappa</v> (<v>Z</v>:<a s=246>beal_sm</a>).
+              <a s=247>beal_sm_scaled_model</a> k <v>v</v> <v>kappa</v> <v>Z</v>
+              <m c=7>==&gt;</m> <a s=248>beal_wp_test_read</a> k <v>v</v> <v>kappa</v> <v>Z</v> A (<v>ts</v> <v>j</v>) =
+                  <a s=249>beal_pc_probe_read</a> (<a s=250>beal_sm_series</a> <v>Z</v>) (<a s=243>beal_cut_i</a> c)
+                    (\<v>z</v>. <a s=204>ring_additive_group</a> ff) (\<v>z</v>. A)
+                    (<a s=251>beal_pc_probe_mask</a> (<a s=250>beal_sm_series</a> <v>Z</v>)
+                       (<a s=243>beal_cut_i</a> c) (\<v>z</v>. <a s=204>ring_additive_group</a> ff)
+                       (<a s=252>beal_cut_j</a> c) (<a s=253>vec</a> 0) (<a s=254>beal_cone_up</a> t))
+                    (\<v>z</v> <v>x</v>. <a s=365>beal_segre_coeff</a> ff n (<a s=366>beal_segre_dec</a> n <v>x</v>) <v>j</v>)`</t>
+  <m c=30>STRIP_ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=32>REWRITE_TAC</m>[<m c=49>GSYM</m> <m c=50>SKOLEM_THM</m>] <m c=10>THEN</m> <m c=15>ASM_SMT_TAC</m>[<a s=237>BEAL_SEGRE_MASK_TEST</a>;
+     <a s=370>BEAL_SEGRE_COEFF</a>; <a s=437>BEAL_SEGRE_TYPED</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=31>EXISTS_TAC</m>
+   <t>`<a s=282>beal_wp_test_sum</a> (k:K <a s=12>ring</a>) A {j:<m c=70>num</m> | j <m c=94>&lt;</m> 2 <m c=95>*</m> n <m c=96>-</m> 1} ts`</t> <m c=10>THEN</m>
+  <m c=37>ASM_SIMP_TAC</m>[<a s=283>BEAL_WP_TEST_SUM</a>; <a s=284>beal_wp_test_taps</a>; <a s=285>BEAL_WP_TEST_ALL_SUM</a>;
+    <m c=97>FINITE_NUMSEG_LT</m>] <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=49>GSYM</m> <a s=284>beal_wp_test_taps</a>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m> <m c=37>ASM_SIMP_TAC</m>[<a s=438>BEAL_SM_TEST_PRICE_COST</a>;
+    <a s=287>BEAL_WP_TEST_READ_SUM</a>; <m c=97>FINITE_NUMSEG_LT</m>] <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`<a s=250>beal_sm_series</a> (Z:<a s=246>beal_sm</a>)`</t>; <t>`g:<a s=435>beal_angle</a>`</t>; <t>`n:<m c=70>num</m>`</t>; <t>`t:<m c=112>real</m>`</t>;
+    <t>`ff:(<a s=32>idx</a>)<a s=12>ring</a>`</t>] <a s=330>BEAL_SEGRE_STANDARD</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<a s=441>BEAL_SM_SERIES_U</a>; <a s=367>beal_segre_taps</a>; <a s=368>beal_segre_outputs</a>] <m c=10>THEN</m>
+  <m c=15>ASM_SMT_TAC</m>[<a s=290>BEAL_SM_SERIES</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Saturation.                                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* Finite-field Segre saturation for any lab whose bill agrees with the      *)</c>
+<c>(* system's cold bill on pure tap tests                                      *)</c>
+<k>let</k> <d s=442>BEAL_SEGRE_SATURATED</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) (<v>P</v>:<a s=443>beal_wp_system</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=246>beal_sm</a>).
+        <a s=444>beal_wp_system</a> (:B) (:I) <v>k</v> <v>P</v> <m c=5>/\</m>
+        <a s=247>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <a s=445>beal_wp_test_price_same_taps</a> <v>k</v> (<a s=432>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>)
+                                     (<a s=446>beal_wp_system_c</a> <v>P</v>)
+        <m c=7>==&gt;</m> <a s=447>beal_segre_saturated</a> (<a s=250>beal_sm_series</a> <v>Z</v>)`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=32>REWRITE_TAC</m>[<a s=448>beal_segre_saturated</a>; <a s=441>BEAL_SM_SERIES_U</a>] <m c=10>THEN</m>
+  <m c=56>MAP_EVERY</m> <m c=78>X_GEN_TAC</m>
+   [<t>`g:<a s=435>beal_angle</a>`</t>; <t>`n:<m c=70>num</m>`</t>; <t>`ff:(<a s=32>idx</a>)<a s=12>ring</a>`</t>; <t>`t:<m c=112>real</m>`</t>] <m c=10>THEN</m>
+  <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=82>FIRST_ASSUM</m>(<m c=13>ASSUME_TAC</m> <m c=59>o</m> <m c=88>MATCH_MP</m> <a s=449>BEAL_WP_SYSTEM_NUMBER_FIELD</a>) <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`p = ring_char (ff:(<a s=32>idx</a>)<a s=12>ring</a>)`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`<m c=6>prime</m> p`</t> <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=116>FINITE_INTEGRAL_DOMAIN_CHAR</a>; <a s=117>FIELD_IMP_INTEGRAL_DOMAIN</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`p:<m c=70>num</m>`</t>] <a s=450>TR_ARITH_P_PLACES_NONEMPTY</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=49>GSYM</m> <m c=113>MEMBER_NOT_EMPTY</m>; <a s=453>TR_ARITH_MEM_P_PLACES</a>] <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=29>X_CHOOSE_THEN</m> <t>`w:K-&gt;<m c=36>bool</m>`</t> <m c=30>STRIP_ASSUME_TAC</m>) <m c=10>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>SPEC_ALL</m> <a s=430>BEAL_SEGRE_TEST</a>) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m> <t>`A = <a s=338>beal_segre_env</a> g n (<a s=71>ring_carrier</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>))`</t> <m c=10>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=29>X_CHOOSE_THEN</m> <t>`ta:<a s=436>beal_wp_test</a>`</t> (<m c=71>CONJUNCTS_THEN2</m> <m c=13>ASSUME_TAC</m>
+   (<m c=71>CONJUNCTS_THEN2</m> <m c=13>ASSUME_TAC</m> (<m c=47>LABEL_TAC</m> <g>"price"</g>)))) <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=35>FINITE</m> (<a s=239>beal_cone_env_carrier</a> A) <m c=5>/\</m> <m c=81>~</m>(<a s=239>beal_cone_env_carrier</a> A = {})`</t>
+  <m c=30>STRIP_ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`g:<a s=435>beal_angle</a>`</t>; <t>`n:<m c=70>num</m>`</t>;
+                   <t>`\<v>i</v>:<m c=70>num</m>. <a s=71>ring_carrier</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>)`</t>] <a s=340>BEAL_SEGRE_ENVS</a>) <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[<a s=341>RING_CARRIER_NONEMPTY</a>; <a s=302>beal_pc_envs</a>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=11>ABBREV_TAC</m>
+   <t>`c0 = ((t <m c=95>*</m> <a s=454>beal_angle_omega</a> g) <m c=95>*</m> <a s=455>log</a>(<m c=98>&amp;</m>(<m c=74>CARD</m>(<a s=71>ring_carrier</a> (ff:(<a s=32>idx</a>)<a s=12>ring</a>))))) <m c=95>*</m>
+         ((<m c=98>&amp;</m>2 <m c=95>*</m> <m c=98>&amp;</m>n) <m c=95>*</m> (<m c=98>&amp;</m>1 <m c=96>-</m> <m c=98>&amp;</m>10 <m c=95>*</m> <a s=456>beal_angle_eta</a> g) <m c=96>-</m> <m c=114>sqrt</m>(<m c=98>&amp;</m>2 <m c=95>*</m> <m c=98>&amp;</m>n))`</t> <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>L</v>:<a s=246>beal_sm</a>. <a s=247>beal_sm_scaled_model</a> (k:K <a s=12>ring</a>) w (<m c=98>&amp;</m>1) <v>L</v>
+                <m c=7>==&gt;</m> c0 <m c=115>&lt;=</m> <a s=432>beal_sm_test_price</a> k w (<m c=98>&amp;</m>1) <v>L</v> A ta`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+    <m c=24>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`<a s=431>beal_sm_uu</a> (L:<a s=246>beal_sm</a>)`</t>; <t>`c0:<m c=112>real</m>`</t>;
+                   <t>`<a s=432>beal_sm_test_price</a> (k:K <a s=12>ring</a>) w (<m c=98>&amp;</m>1) (L:<a s=246>beal_sm</a>) A ta`</t>]
+      <a s=464>BEAL_ASYM_CONST_LE</a>) <m c=10>THEN</m>
+    <m c=66>ANTS_TAC</m> <m c=14>THENL</m> [<m c=15>ASM_SMT_TAC</m>[<a s=465>BEAL_SM_UU</a>]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+    <m c=28>DISCH_THEN</m>(<m c=104>SUBST1_TAC</m> <m c=59>o</m> <m c=108>SYM</m>) <m c=10>THEN</m>
+    <m c=53>REMOVE_THEN</m> <g>"price"</g> (<m c=24>MP_TAC</m> <m c=59>o</m> <m c=60>SPECL</m> [<t>`w:K-&gt;<m c=36>bool</m>`</t>; <t>`<m c=98>&amp;</m>1`</t>; <t>`L:<a s=246>beal_sm</a>`</t>]) <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+    <m c=24>MP_TAC</m>(<m c=40>ISPECL</m>
+     [<t>`k:K <a s=12>ring</a>`</t>; <t>`w:K-&gt;<m c=36>bool</m>`</t>; <t>`<m c=98>&amp;</m>1`</t>; <t>`L:<a s=246>beal_sm</a>`</t>; <t>`g:<a s=435>beal_angle</a>`</t>; <t>`n:<m c=70>num</m>`</t>;
+      <t>`t:<m c=112>real</m>`</t>; <t>`ff:(<a s=32>idx</a>)<a s=12>ring</a>`</t>] <a s=466>BEAL_SEGRE_THERMAL</a>) <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[<m c=116>REAL_LT_01</m>] <m c=10>THEN</m>
+    <m c=66>ANTS_TAC</m> <m c=14>THENL</m>
+     [<m c=68>MATCH_MP_TAC</m> <a s=469>BEAL_PROFILES_LAWS</a> <m c=10>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[]; <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+    <m c=117>CONV_TAC</m> <a s=472>BEAL_SEGRE_THM_ALPHA_CONV</a> <m c=10>THEN</m>
+    <m c=8>REPEAT</m> <m c=42>DISCH_TAC</m> <m c=10>THEN</m> <a s=429>BEAL_ASYM_ASM_ARITH_TAC</a>[];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>SUBGOAL_THEN</m> <t>`c0 <m c=115>&lt;=</m> <a s=432>beal_sm_test_price</a> (k:K <a s=12>ring</a>) v kappa (Z:<a s=246>beal_sm</a>) A ta`</t>
+  <m c=13>ASSUME_TAC</m> <m c=14>THENL</m>
+   [<m c=58>FIRST_X_ASSUM</m>(<m c=24>MP_TAC</m> <m c=59>o</m> <m c=60>SPECL</m> [<t>`A:<a s=238>beal_env</a>`</t>; <t>`ta:<a s=436>beal_wp_test</a>`</t>] <m c=59>o</m>
+      <m c=83>GEN_REWRITE_RULE</m> <m c=84>I</m> [<a s=473>beal_wp_test_price_same_taps</a>]) <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=28>DISCH_THEN</m> <m c=104>SUBST1_TAC</m> <m c=10>THEN</m>
+    <m c=37>ASM_SIMP_TAC</m>[<m c=49>GSYM</m> <a s=474>BEAL_WP_SYSTEM_TAPS</a>; <m c=116>REAL_LT_01</m>] <m c=10>THEN</m>
+    <m c=24>MP_TAC</m>(<m c=40>ISPECL</m>
+     [<t>`k:K <a s=12>ring</a>`</t>; <t>`P:<a s=443>beal_wp_system</a>`</t>; <t>`w:K-&gt;<m c=36>bool</m>`</t>; <t>`<m c=98>&amp;</m>1`</t>]
+     <a s=475>BEAL_WP_SYSTEM_W_TRANSFER</a>) <m c=10>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[<m c=116>REAL_LT_01</m>; <a s=476>beal_wp_test_price_at</a>] <m c=10>THEN</m> <m c=42>DISCH_TAC</m> <m c=10>THEN</m>
+    <m c=24>MP_TAC</m>(<m c=40>ISPECL</m>
+     [<t>`k:K <a s=12>ring</a>`</t>; <t>`<a s=477>beal_wp_system_w</a> (P:<a s=443>beal_wp_system</a>) w (<m c=98>&amp;</m>1)`</t>;
+      <t>`{<a s=432>beal_sm_test_price</a> (k:K <a s=12>ring</a>) w (<m c=98>&amp;</m>1) L | L |
+        <a s=247>beal_sm_scaled_model</a> k w (<m c=98>&amp;</m>1) (L:<a s=246>beal_sm</a>)}`</t>;
+      <t>`\<v>b</v>:<a s=478>beal_wp_test_price</a>. (c0:<m c=112>real</m>)`</t>;
+      <t>`\<v>b</v>:<a s=478>beal_wp_test_price</a>. <v>b</v> (A:<a s=238>beal_env</a>) (ta:<a s=436>beal_wp_test</a>)`</t>]
+     <a s=479>BEAL_WP_TEST_PRICE_TRANSFER_LE</a>) <m c=10>THEN</m>
+    <m c=37>ASM_SIMP_TAC</m>[<a s=480>BEAL_WP_TEST_PRICE_AFF_CONST</a>; <a s=481>BEAL_WP_TEST_PRICE_AFF_COST</a>;
+      <m c=118>FORALL_IN_GSPEC</m>];
+    <m c=16>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=53>REMOVE_THEN</m> <g>"price"</g> (<m c=24>MP_TAC</m> <m c=59>o</m> <m c=60>SPECL</m>
+   [<t>`v:K-&gt;<m c=36>bool</m>`</t>; <t>`kappa:<m c=112>real</m>`</t>; <t>`Z:<a s=246>beal_sm</a>`</t>]) <m c=10>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=87>POP_ASSUM</m> <m c=24>MP_TAC</m> <m c=10>THEN</m>
+  <m c=117>CONV_TAC</m> <a s=472>BEAL_SEGRE_THM_ALPHA_CONV</a> <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=42>DISCH_TAC</m> <m c=10>THEN</m> <a s=429>BEAL_ASYM_ASM_ARITH_TAC</a>[]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[873,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[2888,"../../hol-light/int.ml.html"],[864,"beal_sector_tap_support_mod_o.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2911,"../../hol-light/sets.ml.html"],[845,"beal_residue.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2868,"../../hol-light/class.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2780,"../../hol-light/Library/ring_groups.ml.html"],[620,"beal_lib_ix.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[375,"beal_cone_environment.ml.html"],[397,"beal_cut.ml.html"],[993,"beal_window_price_test.ml.html"],[847,"beal_scaled_model.ml.html"],[985,"beal_window_price_read.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[853,"beal_scaled_model_series.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[388,"beal_cone_sector.ml.html"],[2871,"../../hol-light/drule.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[876,"beal_segre_comparison.ml.html"],[787,"beal_probe_calculus_reading_laws_c.ml.html"],[786,"beal_probe_calculus_reading_laws_b.ml.html"],[859,"beal_sector_tap_definitions.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[280,"beal_asymptotic.ml.html"],[2901,"../../hol-light/pair.ml.html"],[880,"beal_segre_laws.ml.html"],[277,"beal_angle.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[875,"beal_segre_coefficients.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[785,"beal_probe_calculus_reading_laws_a.ml.html"],[883,"beal_segre_read.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[992,"beal_window_price_system.ml.html"],[994,"beal_window_price_test_price.ml.html"],[2373,"../Tensor/tr_arith_place_below.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2906,"../../hol-light/real.ml.html"],[887,"beal_segre_thermal.ml.html"],[812,"beal_profile_existence.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,117,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[8,96,67],[0,4771,6041],[6,98,68],[9,2621,590],[0,47232,6187],[0,4832,6042],[6,159,69],[10,68,13],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,7696,844],[11,748,79],[0,6507,724],[5,705,92],[7,504,2860],[12,80,129],[7,49,2852],[0,6051,664],[5,249,32],[0,5936,641],[5,134,9],[0,27784,2842],[13,1875,62],[10,108,6],[7,6585,672],[10,168,11],[7,512,77],[8,99,1],[7,3556,387],[7,2791,280],[14,647,119],[0,5979,646],[5,177,14],[7,453,69],[0,49586,5190],[15,2118,319],[10,100,5],[16,526,31],[17,245,40],[0,29891,3063],[17,1011,155],[0,30657,3178],[8,95,0],[18,4627,270],[18,4405,254],[7,623,91],[7,637,93],[9,2620,532],[0,47231,4840],[4,135,1],[0,4999,6044],[6,326,71],[0,47507,6189],[15,39,680],[7,45,2851],[7,3411,2875],[7,508,2861],[9,31,592],[0,44642,6279],[7,61,2855],[0,6248,690],[5,446,58],[0,4950,579],[6,277,34],[7,23466,1703],[0,4959,580],[6,286,35],[0,7623,824],[11,675,59],[7,6389,646],[7,6382,645],[7,23052,2932],[0,6441,711],[5,639,79],[0,6444,712],[5,642,80],[0,6473,717],[5,671,85],[0,6276,696],[5,474,64],[0,7614,820],[11,666,55],[7,517,78],[0,6260,692],[5,458,60],[7,6357,2883],[7,6356,641],[0,47802,4925],[15,334,54],[7,6521,664],[7,3513,383],[4,174,2],[7,5587,2882],[0,47602,6205],[15,134,696],[0,1065,6264],[19,114,75],[0,7686,841],[11,738,76],[7,6049,631],[7,5941,618],[18,1718,710],[0,9442,6052],[20,22,18],[0,7714,845],[11,766,80],[18,6839,380],[0,4967,581],[6,294,36],[18,6788,376],[18,4431,258],[18,2649,203],[18,2645,202],[18,1717,134],[7,6368,642],[7,3678,402],[18,2326,188],[18,2898,231],[0,9456,1004],[20,36,4],[0,6234,689],[5,432,57],[0,7610,818],[11,662,53],[0,4409,521],[21,145,23],[0,47513,4872],[15,45,1],[0,47531,4875],[15,63,4],[0,6046,663],[5,244,31],[7,859,2863],[7,65,2856],[0,6275,695],[5,473,63],[0,4637,541],[21,373,43],[0,9335,991],[22,418,57],[0,9219,973],[22,302,39],[0,11267,1107],[23,979,70],[0,6093,673],[5,291,41],[0,92,106],[24,22,4],[0,6121,675],[5,319,43],[0,5994,651],[5,192,19],[0,6340,699],[5,538,67],[0,6500,723],[5,698,91],[0,98,109],[24,28,7],[0,4936,577],[6,263,32],[0,165,122],[24,95,20],[0,1979,339],[25,330,42],[0,1443,274],[19,492,52],[0,1230,250],[19,279,28],[0,1980,340],[25,331,43],[0,6564,732],[5,762,100],[0,4922,576],[6,249,31],[7,1127,147],[7,114,15],[0,6384,705],[5,582,73],[0,11275,1109],[23,987,72],[7,1148,149],[7,153,21],[7,104,13],[4,261,3],[0,29258,6269],[26,62,38],[27,3494,1549],[28,44,47],[29,186,27],[12,378,126],[0,6422,707],[5,620,75],[30,333,54],[0,8061,900],[0,6320,697],[5,518,65],[0,49485,6215],[15,2017,706],[0,51192,5364],[15,3724,493],[12,395,69],[12,391,68],[12,163,114],[27,3493,342],[27,3667,362],[29,247,17],[28,47,1],[0,47584,4886],[15,116,15],[0,47721,4916],[15,253,45],[12,193,27],[12,180,25],[12,176,24],[0,6274,694],[5,472,62],[30,181,27],[0,7909,873],[0,4797,558],[6,124,13],[4,322,4],[31,145,95],[31,149,81],[0,5102,6047],[6,429,74],[31,666,91],[32,46,11],[33,381,127],[33,677,147],[34,106,51],[34,134,46],[35,147,24],[36,265,84],[37,60,5],[36,253,82],[32,49,12],[38,87,1241],[39,185,50],[14,597,108],[10,93,4],[12,169,116],[0,6075,670],[5,273,38],[0,7588,809],[11,640,44],[0,90,105],[24,20,3],[27,3484,341],[29,269,18],[0,4975,582],[6,302,37],[10,144,9],[0,7592,811],[11,644,46],[12,166,115],[12,198,28],[33,210,119],[0,6061,666],[5,259,34],[33,202,118],[33,188,150],[33,246,13],[31,718,58],[33,640,140],[33,703,75],[33,414,131],[33,436,42],[33,676,71],[33,955,107],[33,938,104],[35,263,16],[0,5702,629],[40,501,17],[37,79,3],[33,191,115],[33,197,117],[10,73,14],[33,194,116],[33,201,7],[33,237,12],[0,50443,5281],[15,2975,410],[41,72,14],[34,110,52],[41,76,15],[41,75,3],[42,222,6],[43,567,45],[43,478,35],[35,196,10],[43,536,42],[44,1250,106],[41,80,4],[43,609,50],[35,240,14],[35,118,3],[45,231,11],[43,639,53],[0,8933,934],[22,16,0],[46,10923,932],[27,26,1587],[41,71,2],[12,255,39],[44,1346,116],[32,54,5],[0,6253,691],[5,451,59],[44,1330,115],[46,10869,925],[30,97,16],[0,7825,862],[44,1318,114],[4,457,5],[41,50,22],[41,58,13],[47,83,56],[0,27870,6065],[48,68,70],[47,144,57],[36,302,90],[49,197,24],[49,280,26],[49,228,14],[7,413,61],[50,107,47],[50,117,50],[36,142,63],[36,292,89],[9,78,565],[17,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[9,130,572],[17,146,271],[0,29792,6077],[0,44741,6169],[51,68,376],[52,447,126],[9,122,571],[17,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[38,2662,1254],[53,47,6],[49,102,22],[49,279,19],[49,248,16],[36,274,85],[53,54,1],[36,285,88],[43,468,34],[0,51064,5352],[15,3596,481],[39,218,57],[39,188,51],[9,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[54,25,14],[36,182,70],[36,193,72],[44,1191,101],[50,276,34],[36,252,28],[0,96,108],[24,26,6],[0,5648,627],[40,447,15],[0,4286,498],[21,22,0],[0,1361,263],[19,410,41],[44,1157,98],[55,974,87],[30,91,14],[0,7819,860],[47,435,26],[44,678,52],[47,622,50],[41,57,0],[43,941,82],[43,897,79],[43,1424,111],[56,274,16],[0,6206,685],[5,404,53],[36,291,35],[0,8952,937],[22,35,3],[0,11269,1108],[23,981,71],[0,6087,672],[5,285,40],[0,4330,505],[21,66,7],[0,7596,813],[11,648,48],[0,9088,953],[0,9288,986],[22,171,19],[22,371,52],[43,792,68],[0,55069,5784],[57,2221,233],[43,925,80],[47,480,33],[47,637,52],[4,569,6],[34,156,47],[35,304,25],[32,52,13],[32,59,6],[50,97,54],[33,377,153],[49,235,15],[35,310,19],[3,1694,266],[0,39778,6278],[37,68,1],[4,633,7],[58,102,22],[58,123,21],[59,197,22],[58,107,18],[49,298,27],[49,297,21],[58,171,6],[60,32,1],[0,47842,4930],[15,374,59],[60,26,0],[50,104,46],[61,954,780],[50,101,45],[0,42803,6158],[62,1618,335],[9,75,564],[17,274,273],[0,29920,6079],[0,44686,6161],[46,44818,2800],[47,566,44],[34,302,30],[63,705,10],[0,41376,3947],[62,191,35],[64,87,1],[0,6152,678],[5,350,46],[63,123,0],[59,196,19],[58,279,16],[58,187,8],[58,88,0],[58,111,19],[59,60,23],[59,112,8],[59,77,3],[59,81,4],[0,47729,4918],[15,261,47]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[14,15],[16,17],[18,19],[21,22],[23,24],[25,26],[27,28],[29,30],[34,35],[36,37],[38,39],[48,49],[51,52],[55,56],[57,58],[64,65],[67,68],[69,70],[74,75],[77,78],[79,80],[82,83],[84,85],[89,90],[91,92],[93,94],[95,96],[97,98],[100,101],[104,105],[110,111],[112,113],[114,115],[119,120],[121,122],[124,125],[135,136],[137,138],[139,140],[141,142],[143,144],[145,146],[147,148],[151,152],[153,154],[155,156],[157,158],[159,160],[161,162],[163,164],[165,166],[167,168],[169,170],[171,172],[173,174],[175,176],[177,178],[179,180],[181,182],[183,184],[185,186],[187,188],[189,190],[193,194],[195,196],[201,202],[207,208],[209,210],[211,212],[213,214],[215,216],[224,225],[226,227],[231,232],[233,234],[235,236],[240,241],[258,259],[260,261],[262,263],[266,267],[269,270],[274,275],[288,289],[297,298],[315,316],[323,324],[327,328],[334,335],[346,347,348,349,350,351],[352,353,354,355,356,357],[358,359,360,361,362,363,364],[373,374],[377,378,379,380],[387,388],[389,390],[391,392],[393,394],[397,398],[407,408],[410,411],[412,413],[414,415],[416,417],[418,419],[420,421,422,423],[425,426],[439,440],[451,452],[457,458],[459,460,461,462,463],[467,468],[470,471],[482,483]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

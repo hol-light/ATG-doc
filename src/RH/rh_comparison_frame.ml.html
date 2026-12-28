@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_comparison_frame.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_comparison_frame.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_comparison_frame.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (12)</summary><ul class="outline"><li class="k-definition"><a href="#L45" title="rh_read_frame_anchors">rh_read_frame_anchors</a></li>
+<li class="k-constant"><a href="#L46" title="rh_read_frame_anchors">rh_read_frame_anchors</a></li>
+<li class="k-definition"><a href="#L48" title="rh_read_frame_shares">rh_read_frame_shares</a></li>
+<li class="k-constant"><a href="#L49" title="rh_read_frame_shares">rh_read_frame_shares</a></li>
+<li class="k-definition"><a href="#L51" title="rh_read_frame">rh_read_frame</a></li>
+<li class="k-constant"><a href="#L52" title="rh_read_frame">rh_read_frame</a></li>
+<li class="k-definition"><a href="#L56" title="rh_read_frame_cell">rh_read_frame_cell</a></li>
+<li class="k-constant"><a href="#L57" title="rh_read_frame_cell">rh_read_frame_cell</a></li>
+<li class="k-definition"><a href="#L60" title="rh_read_frame_f">rh_read_frame_f</a></li>
+<li class="k-constant"><a href="#L61" title="rh_read_frame_f">rh_read_frame_f</a></li>
+<li class="k-definition"><a href="#L64" title="rh_read_frame_good">rh_read_frame_good</a></li>
+<li class="k-constant"><a href="#L65" title="rh_read_frame_good">rh_read_frame_good</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="rh_comparison_aperture.ml.html">RH/rh_comparison_aperture.ml</a></li><li><a href="rh_comparison_gain.ml.html">RH/rh_comparison_gain.ml</a></li><li><a href="rh_read_mask.ml.html">RH/rh_read_mask.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="erh_digit_sum_invariant.ml.html">RH/erh_digit_sum_invariant.ml</a></li><li><a href="rh_comparison_frame_existence.ml.html">RH/rh_comparison_frame_existence.ml</a></li><li><a href="rh_digit_sum_invariant.ml.html">RH/rh_digit_sum_invariant.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="82"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The geometry for sharing the difference. A read frame is a finite set of  *)</c>
+<c>(* anchors (where the output is held) and three finite sets of share sites,  *)</c>
+<c>(* with the cell of the output (hull of the anchors), the read profile (mask *)</c>
+<c>(* of the shares) and its specification rh_read_frame_good (aperture         *)</c>
+<c>(* profile, width gain at the final site, integral lower bound, placement    *)</c>
+<c>(* dichotomy for the tags of the output).                                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   rh_read_frame r               the typing of a read frame r              *)</c>
+<c>(*   rh_read_frame_anchors r, rh_read_frame_shares r                         *)</c>
+<c>(*                                 the anchors and the share sites of r      *)</c>
+<c>(*   rh_read_frame_cell r          the cell of the output                    *)</c>
+<c>(*   rh_read_frame_f r             the read profile                          *)</c>
+<c>(*   rh_read_frame_good r          the specification                         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (RH/rh_read_mask.ml, RH/rh_comparison_aperture.ml,               *)</c>
+<c>(* RH/rh_comparison_gain.ml).                                                *)</c>
+<c>(*  - A read frame is a pair r:(real^2-&gt;bool)#(num-&gt;real^2-&gt;bool) of the     *)</c>
+<c>(*    anchors and the shares (the three share sets are those of the indices  *)</c>
+<c>(*    i &lt; 3), with the typing rh_read_frame r (finiteness of the anchors and *)</c>
+<c>(*    of the three share sets).                                              *)</c>
+<c>(*  - The cell is rh_cell_hull of the anchors; the read profile is           *)</c>
+<c>(*    rh_profile_mask of the shares on the index set {i | i &lt; 3}.            *)</c>
+<c>(*  - rh_read_frame_good: the aperture profile is rh_aperture_profile        *)</c>
+<c>(*    (rh_profile_fun ...); the width gain is stated with rh_cell_width,     *)</c>
+<c>(*    rh_cell_sup and rh_cell_seg rh_final_site; the integral lower bound    *)</c>
+<c>(*    with rh_profile_mass, rh_profile_sup and rh_profile_span of the        *)</c>
+<c>(*    anchors.                                                               *)</c>
+<c>(*  - placement: the momenta are those with rh_momentum_s P = lib_ereal(&amp;1); *)</c>
+<c>(*    the coordinate of P at u is rh_momentum_coord P u, the momentum of a   *)</c>
+<c>(*    point x is rh_momentum_of x, the first coordinate of x is x$1, and i   *)</c>
+<c>(*    ranges over the three share indices i &lt; 3.                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Overload priority: prioritize_real (stated in the preamble).              *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_comparison_aperture.ml.html"><g>"RH/rh_comparison_aperture.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_comparison_gain.ml.html"><g>"RH/rh_comparison_gain.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_read_mask.ml.html"><g>"RH/rh_read_mask.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>rh_read_frame_anchors</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>rh_read_frame_anchors</d> (r:(<m c=4>real</m>^2-&gt;<m c=5>bool</m>)#(<m c=6>num</m>-&gt;<m c=4>real</m>^2-&gt;<m c=5>bool</m>)) = <m c=7>FST</m> r`</t>;;
+
+<k>let</k> <d s=21>rh_read_frame_shares</d> = <m c=3>new_definition</m>
+ <t>`<d s=22>rh_read_frame_shares</d> (r:(<m c=4>real</m>^2-&gt;<m c=5>bool</m>)#(<m c=6>num</m>-&gt;<m c=4>real</m>^2-&gt;<m c=5>bool</m>)) = <m c=8>SND</m> r`</t>;;
+
+<k>let</k> <d s=25>rh_read_frame</d> = <m c=3>new_definition</m>
+ <t>`<d s=26>rh_read_frame</d> (r:(<m c=4>real</m>^2-&gt;<m c=5>bool</m>)#(<m c=6>num</m>-&gt;<m c=4>real</m>^2-&gt;<m c=5>bool</m>)) &lt;=&gt;
+    <m c=9>FINITE</m> (<a s=12>rh_read_frame_anchors</a> r) <m c=10>/\</m>
+    (<m c=11>!</m><v>i</v>. <v>i</v> <m c=12>&lt;</m> 3 <m c=13>==&gt;</m> <m c=9>FINITE</m> (<a s=22>rh_read_frame_shares</a> r <v>i</v>))`</t>;;
+
+<k>let</k> <d s=41>rh_read_frame_cell</d> = <m c=3>new_definition</m>
+ <t>`<d s=42>rh_read_frame_cell</d> (r:(<m c=4>real</m>^2-&gt;<m c=5>bool</m>)#(<m c=6>num</m>-&gt;<m c=4>real</m>^2-&gt;<m c=5>bool</m>)) =
+    <a s=43>rh_cell_hull</a> (<a s=12>rh_read_frame_anchors</a> r)`</t>;;
+
+<k>let</k> <d s=44>rh_read_frame_f</d> = <m c=3>new_definition</m>
+ <t>`<d s=45>rh_read_frame_f</d> (r:(<m c=4>real</m>^2-&gt;<m c=5>bool</m>)#(<m c=6>num</m>-&gt;<m c=4>real</m>^2-&gt;<m c=5>bool</m>)) =
+    <a s=46>rh_profile_mask</a> {i:<m c=6>num</m> | i <m c=12>&lt;</m> 3} (<a s=22>rh_read_frame_shares</a> r)`</t>;;
+
+<k>let</k> <d s=47>rh_read_frame_good</d> = <m c=3>new_definition</m>
+ <t>`<d s=48>rh_read_frame_good</d> (r:(<m c=4>real</m>^2-&gt;<m c=5>bool</m>)#(<m c=6>num</m>-&gt;<m c=4>real</m>^2-&gt;<m c=5>bool</m>)) &lt;=&gt;
+    <a s=49>rh_aperture_profile</a> (<a s=50>rh_profile_fun</a> (<a s=45>rh_read_frame_f</a> r)) <m c=10>/\</m>
+    <a s=51>rh_cell_width</a> (<a s=42>rh_read_frame_cell</a> r) <m c=14>+</m> <a s=58>rh_aperture_mass</a> <m c=15>/</m> <m c=16>&amp;</m>100 <m c=17>&lt;=</m>
+    <a s=51>rh_cell_width</a> (<a s=71>rh_cell_sup</a> (<a s=42>rh_read_frame_cell</a> r)
+                               (<a s=72>rh_cell_seg</a> <a s=73>rh_final_site</a>)) <m c=10>/\</m>
+    <a s=58>rh_aperture_mass</a> <m c=17>&lt;=</m>
+    <a s=74>rh_profile_mass</a> (<a s=75>rh_profile_sup</a> (<a s=45>rh_read_frame_f</a> r)
+                       (<a s=76>rh_profile_span</a> (<a s=12>rh_read_frame_anchors</a> r))) <m c=18>-</m>
+    <a s=74>rh_profile_mass</a> (<a s=76>rh_profile_span</a> (<a s=12>rh_read_frame_anchors</a> r)) <m c=10>/\</m>
+    (<m c=11>!</m><v>P</v>. <a s=84>rh_momentum_s</a> <v>P</v> = lib_ereal(<m c=16>&amp;</m>1)
+         <m c=13>==&gt;</m> (<m c=19>?</m><v>u</v>. <v>u</v> <m c=20>IN</m> <a s=12>rh_read_frame_anchors</a> r <m c=10>/\</m>
+                  <a s=89>lib_ereal_lt</a> (lib_ereal(<m c=16>&amp;</m>3 <m c=15>/</m> <m c=16>&amp;</m>4)) (<a s=90>rh_momentum_coord</a> <v>P</v> <v>u</v>)) <m c=21>\/</m>
+             (<m c=19>?</m><v>x</v>:<m c=4>real</m>^2. <v>x</v> <m c=20>IN</m> <a s=93>rh_aperture_plus</a> <m c=10>/\</m> <v>P</v> = <a s=94>rh_momentum_of</a> <v>x</v> <m c=10>/\</m>
+                         <v>x</v><m c=22>$</m>1 = <m c=16>&amp;</m>1 <m c=10>/\</m>
+                         <m c=11>!</m><v>i</v>. <v>i</v> <m c=12>&lt;</m> 3
+                             <m c=13>==&gt;</m> <m c=19>?</m><v>u</v>. <v>u</v> <m c=20>IN</m> <a s=22>rh_read_frame_shares</a> r <v>i</v> <m c=10>/\</m>
+                                     <a s=89>lib_ereal_lt</a> (lib_ereal(<m c=16>&amp;</m>3 <m c=15>/</m> <m c=16>&amp;</m>4))
+                                                  (<a s=90>rh_momentum_coord</a> <v>P</v> <v>u</v>)))`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1912,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2066,"rh_price_geometry_base.ml.html"],[2121,"rh_read_mask.ml.html"],[1905,"rh_comparison_aperture.ml.html"],[2123,"rh_read_profile.ml.html"],[2067,"rh_price_geometry_cell.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[1914,"rh_comparison_gain.ml.html"],[1834,"rh_activation_transfer_defs.ml.html"],[2288,"../Tensor/lib_ereal.ml.html"],[2867,"../../hol-light/cart.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,45,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,46,6],[3,1694,266],[0,39778,6278],[0,1065,6264],[7,114,75],[0,29258,6269],[8,62,38],[0,27870,6065],[5,68,70],[4,48,1],[4,49,7],[0,27873,6066],[5,71,71],[4,51,2],[4,52,8],[0,47602,6205],[9,134,696],[0,4771,6041],[10,98,68],[0,4917,6043],[10,244,70],[11,78,565],[12,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,4832,6042],[10,159,69],[4,56,3],[4,57,9],[13,160,44],[4,60,4],[4,61,10],[14,136,22],[4,64,5],[4,65,11],[15,39,7],[16,61,33],[17,51,24],[11,105,570],[12,49,270],[0,29695,6076],[0,44716,6167],[18,2659,1253],[19,52,34],[15,35,6],[3,1783,261],[0,39867,6154],[20,76,378],[11,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[11,75,564],[12,274,273],[0,29920,6079],[0,44686,6161],[21,44818,2800],[13,128,43],[13,186,45],[22,79,5],[14,98,20],[16,97,36],[14,107,21],[11,122,571],[12,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[18,2662,1254],[23,116,31],[0,4999,6044],[10,326,71],[0,47507,6189],[9,39,680],[24,61,77],[23,107,28],[0,5046,6045],[10,373,72],[15,30,5],[23,110,29],[25,116,107],[0,56155,6253]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[15,16],[17,18],[19,20],[23,24],[27,28],[29,30],[31,32],[33,34,35,36,37,38],[39,40],[52,53,54,55,56,57],[59,60,61],[62,63,64,65],[66,67,68,69,70],[77,78,79,80,81,82,83],[85,86],[87,88],[91,92],[95,96]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

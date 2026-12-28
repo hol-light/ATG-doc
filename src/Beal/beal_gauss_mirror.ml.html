@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_gauss_mirror.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_gauss_mirror.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_gauss_mirror.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (6)</summary><ul class="outline"><li class="k-theorem"><a href="#L56" title="BEAL_GAUSS_MIRROR_VIEW_JOIN">BEAL_GAUSS_MIRROR_VIEW_JOIN</a></li>
+<li class="k-theorem"><a href="#L66" title="BEAL_GAUSS_SLIDE_VIEW">BEAL_GAUSS_SLIDE_VIEW</a></li>
+<li class="k-theorem"><a href="#L79" title="BEAL_GAUSS_MIRROR_TAP_SEP">BEAL_GAUSS_MIRROR_TAP_SEP</a></li>
+<li class="k-theorem"><a href="#L86" title="BEAL_GAUSS_TRIAL_VIEW_LE_PRICE">BEAL_GAUSS_TRIAL_VIEW_LE_PRICE</a></li>
+<li class="k-theorem"><a href="#L108" title="BEAL_GAUSS_MIRROR_MAP_ZERO">BEAL_GAUSS_MIRROR_MAP_ZERO</a></li>
+<li class="k-theorem"><a href="#L116" title="BEAL_GAUSS_TRIAL_MIRROR">BEAL_GAUSS_TRIAL_MIRROR</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_gauss_scale.ml.html">Beal/beal_gauss_scale.ml</a></li><li><a href="beal_cone.ml.html">Beal/beal_cone.ml</a></li><li><a href="beal_cone_costs_b.ml.html">Beal/beal_cone_costs_b.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_gauss_dominance.ml.html">Beal/beal_gauss_dominance.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="153"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* A lower bound by reflection: the tap view of a trial slides to its        *)</c>
+<c>(* reflection in the origin, and the cost at the midpoint (all taps at the   *)</c>
+<c>(* origin) is zero; so minus the price of the reflected trial is a lower     *)</c>
+<c>(* bound of the price of the trial (used for the boundedness of the prices   *)</c>
+<c>(* in the empirical product formula).                                        *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   BEAL_GAUSS_SLIDE_VIEW           the bodies of the images of a view      *)</c>
+<c>(*                                   under two maps slide to the body of the *)</c>
+<c>(*                                   image under their interpolation         *)</c>
+<c>(*   BEAL_GAUSS_TRIAL_VIEW_LE_PRICE  the cost of the tap view of a trial is  *)</c>
+<c>(*                                   at most the price of the trial          *)</c>
+<c>(*   BEAL_GAUSS_TRIAL_MIRROR         the lower bound by reflection           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (views: Tensor/rh_price_view_defs.ml; bodies of views,           *)</c>
+<c>(* beal_cone_body_slide, cost: Beal/beal_cone_tap.ml,                        *)</c>
+<c>(* Beal/beal_cone_price.ml; trials and their prices:                         *)</c>
+<c>(* Beal/beal_gauss_trial.ml, Beal/beal_gauss_valid.ml).                      *)</c>
+<c>(* - A price model is L:beal_pm with beal_cone_price_model L; a view on X is *)</c>
+<c>(*   V with rh_view_carrier V = X; its image under f:real^2-&gt;real^2 is       *)</c>
+<c>(*   rh_view_map V f; the interpolation of f and g is                        *)</c>
+<c>(*   \x. (&amp;1 - t) % f x + t % g x; the slide is beal_cone_body_slide L t X.  *)</c>
+<c>(* - A price is p:beal_pmb, its price model is p itself; the cost of the tap *)</c>
+<c>(*   view in the environment of the trial is                                 *)</c>
+<c>(*   beal_cone_body_cost p X (beal_cone_body_view p X (tap tt)) (env tt);    *)</c>
+<c>(*   the reflected trial is beal_gauss_trial_scale tt (-- &amp;1).               *)</c>
+<c>(* - The cost laws: the proofs of BEAL_GAUSS_TRIAL_VIEW_LE_PRICE and         *)</c>
+<c>(*   BEAL_GAUSS_TRIAL_MIRROR use BEAL_CONE_COSTS_COST_MONO                   *)</c>
+<c>(*   (Beal/beal_cone_costs_b.ml) and the laws BEAL_CONE_COSTS_COST_SLIDE,    *)</c>
+<c>(*   BEAL_CONE_COSTS_COST_TAP_ZERO of Beal/beal_cone.ml.                     *)</c>
+<c>(* - The typing is explicit: the price model, FINITE X, the carrier of the   *)</c>
+<c>(*   view, FINITE nu, ~(X = {}), the trial, the arena.                       *)</c>
+<c>(* - The coordinate of a view at a site is rh_view_coord                     *)</c>
+<c>(*   (Tensor/rh_price_view_expansion.ml).                                    *)</c>
+<c>(* Inputs: Beal/beal_gauss_scale.ml (through it Beal/beal_gauss_valid.ml:    *)</c>
+<c>(* beal_gauss_trial_body, BEAL_GAUSS_TRIAL_BODY_SEP, beal_gauss_trial_price, *)</c>
+<c>(* and Beal/beal_gauss_trial.ml: beal_gauss_trial_scale), Beal/beal_cone.ml  *)</c>
+<c>(* (the cost laws), Beal/beal_cone_costs_b.ml                                *)</c>
+<c>(* (BEAL_CONE_COSTS_COST_MONO).                                              *)</c>
+<c>(* Lemmas of the proofs: BEAL_GAUSS_MIRROR_VIEW_JOIN, _TAP_SEP, _MAP_ZERO.   *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_gauss_scale.ml.html"><g>"Beal/beal_gauss_scale.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone.ml.html"><g>"Beal/beal_cone.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_costs_b.ml.html"><g>"Beal/beal_cone_costs_b.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* A view is the join of the copies of its coordinates at the sites of its   *)</c>
+<c>(* support (for BEAL_GAUSS_SLIDE_VIEW)                                       *)</c>
+<k>let</k> <d s=7>BEAL_GAUSS_MIRROR_VIEW_JOIN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>V</v>:(S)<a s=12>view</a>.
+        <v>V</v> = <a s=13>rh_view_join</a> (<a s=14>rh_view_carrier</a> <v>V</v>) (<a s=15>rh_view_supp</a> <v>V</v>)
+              (\<v>a</v>. <a s=16>rh_view_copy</a> (<a s=14>rh_view_carrier</a> <v>V</v>) <v>a</v> (<a s=17>rh_view_coord</a> <v>V</v> <v>a</v>))`</t>,
+  <m c=5>ASM_SMT_TAC</m>[<a s=20>RH_VIEW_EXT</a>; <a s=21>RH_VIEW_REL_JOIN</a>; <a s=22>RH_VIEW_FINITE_SUPP</a>;
+    <a s=23>RH_VIEW_REL_COPY</a>; <a s=24>RH_VIEW_REL_IN</a>; <a s=25>RH_VIEW_COORD_EQ_IFF</a>;
+    <a s=26>RH_VIEW_REL_OF_NOT_MEM</a>]);;
+
+<c>(* The bodies of the images of a view under two maps of the plane slide to   *)</c>
+<c>(* the body of the image under their interpolation                           *)</c>
+<k>let</k> <d s=27>BEAL_GAUSS_SLIDE_VIEW</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=28>beal_pm</a>) <v>X</v> (<v>V</v>:(<m c=6>real</m>^2)<a s=12>view</a>) <v>f</v> <v>g</v> <v>t</v>.
+        <a s=31>beal_cone_price_model</a> <v>L</v> <m c=7>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=7>/\</m> <a s=14>rh_view_carrier</a> <v>V</v> = <v>X</v>
+        <m c=9>==&gt;</m> <a s=38>beal_cone_body_slide</a> <v>L</v> <v>t</v> <v>X</v>
+              (<a s=39>beal_cone_body_view</a> <v>L</v> <v>X</v> (<a s=40>rh_view_map</a> <v>V</v> <v>f</v>))
+              (<a s=39>beal_cone_body_view</a> <v>L</v> <v>X</v> (<a s=40>rh_view_map</a> <v>V</v> <v>g</v>))
+              (<a s=39>beal_cone_body_view</a> <v>L</v> <v>X</v>
+                 (<a s=40>rh_view_map</a> <v>V</v> (\<v>x</v>. (<m c=10>&amp;</m>1 <m c=11>-</m> <v>t</v>) <a s=52>%</a> <v>f</v> <v>x</v> <m c=12>+</m> <v>t</v> <a s=52>%</a> <v>g</v> <v>x</v>)))`</t>,
+  <m c=5>ASM_SMT_TAC</m>[<a s=7>BEAL_GAUSS_MIRROR_VIEW_JOIN</a>; <a s=59>RH_VIEW_MAP_JOIN</a>; <a s=22>RH_VIEW_FINITE_SUPP</a>;
+    <a s=60>RH_VIEW_MAP_COPY</a>; <a s=61>BEAL_CONE_BODY_VIEW_JOIN</a>; <a s=23>RH_VIEW_REL_COPY</a>;
+    <a s=62>beal_cone_body_tap</a>; <a s=63>BEAL_CONE_BODY_SLIDE_SUM</a>; <a s=64>BEAL_CONE_BODY_SLIDE_TAP</a>]);;
+
+<c>(* The tap view of a trial separates                                         *)</c>
+<k>let</k> <d s=65>BEAL_GAUSS_MIRROR_TAP_SEP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=66>ring</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=67>beal_gtrial</a>).
+        <a s=68>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v>
+        <m c=9>==&gt;</m> <a s=69>rh_view_separates</a> (<a s=70>beal_gauss_trial_tap</a> <v>tt</v>)`</t>,
+  <m c=5>ASM_SMT_TAC</m>[<a s=71>rh_view_separates</a>; <a s=72>BEAL_GAUSS_TRIAL_SEP</a>; <a s=24>RH_VIEW_REL_IN</a>;
+    <a s=73>BEAL_GAUSS_TRIAL_TAP</a>]);;
+
+<k>let</k> <d s=74>BEAL_GAUSS_TRIAL_VIEW_LE_PRICE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=66>ring</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=67>beal_gtrial</a>) <v>a</v> (<v>p</v>:<a s=75>beal_pmb</a>) <v>w</v>.
+        <m c=8>FINITE</m> <v>nu</v> <m c=7>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=7>/\</m> <m c=13>~</m>(<v>X</v> = {}) <m c=7>/\</m> <a s=68>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=7>/\</m>
+        <a s=31>beal_cone_price_model</a> <v>p</v> <m c=7>/\</m>
+        <a s=78>beal_gauss_arena</a> <v>ka</v> (<a s=79>beal_cone_pm_ring</a> <v>p</v>) <v>a</v>
+        <m c=9>==&gt;</m> <a s=80>beal_cone_body_cost</a> <v>p</v> <v>X</v>
+              (<a s=39>beal_cone_body_view</a> <v>p</v> <v>X</v> (<a s=70>beal_gauss_trial_tap</a> <v>tt</v>))
+              (<a s=81>beal_gauss_trial_env</a> <v>tt</v>) <m c=14>&lt;=</m>
+            <a s=87>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> <v>tt</v> <v>a</v> <v>p</v> <v>w</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=102>BEAL_GAUSS_TRIAL_CARRIER</a>) <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=73>BEAL_GAUSS_TRIAL_TAP</a>) <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=103>BEAL_GAUSS_TRIAL_ENV</a>) <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=104>BEAL_GAUSS_TRIAL_FIN_S</a>) <m c=17>THEN</m>
+  <m c=5>ASM_SMT_TAC</m>[<a s=65>BEAL_GAUSS_MIRROR_TAP_SEP</a>; <a s=105>beal_gauss_trial_price</a>;
+    <a s=106>BEAL_CONE_COSTS_COST_MONO</a>; <a s=107>BEAL_CONE_BODY_VIEW</a>; <a s=108>BEAL_CONE_BODY_SEP_VIEW</a>;
+    <a s=109>BEAL_GAUSS_TRIAL_BODY</a>; <a s=110>BEAL_GAUSS_TRIAL_BODY_SEP</a>; <a s=111>beal_gauss_trial_body</a>;
+    <a s=112>BEAL_CONE_BODY_LE_ADD</a>; <a s=113>BEAL_CONE_BODY_SUM</a>; <a s=114>BEAL_CONE_LEG_AT_SITE</a>;
+    <a s=115>BEAL_GAUSS_TRIAL_LEG</a>]);;
+
+<c>(* The image of a separating view under the constant map 0 is the copy of    *)</c>
+<c>(* the identity at the origin (for BEAL_GAUSS_TRIAL_MIRROR)                  *)</c>
+<k>let</k> <d s=116>BEAL_GAUSS_MIRROR_MAP_ZERO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>V</v>:(<m c=6>real</m>^2)<a s=12>view</a>.
+        <a s=69>rh_view_separates</a> <v>V</v>
+        <m c=9>==&gt;</m> <a s=40>rh_view_map</a> <v>V</v> (\<v>a</v>:<m c=6>real</m>^2. (<a s=117>vec</a> 0):<m c=6>real</m>^2) =
+            <a s=16>rh_view_copy</a> (<a s=14>rh_view_carrier</a> <v>V</v>) (<a s=117>vec</a> 0) (\<v>x</v>:<a s=118>idx</a>. <v>x</v>)`</t>,
+  <m c=5>ASM_SMT_TAC</m>[<a s=71>rh_view_separates</a>; <a s=20>RH_VIEW_EXT</a>; <a s=119>RH_VIEW_REL_MAP</a>; <a s=23>RH_VIEW_REL_COPY</a>;
+    <a s=120>RH_VIEW_REFL</a>]);;
+
+<k>let</k> <d s=121>BEAL_GAUSS_TRIAL_MIRROR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=66>ring</a>) <v>nu</v> <v>X</v> (<v>tt</v>:<a s=67>beal_gtrial</a>) <v>a</v> (<v>p</v>:<a s=75>beal_pmb</a>) <v>w</v>.
+        <m c=8>FINITE</m> <v>nu</v> <m c=7>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=7>/\</m> <m c=13>~</m>(<v>X</v> = {}) <m c=7>/\</m> <a s=68>beal_gauss_trial</a> <v>ka</v> <v>nu</v> <v>X</v> <v>tt</v> <m c=7>/\</m>
+        <a s=31>beal_cone_price_model</a> <v>p</v> <m c=7>/\</m>
+        <a s=78>beal_gauss_arena</a> <v>ka</v> (<a s=79>beal_cone_pm_ring</a> <v>p</v>) <v>a</v>
+        <m c=9>==&gt;</m> <m c=22>--</m>(<a s=87>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> (<a s=125>beal_gauss_trial_scale</a> <v>tt</v> (<m c=22>--</m> <m c=10>&amp;</m>1))
+                                      <v>a</v> <v>p</v> <v>w</v>) <m c=14>&lt;=</m>
+            <a s=87>beal_gauss_trial_price</a> <v>ka</v> <v>nu</v> <v>tt</v> <v>a</v> <v>p</v> <v>w</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=73>BEAL_GAUSS_TRIAL_TAP</a>) <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=103>BEAL_GAUSS_TRIAL_ENV</a>) <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=65>BEAL_GAUSS_MIRROR_TAP_SEP</a>) <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=23>SPEC</m> <t>`<m c=22>--</m> <m c=10>&amp;</m>1`</t> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=128>BEAL_GAUSS_TRIAL_SCALE</a>) <m c=17>THEN</m>
+  <m c=18>FIRST_ASSUM</m>(<m c=19>ASSUME_TAC</m> <m c=20>o</m> <m c=21>MATCH_MP</m> <a s=65>BEAL_GAUSS_MIRROR_TAP_SEP</a> <m c=20>o</m> <m c=24>check</m> (<m c=25>free_in</m>
+    <t>`<a s=125>beal_gauss_trial_scale</a> (tt:<a s=67>beal_gtrial</a>) (<m c=22>--</m> <m c=10>&amp;</m>1)`</t> <m c=20>o</m> <m c=26>concl</m>)) <m c=17>THEN</m>
+  <m c=27>MP_TAC</m>(<m c=28>SPEC_ALL</m> <a s=74>BEAL_GAUSS_TRIAL_VIEW_LE_PRICE</a>) <m c=17>THEN</m>
+  <m c=27>MP_TAC</m>(<m c=29>ISPECL</m>
+   [<t>`ka:A <a s=66>ring</a>`</t>; <t>`nu:<a s=118>idx</a>-&gt;<m c=30>bool</m>`</t>; <t>`X:<a s=118>idx</a>-&gt;<m c=30>bool</m>`</t>;
+    <t>`<a s=125>beal_gauss_trial_scale</a> (tt:<a s=67>beal_gtrial</a>) (<m c=22>--</m> <m c=10>&amp;</m>1)`</t>;
+    <t>`a:<a s=143>beal_arena</a>`</t>; <t>`p:<a s=75>beal_pmb</a>`</t>; <t>`w:<a s=118>idx</a>-&gt;<m c=6>real</m>`</t>]
+   <a s=74>BEAL_GAUSS_TRIAL_VIEW_LE_PRICE</a>) <m c=17>THEN</m>
+  <m c=31>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=27>MP_TAC</m>(<m c=29>ISPECL</m>
+   [<t>`p:<a s=75>beal_pmb</a>`</t>; <t>`X:<a s=118>idx</a>-&gt;<m c=30>bool</m>`</t>; <t>`<a s=70>beal_gauss_trial_tap</a> (tt:<a s=67>beal_gtrial</a>)`</t>;
+    <t>`\<v>x</v>:<m c=6>real</m>^2. <v>x</v>`</t>; <t>`\<v>a</v>:<m c=6>real</m>^2. <m c=22>--</m> <m c=10>&amp;</m>1 <a s=52>%</a> <v>a</v>`</t>; <t>`<m c=10>&amp;</m>1 <m c=32>/</m> <m c=10>&amp;</m>2`</t>]
+   <a s=27>BEAL_GAUSS_SLIDE_VIEW</a>) <m c=17>THEN</m>
+  <m c=31>ASM_REWRITE_TAC</m>[<a s=149>RH_VIEW_MAP_ID</a>] <m c=17>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`(\<v>x</v>:<m c=6>real</m>^2. (<m c=10>&amp;</m>1 <m c=11>-</m> <m c=10>&amp;</m>1 <m c=32>/</m> <m c=10>&amp;</m>2) <a s=52>%</a> <v>x</v> <m c=12>+</m> <m c=10>&amp;</m>1 <m c=32>/</m> <m c=10>&amp;</m>2 <a s=52>%</a> (<m c=22>--</m> <m c=10>&amp;</m>1 <a s=52>%</a> <v>x</v>)) =
+    (\<v>x</v>. (<a s=117>vec</a> 0):<m c=6>real</m>^2)`</t>
+  <m c=34>SUBST1_TAC</m> <m c=35>THENL</m>
+   [<m c=36>REWRITE_TAC</m>[<m c=37>FUN_EQ_THM</m>] <m c=17>THEN</m> <a s=160>VECTOR_ARITH_TAC</a>; <m c=38>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=5>ASM_SMT_TAC</m>[<a s=116>BEAL_GAUSS_MIRROR_MAP_ZERO</a>; <a s=62>beal_cone_body_tap</a>;
+    <a s=163>BEAL_CONE_COSTS_COST_SLIDE</a>; <a s=164>BEAL_CONE_COSTS_COST_TAP_ZERO</a>;
+    <a s=165>BEAL_CONE_BODY_SEP_TAP</a>; <a s=108>BEAL_CONE_BODY_SEP_VIEW</a>; <a s=119>RH_VIEW_REL_MAP</a>;
+    <a s=166>BEAL_GAUSS_TRIAL_SCALE_CLAUSES</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[500,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2342,"../Tensor/rh_price_view_expansion.ml.html"],[2913,"../../hol-light/smt.ml.html"],[385,"beal_cone_price_model.ml.html"],[2911,"../../hol-light/sets.ml.html"],[384,"beal_cone_price.ml.html"],[394,"beal_cone_tap.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2339,"../Tensor/rh_price_view_basic.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[512,"beal_gauss_trial.ml.html"],[510,"beal_gauss_system.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[513,"beal_gauss_valid.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[372,"beal_cone_costs_b.ml.html"],[389,"beal_cone_separation.ml.html"],[367,"beal_cone_body.ml.html"],[364,"beal_cone_at_site.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2868,"../../hol-light/class.ml.html"],[363,"beal_cone.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,56,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,62,76],[7,238,64],[7,66,55],[7,145,58],[7,270,65],[8,68,15],[0,27784,2842],[9,1875,62],[7,97,11],[7,242,31],[7,149,15],[7,273,33],[7,75,6],[8,77,3],[7,153,16],[4,66,1],[10,40,21],[3,1694,266],[0,39778,6278],[10,61,18],[0,4771,6041],[6,98,68],[0,47602,6205],[11,134,696],[0,4832,6042],[6,159,69],[12,307,50],[13,166,39],[7,347,70],[14,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[14,122,571],[15,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[16,2662,1254],[16,80,1240],[14,105,570],[15,49,270],[0,29695,6076],[0,44716,6167],[16,2659,1253],[17,52,34],[18,227,30],[18,236,31],[13,348,19],[13,169,4],[12,434,35],[12,421,34],[4,79,2],[19,37,2976],[20,86,38],[20,114,33],[7,165,60],[20,94,27],[7,164,18],[20,163,13],[20,146,10],[4,86,3],[10,42,22],[0,5102,6047],[6,429,74],[21,108,56],[10,46,15],[12,208,48],[20,91,26],[14,75,564],[15,274,273],[0,29920,6079],[0,44686,6161],[22,44818,2800],[23,106,17],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6075,670],[5,273,38],[0,6051,664],[5,249,32],[0,98,109],[24,28,7],[0,5702,629],[25,501,17],[20,140,9],[20,133,8],[20,152,11],[23,105,1],[26,46,1],[13,188,7],[27,349,24],[23,191,6],[23,202,7],[23,93,0],[28,538,43],[28,569,46],[29,236,8],[20,301,24],[4,108,4],[16,87,1241],[30,80,129],[7,351,43],[7,80,7],[4,116,5],[14,95,569],[0,44706,6166],[16,2656,1252],[20,203,34],[0,4922,576],[6,249,31],[20,240,20],[0,165,122],[24,95,20],[0,1895,323],[31,246,26],[0,1443,274],[32,492,52],[0,6248,690],[5,446,58],[0,4950,579],[6,277,34],[0,4967,581],[6,294,36],[0,1065,6264],[32,114,75],[21,98,77],[0,7623,824],[33,675,59],[3,1783,261],[0,39867,6154],[34,76,378],[18,218,28],[0,6507,724],[5,705,92],[0,6206,685],[5,404,53],[0,5936,641],[5,134,9],[0,7614,820],[33,666,55],[0,8952,937],[35,35,3],[16,118,19],[0,5979,646],[5,177,14],[36,306,14],[36,176,6],[27,364,26],[20,212,19]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[18,19],[29,30],[32,33],[34,35],[36,37],[41,42,43,44],[45,46,47,48,49,50,51],[53,54,55,56,57,58],[76,77],[82,83,84,85,86],[88,89],[90,91],[92,93],[94,95],[96,97],[98,99],[100,101],[122,123,124],[126,127],[129,130],[131,132],[133,134],[135,136],[137,138],[139,140],[141,142],[144,145],[146,147,148],[150,151],[152,153],[154,155],[156,157],[158,159],[161,162]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

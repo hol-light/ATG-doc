@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_cost_tail.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_cost_tail.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_cost_tail.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (12)</summary><ul class="outline"><li class="k-definition"><a href="#L48" title="abc_cost_tail">abc_cost_tail</a></li>
+<li class="k-constant"><a href="#L49" title="abc_cost_tail">abc_cost_tail</a></li>
+<li class="k-definition"><a href="#L57" title="abc_cost_tail_idx">abc_cost_tail_idx</a></li>
+<li class="k-constant"><a href="#L58" title="abc_cost_tail_idx">abc_cost_tail_idx</a></li>
+<li class="k-definition"><a href="#L63" title="abc_cost_tail_word">abc_cost_tail_word</a></li>
+<li class="k-constant"><a href="#L64" title="abc_cost_tail_word">abc_cost_tail_word</a></li>
+<li class="k-definition"><a href="#L67" title="abc_cost_tail_tensor">abc_cost_tail_tensor</a></li>
+<li class="k-constant"><a href="#L68" title="abc_cost_tail_tensor">abc_cost_tail_tensor</a></li>
+<li class="k-theorem"><a href="#L83" title="ABC_COST_TAIL_WORD">ABC_COST_TAIL_WORD</a></li>
+<li class="k-theorem"><a href="#L93" title="ABC_COST_TAIL_WORD_IXFUN">ABC_COST_TAIL_WORD_IXFUN</a></li>
+<li class="k-theorem"><a href="#L100" title="ABC_COST_TAIL_TENSOR_APPLY">ABC_COST_TAIL_TENSOR_APPLY</a></li>
+<li class="k-theorem"><a href="#L115" title="ABC_COST_RESTORE_TAIL_CONG_LEMMA">ABC_COST_RESTORE_TAIL_CONG_LEMMA</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="../Tensor/tr_basic.ml.html">Tensor/tr_basic.ml</a></li><li><a href="../Tensor/tr_matrix_approx_pi_kronecker.ml.html">Tensor/tr_matrix_approx_pi_kronecker.ml</a></li></ul></details>
+<details><summary>Loaded by (4)</summary><ul><li><a href="abc_cost_final_select.ml.html">ABC/abc_cost_final_select.ml</a></li><li><a href="abc_cost_restore_decoder.ml.html">ABC/abc_cost_restore_decoder.ml</a></li><li><a href="abc_cost_tail_spec.ml.html">ABC/abc_cost_tail_spec.ml</a></li><li><a href="abc_cost_tail_stack_rank.ml.html">ABC/abc_cost_tail_stack_rank.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="121"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The stacked error array of one test (section 12.1 of the abc paper). The  *)</c>
+<c>(* high-discrepancy tail of the Kronecker product of the family f expanded   *)</c>
+<c>(* around g (the terms with more than beta n discrepancy channels), and the  *)</c>
+<c>(* error array: for each label and transport coefficient, that coefficient   *)</c>
+<c>(* times the tail of the input packet sections expanded around the output    *)</c>
+<c>(* packet sections. All labels are stacked, so that any substack is selected *)</c>
+<c>(* by a local map at M.                                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   abc_cost_tail r n vs bs beta f g    the tail of f expanded around g     *)</c>
+<c>(*   abc_cost_tail_idx n labs D bs vs    a format                            *)</c>
+<c>(*   abc_cost_tail_tensor r n vs bs beta m l R f g                           *)</c>
+<c>(*                                       the error array                     *)</c>
+<c>(*   abc_cost_tail_word n c              the function on the j &lt; n of a      *)</c>
+<c>(*                                       code, as a matrix index             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (as in Tensor/tr_matrix_approx_defs.ml,                          *)</c>
+<c>(* Tensor/tr_matrix_approx_pi_kronecker.ml, ABC/abc_decoder_decode.ml).      *)</c>
+<c>(* - Matrices are those of Library/rmatrix.ml over a ring r:A ring, with     *)</c>
+<c>(*   index sets vs, bs (any types); the families of matrices are             *)</c>
+<c>(*   f g:num-&gt;K-&gt;L-&gt;A (the j &lt; n matter). The Kronecker product is           *)</c>
+<c>(*   tr_matrix_approx_pi_kronecker over {j | j &lt; n}: rows and columns are    *)</c>
+<c>(*   the extensional functions of cartesian_product {j | j &lt; n} (\j. vs)     *)</c>
+<c>(*   (resp. bs). The tail is the rmatrix_sum over the subsets J of           *)</c>
+<c>(*   {j | j &lt; n} with beta * &amp;n &lt; &amp;(CARD J); the family of the term J is     *)</c>
+<c>(*   \j. if j IN J then rmatrix_sub r vs bs (f j) (g j) else g j, as in      *)</c>
+<c>(*   TR_MATRIX_APPROX_PI_KRONECKER_MULTI_ADD_UNIV.                           *)</c>
+<c>(* - The error array is a tensor on the format abc_cost_tail_idx n labs D    *)</c>
+<c>(*   bs vs = ixpow bs n x (ixpow D n x ((labs x ixpow D n) x ixpow vs n))    *)</c>
+<c>(*   (ixprod codes ixpair a (ixpair x (ixpair (ixpair i y) v))); labels,     *)</c>
+<c>(*   transport coordinates, mask values and the packet index sets are        *)</c>
+<c>(*   formats (sets of idx). The tail matrix is read at the functions         *)</c>
+<c>(*   abc_cost_tail_word n v and abc_cost_tail_word n a of the codes v, a     *)</c>
+<c>(*   (RESTRICTION to the j &lt; n of ixapp {j | j &lt; n} c). The arguments are    *)</c>
+<c>(*   R:idx-&gt;num-&gt;idx-&gt;idx-&gt;A (R i j a matrix over D), f:idx-&gt;idx-&gt;idx-&gt;A     *)</c>
+<c>(*   and g:idx-&gt;num-&gt;idx-&gt;idx-&gt;idx-&gt;A (f a and g i j c matrices over vs      *)</c>
+<c>(*   and bs), m l:idx-&gt;idx.                                                  *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../Tensor/tr_basic.ml.html"><g>"Tensor/tr_basic.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/tr_matrix_approx_pi_kronecker.ml.html"><g>"Tensor/tr_matrix_approx_pi_kronecker.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>abc_cost_tail</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>abc_cost_tail</d> (r:A <a s=13>ring</a>) (n:<m c=4>num</m>) (vs:K-&gt;<m c=5>bool</m>) (bs:L-&gt;<m c=5>bool</m>) (beta:<m c=6>real</m>)
+                (f:<m c=4>num</m>-&gt;K-&gt;L-&gt;A) (g:<m c=4>num</m>-&gt;K-&gt;L-&gt;A) =
+    <a s=20>rmatrix_sum</a> r (<m c=7>cartesian_product</m> {j | j <m c=8>&lt;</m> n} (\<v>j</v>. vs))
+                  (<m c=7>cartesian_product</m> {j | j <m c=8>&lt;</m> n} (\<v>j</v>. bs))
+      {J | J <m c=9>SUBSET</m> {j | j <m c=8>&lt;</m> n} <m c=10>/\</m> beta <m c=11>*</m> <m c=12>&amp;</m>n <m c=8>&lt;</m> <m c=12>&amp;</m>(<m c=13>CARD</m> J)}
+      (\<v>J</v>. <a s=45>tr_matrix_approx_pi_kronecker</a> r {j | j <m c=8>&lt;</m> n} (\<v>j</v>. vs) (\<v>j</v>. bs)
+             (\<v>j</v>. if <v>j</v> <m c=14>IN</m> <v>J</v> then <a s=48>rmatrix_sub</a> r vs bs (f <v>j</v>) (g <v>j</v>) else g <v>j</v>))`</t>;;
+
+<k>let</k> <d s=49>abc_cost_tail_idx</d> = <m c=3>new_definition</m>
+ <t>`<d s=50>abc_cost_tail_idx</d> (n:<m c=4>num</m>) (labs:<a s=51>idx</a>-&gt;<m c=5>bool</m>) (D:<a s=51>idx</a>-&gt;<m c=5>bool</m>) (bs:<a s=51>idx</a>-&gt;<m c=5>bool</m>)
+                    (vs:<a s=51>idx</a>-&gt;<m c=5>bool</m>) =
+    <a s=52>ixprod</a> (<a s=53>ixpow</a> bs n)
+      (<a s=52>ixprod</a> (<a s=53>ixpow</a> D n) (<a s=52>ixprod</a> (<a s=52>ixprod</a> labs (<a s=53>ixpow</a> D n)) (<a s=53>ixpow</a> vs n)))`</t>;;
+
+<k>let</k> <d s=54>abc_cost_tail_word</d> = <m c=3>new_definition</m>
+ <t>`<d s=55>abc_cost_tail_word</d> (n:<m c=4>num</m>) (c:<a s=51>idx</a>) =
+    <m c=15>RESTRICTION</m> {j | j <m c=8>&lt;</m> n} (\<v>j</v>. <a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> n} c <v>j</v>)`</t>;;
+
+<k>let</k> <d s=59>abc_cost_tail_tensor</d> = <m c=3>new_definition</m>
+ <t>`<d s=60>abc_cost_tail_tensor</d> (r:A <a s=13>ring</a>) (n:<m c=4>num</m>) (vs:<a s=51>idx</a>-&gt;<m c=5>bool</m>) (bs:<a s=51>idx</a>-&gt;<m c=5>bool</m>)
+       (beta:<m c=6>real</m>) (m:<a s=51>idx</a>-&gt;<a s=51>idx</a>) (l:<a s=51>idx</a>-&gt;<a s=51>idx</a>) (R:<a s=51>idx</a>-&gt;<m c=4>num</m>-&gt;<a s=51>idx</a>-&gt;<a s=51>idx</a>-&gt;A)
+       (f:<a s=51>idx</a>-&gt;<a s=51>idx</a>-&gt;<a s=51>idx</a>-&gt;A) (g:<a s=51>idx</a>-&gt;<m c=4>num</m>-&gt;<a s=51>idx</a>-&gt;<a s=51>idx</a>-&gt;<a s=51>idx</a>-&gt;A) =
+    \<v>z</v>. <a s=61>ring_mul</a> r
+          (<a s=62>ring_product</a> r {j | j <m c=8>&lt;</m> n}
+             (\<v>j</v>. R (<a s=63>ixfst</a>(<a s=63>ixfst</a>(<a s=64>ixsnd</a>(<a s=64>ixsnd</a> <v>z</v>)))) <v>j</v>
+                    (<a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> n} (<a s=64>ixsnd</a>(<a s=63>ixfst</a>(<a s=64>ixsnd</a>(<a s=64>ixsnd</a> <v>z</v>)))) <v>j</v>)
+                    (<a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> n} (<a s=63>ixfst</a>(<a s=64>ixsnd</a> <v>z</v>)) <v>j</v>)))
+          (<a s=12>abc_cost_tail</a> r n vs bs beta
+             (\<v>j</v>. f (m (<a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> n} (<a s=63>ixfst</a>(<a s=64>ixsnd</a> <v>z</v>)) <v>j</v>)))
+             (\<v>j</v>. g (<a s=63>ixfst</a>(<a s=63>ixfst</a>(<a s=64>ixsnd</a>(<a s=64>ixsnd</a> <v>z</v>)))) <v>j</v>
+                    (l (<a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> n} (<a s=64>ixsnd</a>(<a s=63>ixfst</a>(<a s=64>ixsnd</a>(<a s=64>ixsnd</a> <v>z</v>)))) <v>j</v>)))
+             (<a s=55>abc_cost_tail_word</a> n (<a s=64>ixsnd</a>(<a s=64>ixsnd</a>(<a s=64>ixsnd</a> <v>z</v>))))
+             (<a s=55>abc_cost_tail_word</a> n (<a s=63>ixfst</a> <v>z</v>)))`</t>;;
+
+<k>let</k> <d s=65>ABC_COST_TAIL_WORD</d> = <m c=16>prove</m>
+ (<t>`<m c=17>!</m><v>n</v> <v>X</v> (<v>c</v>:<a s=51>idx</a>).
+        <v>c</v> <m c=14>IN</m> <a s=53>ixpow</a> <v>X</v> <v>n</v>
+        <m c=18>==&gt;</m> <a s=55>abc_cost_tail_word</a> <v>n</v> <v>c</v> <m c=14>IN</m> <m c=7>cartesian_product</m> {j | j <m c=8>&lt;</m> <v>n</v>} (\<v>j</v>. <v>X</v>) <m c=10>/\</m>
+            <a s=72>ixfun</a> {j | j <m c=8>&lt;</m> <v>n</v>} (<a s=55>abc_cost_tail_word</a> <v>n</v> <v>c</v>) = <v>c</v>`</t>,
+  <m c=19>REWRITE_TAC</m>[<a s=54>abc_cost_tail_word</a>; <m c=20>RESTRICTION_IN_CARTESIAN_PRODUCT</m>] <m c=21>THEN</m>
+  <m c=22>REPEAT</m> <m c=23>STRIP_TAC</m> <m c=24>THENL</m>
+   [<a s=85>TR_IX_TAC</a>;
+    <m c=25>ASM_SIMP_TAC</m>[<a s=88>TR_BASIC_IXFUN_EQ_IXAPP_LT</a>; <m c=26>RESTRICTION</m>; <m c=27>IN_ELIM_THM</m>]]);;
+
+<k>let</k> <d s=93>ABC_COST_TAIL_WORD_IXFUN</d> = <m c=16>prove</m>
+ (<t>`<m c=17>!</m><v>n</v> (<v>w</v>:<m c=4>num</m>-&gt;<a s=51>idx</a>).
+        <a s=55>abc_cost_tail_word</a> <v>n</v> (<a s=72>ixfun</a> {j | j <m c=8>&lt;</m> <v>n</v>} <v>w</v>) =
+        <m c=15>RESTRICTION</m> {j | j <m c=8>&lt;</m> <v>n</v>} <v>w</v>`</t>,
+  <m c=28>SIMP_TAC</m>[<a s=54>abc_cost_tail_word</a>; <m c=29>RESTRICTION_EXTENSION</m>; <a s=98>TR_BASIC_IXAPP_IXFUN</a>;
+           <m c=30>FINITE_NUMSEG_LT</m>]);;
+
+<k>let</k> <d s=101>ABC_COST_TAIL_TENSOR_APPLY</d> = <m c=16>prove</m>
+ (<t>`<m c=17>!</m>(<v>r</v>:A <a s=13>ring</a>) <v>n</v> <v>vs</v> <v>bs</v> <v>beta</v> <v>m</v> <v>l</v> <v>R</v> <v>f</v> <v>g</v> <v>a</v> <v>x</v> <v>i</v> <v>y</v> <v>v</v>.
+        <a s=60>abc_cost_tail_tensor</a> <v>r</v> <v>n</v> <v>vs</v> <v>bs</v> <v>beta</v> <v>m</v> <v>l</v> <v>R</v> <v>f</v> <v>g</v>
+          (<a s=102>ixpair</a> <v>a</v> (<a s=102>ixpair</a> <v>x</v> (<a s=102>ixpair</a> (<a s=102>ixpair</a> <v>i</v> <v>y</v>) <v>v</v>))) =
+        <a s=61>ring_mul</a> <v>r</v>
+          (<a s=62>ring_product</a> <v>r</v> {j | j <m c=8>&lt;</m> <v>n</v>}
+             (\<v>j</v>. <v>R</v> <v>i</v> <v>j</v> (<a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> <v>n</v>} <v>y</v> <v>j</v>) (<a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> <v>n</v>} <v>x</v> <v>j</v>)))
+          (<a s=12>abc_cost_tail</a> <v>r</v> <v>n</v> <v>vs</v> <v>bs</v> <v>beta</v>
+             (\<v>j</v>. <v>f</v> (<v>m</v> (<a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> <v>n</v>} <v>x</v> <v>j</v>)))
+             (\<v>j</v>. <v>g</v> <v>i</v> <v>j</v> (<v>l</v> (<a s=58>ixapp</a> {<v>j</v> | <v>j</v> <m c=8>&lt;</m> <v>n</v>} <v>y</v> <v>j</v>)))
+             (<a s=55>abc_cost_tail_word</a> <v>n</v> <v>v</v>) (<a s=55>abc_cost_tail_word</a> <v>n</v> <v>a</v>))`</t>,
+  <m c=19>REWRITE_TAC</m>[<a s=59>abc_cost_tail_tensor</a>; <a s=103>TR_BASIC_IXPAIR</a>]);;
+
+<c>(* The tail only reads the families at the j &lt; n.                            *)</c>
+
+<k>let</k> <d s=104>ABC_COST_RESTORE_TAIL_CONG_LEMMA</d> = <m c=16>prove</m>
+ (<t>`<m c=17>!</m>(<v>r</v>:A <a s=13>ring</a>) <v>n</v> (<v>vs</v>:K-&gt;<m c=5>bool</m>) (<v>bs</v>:L-&gt;<m c=5>bool</m>) <v>beta</v> <v>f</v> <v>f'</v> <v>g</v> <v>g'</v>.
+        (<m c=17>!</m><v>j</v>. <v>j</v> <m c=8>&lt;</m> <v>n</v> <m c=18>==&gt;</m> <v>f</v> <v>j</v> = <v>f'</v> <v>j</v> <m c=10>/\</m> <v>g</v> <v>j</v> = <v>g'</v> <v>j</v>)
+        <m c=18>==&gt;</m> <a s=12>abc_cost_tail</a> <v>r</v> <v>n</v> <v>vs</v> <v>bs</v> <v>beta</v> <v>f</v> <v>g</v> =
+            <a s=12>abc_cost_tail</a> <v>r</v> <v>n</v> <v>vs</v> <v>bs</v> <v>beta</v> <v>f'</v> <v>g'</v>`</t>,
+  <m c=31>ASM_SMT_TAC</m>[<a s=7>abc_cost_tail</a>; <a s=107>RMATRIX_SUM_EQ</a>;
+    <a s=108>TR_MATRIX_APPROX_PI_KRONECKER_ENTRIES_EQ</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[52,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1505,"../Library/rmatrix_idempotent.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2385,"../Tensor/tr_matrix_approx_defs.ml.html"],[1502,"../Library/rmatrix.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2387,"../Tensor/tr_matrix_approx_pi_kronecker.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,48,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,49,8],[7,37,2976],[0,29258,6269],[8,62,38],[0,1065,6264],[9,114,75],[3,1694,266],[0,39778,6278],[10,27,9],[0,50531,6221],[11,3063,712],[12,78,565],[13,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,47585,6201],[11,117,692],[0,4771,6041],[14,98,68],[12,130,572],[13,146,271],[0,29792,6077],[0,44741,6169],[15,68,376],[16,447,126],[12,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,49485,6215],[11,2017,706],[17,52,4],[0,47507,6189],[11,39,680],[18,85,151],[4,57,1],[4,58,9],[19,80,129],[19,106,113],[19,276,117],[4,63,2],[4,64,10],[0,50444,6220],[11,2976,711],[19,166,115],[4,67,3],[4,68,11],[7,65,2856],[7,1852,2864],[19,100,111],[19,103,112],[4,83,4],[0,6709,747],[20,907,115],[0,4917,6043],[14,244,70],[0,4832,6042],[14,159,69],[19,163,114],[0,7614,820],[21,666,55],[0,50547,5301],[11,3079,430],[0,5936,640],[20,134,8],[0,5985,648],[20,183,16],[0,6490,721],[20,688,89],[0,5936,641],[20,134,9],[19,721,102],[0,7686,841],[21,738,76],[19,477,84],[0,50443,5281],[11,2975,410],[0,47531,4875],[11,63,4],[4,93,5],[0,7680,838],[21,732,73],[0,50466,5287],[11,2998,416],[19,176,24],[0,51064,5352],[11,3596,481],[4,100,6],[19,97,110],[19,108,10],[4,115,7],[0,27784,2842],[22,1875,62],[10,65,6],[23,46,1]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[16,17],[18,19],[21,22],[23,24,25,26,27,28],[29,30],[31,32],[33,34,35,36,37,38],[39,40,41,42],[43,44],[46,47],[56,57],[66,67],[68,69],[70,71],[73,74],[75,76],[77,78],[79,80],[81,82],[83,84],[86,87],[89,90],[91,92],[94,95],[96,97],[99,100],[105,106]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

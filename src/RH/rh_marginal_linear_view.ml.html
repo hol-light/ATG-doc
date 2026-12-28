@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_marginal_linear_view.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_marginal_linear_view.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_marginal_linear_view.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (9)</summary><ul class="outline"><li class="k-definition"><a href="#L54" title="rh_marginal_observe">rh_marginal_observe</a></li>
+<li class="k-constant"><a href="#L55" title="rh_marginal_observe">rh_marginal_observe</a></li>
+<li class="k-theorem"><a href="#L58" title="RH_MARGINAL_OBSERVE_REL">RH_MARGINAL_OBSERVE_REL</a></li>
+<li class="k-definition"><a href="#L73" title="rh_marginal_linear_view">rh_marginal_linear_view</a></li>
+<li class="k-constant"><a href="#L74" title="rh_marginal_linear_view">rh_marginal_linear_view</a></li>
+<li class="k-theorem"><a href="#L85" title="RH_MARGINAL_LINEAR_VIEW_INTRO">RH_MARGINAL_LINEAR_VIEW_INTRO</a></li>
+<li class="k-theorem"><a href="#L106" title="RH_MARGINAL_LINEAR_VIEW_CARRIER">RH_MARGINAL_LINEAR_VIEW_CARRIER</a></li>
+<li class="k-definition"><a href="#L116" title="rh_marginal_bound">rh_marginal_bound</a></li>
+<li class="k-constant"><a href="#L117" title="rh_marginal_bound">rh_marginal_bound</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="../../hol-light/Library/grouptheory.ml.html">Library/grouptheory.ml</a></li><li><a href="../Tensor/rh_price_view_cost.ml.html">Tensor/rh_price_view_cost.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="rh_marginal_bound.ml.html">RH/rh_marginal_bound.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="132"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Copies of signals at given sites, views given by a finite list of         *)</c>
+<c>(* integer linear signals, and the statement of the marginal bound.          *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   rh_marginal_observe D J s L     copies of the signals L at the sites s  *)</c>
+<c>(*   rh_marginal_linear_view g As U  U is given by integer linear signals    *)</c>
+<c>(*   rh_marginal_bound k P g         the statement of the marginal bound     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (conventions of Tensor/rh_price_view_defs.ml and                 *)</c>
+<c>(* Tensor/rh_price_view_cost.ml).                                            *)</c>
+<c>(* - rh_marginal_observe: the carrier D of the view is explicit, as for      *)</c>
+<c>(*   rh_view_join and rh_view_copy; the index set is a set J:B-&gt;bool of any  *)</c>
+<c>(*   type (FINITE J in the lemmas); the signals L i are functions idx-&gt;C of  *)</c>
+<c>(*   any type C.                                                             *)</c>
+<c>(* - The abelian group is an idx group g:idx group (its elements are idx     *)</c>
+<c>(*   codes, as in RH/rh_label_shares.ml, since the group is also used as a   *)</c>
+<c>(*   label type). The coordinates are indexed by a set As:B-&gt;bool (FINITE    *)</c>
+<c>(*   As in rh_marginal_bound); the labels, the functions from As to the      *)</c>
+<c>(*   group, are the set of codes ixpi As (\a. group_carrier g) (elements     *)</c>
+<c>(*   ixfun As h, values ixapp As v a); the multiple of v a by the integer    *)</c>
+<c>(*   c a is group_zpow g (ixapp As v a) (c a) and the sum over As is         *)</c>
+<c>(*   group_sum g As (the group is written multiplicatively in HOL).          *)</c>
+<c>(*   rh_marginal_linear_view g As U says that U is rh_marginal_observe on    *)</c>
+<c>(*   these codes for a finite set of signal indices J:idx-&gt;bool; in          *)</c>
+<c>(*   particular the carrier of U is the set of codes                         *)</c>
+<c>(*   (RH_MARGINAL_LINEAR_VIEW_CARRIER). RH_MARGINAL_LINEAR_VIEW_INTRO takes  *)</c>
+<c>(*   index sets of any type.                                                 *)</c>
+<c>(* - rh_marginal_bound: the price enters through its value function P (the   *)</c>
+<c>(*   predicate rh_price k W (rh_triv_av k) P is a hypothesis of the theorems *)</c>
+<c>(*   that need it, RH/rh_marginal_bound.ml); the sites are real^N with       *)</c>
+<c>(*   origin vec 0 (as for rh_view_center and rh_price_center). The           *)</c>
+<c>(*   quantification is over the views V with a FINITE carrier and the        *)</c>
+<c>(*   finite sets As:idx-&gt;bool; the typing of TT and of x is explicit: TT has *)</c>
+<c>(*   values in the carrier of k and x maps the carrier of V into the codes.  *)</c>
+<c>(*   The pull back of U along x is rh_view_comap (rh_view_carrier V) U x.    *)</c>
+<c>(*   Costs are real option (NONE the bottom): the inequality is rh_bot_le    *)</c>
+<c>(*   and the real difference of central prices enters with SOME. That the    *)</c>
+<c>(*   group is finite is not part of rh_marginal_bound; it is a hypothesis    *)</c>
+<c>(*   of the theorems.                                                        *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../../hol-light/Library/grouptheory.ml.html"><g>"Library/grouptheory.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/rh_price_view_cost.ml.html"><g>"Tensor/rh_price_view_cost.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Copies of signals.                                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>rh_marginal_observe</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>rh_marginal_observe</d> (D:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (J:B-&gt;<m c=4>bool</m>) (s:B-&gt;S) (L:B-&gt;<a s=13>idx</a>-&gt;C) =
+    <a s=16>rh_view_join</a> D J (\<v>i</v>. <a s=17>rh_view_copy</a> D (s <v>i</v>) (L <v>i</v>))`</t>;;
+
+<k>let</k> <d s=18>RH_MARGINAL_OBSERVE_REL</d> = <m c=5>prove</m>
+ (<t>`<m c=6>!</m><v>D</v> (<v>J</v>:B-&gt;<m c=4>bool</m>) (<v>s</v>:B-&gt;S) (<v>L</v>:B-&gt;<a s=13>idx</a>-&gt;C).
+     <m c=7>FINITE</m> <v>J</v>
+     <m c=8>==&gt;</m> <a s=27>rh_view_carrier</a> (<a s=12>rh_marginal_observe</a> <v>D</v> <v>J</v> <v>s</v> <v>L</v>) = <v>D</v> <m c=9>/\</m>
+         <m c=6>!</m><v>t</v> <v>x</v> <v>y</v>. <a s=30>rh_view_rel</a> (<a s=12>rh_marginal_observe</a> <v>D</v> <v>J</v> <v>s</v> <v>L</v>) <v>t</v> <v>x</v> <v>y</v> &lt;=&gt;
+                 <v>x</v> <m c=10>IN</m> <v>D</v> <m c=9>/\</m> <v>y</v> <m c=10>IN</m> <v>D</v> <m c=9>/\</m>
+                 <m c=6>!</m><v>i</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=9>/\</m> <v>t</v> = <v>s</v> <v>i</v> <m c=8>==&gt;</m> <v>L</v> <v>i</v> <v>x</v> = <v>L</v> <v>i</v> <v>y</v>`</t>,
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m> <m c=14>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=7>rh_marginal_observe</a>; <a s=43>RH_VIEW_REL_JOIN</a>; <a s=44>RH_VIEW_REL_COPY</a>] <m c=13>THEN</m>
+  <m c=16>CONJ_TAC</m> <m c=17>THENL</m> [<m c=18>SET_TAC</m>[]; <m c=19>MESON_TAC</m>[]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Integer linear views.                                                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=53>rh_marginal_linear_view</d> = <m c=3>new_definition</m>
+ <t>`<d s=54>rh_marginal_linear_view</d> (g:<a s=13>idx</a> <a s=55>group</a>) (As:B-&gt;<m c=4>bool</m>) (U:(S)<a s=56>view</a>) &lt;=&gt;
+    <m c=20>?</m><v>J</v>:<a s=13>idx</a>-&gt;<m c=4>bool</m>. <m c=20>?</m>(<v>s</v>:<a s=13>idx</a>-&gt;S) (<v>L</v>:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;<a s=13>idx</a>).
+      <m c=7>FINITE</m> <v>J</v> <m c=9>/\</m>
+      (<m c=6>!</m><v>i</v>. <v>i</v> <m c=10>IN</m> <v>J</v>
+           <m c=8>==&gt;</m> <m c=20>?</m><v>c</v>:B-&gt;<m c=21>int</m>.
+                 <m c=6>!</m><v>v</v>. <v>v</v> <m c=10>IN</m> <a s=61>ixpi</a> As (\<v>a</v>. <a s=62>group_carrier</a> g)
+                     <m c=8>==&gt;</m> <v>L</v> <v>i</v> <v>v</v> =
+                         <a s=63>group_sum</a> g As
+                           (\<v>a</v>. <a s=64>group_zpow</a> g (<a s=65>ixapp</a> As <v>v</v> <v>a</v>) (<v>c</v> <v>a</v>))) <m c=9>/\</m>
+      U = <a s=12>rh_marginal_observe</a> (<a s=61>ixpi</a> As (\<v>a</v>. <a s=62>group_carrier</a> g)) <v>J</v> <v>s</v> <v>L</v>`</t>;;
+
+<k>let</k> <d s=66>RH_MARGINAL_LINEAR_VIEW_INTRO</d> = <m c=5>prove</m>
+ (<t>`<m c=6>!</m>(<v>g</v>:<a s=13>idx</a> <a s=55>group</a>) (<v>As</v>:B-&gt;<m c=4>bool</m>) (<v>J</v>:K-&gt;<m c=4>bool</m>) (<v>s</v>:K-&gt;S) (<v>L</v>:K-&gt;<a s=13>idx</a>-&gt;<a s=13>idx</a>) <v>U</v>.
+     <m c=7>FINITE</m> <v>J</v> <m c=9>/\</m>
+     (<m c=6>!</m><v>i</v>. <v>i</v> <m c=10>IN</m> <v>J</v>
+          <m c=8>==&gt;</m> <m c=20>?</m><v>c</v>:B-&gt;<m c=21>int</m>.
+                <m c=6>!</m><v>v</v>. <v>v</v> <m c=10>IN</m> <a s=61>ixpi</a> <v>As</v> (\<v>a</v>. <a s=62>group_carrier</a> <v>g</v>)
+                    <m c=8>==&gt;</m> <v>L</v> <v>i</v> <v>v</v> =
+                        <a s=63>group_sum</a> <v>g</v> <v>As</v>
+                          (\<v>a</v>. <a s=64>group_zpow</a> <v>g</v> (<a s=65>ixapp</a> <v>As</v> <v>v</v> <v>a</v>) (<v>c</v> <v>a</v>))) <m c=9>/\</m>
+     <v>U</v> = <a s=12>rh_marginal_observe</a> (<a s=61>ixpi</a> <v>As</v> (\<v>a</v>. <a s=62>group_carrier</a> <v>g</v>)) <v>J</v> <v>s</v> <v>L</v>
+     <m c=8>==&gt;</m> <a s=54>rh_marginal_linear_view</a> <v>g</v> <v>As</v> <v>U</v>`</t>,
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m> <m c=22>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=23>FIRST_ASSUM</m>(<m c=24>MP_TAC</m> <m c=25>o</m> <m c=26>MATCH_MP</m> <a s=77>TR_TENSOR_ENUM_LEMMA</a>) <m c=13>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=28>BIJ</m>; <m c=29>INJ</m>; <m c=30>SURJ</m>] <m c=13>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`e:<a s=13>idx</a>-&gt;K`</t> <m c=33>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<a s=53>rh_marginal_linear_view</a>] <m c=13>THEN</m>
+  <m c=34>MAP_EVERY</m> <m c=35>EXISTS_TAC</m>
+   [<t>`<a s=96>ixnums</a> (<m c=36>CARD</m> (J:K-&gt;<m c=4>bool</m>))`</t>; <t>`\<v>i</v>:<a s=13>idx</a>. (s:K-&gt;S) ((e:<a s=13>idx</a>-&gt;K) <v>i</v>)`</t>;
+    <t>`\<v>i</v>:<a s=13>idx</a>. (L:K-&gt;<a s=13>idx</a>-&gt;<a s=13>idx</a>) ((e:<a s=13>idx</a>-&gt;K) <v>i</v>)`</t>] <m c=13>THEN</m>
+  <m c=37>ASM_SMT_TAC</m>[<a s=101>TR_BASIC_FINITE_IXNUMS</a>; <a s=102>RH_VIEW_EXT</a>; <a s=18>RH_MARGINAL_OBSERVE_REL</a>]);;
+
+<k>let</k> <d s=103>RH_MARGINAL_LINEAR_VIEW_CARRIER</d> = <m c=5>prove</m>
+ (<t>`<m c=6>!</m>(<v>g</v>:<a s=13>idx</a> <a s=55>group</a>) (<v>As</v>:B-&gt;<m c=4>bool</m>) (<v>U</v>:(S)<a s=56>view</a>).
+     <a s=54>rh_marginal_linear_view</a> <v>g</v> <v>As</v> <v>U</v>
+     <m c=8>==&gt;</m> <a s=27>rh_view_carrier</a> <v>U</v> = <a s=61>ixpi</a> <v>As</v> (\<v>a</v>. <a s=62>group_carrier</a> <v>g</v>)`</t>,
+  <m c=37>ASM_SMT_TAC</m>[<a s=53>rh_marginal_linear_view</a>; <a s=18>RH_MARGINAL_OBSERVE_REL</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The statement of the marginal bound.                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=104>rh_marginal_bound</d> = <m c=3>new_definition</m>
+ <t>`<d s=105>rh_marginal_bound</d> (k:A <a s=106>ring</a>) (P:(<m c=38>real</m>^N)<a s=109>layout</a>-&gt;(<a s=13>idx</a>-&gt;A)-&gt;<m c=38>real</m> <m c=39>option</m>)
+                    (g:<a s=13>idx</a> <a s=55>group</a>) &lt;=&gt;
+    <m c=6>!</m>(<v>V</v>:(<m c=38>real</m>^N)<a s=56>view</a>) (<v>TT</v>:<a s=13>idx</a>-&gt;A) (<v>As</v>:<a s=13>idx</a>-&gt;<m c=4>bool</m>) (<v>x</v>:<a s=13>idx</a>-&gt;<a s=13>idx</a>)
+     (<v>U</v>:(<m c=38>real</m>^N)<a s=56>view</a>) (<v>U'</v>:(<m c=38>real</m>^N)<a s=56>view</a>).
+      <m c=7>FINITE</m> (<a s=27>rh_view_carrier</a> <v>V</v>) <m c=9>/\</m> <m c=7>FINITE</m> <v>As</v> <m c=9>/\</m>
+      (<m c=6>!</m><v>y</v>. <v>y</v> <m c=10>IN</m> <a s=27>rh_view_carrier</a> <v>V</v> <m c=8>==&gt;</m> <v>TT</v> <v>y</v> <m c=10>IN</m> <a s=112>ring_carrier</a> k) <m c=9>/\</m>
+      (<m c=6>!</m><v>y</v>. <v>y</v> <m c=10>IN</m> <a s=27>rh_view_carrier</a> <v>V</v> <m c=8>==&gt;</m> <v>x</v> <v>y</v> <m c=10>IN</m> <a s=61>ixpi</a> <v>As</v> (\<v>a</v>. <a s=62>group_carrier</a> g)) <m c=9>/\</m>
+      <a s=54>rh_marginal_linear_view</a> g <v>As</v> <v>U</v> <m c=9>/\</m> <a s=54>rh_marginal_linear_view</a> g <v>As</v> <v>U'</v> <m c=9>/\</m>
+      <a s=113>rh_view_has</a> <v>V</v> (<a s=114>vec</a> 0) <v>x</v> <m c=9>/\</m>
+      <a s=115>rh_view_le</a> (<a s=116>rh_view_comap</a> (<a s=27>rh_view_carrier</a> <v>V</v>) <v>U</v> <v>x</v>) <v>V</v>
+      <m c=8>==&gt;</m> <a s=117>rh_bot_le</a>
+            (<a s=118>rh_price_cost</a> k P
+               (<a s=119>rh_view_sup</a> <v>V</v> (<a s=116>rh_view_comap</a> (<a s=27>rh_view_carrier</a> <v>V</v>) <v>U'</v> <v>x</v>)) <v>TT</v>)
+            (<a s=120>rh_bot_add</a> (<a s=118>rh_price_cost</a> k P <v>V</v> <v>TT</v>)
+               (SOME(<a s=121>rh_price_center</a> k P (<a s=119>rh_view_sup</a> <v>U</v> <v>U'</v>) <m c=40>-</m>
+                     <a s=121>rh_price_center</a> k P <v>U</v>)))`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1943,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2888,"../../hol-light/int.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2544,"../Tensor/tr_tensor_price_basic.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2540,"../Tensor/tr_tensor_layout.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2340,"../Tensor/rh_price_view_cost.ml.html"],[2859,"../../hol-light/arith.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,54,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,55,6],[7,80,129],[0,1065,6264],[8,114,75],[9,238,64],[9,270,65],[4,58,1],[0,6709,747],[10,907,115],[0,4917,6043],[11,244,70],[0,47602,6205],[12,134,696],[0,4832,6042],[11,159,69],[9,66,55],[0,4771,6041],[11,98,68],[9,69,56],[0,47507,6189],[12,39,680],[0,5985,648],[10,183,16],[0,6320,697],[10,518,65],[0,5936,640],[10,134,8],[0,6234,689],[10,432,57],[0,7686,841],[13,738,76],[9,242,31],[9,273,33],[0,6340,699],[10,538,67],[0,5936,641],[10,134,9],[0,47802,4925],[12,334,54],[0,11269,1108],[14,981,71],[4,73,2],[4,74,7],[15,26,1587],[9,62,76],[0,4999,6044],[11,326,71],[16,31,592],[0,44642,6279],[7,169,116],[15,30,1525],[15,1190,1540],[15,487,1534],[7,166,115],[4,85,3],[0,6490,721],[10,688,89],[0,6075,670],[10,273,38],[0,6248,690],[10,446,58],[0,98,109],[17,28,7],[0,5702,629],[6,501,17],[18,475,44],[0,7614,820],[13,666,55],[0,47625,4897],[12,157,26],[0,47615,4895],[12,147,24],[0,47620,4896],[12,152,25],[0,6441,711],[10,639,79],[0,6444,712],[10,642,80],[0,6473,717],[10,671,85],[0,5994,651],[10,192,19],[0,6276,696],[10,474,64],[7,378,126],[0,49485,6215],[12,2017,706],[0,27784,2842],[19,1875,62],[7,395,69],[9,97,11],[4,106,4],[4,116,5],[4,117,8],[20,37,2976],[3,1694,266],[0,39778,6278],[21,87,87],[0,35876,6272],[22,972,91],[20,45,2851],[9,161,59],[23,87,1241],[9,169,61],[9,323,69],[24,92,72],[25,30,2],[9,206,63],[24,100,74],[25,35,3],[16,122,571],[26,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[23,2662,1254]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[19,20],[21,22],[23,24],[25,26],[28,29],[31,32],[33,34],[35,36],[37,38],[39,40],[41,42],[45,46],[47,48],[49,50],[51,52],[57,58],[59,60],[67,68],[69,70],[71,72],[73,74],[75,76],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[92,93],[94,95],[97,98],[99,100],[107,108],[110,111],[122,123,124,125,126,127,128]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

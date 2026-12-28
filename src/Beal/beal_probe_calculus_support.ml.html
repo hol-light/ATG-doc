@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_probe_calculus_support.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_probe_calculus_support.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_probe_calculus_support.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (15)</summary><ul class="outline"><li class="k-value"><a href="#L95" title="BEAL_PCI_EVENTUALLY_TAC">BEAL_PCI_EVENTUALLY_TAC</a></li>
+<li class="k-theorem"><a href="#L108" title="BEAL_PC_CARRIER_CLAUSES">BEAL_PC_CARRIER_CLAUSES</a></li>
+<li class="k-theorem"><a href="#L119" title="BEAL_PC_TYPING_RULES">BEAL_PC_TYPING_RULES</a></li>
+<li class="k-theorem"><a href="#L160" title="BEAL_PC_BODY_ADD_LCOMM">BEAL_PC_BODY_ADD_LCOMM</a></li>
+<li class="k-value"><a href="#L175" title="BEAL_PC_FACTS_TAC">BEAL_PC_FACTS_TAC</a></li>
+<li class="k-value"><a href="#L204" title="beal_pc_is_rewrite">beal_pc_is_rewrite</a></li>
+<li class="k-value"><a href="#L211" title="beal_pc_is_const">beal_pc_is_const</a></li>
+<li class="k-value"><a href="#L216" title="BEAL_PC_INTRO_MEM_TAC">BEAL_PC_INTRO_MEM_TAC</a></li>
+<li class="k-value"><a href="#L242" title="beal_pc_saturate">beal_pc_saturate</a></li>
+<li class="k-value"><a href="#L272" title="BEAL_PC_PREP_TAC">BEAL_PC_PREP_TAC</a></li>
+<li class="k-value"><a href="#L291" title="BEAL_PC_SOLVE_TAC">BEAL_PC_SOLVE_TAC</a></li>
+<li class="k-value"><a href="#L334" title="BEAL_PC_TYPING_TAC">BEAL_PC_TYPING_TAC</a></li>
+<li class="k-value"><a href="#L352" title="beal_pc_dest_op">beal_pc_dest_op</a></li>
+<li class="k-value"><a href="#L357" title="beal_pc_prove">beal_pc_prove</a></li>
+<li class="k-value"><a href="#L365" title="BEAL_PC_BODY_TAC">BEAL_PC_BODY_TAC</a></li></ul></details>
+<details open><summary>Loads (6)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_cone_body.ml.html">Beal/beal_cone_body.ml</a></li><li><a href="beal_cone_support_congr.ml.html">Beal/beal_cone_support_congr.ml</a></li><li><a href="beal_cone_environment.ml.html">Beal/beal_cone_environment.ml</a></li><li><a href="beal_lib_ix.ml.html">Beal/beal_lib_ix.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_probe_calculus_raw_probes.ml.html">Beal/beal_probe_calculus_raw_probes.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="493"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* SUPPORT FILE of the probe calculus: tactics for the internal model        *)</c>
+<c>(* (Beal/beal_probe_calculus_*.ml).                                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   BEAL_PCI_EVENTUALLY_TAC                                                 *)</c>
+<c>(*       moves every assumption eventually p u to the goal eventually q u    *)</c>
+<c>(*       and reduces to the pointwise implication.                           *)</c>
+<c>(*   BEAL_PC_FACTS_TAC rules                                                 *)</c>
+<c>(*       adds to the assumptions what the validity assumptions give: rules   *)</c>
+<c>(*       are theorems "validity ==&gt; conjunction of facts"                    *)</c>
+<c>(*       (BEAL_PCI_CTX_FACTS, BEAL_PCI_RAW_FACTS, ...).                      *)</c>
+<c>(*       Beal/beal_probe_calculus_raw_probes.ml defines BEAL_PCI_FACTS_TAC,  *)</c>
+<c>(*       this tactic with the rules for series, families of groups, contexts *)</c>
+<c>(*       and raw probes.                                                     *)</c>
+<c>(*   BEAL_PC_TYPING_TAC ths                                                  *)</c>
+<c>(*       TERMINAL. Typing side conditions by backchaining with               *)</c>
+<c>(*       BEAL_PC_TYPING_RULES and the assumptions: t IN S (t from ixpair,    *)</c>
+<c>(*       ixfst, ixsnd, ixapp, ixfun, ixunit, group operations, typed maps; S *)</c>
+<c>(*       from ixprod, ixpi, {ixunit}, carriers); !y. y IN Y ==&gt; f y IN X     *)</c>
+<c>(*       (the bound variable is taken apart along the products of Y); FINITE *)</c>
+<c>(*       S and ~(S = {}); beal_cone_body L X b for b from comap, add, zero,  *)</c>
+<c>(*       shift, sum of bodies of the assumptions; agreement of maps !y. y IN *)</c>
+<c>(*       Y ==&gt; f y = g y; conjunctions of these.                             *)</c>
+<c>(*   BEAL_PC_BODY_TAC ths                                                    *)</c>
+<c>(*       TERMINAL. An equation E1 = E2 of body expressions on a coded        *)</c>
+<c>(*       carrier, built from bodies of the assumptions by                    *)</c>
+<c>(*       beal_cone_body_comap, _add, _zero: normal form "sum of pullbacks of *)</c>
+<c>(*       atoms" (comap of comap, comap of add, comap of zero, comap along    *)</c>
+<c>(*       the identity), sums compared up to associativity and commutativity, *)</c>
+<c>(*       pullbacks compared up to agreement of the maps on the carrier;      *)</c>
+<c>(*       every side condition by the prover of BEAL_PC_TYPING_TAC.           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* In both, the theorems ths that are equations are rewrite rules            *)</c>
+<c>(* (definitions of explicit maps as beal_pci_swap3; unfolding clauses), the  *)</c>
+<c>(* others further backchaining rules.                                        *)</c>
+<c>(* HOW TO USE. (1) Bring the validity assumptions to facts:                  *)</c>
+<c>(* BEAL_PCI_FACTS_TAC (after STRIP_TAC). (2) Unfold constructed contexts and *)</c>
+<c>(* raw probes with the UNFOLDING CLAUSES, never with the definitions:        *)</c>
+<c>(* BEAL_PCI_CTX_PROD_CLAUSES, _CTX_MORE_CLAUSES, _CTX_SHIFT_CLAUSES,         *)</c>
+<c>(* BEAL_PCI_RAW_SEED_CLAUSES, BEAL_PCI_CTX_ATT_CLAUSES,                      *)</c>
+<c>(* BEAL_PCI_RAW_PACK_CLAUSES (Beal/beal_probe_calculus_raw_probes.ml);       *)</c>
+<c>(* BEAL_PCI_PROJ_FRESH_CLAUSES                                               *)</c>
+<c>(* (Beal/beal_probe_calculus_saturation_samples.ml);                         *)</c>
+<c>(* BEAL_PCI_EDGE_TARGET_CLAUSES,                                             *)</c>
+<c>(* BEAL_PCI_CHART_CAR_CTX (Beal/beal_probe_calculus_saturation_chart.ml);    *)</c>
+<c>(* BEAL_PCI_RAW_OF_BODY_CLAUSES, _RAW_SHIFT_CLAUSES,                         *)</c>
+<c>(* _RAW_PROD_CLAUSES, _RAW_PI_CLAUSES                                        *)</c>
+<c>(* (Beal/beal_probe_calculus_constructors.ml); the projections stay          *)</c>
+<c>(* folded (beal_pci_ctx_body G, never SND G). (3) Reduce to one index        *)</c>
+<c>(* (BEAL_PCI_EVENTUALLY_TAC or ALWAYS_EVENTUALLY, X_GEN_TAC, REWRITE_TAC[]), *)</c>
+<c>(* give witnesses, and close the body equations by BEAL_PC_BODY_TAC[..] and  *)</c>
+<c>(* the typing goals by BEAL_PC_TYPING_TAC[..]. Examples: the proofs of       *)</c>
+<c>(* BEAL_PCI_CTX_EXT_REFL, _CTX_PROD_EXT_LEFT, _CTX_PROD_EXT_RIGHT,           *)</c>
+<c>(* _CTX_ISO_SWAP, _CTX_MORE_EXT in Beal/beal_probe_calculus_context.ml.      *)</c>
+<c>(* LIMITS (what the tactics do not do). The body tactic knows comap, add,    *)</c>
+<c>(* zero; a shift, a tap or a finite sum inside an expression is an atom for  *)</c>
+<c>(* it (use BEAL_CONE_BODY_ADD_SHIFT, _COMAP_SHIFT, _COMAP_SUM, _COMAP_TAP by *)</c>
+<c>(* hand first); it proves equations only (no SUBSET, no frame bounds). The   *)</c>
+<c>(* prover takes variables apart along ixprod only; a variable in an ixpi     *)</c>
+<c>(* carrier stays whole and is used through ixapp (a FINITE assumption for    *)</c>
+<c>(* the index set is needed); maps into a product are closed under ixfst,     *)</c>
+<c>(* ixsnd by forward reasoning on the assumptions. Carriers must be           *)</c>
+<c>(* syntactically in normal form: the clauses above and                       *)</c>
+<c>(* BEAL_PC_CARRIER_CLAUSES do it for products; the carriers of               *)</c>
+<c>(* beal_ix_pi_group and beal_cone_env_pi need FINITE J and are not           *)</c>
+<c>(* rewritten. Depth of backchaining: 14.                                     *)</c>
+<c>(* Inputs: Beal/beal_cone_body.ml (the laws of comap, add, zero used by the  *)</c>
+<c>(* tactics: BEAL_CONE_BODY_ADD, _ZERO, _COMAP, _COMAP_ADD, _COMAP_COMAP,     *)</c>
+<c>(* _COMAP_ZERO, _COMAP_ID, _ADD_ASSOC, _ADD_SYM, _ADD_LZERO, _ADD_RZERO,     *)</c>
+<c>(* _SUM, _MAP), Beal/beal_cone_support_congr.ml                              *)</c>
+<c>(* (BEAL_CONE_BODY_COMAP_CONGR), Beal/beal_cone_environment.ml,              *)</c>
+<c>(* Beal/beal_lib_ix.ml (carriers), Tensor/tr_basic.ml (in the prelude). No   *)</c>
+<c>(* probe file: the tactics are below the model. Used in                      *)</c>
+<c>(* Beal/beal_probe_calculus_raw_probes.ml and through it in every file of    *)</c>
+<c>(* the internal model.                                                       *)</c>
+<c>(* Lemmas of the tactics: BEAL_PC_CARRIER_CLAUSES,                           *)</c>
+<c>(* BEAL_PC_TYPING_RULES, BEAL_PC_BODY_ADD_LCOMM. Arithmetic priority: real.  *)</c>
+<c>(* ========================================================================= *)</c>
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_body.ml.html"><g>"Beal/beal_cone_body.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_support_congr.ml.html"><g>"Beal/beal_cone_support_congr.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_environment.ml.html"><g>"Beal/beal_cone_environment.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_lib_ix.ml.html"><g>"Beal/beal_lib_ix.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Move every assumption eventually p u to the goal eventually q u and       *)</c>
+<c>(* reduce to the pointwise implication.                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>BEAL_PCI_EVENTUALLY_TAC</d> : tactic =
+  <k>let</k> is_ev tm =
+    <k>try</k> fst(<m c=3>dest_const</m>(fst(<m c=4>strip_comb</m> <a href="#L96">tm</a>))) = <g>"eventually"</g>
+    <k>with</k> Failure _ -&gt; <k>false</k> <k>in</k>
+  <m c=5>REPEAT</m>(<m c=6>FIRST_X_ASSUM</m>(<m c=7>MP_TAC</m> <m c=8>o</m> <m c=9>check</m> (<a href="#L96">is_ev</a> <m c=8>o</m> <m c=10>concl</m>))) <m c=11>THEN</m>
+  <m c=12>REWRITE_TAC</m>[<m c=13>IMP_IMP</m>; <m c=14>GSYM</m> <a s=32>EVENTUALLY_AND</a>] <m c=11>THEN</m>
+  <m c=15>MATCH_MP_TAC</m>(<m c=16>REWRITE_RULE</m>[<m c=17>IMP_CONJ</m>] <a s=39>EVENTUALLY_MONO</a>) <m c=11>THEN</m> <m c=12>REWRITE_TAC</m>[];;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Lemmas of the tactics.                                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The carriers of the groups and environments on coded products and units   *)</c>
+<k>let</k> <d s=40>BEAL_PC_CARRIER_CLAUSES</d> = <m c=18>prove</m>
+ (<t>`(<m c=19>!</m><v>G</v> <v>H</v>. <a s=45>group_carrier</a> (<a s=46>beal_ix_prod_group</a> <v>G</v> <v>H</v>) =
+          <a s=47>ixprod</a> (<a s=45>group_carrier</a> <v>G</v>) (<a s=45>group_carrier</a> <v>H</v>)) <m c=20>/\</m>
+   <a s=45>group_carrier</a> <a s=50>beal_ix_unit_group</a> = {<a s=51>ixunit</a>} <m c=20>/\</m>
+   (<m c=19>!</m><v>A</v> <v>B</v>. <a s=52>beal_cone_env_carrier</a> (<a s=53>beal_cone_env_prod</a> <v>A</v> <v>B</v>) =
+          <a s=47>ixprod</a> (<a s=52>beal_cone_env_carrier</a> <v>A</v>) (<a s=52>beal_cone_env_carrier</a> <v>B</v>)) <m c=20>/\</m>
+   (<m c=19>!</m><v>si</v> <v>X</v>. <a s=52>beal_cone_env_carrier</a> (<a s=54>beal_cone_env_atom</a> <v>si</v> <v>X</v>) = <v>X</v>)`</t>,
+  <m c=12>REWRITE_TAC</m>[<a s=55>BEAL_IX_PROD_GROUP</a>; <a s=56>BEAL_IX_UNIT_GROUP</a>; <a s=57>BEAL_CONE_ENV_PROD</a>;
+              <a s=58>BEAL_CONE_ENV_ATOM</a>]);;
+
+<c>(* The typing rules: backchaining rules of BEAL_PC_TYPING_TAC *)</c>
+<k>let</k> <d s=59>BEAL_PC_TYPING_RULES</d> = <m c=18>prove</m>
+ (<t>`(<m c=19>!</m><v>G</v>:(<a s=60>idx</a>)<a s=61>group</a>. <a s=62>group_id</a> <v>G</v> <m c=21>IN</m> <a s=45>group_carrier</a> <v>G</v>) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>G</v>:(<a s=60>idx</a>)<a s=61>group</a>) <v>x</v>.
+        <v>x</v> <m c=21>IN</m> <a s=45>group_carrier</a> <v>G</v> <m c=22>==&gt;</m> <a s=67>group_inv</a> <v>G</v> <v>x</v> <m c=21>IN</m> <a s=45>group_carrier</a> <v>G</v>) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>G</v>:(<a s=60>idx</a>)<a s=61>group</a>) <v>x</v> <v>y</v>.
+        <v>x</v> <m c=21>IN</m> <a s=45>group_carrier</a> <v>G</v> <m c=20>/\</m> <v>y</v> <m c=21>IN</m> <a s=45>group_carrier</a> <v>G</v>
+        <m c=22>==&gt;</m> <a s=68>group_mul</a> <v>G</v> <v>x</v> <v>y</v> <m c=21>IN</m> <a s=45>group_carrier</a> <v>G</v>) <m c=20>/\</m>
+   (<m c=19>!</m><v>X</v> <v>Y</v>. <m c=23>FINITE</m> <v>X</v> <m c=20>/\</m> <m c=23>FINITE</m> <v>Y</v> <m c=22>==&gt;</m> <m c=23>FINITE</m> (<a s=47>ixprod</a> <v>X</v> <v>Y</v>)) <m c=20>/\</m>
+   (<m c=19>!</m><v>X</v> <v>Y</v>. <m c=24>~</m>(<v>X</v> = {}) <m c=20>/\</m> <m c=24>~</m>(<v>Y</v> = {}) <m c=22>==&gt;</m> <m c=24>~</m>(<a s=47>ixprod</a> <v>X</v> <v>Y</v> = {})) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>J</v>:K-&gt;<m c=25>bool</m>) <v>A</v>.
+        <m c=23>FINITE</m> <v>J</v> <m c=20>/\</m> (<m c=19>!</m><v>i</v>. <v>i</v> <m c=21>IN</m> <v>J</v> <m c=22>==&gt;</m> <m c=23>FINITE</m> (<v>A</v> <v>i</v>)) <m c=22>==&gt;</m> <m c=23>FINITE</m> (<a s=75>ixpi</a> <v>J</v> <v>A</v>)) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>J</v>:K-&gt;<m c=25>bool</m>) <v>A</v>. (<m c=19>!</m><v>i</v>. <v>i</v> <m c=21>IN</m> <v>J</v> <m c=22>==&gt;</m> <m c=24>~</m>(<v>A</v> <v>i</v> = {})) <m c=22>==&gt;</m> <m c=24>~</m>(<a s=75>ixpi</a> <v>J</v> <v>A</v> = {})) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>J</v>:K-&gt;<m c=25>bool</m>) <v>A</v> <v>g</v>.
+        <m c=23>FINITE</m> <v>J</v> <m c=20>/\</m> (<m c=19>!</m><v>i</v>. <v>i</v> <m c=21>IN</m> <v>J</v> <m c=22>==&gt;</m> <v>g</v> <v>i</v> <m c=21>IN</m> <v>A</v> <v>i</v>) <m c=22>==&gt;</m> <a s=76>ixfun</a> <v>J</v> <v>g</v> <m c=21>IN</m> <a s=75>ixpi</a> <v>J</v> <v>A</v>) <m c=20>/\</m>
+   (<m c=19>!</m><v>a</v>:<a s=60>idx</a>. <m c=23>FINITE</m> {<v>a</v>}) <m c=20>/\</m> (<m c=19>!</m><v>a</v>:<a s=60>idx</a>. <m c=24>~</m>({<v>a</v>} = {})) <m c=20>/\</m>
+   (<m c=19>!</m><v>G</v>:(<a s=60>idx</a>)<a s=61>group</a>. <m c=24>~</m>(<a s=45>group_carrier</a> <v>G</v> = {})) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>L</v>:<a s=77>beal_pm</a>) <v>X</v>. <a s=78>beal_cone_price_model</a> <v>L</v>
+                    <m c=22>==&gt;</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> (<a s=80>beal_cone_body_zero</a> <v>L</v> <v>X</v>)) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>L</v>:<a s=77>beal_pm</a>) <v>X</v> <v>b</v> <v>c</v>.
+        <a s=78>beal_cone_price_model</a> <v>L</v> <m c=20>/\</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=20>/\</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> <v>c</v>
+        <m c=22>==&gt;</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> (<a s=81>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> <v>c</v>)) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>L</v>:<a s=77>beal_pm</a>) <v>X</v> <v>Y</v> <v>b</v> <v>f</v>.
+        <a s=78>beal_cone_price_model</a> <v>L</v> <m c=20>/\</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=20>/\</m>
+        (<m c=19>!</m><v>y</v>. <v>y</v> <m c=21>IN</m> <v>Y</v> <m c=22>==&gt;</m> <v>f</v> <v>y</v> <m c=21>IN</m> <v>X</v>)
+        <m c=22>==&gt;</m> <a s=79>beal_cone_body</a> <v>L</v> <v>Y</v> (<a s=82>beal_cone_body_comap</a> <v>L</v> <v>X</v> <v>Y</v> <v>b</v> <v>f</v>)) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>L</v>:<a s=77>beal_pm</a>) <v>X</v> <v>b</v> <v>a</v>.
+        <a s=78>beal_cone_price_model</a> <v>L</v> <m c=20>/\</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v>
+        <m c=22>==&gt;</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> (<a s=83>beal_cone_body_shift</a> <v>L</v> <v>X</v> <v>b</v> <v>a</v>)) <m c=20>/\</m>
+   (<m c=19>!</m>(<v>L</v>:<a s=77>beal_pm</a>) <v>X</v> (<v>J</v>:K-&gt;<m c=25>bool</m>) <v>b</v>.
+        <a s=78>beal_cone_price_model</a> <v>L</v> <m c=20>/\</m> <m c=23>FINITE</m> <v>J</v> <m c=20>/\</m>
+        (<m c=19>!</m><v>j</v>. <v>j</v> <m c=21>IN</m> <v>J</v> <m c=22>==&gt;</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> (<v>b</v> <v>j</v>))
+        <m c=22>==&gt;</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> (<a s=84>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>J</v> <v>b</v>))`</t>,
+  <m c=12>REWRITE_TAC</m>[<a s=85>GROUP_ID</a>; <a s=86>GROUP_INV</a>; <a s=87>GROUP_MUL</a>; <a s=88>TR_BASIC_FINITE_IXPROD</a>;
+              <a s=89>TR_BASIC_FINITE_IXPI</a>; <m c=26>FINITE_SING</m>; <m c=27>NOT_INSERT_EMPTY</m>;
+              <a s=94>GROUP_CARRIER_NONEMPTY</a>; <a s=95>TR_BASIC_IXPROD_EQ_EMPTY</a>;
+              <m c=28>DE_MORGAN_THM</m>; <a s=98>BEAL_CONE_BODY_ADD</a>; <a s=99>BEAL_CONE_BODY_COMAP</a>;
+              <a s=100>BEAL_CONE_BODY_SUM</a>] <m c=11>THEN</m>
+  <m c=29>ASM_SMT_TAC</m>[<a s=103>TR_BASIC_IXFUN_IN_IXPI</a>; <a s=104>BEAL_CONE_BODY_ZERO</a>; <a s=105>beal_cone_body_shift</a>;
+    <a s=106>BEAL_CONE_BODY_MAP</a>; <a s=107>TR_BASIC_IXPI_EQ_EMPTY</a>]);;
+
+<c>(* Left commutativity of the sum of bodies *)</c>
+<k>let</k> <d s=108>BEAL_PC_BODY_ADD_LCOMM</d> = <m c=18>prove</m>
+ (<t>`<m c=19>!</m>(<v>L</v>:<a s=77>beal_pm</a>) <v>X</v> <v>a</v> <v>b</v> <v>c</v>.
+        <a s=78>beal_cone_price_model</a> <v>L</v> <m c=20>/\</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> <v>a</v> <m c=20>/\</m>
+        <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=20>/\</m> <a s=79>beal_cone_body</a> <v>L</v> <v>X</v> <v>c</v>
+        <m c=22>==&gt;</m> <a s=81>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>a</v> (<a s=81>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> <v>c</v>) =
+            <a s=81>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=81>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>a</v> <v>c</v>)`</t>,
+  <m c=29>ASM_SMT_TAC</m>[<a s=109>BEAL_CONE_BODY_ADD_ASSOC</a>; <a s=110>BEAL_CONE_BODY_ADD_SYM</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* BEAL_PC_FACTS_TAC rules: for every assumption that matches the antecedent *)</c>
+<c>(* of one of the rules (theorems "validity ==&gt; facts", as                    *)</c>
+<c>(* BEAL_PCI_CTX_FACTS, BEAL_PCI_RAW_FACTS), add the conjuncts of the         *)</c>
+<c>(* consequent to the assumptions (the validity assumption stays).            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> (<d s=111>BEAL_PC_FACTS_TAC</d> : thm list -&gt; tactic) = <k>fun</k> rules (asl,w <k>as</k> gl) -&gt;
+  <k>let</k> facts = <m c=30>flat</m> (<m c=31>map</m> (<k>fun</k> (_,th) -&gt; <m c=30>flat</m> (<m c=31>map</m> (<k>fun</k> r -&gt;
+       <k>try</k> <m c=32>CONJUNCTS</m> (<m c=33>MATCH_MP</m> <a href="#L176">r</a> <a href="#L176">th</a>) <k>with</k> Failure _ -&gt; []) <a href="#L175">rules</a>)) <a href="#L175">asl</a>) <k>in</k>
+  <k>let</k> <k>rec</k> add known l =
+    <k>match</k> <a href="#L178">l</a> <k>with</k>
+      [] -&gt; []
+    | th::t -&gt; <k>if</k> <m c=34>exists</m> (<m c=35>aconv</m> (<m c=10>concl</m> <a href="#L181">th</a>)) <a href="#L178">known</a> <k>then</k> <a href="#L178">add</a> <a href="#L178">known</a> <a href="#L181">t</a>
+               <k>else</k> <a href="#L181">th</a> :: <a href="#L178">add</a> (<m c=10>concl</m> <a href="#L181">th</a> :: <a href="#L178">known</a>) <a href="#L181">t</a> <k>in</k>
+  <m c=36>MAP_EVERY</m> <m c=37>ASSUME_TAC</m> (<a href="#L178">add</a> (<m c=31>map</m> (<m c=10>concl</m> <m c=8>o</m> snd) <a href="#L175">asl</a>) <a href="#L176">facts</a>) <a href="#L175">gl</a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* BEAL_PC_TYPING_TAC ths: a terminal tactic for the typing side conditions  *)</c>
+<c>(* of the context algebra, by backchaining with a fixed set of rules         *)</c>
+<c>(* (BEAL_PC_TYPING_RULES), the assumptions and the theorems ths:             *)</c>
+<c>(*   membership    t IN S, for t built from ixpair, ixfst, ixsnd, ixapp,     *)</c>
+<c>(*                 ixfun, ixunit, group operations, typed maps, and S built  *)</c>
+<c>(*                 from ixprod, ixpi, {ixunit}, carriers of groups and       *)</c>
+<c>(*                 environments;                                             *)</c>
+<c>(*   typing        !y. y IN Y ==&gt; f y IN X (the bound variable is taken      *)</c>
+<c>(*                 apart along the products of Y);                           *)</c>
+<c>(*   carriers      FINITE S, ~(S = {}) for such S;                           *)</c>
+<c>(*   bodies        beal_cone_body L X b for b built from comap, add, zero,   *)</c>
+<c>(*                 shift, sum and bodies of the assumptions;                 *)</c>
+<c>(*   agreement     !y. y IN Y ==&gt; f y = g y for maps given by such terms;    *)</c>
+<c>(* and conjunctions of these. The theorems ths that are equations are used   *)</c>
+<c>(* as rewrite rules (definitions of explicit maps as beal_pci_swap3,         *)</c>
+<c>(* unfolding clauses), the others as further backchaining rules.             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=128>beal_pc_is_rewrite</d> th =
+  <k>let</k> <k>rec</k> body tm =
+    <k>if</k> <m c=38>is_forall</m> <a href="#L205">tm</a> <k>then</k> <a href="#L205">body</a> (snd(<m c=39>dest_forall</m> <a href="#L205">tm</a>))
+    <k>else</k> <k>if</k> <m c=40>is_imp</m> <a href="#L205">tm</a> <k>then</k> <a href="#L205">body</a> (<m c=41>rand</m> <a href="#L205">tm</a>)
+    <k>else</k> <k>if</k> <m c=42>is_conj</m> <a href="#L205">tm</a> <k>then</k> <a href="#L205">body</a> (<m c=43>lhand</m> <a href="#L205">tm</a>) <k>else</k> <a href="#L205">tm</a> <k>in</k>
+  <m c=44>is_eq</m> (<a href="#L205">body</a> (<m c=10>concl</m> <a href="#L204">th</a>));;
+
+<k>let</k> <d s=143>beal_pc_is_const</d> name tm =
+  <m c=45>is_const</m> <a href="#L211">tm</a> &amp;&amp; fst(<m c=3>dest_const</m> <a href="#L211">tm</a>) = <a href="#L211">name</a>;;
+
+<c>(* Take a membership hypothesis v IN S of a VARIABLE v apart: in a product v *)</c>
+<c>(* becomes a pair of new variables, in a singleton it becomes the element.   *)</c>
+<k>let</k> <k>rec</k> (<d s=146>BEAL_PC_INTRO_MEM_TAC</d> : thm_tactic) = <k>fun</k> th (asl,w <k>as</k> gl) -&gt;
+  <k>let</k> tm = <m c=10>concl</m> <a href="#L216">th</a> <k>in</k>
+  <k>if</k> <m c=42>is_conj</m> <a href="#L217">tm</a> <k>then</k> <m c=46>CONJUNCTS_THEN</m> <a s=146>BEAL_PC_INTRO_MEM_TAC</a> <a href="#L216">th</a> <a href="#L216">gl</a> <k>else</k>
+  <k>match</k> <a href="#L217">tm</a> <k>with</k>
+    Comb(Comb(Const(<g>"IN"</g>,_),v),s) <k>when</k> <m c=47>is_var</m> v -&gt;
+     (<k>match</k> <m c=4>strip_comb</m> <a href="#L220">s</a> <k>with</k>
+        (h,[_;_]) <k>when</k> <a s=143>beal_pc_is_const</a> <g>"ixprod"</g> h -&gt;
+          <k>let</k> avoid = <m c=48>itlist</m> (<m c=49>union</m> <m c=8>o</m> <m c=50>frees</m> <m c=8>o</m> <m c=10>concl</m> <m c=8>o</m> snd) <a href="#L216">asl</a>
+                             (<m c=49>union</m> (<m c=50>frees</m> <a href="#L216">w</a>) (<m c=50>frees</m> <a href="#L217">tm</a>)) <k>in</k>
+          <k>let</k> n,ty = <m c=51>dest_var</m> <a href="#L220">v</a> <k>in</k>
+          <k>let</k> v1 = <m c=52>variant</m> <a href="#L223">avoid</a> (<m c=53>mk_var</m>(<a href="#L225">n</a>^<g>"1"</g>,ty)) <k>in</k>
+          <k>let</k> v2 = <m c=52>variant</m> (<a href="#L226">v1</a>::<a href="#L223">avoid</a>) (<m c=53>mk_var</m>(<a href="#L225">n</a>^<g>"2"</g>,ty)) <k>in</k>
+          <k>let</k> th' = <m c=54>GEN_REWRITE_RULE</m> <m c=55>I</m> [<a s=167>TR_BASIC_IN_IXPROD</a>] <a href="#L216">th</a> <k>in</k>
+          <m c=56>X_CHOOSE_THEN</m> <a href="#L226">v1</a> (<m c=56>X_CHOOSE_THEN</m> <a href="#L227">v2</a> (<k>fun</k> th2 -&gt;
+            <k>let</k> t1 = <m c=57>CONJUNCT1</m> <a href="#L229">th2</a> <k>and</k> t2 = <m c=57>CONJUNCT1</m>(<m c=58>CONJUNCT2</m> <a href="#L229">th2</a>)
+            <k>and</k> t3 = <m c=58>CONJUNCT2</m>(<m c=58>CONJUNCT2</m> <a href="#L229">th2</a>) <k>in</k>
+            <m c=59>SUBST_ALL_TAC</m> <a href="#L231">t3</a> <m c=11>THEN</m> <a s=146>BEAL_PC_INTRO_MEM_TAC</a> <a href="#L230">t1</a> <m c=11>THEN</m>
+            <a s=146>BEAL_PC_INTRO_MEM_TAC</a> <a href="#L230">t2</a>)) <a href="#L228">th'</a> <a href="#L216">gl</a>
+      | (h,[_;e]) <k>when</k> <a s=143>beal_pc_is_const</a> <g>"INSERT"</g> h &amp;&amp;
+                       <a s=143>beal_pc_is_const</a> <g>"EMPTY"</g> <m c=60>e</m> -&gt;
+          <m c=59>SUBST_ALL_TAC</m> (<m c=54>GEN_REWRITE_RULE</m> <m c=55>I</m> [<m c=61>IN_SING</m>] <a href="#L216">th</a>) <a href="#L216">gl</a>
+      | _ -&gt; <m c=37>ASSUME_TAC</m> <a href="#L216">th</a> <a href="#L216">gl</a>)
+  | _ -&gt; <m c=37>ASSUME_TAC</m> <a href="#L216">th</a> <a href="#L216">gl</a>;;
+
+<c>(* Forward closure of a typing assumption "... ==&gt; t IN ixprod A B" (t not a *)</c>
+<c>(* variable) under the projections                                           *)</c>
+<k>let</k> <d s=180>beal_pc_saturate</d> =
+  <k>let</k> split th =
+    <k>let</k> vs,bod = <m c=62>strip_forall</m>(<m c=10>concl</m> <a href="#L243">th</a>) <k>in</k>
+    <k>let</k> th0 = <m c=63>SPECL</m> <a href="#L244">vs</a> <a href="#L243">th</a> <k>in</k>
+    <k>if</k> <m c=40>is_imp</m> bod <k>then</k>
+      <k>let</k> h = <m c=43>lhand</m> bod <k>in</k>
+      <m c=31>map</m> (<k>fun</k> c -&gt; <m c=64>GENL</m> <a href="#L244">vs</a> (<m c=65>DISCH</m> <a href="#L247">h</a> <a href="#L248">c</a>)) (<m c=32>CONJUNCTS</m> (<m c=66>UNDISCH</m> <a href="#L245">th0</a>))
+    <k>else</k> <m c=31>map</m> (<m c=64>GENL</m> <a href="#L244">vs</a>) (<m c=32>CONJUNCTS</m> <a href="#L245">th0</a>) <k>in</k>
+  <k>let</k> <k>rec</k> sat d th =
+    <k>if</k> <a href="#L250">d</a> = 0 <k>then</k> [] <k>else</k>
+    <k>let</k> vs,bod = <m c=62>strip_forall</m>(<m c=10>concl</m> <a href="#L250">th</a>) <k>in</k>
+    <k>let</k> c = <k>if</k> <m c=40>is_imp</m> bod <k>then</k> <m c=41>rand</m> bod <k>else</k> bod <k>in</k>
+    <k>match</k> <a href="#L253">c</a> <k>with</k>
+      Comb(Comb(Const(<g>"IN"</g>,_),t),s) <k>when</k> not (<m c=47>is_var</m> t) -&gt;
+       (<k>match</k> <m c=4>strip_comb</m> <a href="#L255">s</a> <k>with</k>
+          (h,[_;_]) <k>when</k> <a s=143>beal_pc_is_const</a> <g>"ixprod"</g> <a href="#L247">h</a> -&gt;
+            <k>let</k> conv = <k>if</k> <m c=40>is_imp</m> bod <k>then</k> <m c=67>RAND_CONV</m> <k>else</k> <m c=55>I</m> <k>in</k>
+            <k>let</k> th1 = <m c=68>CONV_RULE</m> (<m c=69>funpow</m> (<m c=70>length</m> <a href="#L252">vs</a>) <m c=71>BINDER_CONV</m>
+                        (<a href="#L258">conv</a>
+                         (<m c=72>GEN_REWRITE_CONV</m> <m c=55>I</m>
+                          [<a s=203>RH_PRICE_JOINT_SPLIT_IN_IXPROD</a>])))
+                        <a href="#L250">th</a> <k>in</k>
+            <k>let</k> ths = <a href="#L243">split</a> <a href="#L259">th1</a> <k>in</k>
+            <a href="#L264">ths</a> @ <m c=30>flat</m> (<m c=31>map</m> (<a href="#L250">sat</a> (<a href="#L250">d</a> - 1)) <a href="#L264">ths</a>)
+        | _ -&gt; [])
+    | _ -&gt; [] <k>in</k>
+  <k>fun</k> th -&gt; <k>try</k> <a href="#L250">sat</a> 3 <a href="#L268">th</a> <k>with</k> Failure _ -&gt; [];;
+
+<c>(* Preparation: the carriers in normal form, variables of products taken     *)</c>
+<c>(* apart, typing assumptions closed under projections                        *)</c>
+<k>let</k> (<d s=204>BEAL_PC_PREP_TAC</d> : thm list -&gt; tactic) = <k>fun</k> rw -&gt;
+  <k>let</k> destructible tm =
+    <k>match</k> <a href="#L273">tm</a> <k>with</k>
+      Comb(Comb(Const(<g>"IN"</g>,_),v),s) <k>when</k> <m c=47>is_var</m> v -&gt;
+       (<k>match</k> <m c=4>strip_comb</m> <a href="#L275">s</a> <k>with</k>
+          (h,[_;_]) <k>when</k> <a s=143>beal_pc_is_const</a> <g>"ixprod"</g> h -&gt; <k>true</k>
+        | (h,[_;e]) <k>when</k> <a s=143>beal_pc_is_const</a> <g>"INSERT"</g> h &amp;&amp;
+                         <a s=143>beal_pc_is_const</a> <g>"EMPTY"</g> <m c=60>e</m> -&gt; <k>true</k>
+        | _ -&gt; <k>false</k>)
+    | _ -&gt; <k>false</k> <k>in</k>
+  <m c=73>RULE_ASSUM_TAC</m>(<m c=16>REWRITE_RULE</m> (<a s=40>BEAL_PC_CARRIER_CLAUSES</a> :: <a href="#L272">rw</a>)) <m c=11>THEN</m>
+  <m c=12>REWRITE_TAC</m> (<a s=40>BEAL_PC_CARRIER_CLAUSES</a> :: <a s=207>TR_BASIC_IXPAIR</a> :: <a href="#L272">rw</a>) <m c=11>THEN</m>
+  <m c=5>REPEAT</m>(<m c=6>FIRST_X_ASSUM</m>(<k>fun</k> th -&gt;
+    <k>if</k> <a href="#L273">destructible</a> (<m c=10>concl</m> <a href="#L284">th</a>) <k>then</k> <a s=146>BEAL_PC_INTRO_MEM_TAC</a> <a href="#L284">th</a>
+    <k>else</k> failwith <g>"BEAL_PC_PREP_TAC"</g>)) <m c=11>THEN</m>
+  (<k>fun</k> (asl,w <k>as</k> gl) -&gt;
+     <m c=36>MAP_EVERY</m> <m c=37>ASSUME_TAC</m> (<m c=30>flat</m> (<m c=31>map</m> (<a s=180>beal_pc_saturate</a> <m c=8>o</m> snd) <a href="#L287">asl</a>)) <a href="#L287">gl</a>);;
+
+<c>(* The backchaining prover (no preparation; depth bound n) *)</c>
+<k>let</k> (<d s=208>BEAL_PC_SOLVE_TAC</d> : thm list -&gt; thm list -&gt; tactic) = <k>fun</k> rw bc -&gt;
+  <k>let</k> rules = <a href="#L291">bc</a> @ <m c=32>CONJUNCTS</m> <a s=59>BEAL_PC_TYPING_RULES</a> <k>in</k>
+  <k>let</k> is_rule th = <m c=40>is_imp</m> (snd(<m c=62>strip_forall</m>(<m c=10>concl</m> <a href="#L293">th</a>))) <k>in</k>
+  <k>let</k> mp_tacs = <m c=31>map</m> <m c=15>MATCH_MP_TAC</m> (<m c=74>filter</m> <a href="#L293">is_rule</a> <a href="#L292">rules</a>)
+  <k>and</k> acc_tacs = <m c=31>map</m> <m c=75>MATCH_ACCEPT_TAC</m> (<m c=74>filter</m> (not <m c=8>o</m> <a href="#L293">is_rule</a>) <a href="#L292">rules</a>) <k>in</k>
+  <k>let</k> norm_ths = <a s=40>BEAL_PC_CARRIER_CLAUSES</a> :: <a s=207>TR_BASIC_IXPAIR</a> :: <a href="#L291">rw</a> <k>in</k>
+  <k>let</k> simp_ths = <a href="#L291">rw</a> @ [<a s=207>TR_BASIC_IXPAIR</a>; <a s=213>TR_BASIC_IXAPP_IXFUN</a>;
+                       <a s=40>BEAL_PC_CARRIER_CLAUSES</a>] <k>in</k>
+  <k>let</k> <k>rec</k> SOLVE n (asl,w <k>as</k> gl) =
+    <k>if</k> <a href="#L299">n</a> &lt;= 0 <k>then</k> failwith <g>"BEAL_PC_SOLVE_TAC: depth"</g> <k>else</k>
+    <k>if</k> <a href="#L299">w</a> = <t>`<m c=76>T</m>`</t> <k>then</k> <m c=77>ACCEPT_TAC</m> <m c=78>TRUTH</m> <a href="#L299">gl</a>
+    <k>else</k> <k>if</k> <m c=42>is_conj</m> <a href="#L299">w</a> <k>then</k> (<m c=79>CONJ_TAC</m> <m c=11>THEN</m> <a href="#L299">SOLVE</a> <a href="#L299">n</a>) <a href="#L299">gl</a>
+    <k>else</k> <k>if</k> <m c=38>is_forall</m> <a href="#L299">w</a> <k>then</k> (<m c=80>GEN_TAC</m> <m c=11>THEN</m> <a href="#L299">SOLVE</a> <a href="#L299">n</a>) <a href="#L299">gl</a>
+    <k>else</k> <k>if</k> <m c=40>is_imp</m> <a href="#L299">w</a> <k>then</k>
+      (<m c=81>DISCH_THEN</m> <a s=146>BEAL_PC_INTRO_MEM_TAC</a> <m c=11>THEN</m> <m c=12>REWRITE_TAC</m> <a href="#L296">norm_ths</a> <m c=11>THEN</m>
+       <a href="#L299">SOLVE</a> <a href="#L299">n</a>) <a href="#L299">gl</a>
+    <k>else</k> ATOM <a href="#L299">n</a> <a href="#L299">gl</a>
+  <k>and</k> IXAPP n (asl,w <k>as</k> gl) =
+    <k>match</k> <a href="#L308">w</a> <k>with</k>
+      Comb(Comb(Const(<g>"IN"</g>,_),t),s) -&gt;
+       (<k>match</k> <m c=4>strip_comb</m> <a href="#L310">t</a> <k>with</k>
+          (h,[jset;x;j]) <k>when</k> <a s=143>beal_pc_is_const</a> <g>"ixapp"</g> h -&gt;
+            <k>let</k> v = <m c=82>genvar</m> (<m c=83>type_of</m> <a href="#L312">j</a>) <k>in</k>
+            <k>let</k> a = <m c=84>mk_abs</m>(<a href="#L313">v</a>,<m c=85>subst</m> [<a href="#L313">v</a>,<a href="#L312">j</a>] <a href="#L310">s</a>) <k>in</k>
+            <k>let</k> th = <m c=86>ISPECL</m> [<a href="#L312">jset</a>;<a href="#L314">a</a>;<a href="#L312">x</a>;<a href="#L312">j</a>] <a s=236>TR_BASIC_IXAPP_IN_IXPI</a> <k>in</k>
+            <k>let</k> th' = <m c=68>CONV_RULE</m> (<m c=67>RAND_CONV</m> (<m c=67>RAND_CONV</m> <m c=87>BETA_CONV</m>)) <a href="#L315">th</a> <k>in</k>
+            (<m c=15>MATCH_MP_TAC</m> <a href="#L316">th'</a> <m c=11>THEN</m> <a href="#L299">SOLVE</a> (<a href="#L308">n</a> - 1)) <a href="#L308">gl</a>
+        | _ -&gt; failwith <g>"IXAPP"</g>)
+    | _ -&gt; failwith <g>"IXAPP"</g>
+  <k>and</k> ATOM n (asl,w <k>as</k> gl) =
+    (<m c=88>FIRST_ASSUM</m> <m c=75>MATCH_ACCEPT_TAC</m> <m c=89>ORELSE</m>
+     (<k>if</k> <m c=44>is_eq</m> <a href="#L320">w</a>
+      <k>then</k> <m c=90>REFL_TAC</m> <m c=89>ORELSE</m> (<m c=91>ASM_SIMP_TAC</m> <a href="#L297">simp_ths</a> <m c=11>THEN</m> <m c=92>NO_TAC</m>)
+      <k>else</k> <m c=92>NO_TAC</m>) <m c=89>ORELSE</m>
+     (<m c=93>GEN_REWRITE_TAC</m> <m c=55>I</m> [<a s=251>TR_BASIC_IXPAIR_IN_IXPROD</a>] <m c=11>THEN</m> <a href="#L299">SOLVE</a> <a href="#L320">n</a>) <m c=89>ORELSE</m>
+     (<m c=93>GEN_REWRITE_TAC</m> <m c=55>I</m> [<m c=61>IN_SING</m>] <m c=11>THEN</m>
+      (<m c=90>REFL_TAC</m> <m c=89>ORELSE</m> (<m c=91>ASM_SIMP_TAC</m> <a href="#L297">simp_ths</a> <m c=11>THEN</m> <m c=92>NO_TAC</m>))) <m c=89>ORELSE</m>
+     IXAPP <a href="#L320">n</a> <m c=89>ORELSE</m> <m c=94>FIRST</m> <a href="#L295">acc_tacs</a> <m c=89>ORELSE</m>
+     <m c=94>FIRST</m> (<m c=31>map</m> (<k>fun</k> t -&gt; <a href="#L329">t</a> <m c=11>THEN</m> <m c=95>BETA_TAC</m> <m c=11>THEN</m> <a href="#L299">SOLVE</a> (<a href="#L320">n</a> - 1)) <a href="#L294">mp_tacs</a>) <m c=89>ORELSE</m>
+     <m c=88>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=15>MATCH_MP_TAC</m> <a href="#L330">th</a> <m c=11>THEN</m> <m c=95>BETA_TAC</m> <m c=11>THEN</m>
+                           <a href="#L299">SOLVE</a> (<a href="#L320">n</a> - 1))) <a href="#L320">gl</a> <k>in</k>
+  <a href="#L299">SOLVE</a> 14;;
+
+<k>let</k> (<d s=256>BEAL_PC_TYPING_TAC</d> : thm list -&gt; tactic) = <k>fun</k> ths -&gt;
+  <k>let</k> rw,bc = <m c=96>partition</m> <a s=128>beal_pc_is_rewrite</a> <a href="#L334">ths</a> <k>in</k>
+  <a s=204>BEAL_PC_PREP_TAC</a> <a href="#L335">rw</a> <m c=11>THEN</m> <a s=208>BEAL_PC_SOLVE_TAC</a> <a href="#L335">rw</a> bc;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* BEAL_PC_BODY_TAC ths: a terminal tactic for an equation E1 = E2 of body   *)</c>
+<c>(* expressions on a coded carrier, built from bodies of the assumptions by   *)</c>
+<c>(* beal_cone_body_comap, beal_cone_body_add, beal_cone_body_zero. Both sides *)</c>
+<c>(* are brought to the normal form "sum of pullbacks of atoms" (comap of      *)</c>
+<c>(* comap, comap of add, comap of zero, comap along the identity) and the     *)</c>
+<c>(* sums are compared up to associativity and commutativity; two pullbacks of *)</c>
+<c>(* the same atom are equal when their maps AGREE ON THE CARRIER              *)</c>
+<c>(* (BEAL_CONE_BODY_COMAP_CONGR). Every side condition (map into the carrier, *)</c>
+<c>(* body on the carrier, price model, agreement of maps) is proved from the   *)</c>
+<c>(* assumptions by the prover of BEAL_PC_TYPING_TAC. The theorems ths are     *)</c>
+<c>(* used as in BEAL_PC_TYPING_TAC.                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=259>beal_pc_dest_op</d> name n tm =
+  <k>let</k> h,args = <m c=4>strip_comb</m> <a href="#L352">tm</a> <k>in</k>
+  <k>if</k> <a s=143>beal_pc_is_const</a> <a href="#L352">name</a> <a href="#L353">h</a> &amp;&amp; <m c=70>length</m> args = <a href="#L352">n</a> <k>then</k> args
+  <k>else</k> failwith <g>"beal_pc_dest_op"</g>;;
+
+<k>let</k> <d s=260>beal_pc_prove</d> (asl:(string * thm) list) (tac:tactic) (tm:term) : thm =
+  <k>let</k> (_,gls,just) =
+    <k>try</k> <a href="#L357">tac</a> (<a href="#L357">asl</a>,<a href="#L357">tm</a>)
+    <k>with</k> Failure s -&gt;
+      failwith (<g>"BEAL_PC: cannot prove "</g> ^ <m c=97>string_of_term</m> <a href="#L357">tm</a> ^ <g>" ("</g> ^ <a href="#L360">s</a> ^ <g>")"</g>) <k>in</k>
+  <k>if</k> <a href="#L358">gls</a> = [] <k>then</k> <a href="#L358">just</a> <m c=98>null_inst</m> []
+  <k>else</k> failwith (<g>"BEAL_PC: cannot prove "</g> ^ <m c=97>string_of_term</m> <a href="#L357">tm</a>);;
+
+<k>let</k> (<d s=265>BEAL_PC_BODY_TAC</d> : thm list -&gt; tactic) =
+  <k>let</k> is_add = <m c=99>can</m> (<a s=259>beal_pc_dest_op</a> <g>"beal_cone_body_add"</g> 4)
+  <k>and</k> is_zero = <m c=99>can</m> (<a s=259>beal_pc_dest_op</a> <g>"beal_cone_body_zero"</g> 2)
+  <k>and</k> is_comap = <m c=99>can</m> (<a s=259>beal_pc_dest_op</a> <g>"beal_cone_body_comap"</g> 5) <k>in</k>
+  <k>let</k> mk_add m y b c = <m c=100>list_mk_icomb</m> <g>"beal_cone_body_add"</g> [<a href="#L369">m</a>;<a href="#L369">y</a>;<a href="#L369">b</a>;<a href="#L369">c</a>]
+  <k>and</k> mk_zero m y = <m c=100>list_mk_icomb</m> <g>"beal_cone_body_zero"</g> [<a href="#L370">m</a>;<a href="#L370">y</a>] <k>in</k>
+  <k>let</k> <k>rec</k> fold m y l =
+    <k>match</k> <a href="#L371">l</a> <k>with</k>
+      [] -&gt; <a href="#L370">mk_zero</a> <a href="#L371">m</a> <a href="#L371">y</a>
+    | [s] -&gt; <a href="#L374">s</a>
+    | s::t -&gt; <a href="#L369">mk_add</a> <a href="#L371">m</a> <a href="#L371">y</a> <a href="#L375">s</a> (<a href="#L371">fold</a> <a href="#L371">m</a> <a href="#L371">y</a> <a href="#L375">t</a>) <k>in</k>
+  <k>let</k> app prover lemma args =
+    <k>let</k> th = <m c=86>ISPECL</m> <a href="#L376">args</a> <a href="#L376">lemma</a> <k>in</k>
+    <m c=101>MP</m> <a href="#L377">th</a> (<m c=102>end_itlist</m> <m c=103>CONJ</m> (<m c=31>map</m> <a href="#L376">prover</a> (<m c=104>conjuncts</m> (<m c=43>lhand</m>(<m c=10>concl</m> <a href="#L377">th</a>))))) <k>in</k>
+  <c>(* |- add (fold l1) (fold l2) = fold (l1 @ l2) *)</c>
+  <k>let</k> <k>rec</k> append_thm prover m y l1 l2 =
+    <k>match</k> (<a href="#L380">l1</a>,<a href="#L380">l2</a>) <k>with</k>
+      ([],_) -&gt; <a href="#L376">app</a> <a href="#L380">prover</a> <a s=278>BEAL_CONE_BODY_ADD_LZERO</a> [<a href="#L380">m</a>;<a href="#L380">y</a>;<a href="#L371">fold</a> <a href="#L380">m</a> <a href="#L380">y</a> <a href="#L380">l2</a>]
+    | (_,[]) -&gt; <a href="#L376">app</a> <a href="#L380">prover</a> <a s=279>BEAL_CONE_BODY_ADD_RZERO</a> [<a href="#L380">m</a>;<a href="#L380">y</a>;<a href="#L371">fold</a> <a href="#L380">m</a> <a href="#L380">y</a> <a href="#L380">l1</a>]
+    | ([s],_) -&gt; <m c=105>REFL</m> (<a href="#L369">mk_add</a> <a href="#L380">m</a> <a href="#L380">y</a> <a href="#L384">s</a> (<a href="#L371">fold</a> <a href="#L380">m</a> <a href="#L380">y</a> <a href="#L380">l2</a>))
+    | (s::t,_) -&gt;
+        <k>let</k> th0 = <a href="#L376">app</a> <a href="#L380">prover</a> <a s=109>BEAL_CONE_BODY_ADD_ASSOC</a>
+                    [<a href="#L380">m</a>;<a href="#L380">y</a>;<a href="#L385">s</a>;<a href="#L371">fold</a> <a href="#L380">m</a> <a href="#L380">y</a> <a href="#L385">t</a>;<a href="#L371">fold</a> <a href="#L380">m</a> <a href="#L380">y</a> <a href="#L380">l2</a>] <k>in</k>
+        <m c=106>TRANS</m> <a href="#L386">th0</a> (<m c=107>AP_TERM</m> (<m c=108>rator</m>(<m c=41>rand</m>(<m c=10>concl</m> <a href="#L386">th0</a>)))
+                           (<a href="#L380">append_thm</a> <a href="#L380">prover</a> <a href="#L380">m</a> <a href="#L380">y</a> <a href="#L385">t</a> <a href="#L380">l2</a>)) <k>in</k>
+  <c>(* |- fold l = add s_k (fold (l without its k-th element)), length l &gt;= 2 *)</c>
+  <k>let</k> <k>rec</k> pull_thm prover m y l k =
+    <k>if</k> <a href="#L391">k</a> = 0 <k>then</k> <m c=105>REFL</m> (<a href="#L371">fold</a> <a href="#L391">m</a> <a href="#L391">y</a> <a href="#L391">l</a>) <k>else</k>
+    <k>match</k> <a href="#L391">l</a> <k>with</k>
+      [a;b] -&gt; <a href="#L376">app</a> <a href="#L391">prover</a> <a s=110>BEAL_CONE_BODY_ADD_SYM</a> [<a href="#L391">m</a>;<a href="#L391">y</a>;<a href="#L394">a</a>;<a href="#L394">b</a>]
+    | a::t -&gt;
+        <k>let</k> th1 = <a href="#L391">pull_thm</a> <a href="#L391">prover</a> <a href="#L391">m</a> <a href="#L391">y</a> <a href="#L395">t</a> (<a href="#L391">k</a> - 1) <k>in</k>
+        <k>let</k> sk = <m c=109>el</m> (<a href="#L391">k</a> - 1) <a href="#L395">t</a> <k>in</k>
+        <k>let</k> t' = fst(<m c=110>chop_list</m> (<a href="#L391">k</a> - 1) <a href="#L395">t</a>) @ <m c=111>tl</m>(snd(<m c=110>chop_list</m> (<a href="#L391">k</a> - 1) <a href="#L395">t</a>)) <k>in</k>
+        <k>let</k> th2 = <m c=107>AP_TERM</m> (<m c=108>rator</m>(<a href="#L371">fold</a> <a href="#L391">m</a> <a href="#L391">y</a> <a href="#L391">l</a>)) <a href="#L396">th1</a> <k>in</k>
+        <m c=106>TRANS</m> <a href="#L399">th2</a> (<a href="#L376">app</a> <a href="#L391">prover</a> <a s=108>BEAL_PC_BODY_ADD_LCOMM</a> [<a href="#L391">m</a>;<a href="#L391">y</a>;<a href="#L395">a</a>;<a href="#L397">sk</a>;<a href="#L371">fold</a> <a href="#L391">m</a> <a href="#L391">y</a> <a href="#L398">t'</a>])
+    | _ -&gt; failwith <g>"pull_thm"</g> <k>in</k>
+  <c>(* two pullbacks of the same atom along maps that agree on the carrier *)</c>
+  <k>let</k> summand_eq prover s1 s2 =
+    <k>if</k> <m c=35>aconv</m> <a href="#L403">s1</a> <a href="#L403">s2</a> <k>then</k> <m c=105>REFL</m> <a href="#L403">s1</a> <k>else</k>
+    <k>match</k> (<a s=259>beal_pc_dest_op</a> <g>"beal_cone_body_comap"</g> 5 <a href="#L403">s1</a>,
+           <a s=259>beal_pc_dest_op</a> <g>"beal_cone_body_comap"</g> 5 <a href="#L403">s2</a>) <k>with</k>
+      ([m;x1;y;b1;h1],[_;x2;_;b2;h2]) <k>when</k> <m c=35>aconv</m> x1 x2 &amp;&amp; <m c=35>aconv</m> b1 b2 -&gt;
+         <a href="#L376">app</a> <a href="#L403">prover</a> <a s=294>BEAL_CONE_BODY_COMAP_CONGR</a> [<a href="#L407">m</a>;<a href="#L407">x1</a>;<a href="#L407">y</a>;<a href="#L407">b1</a>;<a href="#L407">h1</a>;<a href="#L407">h2</a>]
+    | _ -&gt; failwith <g>"summand_eq"</g> <k>in</k>
+  <k>let</k> <k>rec</k> eq_lists prover m y l1 l2 =
+    <k>match</k> (<a href="#L410">l1</a>,<a href="#L410">l2</a>) <k>with</k>
+      ([],[]) -&gt; <m c=105>REFL</m> (<a href="#L370">mk_zero</a> <a href="#L410">m</a> <a href="#L410">y</a>)
+    | ([s],[s']) -&gt; <a href="#L403">summand_eq</a> <a href="#L410">prover</a> <a href="#L413">s</a> <a href="#L413">s'</a>
+    | (s::t,_::_::_) <k>when</k> not (t = []) -&gt;
+        <k>let</k> <k>rec</k> find k =
+          <k>if</k> <a href="#L415">k</a> &gt;= <m c=70>length</m> <a href="#L410">l2</a> <k>then</k>
+            failwith (<g>"BEAL_PC_BODY_TAC: no partner for "</g> ^ <m c=97>string_of_term</m> <a href="#L414">s</a>)
+          <k>else</k> <k>try</k> (<a href="#L415">k</a>,<a href="#L403">summand_eq</a> <a href="#L410">prover</a> <a href="#L414">s</a> (<m c=109>el</m> <a href="#L415">k</a> <a href="#L410">l2</a>))
+               <k>with</k> Failure _ -&gt; <a href="#L415">find</a> (<a href="#L415">k</a> + 1) <k>in</k>
+        <k>let</k> k,ths = <a href="#L415">find</a> 0 <k>in</k>
+        <k>let</k> l2' = fst(<m c=110>chop_list</m> <a href="#L420">k</a> <a href="#L410">l2</a>) @ <m c=111>tl</m>(snd(<m c=110>chop_list</m> <a href="#L420">k</a> <a href="#L410">l2</a>)) <k>in</k>
+        <k>let</k> thp = <a href="#L391">pull_thm</a> <a href="#L410">prover</a> <a href="#L410">m</a> <a href="#L410">y</a> <a href="#L410">l2</a> <a href="#L420">k</a> <k>in</k>
+        <k>let</k> tht = <a href="#L410">eq_lists</a> <a href="#L410">prover</a> <a href="#L410">m</a> <a href="#L410">y</a> t <a href="#L421">l2'</a> <k>in</k>
+        <k>let</k> th = MK_COMB(<m c=107>AP_TERM</m> (<m c=108>rator</m>(<m c=108>rator</m>(<a href="#L371">fold</a> <a href="#L410">m</a> <a href="#L410">y</a> <a href="#L410">l1</a>))) ths,<a href="#L423">tht</a>) <k>in</k>
+        <m c=106>TRANS</m> <a href="#L424">th</a> (<m c=112>SYM</m> <a href="#L422">thp</a>)
+    | _ -&gt; failwith <g>"BEAL_PC_BODY_TAC: different numbers of summands"</g> <k>in</k>
+  <c>(* the normal form: a list of pullbacks comap m x y b h of atoms b *)</c>
+  <k>let</k> <k>rec</k> norm prover mapconv m y e =
+    <k>if</k> <a href="#L366">is_add</a> <a href="#L428">e</a> <k>then</k>
+      (<k>match</k> snd(<m c=4>strip_comb</m> <a href="#L428">e</a>) <k>with</k>
+         [_;_;b;c] -&gt;
+           <k>let</k> l1,th1 = <a href="#L428">norm</a> <a href="#L428">prover</a> <a href="#L428">mapconv</a> <a href="#L428">m</a> <a href="#L428">y</a> <a href="#L431">b</a>
+           <k>and</k> l2,th2 = <a href="#L428">norm</a> <a href="#L428">prover</a> <a href="#L428">mapconv</a> <a href="#L428">m</a> <a href="#L428">y</a> <a href="#L431">c</a> <k>in</k>
+           <k>let</k> th = MK_COMB(<m c=107>AP_TERM</m> (<m c=108>rator</m>(<m c=108>rator</m> <a href="#L428">e</a>)) <a href="#L396">th1</a>,<a href="#L399">th2</a>) <k>in</k>
+           <a href="#L432">l1</a> @ <a href="#L433">l2</a>,<m c=106>TRANS</m> <a href="#L434">th</a> (<a href="#L380">append_thm</a> <a href="#L428">prover</a> <a href="#L428">m</a> <a href="#L428">y</a> <a href="#L432">l1</a> <a href="#L433">l2</a>)
+       | _ -&gt; failwith <g>"norm"</g>)
+    <k>else</k> <k>if</k> <a href="#L367">is_zero</a> <a href="#L428">e</a> <k>then</k> [],<m c=105>REFL</m> <a href="#L428">e</a>
+    <k>else</k> <k>if</k> <a href="#L368">is_comap</a> <a href="#L428">e</a> <k>then</k>
+      (<k>match</k> snd(<m c=4>strip_comb</m> <a href="#L428">e</a>) <k>with</k>
+         [_;x;_;b;f] -&gt;
+           <k>let</k> l,th = <a href="#L428">norm</a> <a href="#L428">prover</a> <a href="#L428">mapconv</a> <a href="#L428">m</a> <a href="#L440">x</a> <a href="#L440">b</a> <k>in</k>
+           <k>let</k> th1 = <m c=113>AP_THM</m> (<m c=107>AP_TERM</m> (<m c=108>rator</m>(<m c=108>rator</m> <a href="#L428">e</a>)) <a href="#L424">th</a>) <a href="#L440">f</a> <k>in</k>
+           <k>let</k> l',th2 = push <a href="#L428">prover</a> <a href="#L428">mapconv</a> <a href="#L428">m</a> <a href="#L440">x</a> <a href="#L428">y</a> <a href="#L441">l</a> <a href="#L440">f</a> <k>in</k>
+           <a href="#L443">l'</a>,<m c=106>TRANS</m> <a href="#L442">th1</a> <a href="#L399">th2</a>
+       | _ -&gt; failwith <g>"norm"</g>)
+    <k>else</k>
+      <k>let</k> th = <a href="#L376">app</a> <a href="#L428">prover</a> <a s=299>BEAL_CONE_BODY_COMAP_ID</a> [<a href="#L428">m</a>;<a href="#L428">y</a>;<a href="#L428">e</a>] <k>in</k>
+      [<m c=43>lhand</m>(<m c=10>concl</m> <a href="#L447">th</a>)],<m c=112>SYM</m> <a href="#L447">th</a>
+  <c>(* |- comap m x y (fold m x l) f = fold m y l' *)</c>
+  <k>and</k> push prover mapconv m x y l f =
+    <k>match</k> <a href="#L450">l</a> <k>with</k>
+      [] -&gt; [],<a href="#L376">app</a> <a href="#L450">prover</a> <a s=300>BEAL_CONE_BODY_COMAP_ZERO</a> [<a href="#L450">m</a>;<a href="#L450">x</a>;<a href="#L450">y</a>;<a href="#L450">f</a>]
+    | [s] -&gt; <k>let</k> s',th = push1 <a href="#L450">prover</a> <a href="#L450">mapconv</a> <a href="#L450">m</a> <a href="#L450">x</a> <a href="#L450">y</a> <a href="#L453">s</a> <a href="#L450">f</a> <k>in</k> [<a href="#L453">s'</a>],<a href="#L447">th</a>
+    | s::t -&gt;
+        <k>let</k> th0 = <a href="#L376">app</a> <a href="#L450">prover</a> <a s=301>BEAL_CONE_BODY_COMAP_ADD</a>
+                    [<a href="#L450">m</a>;<a href="#L450">x</a>;<a href="#L450">y</a>;<a href="#L454">s</a>;<a href="#L371">fold</a> <a href="#L450">m</a> <a href="#L450">x</a> <a href="#L454">t</a>;<a href="#L450">f</a>] <k>in</k>
+        <k>let</k> s',th1 = push1 <a href="#L450">prover</a> <a href="#L450">mapconv</a> <a href="#L450">m</a> <a href="#L450">x</a> <a href="#L450">y</a> <a href="#L454">s</a> <a href="#L450">f</a>
+        <k>and</k> t',th2 = push <a href="#L450">prover</a> <a href="#L450">mapconv</a> <a href="#L450">m</a> <a href="#L450">x</a> <a href="#L450">y</a> <a href="#L454">t</a> <a href="#L450">f</a> <k>in</k>
+        <a href="#L457">s'</a>::<a href="#L458">t'</a>,
+        <m c=106>TRANS</m> <a href="#L455">th0</a> (MK_COMB(<m c=107>AP_TERM</m> (<m c=108>rator</m>(<m c=108>rator</m>(<m c=41>rand</m>(<m c=10>concl</m> <a href="#L455">th0</a>)))) <a href="#L396">th1</a>,<a href="#L399">th2</a>))
+  <k>and</k> push1 prover mapconv m x y s f =
+    <k>match</k> snd(<m c=4>strip_comb</m> <a href="#L461">s</a>) <k>with</k>
+      [_;x0;_;b;g] -&gt;
+        <k>let</k> th = <a href="#L376">app</a> <a href="#L461">prover</a> <a s=302>BEAL_CONE_BODY_COMAP_COMAP</a> [<a href="#L461">m</a>;<a href="#L463">x0</a>;<a href="#L461">x</a>;<a href="#L461">y</a>;<a href="#L463">b</a>;<a href="#L463">g</a>;<a href="#L461">f</a>] <k>in</k>
+        <k>let</k> th' = <m c=68>CONV_RULE</m> (<m c=67>RAND_CONV</m> (<m c=67>RAND_CONV</m> <a href="#L461">mapconv</a>)) <a href="#L464">th</a> <k>in</k>
+        <m c=41>rand</m>(<m c=10>concl</m> <a href="#L465">th'</a>),<a href="#L465">th'</a>
+    | _ -&gt; failwith <g>"push1"</g> <k>in</k>
+  <k>fun</k> ths -&gt;
+    <k>let</k> rw,bc = <m c=96>partition</m> <a s=128>beal_pc_is_rewrite</a> <a href="#L468">ths</a> <k>in</k>
+    <m c=12>REWRITE_TAC</m> <a href="#L469">rw</a> <m c=11>THEN</m> <a s=204>BEAL_PC_PREP_TAC</a> <a href="#L469">rw</a> <m c=11>THEN</m>
+    (<k>fun</k> (asl,w <k>as</k> gl) -&gt;
+       <k>let</k> l,r = <m c=114>dest_eq</m> <a href="#L471">w</a> <k>in</k>
+       <k>let</k> m,y =
+         <k>let</k> pick tm =
+           <k>match</k> snd(<m c=4>strip_comb</m> <a href="#L474">tm</a>) <k>with</k>
+             [m;y;_;_] <k>when</k> <a href="#L366">is_add</a> <a href="#L474">tm</a> -&gt; <a href="#L476">m</a>,<a href="#L476">y</a>
+           | [m;_;y;_;_] <k>when</k> <a href="#L368">is_comap</a> <a href="#L474">tm</a> -&gt; <a href="#L477">m</a>,<a href="#L477">y</a>
+           | [m;y] <k>when</k> <a href="#L367">is_zero</a> <a href="#L474">tm</a> -&gt; <a href="#L478">m</a>,<a href="#L478">y</a>
+           | _ -&gt; failwith <g>"BEAL_PC_BODY_TAC: not a body expression"</g> <k>in</k>
+         <k>try</k> <a href="#L474">pick</a> <a href="#L472">l</a> <k>with</k> Failure _ -&gt; <a href="#L474">pick</a> <m c=115>r</m> <k>in</k>
+       <k>let</k> memo = ref ([]:thm list) <k>in</k>
+       <k>let</k> prover tm =
+         <k>try</k> <a href="#L415">find</a> (<k>fun</k> th -&gt; <m c=35>aconv</m> (<m c=10>concl</m> <a href="#L483">th</a>) <a href="#L482">tm</a>) (!<a href="#L481">memo</a>)
+         <k>with</k> Failure _ -&gt;
+           <k>let</k> th = <a s=260>beal_pc_prove</a> <a href="#L471">asl</a> (<a s=208>BEAL_PC_SOLVE_TAC</a> <a href="#L469">rw</a> bc) <a href="#L482">tm</a> <k>in</k>
+           (<a href="#L481">memo</a> := <a href="#L485">th</a> :: !<a href="#L481">memo</a>; <a href="#L485">th</a>) <k>in</k>
+       <k>let</k> mapconv = <m c=116>REWRITE_CONV</m> (<a s=207>TR_BASIC_IXPAIR</a> :: <a href="#L469">rw</a>) <k>in</k>
+       <k>let</k> l1,th1 = <a href="#L428">norm</a> <a href="#L482">prover</a> <a href="#L487">mapconv</a> <a href="#L473">m</a> y <a href="#L472">l</a>
+       <k>and</k> l2,th2 = <a href="#L428">norm</a> <a href="#L482">prover</a> <a href="#L487">mapconv</a> <a href="#L473">m</a> y <m c=115>r</m> <k>in</k>
+       <k>let</k> th = <a href="#L410">eq_lists</a> <a href="#L482">prover</a> <a href="#L473">m</a> y <a href="#L488">l1</a> <a href="#L489">l2</a> <k>in</k>
+       <m c=77>ACCEPT_TAC</m> (<m c=106>TRANS</m> <a href="#L396">th1</a> (<m c=106>TRANS</m> <a href="#L490">th</a> (<m c=112>SYM</m> <a href="#L399">th2</a>))) <a href="#L471">gl</a>);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[803,""],[2874,"../../hol-light/fusion.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[620,"beal_lib_ix.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[375,"beal_cone_environment.ml.html"],[2911,"../../hol-light/sets.ml.html"],[385,"beal_cone_price_model.ml.html"],[367,"beal_cone_body.ml.html"],[2868,"../../hol-light/class.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2328,"../Tensor/rh_price_joint_split.ml.html"],[2904,"../../hol-light/printer.ml.html"],[392,"beal_cone_support_congr.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,95,0],[0,1233,251],[5,282,29],[0,1755,309],[6,106,12],[0,5985,648],[7,183,16],[0,6500,723],[7,698,91],[0,6248,690],[7,446,58],[0,98,109],[8,28,7],[0,165,122],[8,95,20],[0,1443,274],[5,492,52],[0,5936,640],[7,134,8],[0,7614,820],[9,666,55],[10,95,15],[0,7823,861],[0,4637,541],[11,373,43],[12,10879,927],[0,6384,705],[7,582,73],[0,7592,811],[9,644,46],[10,91,14],[0,7819,860],[12,10873,926],[4,108,1],[0,6709,747],[7,907,115],[0,4917,6043],[13,244,70],[14,30,1525],[15,177,26],[16,106,113],[0,4771,6041],[13,98,68],[15,194,28],[16,90,109],[17,149,81],[17,581,89],[17,560,88],[15,228,16],[15,286,19],[17,617,47],[17,565,44],[4,119,2],[16,80,129],[14,26,1587],[14,33,1526],[0,47507,6189],[18,39,680],[0,4832,6042],[13,159,69],[14,36,1527],[14,39,1528],[0,47602,6205],[18,134,696],[0,5102,6047],[13,429,74],[0,1065,6264],[5,114,75],[16,169,116],[16,163,114],[19,40,21],[19,61,18],[20,103,81],[20,117,83],[20,123,84],[20,144,87],[20,160,89],[20,140,86],[14,41,5],[14,41,6],[14,41,7],[16,149,18],[16,255,39],[0,48937,5126],[18,1469,255],[0,48182,4998],[18,714,127],[14,77,15],[16,138,16],[0,9102,954],[21,185,20],[20,453,36],[20,664,57],[20,569,46],[0,27784,2842],[22,1875,62],[16,193,27],[20,436,34],[20,159,10],[20,772,65],[16,228,34],[4,160,3],[20,483,39],[20,505,40],[4,175,4],[0,315,145],[8,245,43],[0,118,114],[8,48,12],[0,4825,561],[13,152,16],[0,5702,629],[23,501,17],[0,275,138],[8,205,36],[0,1620,295],[5,669,73],[0,5994,651],[7,192,19],[0,6051,664],[7,249,32],[4,204,5],[0,1979,339],[6,330,42],[0,1980,340],[6,331,43],[0,1976,337],[6,327,40],[0,1361,263],[5,410,41],[0,1972,334],[6,323,37],[0,4286,498],[11,22,0],[0,1603,293],[5,652,71],[4,211,6],[0,1198,243],[5,247,21],[4,216,7],[0,6431,708],[7,629,76],[0,1196,242],[5,245,20],[0,188,125],[8,118,23],[0,352,152],[8,282,50],[0,1246,254],[5,295,32],[0,1230,250],[5,279,28],[0,1291,259],[5,340,37],[0,1208,246],[5,257,24],[0,7588,809],[9,640,44],[0,90,105],[8,20,3],[16,115,11],[0,6444,712],[7,642,80],[0,4797,558],[13,124,13],[0,4809,559],[13,136,14],[0,6209,686],[7,407,54],[0,6736,751],[7,934,119],[0,47689,4909],[18,221,38],[4,242,8],[0,1981,341],[6,332,44],[0,4936,577],[13,263,32],[0,4987,583],[13,314,38],[0,4854,565],[13,181,20],[0,4869,567],[13,196,22],[0,4403,520],[11,139,22],[0,4608,538],[11,344,40],[0,171,123],[8,101,21],[0,280,139],[8,210,37],[0,4449,525],[11,185,27],[0,7569,804],[9,621,39],[24,100,4],[4,272,9],[0,6078,671],[7,276,39],[16,108,10],[4,291,10],[0,285,140],[8,215,38],[0,6376,704],[7,574,72],[16,176,24],[0,4750,6040],[13,77,67],[0,6139,677],[7,337,45],[0,4752,551],[13,79,6],[0,6340,699],[7,538,67],[0,6320,697],[7,518,65],[0,6441,711],[7,639,79],[0,1666,297],[6,17,0],[0,1185,241],[5,234,19],[0,1215,248],[5,264,26],[0,1809,316],[6,160,19],[0,4967,581],[13,294,36],[16,198,28],[0,4310,502],[11,46,4],[0,6075,670],[7,273,38],[0,5969,643],[7,167,11],[0,6168,679],[7,366,47],[0,7686,841],[9,738,76],[0,5976,645],[7,174,13],[0,7610,818],[9,662,53],[16,119,12],[0,5991,650],[7,189,18],[0,6212,687],[7,410,55],[4,334,11],[0,292,141],[8,222,39],[4,352,12],[4,357,13],[0,3141,448],[25,749,71],[0,5819,632],[7,17,0],[4,365,14],[0,163,121],[8,93,19],[0,1878,321],[6,229,24],[0,4836,564],[13,163,19],[0,198,127],[8,128,25],[0,4776,557],[13,103,12],[0,1974,336],[6,325,39],[20,475,38],[20,513,41],[0,1449,275],[5,498,53],[0,1452,276],[5,501,54],[0,4321,503],[11,57,5],[0,1356,262],[5,405,40],[0,137,117],[8,67,15],[0,323,147],[8,253,45],[0,113,113],[8,43,11],[26,31,0],[0,4330,505],[11,66,7],[0,4326,504],[11,62,6],[20,729,62],[20,702,60],[20,711,61],[20,736,63],[0,1374,265],[5,423,43],[0,6738,752],[7,936,120],[0,7575,806],[9,627,41]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[12,13],[14,15],[16,17],[18,19],[20,21],[22,23],[24,25],[26,27],[28,29],[30,31],[33,34],[35,36],[37,38],[41,42],[43,44],[48,49],[63,64],[65,66],[69,70],[71,72],[73,74],[90,91],[92,93],[96,97],[101,102],[112,113],[114,115],[116,117],[118,119],[120,121],[122,123],[124,125],[126,127],[129,130],[131,132],[133,134],[135,136],[137,138],[139,140],[141,142],[144,145],[147,148],[149,150],[151,152],[153,154],[155,156],[157,158],[159,160],[161,162],[163,164],[165,166],[168,169],[170,171],[172,173],[174,175],[176,177],[178,179],[181,182],[183,184],[185,186],[187,188],[189,190],[191,192],[193,194],[195,196],[197,198],[199,200],[201,202],[205,206],[209,210],[211,212],[214,215],[216,217],[218,219],[220,221],[222,223],[224,225],[226,227],[228,229],[230,231],[232,233],[234,235],[237,238],[239,240],[241,242],[243,244],[245,246],[247,248],[249,250],[252,253],[254,255],[257,258],[261,262],[263,264],[266,267],[268,269],[270,271],[272,273],[274,275],[276,277],[280,281],[282,283],[284,285],[286,287],[288,289],[290,291],[292,293],[295,296],[297,298],[303,304],[305,306],[307,308]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

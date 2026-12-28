@@ -1,0 +1,1 @@
+HOLDOC.shard("w_",[["W","W","value","hol-light/hol_lib_inlined.ml.html#L96","HOL Light: hol_lib_inlined.ml"],["W","W","value","hol-light/lib.ml.html#L26","HOL Light: lib.ml"],["W_FACTS","W_FACTS","theorem","hol-light/Sieve/sw.ml.html#L518","HOL Light: Sieve/sw.ml"]]);

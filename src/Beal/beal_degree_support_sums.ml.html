@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_degree_support_sums.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_degree_support_sums.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_degree_support_sums.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (6)</summary><ul class="outline"><li class="k-theorem"><a href="#L47" title="BEAL_DEG_SUMS_BODY_ZERO">BEAL_DEG_SUMS_BODY_ZERO</a></li>
+<li class="k-theorem"><a href="#L59" title="BEAL_DEG_SUMS_BODY_SWAP">BEAL_DEG_SUMS_BODY_SWAP</a></li>
+<li class="k-theorem"><a href="#L86" title="BEAL_DEG_SUMS_COMAP_AT_SITES">BEAL_DEG_SUMS_COMAP_AT_SITES</a></li>
+<li class="k-theorem"><a href="#L102" title="BEAL_DEG_SUMS_AT_SITES_SWAP">BEAL_DEG_SUMS_AT_SITES_SWAP</a></li>
+<li class="k-theorem"><a href="#L120" title="BEAL_DEG_SUMS_RING_PRODUCT_POW_NSUM">BEAL_DEG_SUMS_RING_PRODUCT_POW_NSUM</a></li>
+<li class="k-theorem"><a href="#L133" title="BEAL_DEG_SUMS_FIELD_SCALE">BEAL_DEG_SUMS_FIELD_SCALE</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_cone_limit.ml.html">Beal/beal_cone_limit.ml</a></li><li><a href="beal_degree_leg_sum.ml.html">Beal/beal_degree_leg_sum.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="beal_degree_block.ml.html">Beal/beal_degree_block.ml</a></li><li><a href="beal_degree_rear.ml.html">Beal/beal_degree_rear.ml</a></li><li><a href="beal_segre_trial.ml.html">Beal/beal_segre_trial.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="141"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Library support of Beal/beal_degree_block.ml and                          *)</c>
+<c>(* Beal/beal_degree_rear.ml: finite sums in the monoid of bodies: the sum    *)</c>
+<c>(* of zero bodies, the interchange of two finite sums of bodies (needed by   *)</c>
+<c>(* BEAL_DEG_SCENE_ORD_COPIES and BEAL_DEG_REAR_COST_RAW), the pullback of a  *)</c>
+<c>(* sum of legs placed at sites, the sum over an index set of sums of legs    *)</c>
+<c>(* placed at sites as the sum of the placed sums of legs                     *)</c>
+<c>(* (BEAL_CONE_LEG_PLACE_SUM under the sum); and two facts on products in a   *)</c>
+<c>(* ring: the product of powers of one element is the power with the sum of   *)</c>
+<c>(* the exponents, and the quotient of two scalars times the denominator.     *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   BEAL_DEG_SUMS_BODY_ZERO           sum over s of the zero body = zero    *)</c>
+<c>(*   BEAL_DEG_SUMS_BODY_SWAP           sum_s sum_t f i j = sum_t sum_s f i j *)</c>
+<c>(*   BEAL_DEG_SUMS_COMAP_AT_SITES      comap (sum_J (M j) at (a j)) f =      *)</c>
+<c>(*                                     sum_J (comap (M j) f) at (a j)        *)</c>
+<c>(*   BEAL_DEG_SUMS_AT_SITES_SWAP       sum_K sum_J (N k j) at (a j) =        *)</c>
+<c>(*                                     sum_J (sum_K (N k j)) at (a j)        *)</c>
+<c>(*   BEAL_DEG_SUMS_RING_PRODUCT_POW_NSUM   prod_s x^(f i) = x^(nsum s f)     *)</c>
+<c>(*   BEAL_DEG_SUMS_FIELD_SCALE         (t / s) * (s * w) = t * w in a field  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding: the index sets of the sums are finite sets of any type (the     *)</c>
+<c>(* sums are beal_cone_body_sum of Beal/beal_cone_body.ml and                 *)</c>
+<c>(* beal_cone_leg_sum of Beal/beal_degree_power_a.ml).                        *)</c>
+<c>(* Inputs: Beal/beal_cone_limit.ml (BEAL_CONE_LIMIT_SUM_BODY; through it     *)</c>
+<c>(* BEAL_CONE_BACK_SUM_ADD of Beal/beal_cone_back.ml, bodies, legs placed at  *)</c>
+<c>(* sites, the price), Beal/beal_degree_leg_sum.ml (BEAL_CONE_LEG_PLACE_SUM). *)</c>
+<c>(* Used in Beal/beal_degree_block.ml (BEAL_DEG_SCENE_ORD_COPIES,             *)</c>
+<c>(* BEAL_DEG_BLOCK_SCALE), Beal/beal_degree_rear.ml                           *)</c>
+<c>(* (BEAL_DEG_REAR_COST_RAW).                                                 *)</c>
+<c>(* Arithmetic priority: real; natural number variables are annotated.        *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_limit.ml.html"><g>"Beal/beal_cone_limit.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_degree_leg_sum.ml.html"><g>"Beal/beal_degree_leg_sum.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Finite sums of bodies.                                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The sum of zero bodies                                                   *)</c>
+<k>let</k> <d s=7>BEAL_DEG_SUMS_BODY_ZERO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> (<v>s</v>:P-&gt;<m c=5>bool</m>).
+        <a s=15>beal_cone_price_model</a> <v>L</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>s</v>
+        <m c=8>==&gt;</m> <a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>s</v> (\<v>j</v>. <a s=23>beal_cone_body_zero</a> <v>L</v> <v>X</v>) =
+            <a s=23>beal_cone_body_zero</a> <v>L</v> <v>X</v>`</t>,
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=12>REWRITE_TAC</m>[<m c=13>IMP_CONJ</m>] <m c=11>THEN</m> <m c=14>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=15>SPEC_TAC</m>(<t>`s:P-&gt;<m c=5>bool</m>`</t>,<t>`s:P-&gt;<m c=5>bool</m>`</t>) <m c=11>THEN</m>
+  <m c=16>MATCH_MP_TAC</m> <m c=17>FINITE_INDUCT_STRONG</m> <m c=11>THEN</m>
+  <m c=18>ASM_SMT_TAC</m>[<a s=44>BEAL_CONE_BODY_SUM_CLAUSES</a>; <a s=45>BEAL_CONE_BODY_ZERO</a>;
+    <a s=46>BEAL_CONE_BODY_ADD_LZERO</a>]);;
+
+<c>(* The interchange of two finite sums of bodies                              *)</c>
+<k>let</k> <d s=47>BEAL_DEG_SUMS_BODY_SWAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> (<v>s</v>:P-&gt;<m c=5>bool</m>) (<v>t</v>:Q-&gt;<m c=5>bool</m>) <v>f</v>.
+        <a s=15>beal_cone_price_model</a> <v>L</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>s</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>t</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=19>IN</m> <v>s</v> <m c=6>/\</m> <v>j</v> <m c=19>IN</m> <v>t</v> <m c=8>==&gt;</m> <a s=50>beal_cone_body</a> <v>L</v> <v>X</v> (<v>f</v> <v>i</v> <v>j</v>))
+        <m c=8>==&gt;</m> <a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>s</v> (\<v>i</v>. <a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>t</v> (\<v>j</v>. <v>f</v> <v>i</v> <v>j</v>)) =
+            <a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>t</v> (\<v>j</v>. <a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>s</v> (\<v>i</v>. <v>f</v> <v>i</v> <v>j</v>))`</t>,
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m>
+  <m c=12>REWRITE_TAC</m>[<m c=13>IMP_CONJ</m>] <m c=11>THEN</m> <m c=14>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=20>ONCE_REWRITE_TAC</m>[<m c=21>TAUT</m> <t>`p <m c=8>==&gt;</m> q <m c=8>==&gt;</m> r &lt;=&gt; q <m c=8>==&gt;</m> p <m c=8>==&gt;</m> r`</t>] <m c=11>THEN</m> <m c=14>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=15>SPEC_TAC</m>(<t>`s:P-&gt;<m c=5>bool</m>`</t>,<t>`s:P-&gt;<m c=5>bool</m>`</t>) <m c=11>THEN</m>
+  <m c=16>MATCH_MP_TAC</m> <m c=17>FINITE_INDUCT_STRONG</m> <m c=11>THEN</m> <m c=22>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_SIMP_TAC</m>[<a s=44>BEAL_CONE_BODY_SUM_CLAUSES</a>; <a s=7>BEAL_DEG_SUMS_BODY_ZERO</a>];
+    <m c=25>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=26>STRIP_TAC</m> <m c=11>THEN</m> <m c=14>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=27>MP_TAC</m>(<m c=28>ISPECL</m> [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`X:<a s=71>idx</a>-&gt;<m c=5>bool</m>`</t>; <t>`s:P-&gt;<m c=5>bool</m>`</t>;
+                 <t>`\<v>i</v>:P. <a s=22>beal_cone_body_sum</a> (L:<a s=12>beal_pm</a>) X (t:Q-&gt;<m c=5>bool</m>)
+                          (\<v>j</v>. f <v>i</v> <v>j</v>)`</t>; <t>`x:P`</t>]
+    (<m c=29>CONJUNCT2</m> <a s=44>BEAL_CONE_BODY_SUM_CLAUSES</a>)) <m c=11>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=74>BEAL_CONE_LIMIT_SUM_BODY</a>] <m c=11>THEN</m> <m c=30>DISCH_THEN</m> <m c=31>SUBST1_TAC</m> <m c=11>THEN</m>
+  <m c=32>FIRST_X_ASSUM</m>(<k>fun</k> th -&gt; <m c=27>MP_TAC</m> <a href="#L78">th</a> <m c=11>THEN</m> <m c=33>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=34>ASM_MESON_TAC</m>[<m c=35>IN_INSERT</m>]; <m c=30>DISCH_THEN</m> <m c=31>SUBST1_TAC</m>]) <m c=11>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<m c=36>GSYM</m> <a s=89>BEAL_CONE_BACK_SUM_ADD</a>; <a s=74>BEAL_CONE_LIMIT_SUM_BODY</a>;
+    <m c=35>IN_INSERT</m>] <m c=11>THEN</m>
+  <m c=18>ASM_SMT_TAC</m>[<a s=90>BEAL_CONE_PRICE_SUM_CONGR</a>; <a s=44>BEAL_CONE_BODY_SUM_CLAUSES</a>]);;
+
+<c>(* The pullback of a sum of legs placed at sites (BEAL_CONE_BODY_COMAP_SUM   *)</c>
+<c>(* and BEAL_CONE_LEG_COMAP_AT_SITE under the sum)                            *)</c>
+<k>let</k> <d s=91>BEAL_DEG_SUMS_COMAP_AT_SITES</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>Y</v> (<v>J</v>:M-&gt;<m c=5>bool</m>) <v>M</v> <v>a</v> <v>f</v>.
+        <a s=15>beal_cone_price_model</a> <v>L</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>j</v>. <v>j</v> <m c=19>IN</m> <v>J</v> <m c=8>==&gt;</m> <a s=92>beal_cone_leg</a> <v>L</v> <v>X</v> (<v>M</v> <v>j</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>y</v>. <v>y</v> <m c=19>IN</m> <v>Y</v> <m c=8>==&gt;</m> <v>f</v> <v>y</v> <m c=19>IN</m> <v>X</v>)
+        <m c=8>==&gt;</m> <a s=93>beal_cone_body_comap</a> <v>L</v> <v>X</v> <v>Y</v>
+              (<a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>J</v>
+                 (\<v>j</v>. <a s=94>beal_cone_leg_at_site</a> <v>L</v> <v>X</v> (<v>M</v> <v>j</v>) (<v>a</v> <v>j</v>))) <v>f</v> =
+            <a s=22>beal_cone_body_sum</a> <v>L</v> <v>Y</v> <v>J</v>
+              (\<v>j</v>. <a s=94>beal_cone_leg_at_site</a> <v>L</v> <v>Y</v>
+                     (<a s=95>beal_cone_leg_comap</a> <v>L</v> <v>Y</v> (<v>M</v> <v>j</v>) <v>f</v>) (<v>a</v> <v>j</v>))`</t>,
+  <m c=18>ASM_SMT_TAC</m>[<a s=96>BEAL_CONE_BODY_COMAP_SUM</a>; <a s=97>BEAL_CONE_LEG_AT_SITE</a>;
+    <a s=90>BEAL_CONE_PRICE_SUM_CONGR</a>; <a s=98>BEAL_CONE_LEG_COMAP_AT_SITE</a>]);;
+
+<c>(* A double sum of legs placed at sites: the inner index moves into the leg  *)</c>
+<c>(* (BEAL_DEG_SUMS_BODY_SWAP and BEAL_CONE_LEG_PLACE_SUM under the sum)       *)</c>
+<k>let</k> <d s=99>BEAL_DEG_SUMS_AT_SITES_SWAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> (<v>K</v>:P-&gt;<m c=5>bool</m>) (<v>J</v>:M-&gt;<m c=5>bool</m>) <v>N</v> <v>a</v>.
+        <a s=15>beal_cone_price_model</a> <v>L</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>K</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>k</v> <v>j</v>. <v>k</v> <m c=19>IN</m> <v>K</v> <m c=6>/\</m> <v>j</v> <m c=19>IN</m> <v>J</v> <m c=8>==&gt;</m> <a s=92>beal_cone_leg</a> <v>L</v> <v>X</v> (<v>N</v> <v>k</v> <v>j</v>))
+        <m c=8>==&gt;</m> <a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>K</v>
+              (\<v>k</v>. <a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>J</v>
+                     (\<v>j</v>. <a s=94>beal_cone_leg_at_site</a> <v>L</v> <v>X</v> (<v>N</v> <v>k</v> <v>j</v>) (<v>a</v> <v>j</v>))) =
+            <a s=22>beal_cone_body_sum</a> <v>L</v> <v>X</v> <v>J</v>
+              (\<v>j</v>. <a s=94>beal_cone_leg_at_site</a> <v>L</v> <v>X</v>
+                     (<a s=100>beal_cone_leg_sum</a> <v>L</v> <v>X</v> <v>K</v> (\<v>k</v>. <v>N</v> <v>k</v> <v>j</v>)) (<v>a</v> <v>j</v>))`</t>,
+  <m c=9>REPEAT</m> <m c=26>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=47>BEAL_DEG_SUMS_BODY_SWAP</a>; <a s=97>BEAL_CONE_LEG_AT_SITE</a>] <m c=11>THEN</m>
+  <m c=18>ASM_SMT_TAC</m>[<a s=90>BEAL_CONE_PRICE_SUM_CONGR</a>; <a s=101>BEAL_CONE_LEG_PLACE_SUM</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Products in a ring.                                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=102>BEAL_DEG_SUMS_RING_PRODUCT_POW_NSUM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=103>ring</a>) <v>x</v> (<v>f</v>:B-&gt;<m c=37>num</m>) <v>s</v>.
+        <m c=7>FINITE</m> <v>s</v> <m c=6>/\</m> <v>x</v> <m c=19>IN</m> <a s=106>ring_carrier</a> <v>r</v>
+        <m c=8>==&gt;</m> <a s=107>ring_product</a> <v>r</v> <v>s</v> (\<v>i</v>. <a s=108>ring_pow</a> <v>r</v> <v>x</v> (<v>f</v> <v>i</v>)) =
+            <a s=108>ring_pow</a> <v>r</v> <v>x</v> (<m c=38>nsum</m> <v>s</v> <v>f</v>)`</t>,
+  <m c=9>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=12>REWRITE_TAC</m>[<m c=13>IMP_CONJ</m>] <m c=11>THEN</m>
+  <m c=20>ONCE_REWRITE_TAC</m>[<m c=21>TAUT</m> <t>`p <m c=8>==&gt;</m> q <m c=8>==&gt;</m> r &lt;=&gt; q <m c=8>==&gt;</m> p <m c=8>==&gt;</m> r`</t>] <m c=11>THEN</m> <m c=14>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=15>SPEC_TAC</m>(<t>`s:B-&gt;<m c=5>bool</m>`</t>,<t>`s:B-&gt;<m c=5>bool</m>`</t>) <m c=11>THEN</m>
+  <m c=16>MATCH_MP_TAC</m> <m c=17>FINITE_INDUCT_STRONG</m> <m c=11>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=111>RING_PRODUCT_CLAUSES</a>; <m c=39>NSUM_CLAUSES</m>; <a s=114>RING_POW</a>; <a s=115>RING_POW_ADD</a>;
+               <a s=116>ring_pow</a>]);;
+
+<c>(* The quotient of two scalars times the denominator, in a field            *)</c>
+<k>let</k> <d s=117>BEAL_DEG_SUMS_FIELD_SCALE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=103>ring</a>) <v>t</v> <v>s</v> <v>w</v>.
+        <a s=118>field</a> <v>r</v> <m c=6>/\</m> <v>t</v> <m c=19>IN</m> <a s=106>ring_carrier</a> <v>r</v> <m c=6>/\</m> <v>s</v> <m c=19>IN</m> <a s=106>ring_carrier</a> <v>r</v> <m c=6>/\</m>
+        <v>w</v> <m c=19>IN</m> <a s=106>ring_carrier</a> <v>r</v> <m c=6>/\</m> <m c=40>~</m>(<v>s</v> = <a s=121>ring_0</a> <v>r</v>)
+        <m c=8>==&gt;</m> <a s=122>ring_mul</a> <v>r</v> (<a s=122>ring_mul</a> <v>r</v> <v>t</v> (<a s=123>ring_inv</a> <v>r</v> <v>s</v>)) (<a s=122>ring_mul</a> <v>r</v> <v>s</v> <v>w</v>) =
+            <a s=122>ring_mul</a> <v>r</v> <v>t</v> <v>w</v>`</t>,
+  <a s=124>FIELD_TAC</a>);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[458,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[385,"beal_cone_price_model.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[367,"beal_cone_body.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2868,"../../hol-light/class.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[381,"beal_cone_limit.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2872,"../../hol-light/equal.ml.html"],[365,"beal_cone_back.ml.html"],[384,"beal_cone_price.ml.html"],[380,"beal_cone_leg.ml.html"],[364,"beal_cone_at_site.ml.html"],[450,"beal_degree_power_a.ml.html"],[445,"beal_degree_leg_sum.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2890,"../../hol-light/iterate.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,47,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,40,21],[0,1065,6264],[8,114,75],[7,61,18],[0,4771,6041],[6,98,68],[0,47602,6205],[9,134,696],[0,4832,6042],[6,159,69],[10,140,86],[10,117,83],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,7614,820],[11,666,55],[12,91,14],[0,7819,860],[0,6234,689],[5,432,57],[0,6268,693],[5,466,61],[0,6384,705],[5,582,73],[0,48742,5101],[9,1274,230],[0,27784,2842],[13,1875,62],[10,555,45],[10,436,34],[10,475,38],[4,59,1],[0,47507,6189],[9,39,680],[10,103,81],[0,7618,822],[11,670,57],[0,9088,953],[0,9288,986],[14,171,19],[14,371,52],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[0,7686,841],[11,738,76],[0,5979,646],[5,177,14],[0,6490,721],[5,688,89],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[15,80,129],[0,4809,559],[6,136,14],[16,585,22],[0,6441,711],[5,639,79],[0,6206,685],[5,404,53],[0,6500,723],[5,698,91],[0,6564,732],[5,762,100],[0,11267,1107],[17,979,70],[0,47670,4907],[9,202,36],[0,4637,541],[18,373,43],[19,238,11],[20,475,38],[4,86,2],[21,111,62],[10,144,87],[22,230,20],[21,141,65],[10,751,64],[22,236,8],[22,360,14],[4,102,3],[23,550,48],[24,64,1],[4,120,4],[25,37,2976],[0,29258,6269],[26,62,38],[25,45,2851],[25,1852,2864],[25,718,2862],[0,54170,6249],[27,1322,350],[25,1918,190],[0,54186,5667],[27,1338,116],[25,721,107],[25,748,113],[25,717,106],[4,133,5],[25,5587,2882],[0,5102,6047],[6,429,74],[25,49,2852],[25,65,2856],[25,2439,2872],[25,41138,2607]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[16,17],[18,19],[20,21],[24,25],[26,27],[28,29],[30,31],[32,33],[34,35],[36,37],[38,39],[40,41],[42,43],[48,49],[51,52],[53,54,55,56],[57,58],[59,60],[61,62],[63,64],[65,66],[67,68],[69,70],[72,73],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[87,88],[104,105],[109,110],[112,113],[119,120]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

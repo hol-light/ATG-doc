@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_sensor_baseline.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_sensor_baseline.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_sensor_baseline.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (8)</summary><ul class="outline"><li class="k-definition"><a href="#L64" title="beal_wp_mux_curve">beal_wp_mux_curve</a></li>
+<li class="k-constant"><a href="#L65" title="beal_wp_mux_curve">beal_wp_mux_curve</a></li>
+<li class="k-theorem"><a href="#L73" title="BEAL_WP_MUX_CURVE_CLAUSES">BEAL_WP_MUX_CURVE_CLAUSES</a></li>
+<li class="k-definition"><a href="#L87" title="beal_wp_mux_base_cost">beal_wp_mux_base_cost</a></li>
+<li class="k-constant"><a href="#L88" title="beal_wp_mux_base_cost">beal_wp_mux_base_cost</a></li>
+<li class="k-theorem"><a href="#L106" title="BEAL_WP_MUX_BASE_COST_CONGR">BEAL_WP_MUX_BASE_COST_CONGR</a></li>
+<li class="k-definition"><a href="#L119" title="beal_wp_mux_baseline">beal_wp_mux_baseline</a></li>
+<li class="k-constant"><a href="#L120" title="beal_wp_mux_baseline">beal_wp_mux_baseline</a></li></ul></details>
+<details open><summary>Loads (7)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_sensor_power_sensors.ml.html">Beal/beal_sensor_power_sensors.ml</a></li><li><a href="beal_sensor_curve.ml.html">Beal/beal_sensor_curve.ml</a></li><li><a href="beal_bose.ml.html">Beal/beal_bose.ml</a></li><li><a href="beal_scaled_model.ml.html">Beal/beal_scaled_model.ml</a></li><li><a href="beal_cone_price.ml.html">Beal/beal_cone_price.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_sensor_formula.ml.html">Beal/beal_sensor_formula.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="126"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The baseline for sensor prices: the curve of a piece of a sensor, the     *)</c>
+<c>(* stage baseline (drifts of the shifted sheets and of the noise symbols,    *)</c>
+<c>(* and the residuals of the nominal curves against the radial measures), and *)</c>
+<c>(* the baseline of a scaled model.                                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_wp_mux_curve N P h tt gm i a     the curve of the piece a          *)</c>
+<c>(*                                         : beal_sens_curve (a literal      *)</c>
+<c>(*                                         tuple)                            *)</c>
+<c>(*   beal_wp_mux_base_cost A J D N P h tt b mu                               *)</c>
+<c>(*                                         the stage baseline                *)</c>
+<c>(*   beal_wp_mux_baseline A J D N P h tt Z b                                 *)</c>
+<c>(*                                         the baseline of the scaled model  *)</c>
+<c>(*                                         Z : I-&gt;real                       *)</c>
+<c>(* Theorems: BEAL_WP_MUX_CURVE_CLAUSES (the four components of the curve),   *)</c>
+<c>(* BEAL_WP_MUX_BASE_COST_CONGR.                                              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_sensor_power_sensors.ml for the protocol P,   *)</c>
+<c>(* the pieces, the noise symbols and the levels).                            *)</c>
+<c>(* - A curve is the tuple (H,Q,level,slope) of Beal/beal_sensor_curve.ml;    *)</c>
+<c>(*   the curve of a piece is the LITERAL tuple with the lambda terms         *)</c>
+<c>(*   \j:num. .., so that BEAL_WP_MUX_SCHED_PATH_CURVE                        *)</c>
+<c>(*   (Beal/beal_sensor_formula_limit.ml) is an equation of tuples. gamma is  *)</c>
+<c>(*   gm:num-&gt;real; the piece a is its code (a:idx in beal_wp_mux_piece P i)  *)</c>
+<c>(*   and the noise symbol of i, j, a is ixpair i (ixpair (Ixn j) a).         *)</c>
+<c>(* - The radial measures are a family of DENSITIES                           *)</c>
+<c>(*   mu:beal_sector-&gt;real-&gt;real; the integral of f against the measure of    *)</c>
+<c>(*   the sector si is beal_meas_integral_on (mu si) (:real) f (0 if not      *)</c>
+<c>(*   integrable); the congruence for equality of measures is                 *)</c>
+<c>(*   BEAL_WP_MUX_BASE_COST_CONGR. The sums over J, over the noise symbols    *)</c>
+<c>(*   (beal_wp_mux_noise D N P), over D and over the pieces                   *)</c>
+<c>(*   (beal_wp_mux_piece P i) are sum over the sets of idx (sum is 0 on an    *)</c>
+<c>(*   infinite set with infinite support). The drift is                       *)</c>
+<c>(*   beal_cone_env_drift A a (Beal/beal_cone_price.ml), up is beal_cone_up,  *)</c>
+<c>(*   the atom is beal_cone_env_atom si X, the seed is beal_bose_seed b. The  *)</c>
+<c>(*   nominal curves have gm = \j. &amp;0.                                        *)</c>
+<c>(* - The scaled model is Z:beal_sm (types K, B, I; validity                  *)</c>
+<c>(*   beal_sm_scaled_model k v kappa Z is not needed by the definition); the  *)</c>
+<c>(*   baseline is a representative of an asymptotic quantity, a sequence      *)</c>
+<c>(*   I-&gt;real; the radial measure of the stage k at the sector si is          *)</c>
+<c>(*   beal_lm_mu (beal_sm_lab Z k) si (beal_sm_b Z k) (Beal/beal_bose.ml).    *)</c>
+<c>(* Inputs: Beal/beal_sensor_power_sensors.ml (beal_wp_mux_level, _height,    *)</c>
+<c>(* _floor_score, _coeff_score, _noise, _piece), Beal/beal_sensor_curve.ml    *)</c>
+<c>(* (:beal_sens_curve, beal_sens_curve_resid), Beal/beal_bose.ml (beal_lm_mu; *)</c>
+<c>(* the file does not use the Bose laws), Beal/beal_scaled_model.ml           *)</c>
+<c>(* (:beal_sm, beal_sm_lab, beal_sm_b), Beal/beal_cone_price.ml               *)</c>
+<c>(* (beal_cone_env_drift).                                                    *)</c>
+<c>(* Arithmetic priority: real. Every index binder is annotated (j:num).       *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 5 of the 7 theorems of this file are kept.    *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_sensor_power_sensors.ml.html"><g>"Beal/beal_sensor_power_sensors.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_sensor_curve.ml.html"><g>"Beal/beal_sensor_curve.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_bose.ml.html"><g>"Beal/beal_bose.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_scaled_model.ml.html"><g>"Beal/beal_scaled_model.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_price.ml.html"><g>"Beal/beal_cone_price.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>beal_wp_mux_curve</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_wp_mux_curve</d> (N:<m c=4>num</m>) (P:<a s=15>beal_wp_mux</a>) (h:<m c=5>real</m>) (tt:<m c=5>real</m>)
+                    (gm:<m c=4>num</m>-&gt;<m c=5>real</m>) (i:<a s=18>idx</a>) (a:<a s=18>idx</a>) =
+    ((<a s=19>beal_wp_mux_height</a> h tt,
+      <a s=20>beal_wp_mux_floor_score</a> P h tt i,
+      (\<v>j</v>:<m c=4>num</m>. <a s=21>beal_wp_mux_level</a> N P h tt (<a s=22>ixpair</a> i (<a s=22>ixpair</a> (Ixn <v>j</v>) a))),
+      (\<v>j</v>:<m c=4>num</m>. <a s=23>beal_wp_mux_coeff_score</a> P h tt i <v>j</v> <m c=6>+</m> gm <v>j</v>)):<a s=30>beal_sens_curve</a>)`</t>;;
+
+<c>(* The components of the curve *)</c>
+<k>let</k> <d s=31>BEAL_WP_MUX_CURVE_CLAUSES</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>N</v>:<m c=4>num</m>) (<v>P</v>:<a s=15>beal_wp_mux</a>) <v>h</v> <v>tt</v> <v>gm</v> <v>i</v> <v>a</v>.
+        <a s=36>beal_sens_curve_h</a> (<a s=12>beal_wp_mux_curve</a> <v>N</v> <v>P</v> <v>h</v> <v>tt</v> <v>gm</v> <v>i</v> <v>a</v>) =
+        <a s=19>beal_wp_mux_height</a> <v>h</v> <v>tt</v> <m c=9>/\</m>
+        <a s=39>beal_sens_curve_q</a> (<a s=12>beal_wp_mux_curve</a> <v>N</v> <v>P</v> <v>h</v> <v>tt</v> <v>gm</v> <v>i</v> <v>a</v>) =
+        <a s=20>beal_wp_mux_floor_score</a> <v>P</v> <v>h</v> <v>tt</v> <v>i</v> <m c=9>/\</m>
+        (<m c=8>!</m><v>j</v>:<m c=4>num</m>. <a s=40>beal_sens_curve_level</a> (<a s=12>beal_wp_mux_curve</a> <v>N</v> <v>P</v> <v>h</v> <v>tt</v> <v>gm</v> <v>i</v> <v>a</v>) <v>j</v> =
+                 <a s=21>beal_wp_mux_level</a> <v>N</v> <v>P</v> <v>h</v> <v>tt</v> (<a s=22>ixpair</a> <v>i</v> (<a s=22>ixpair</a> (Ixn <v>j</v>) <v>a</v>))) <m c=9>/\</m>
+        (<m c=8>!</m><v>j</v>:<m c=4>num</m>. <a s=41>beal_sens_curve_slope</a> (<a s=12>beal_wp_mux_curve</a> <v>N</v> <v>P</v> <v>h</v> <v>tt</v> <v>gm</v> <v>i</v> <v>a</v>) <v>j</v> =
+                 <a s=23>beal_wp_mux_coeff_score</a> <v>P</v> <v>h</v> <v>tt</v> <v>i</v> <v>j</v> <m c=6>+</m> <v>gm</v> <v>j</v>)`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=7>beal_wp_mux_curve</a>; <a s=44>BEAL_SENS_CURVE_TUPLE</a>]);;
+
+<c>(* The stage baseline. Depends on the seed parameter and the radial          *)</c>
+<c>(* measures                                                                  *)</c>
+<k>let</k> <d s=45>beal_wp_mux_base_cost</d> = <m c=3>new_definition</m>
+ <t>`<d s=46>beal_wp_mux_base_cost</d> (A:<a s=47>beal_env</a>) (J:<a s=18>idx</a>-&gt;<m c=11>bool</m>) (D:<a s=18>idx</a>-&gt;<m c=11>bool</m>) (N:<m c=4>num</m>)
+                        (P:<a s=15>beal_wp_mux</a>) (h:<m c=5>real</m>) (tt:<m c=5>real</m>) (b:<m c=5>real</m>)
+                        (mu:<a s=50>beal_sector</a>-&gt;<m c=5>real</m>-&gt;<m c=5>real</m>) =
+    <m c=12>sum</m> J (\<v>s</v>. <a s=53>beal_cone_env_drift</a> A
+                 (<a s=54>beal_cone_up</a> (<a s=55>beal_wp_mux_off</a> P <v>s</v> <m c=13>*</m> (h <m c=13>*</m> tt)))) <m c=6>+</m>
+    <m c=12>sum</m> (<a s=62>beal_wp_mux_noise</a> D N P)
+        (\<v>u</v>. <a s=53>beal_cone_env_drift</a>
+               (<a s=63>beal_cone_env_atom</a> (<a s=64>beal_wp_mux_piece_val</a> (<a s=65>ixsnd</a> (<a s=65>ixsnd</a> <v>u</v>)))
+                                   (<a s=66>beal_bose_seed</a> b))
+               (<a s=54>beal_cone_up</a> (<a s=21>beal_wp_mux_level</a> N P h tt <v>u</v>))) <m c=6>+</m>
+    <m c=12>sum</m> D (\<v>i</v>. <m c=12>sum</m> (<a s=67>beal_wp_mux_piece</a> P <v>i</v>)
+                   (\<v>a</v>. <a s=68>beal_meas_integral_on</a>
+                          (mu (<a s=64>beal_wp_mux_piece_val</a> <v>a</v>)) (:<m c=5>real</m>)
+                          (<a s=69>beal_sens_curve_resid</a> N
+                             (<a s=12>beal_wp_mux_curve</a> N P h tt (\<v>j</v>:<m c=4>num</m>. <m c=14>&amp;</m>0) <v>i</v> <v>a</v>))))`</t>;;
+
+<c>(* The base cost depends on the measures up to equality of measures (the     *)</c>
+<c>(* congruence of a functional of measures)                                   *)</c>
+<k>let</k> <d s=74>BEAL_WP_MUX_BASE_COST_CONGR</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m><v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=4>num</m>) (<v>P</v>:<a s=15>beal_wp_mux</a>) <v>h</v> <v>tt</v> <v>b</v> <v>mu</v> <v>mu'</v>.
+        (<m c=8>!</m><v>si</v>. <a s=75>beal_meas_eq</a> (<v>mu</v> <v>si</v>) (<v>mu'</v> <v>si</v>))
+        <m c=15>==&gt;</m> <a s=46>beal_wp_mux_base_cost</a> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <v>h</v> <v>tt</v> <v>b</v> <v>mu</v> =
+            <a s=46>beal_wp_mux_base_cost</a> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <v>h</v> <v>tt</v> <v>b</v> <v>mu'</v>`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m> <m c=10>REWRITE_TAC</m>[<a s=45>beal_wp_mux_base_cost</a>] <m c=18>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<m c=8>!</m><v>si</v> <v>f</v>. <a s=68>beal_meas_integral_on</a> ((mu:<a s=50>beal_sector</a>-&gt;<m c=5>real</m>-&gt;<m c=5>real</m>) <v>si</v>) (:<m c=5>real</m>) <v>f</v> =
+           <a s=68>beal_meas_integral_on</a> (mu' <v>si</v>) (:<m c=5>real</m>) <v>f</v>`</t>
+   (<k>fun</k> th -&gt; <m c=10>REWRITE_TAC</m>[<a href="#L115">th</a>]) <m c=18>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=88>BEAL_MEAS_EQ_INTEGRAL</a>]);;
+
+<c>(* The baseline, possibly unbounded through zoom *)</c>
+<k>let</k> <d s=89>beal_wp_mux_baseline</d> = <m c=3>new_definition</m>
+ <t>`<d s=90>beal_wp_mux_baseline</d> (A:<a s=47>beal_env</a>) (J:<a s=18>idx</a>-&gt;<m c=11>bool</m>) (D:<a s=18>idx</a>-&gt;<m c=11>bool</m>) (N:<m c=4>num</m>)
+                       (P:<a s=15>beal_wp_mux</a>) (h:<m c=5>real</m>) (tt:<m c=5>real</m>) (Z:<a s=91>beal_sm</a>)
+                       (b:I-&gt;<m c=5>real</m>) =
+    \<v>k</v>:I. <a s=46>beal_wp_mux_base_cost</a> A J D N P h tt (b <v>k</v>)
+            (\<v>si</v>. <a s=92>beal_lm_mu</a> (<a s=93>beal_sm_lab</a> Z <v>k</v>) <v>si</v> (<a s=94>beal_sm_b</a> Z <v>k</v>))`</t>;;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[892,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2900,"../../hol-light/nums.ml.html"],[904,"beal_sensor_multiplexing.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[912,"beal_sensor_power_sensors.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[896,"beal_sensor_curve.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2912,"../../hol-light/simp.ml.html"],[375,"beal_cone_environment.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[388,"beal_cone_sector.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[384,"beal_cone_price.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[302,"beal_bose_seed_basic.ml.html"],[623,"beal_lib_meas.ml.html"],[2913,"../../hol-light/smt.ml.html"],[847,"beal_scaled_model.ml.html"],[284,"beal_bose.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,64,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,65,5],[0,29258,6269],[7,62,38],[8,368,82],[3,1694,266],[0,39778,6278],[9,80,129],[10,396,72],[10,401,73],[10,372,71],[9,97,110],[10,407,74],[11,105,570],[12,49,270],[0,29695,6076],[0,44716,6167],[13,2659,1253],[14,52,34],[15,52,24],[4,73,1],[0,6709,747],[16,907,115],[0,4917,6043],[17,244,70],[15,55,14],[0,4771,6041],[17,98,68],[15,58,15],[15,61,16],[15,64,17],[0,7614,820],[18,666,55],[15,67,4],[4,87,2],[4,88,6],[19,145,95],[0,1065,6264],[20,114,75],[21,74,60],[0,54918,6250],[22,2070,351],[23,166,45],[21,185,50],[8,373,68],[11,130,572],[12,146,271],[0,29792,6077],[0,44741,6169],[24,68,376],[25,447,126],[10,282,69],[19,560,88],[10,175,66],[9,103,112],[26,368,47],[10,180,67],[27,89,85],[15,102,22],[11,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[4,106,3],[27,115,90],[0,4832,6042],[17,159,69],[0,5985,648],[16,183,16],[0,6490,721],[16,688,89],[0,5936,640],[16,134,8],[0,6507,724],[16,705,92],[0,27784,2842],[28,1875,62],[27,126,9],[4,119,4],[4,120,7],[29,106,51],[30,165,37],[29,119,42],[29,122,43]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[16,17],[24,25,26,27,28,29],[32,33],[34,35],[37,38],[42,43],[48,49],[51,52],[56,57,58,59,60,61],[70,71,72,73],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_power_price_cost.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_power_price_cost.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_power_price_cost.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (19)</summary><ul class="outline"><li class="k-theorem"><a href="#L75" title="BEAL_PP_VIEW_SUP_COPY">BEAL_PP_VIEW_SUP_COPY</a></li>
+<li class="k-theorem"><a href="#L82" title="BEAL_PP_BODY_VIEW_ABSORB">BEAL_PP_BODY_VIEW_ABSORB</a></li>
+<li class="k-theorem"><a href="#L92" title="BEAL_PP_RIG_ABSORB_TAP">BEAL_PP_RIG_ABSORB_TAP</a></li>
+<li class="k-theorem"><a href="#L103" title="BEAL_PP_INTEGRAL_MAP">BEAL_PP_INTEGRAL_MAP</a></li>
+<li class="k-theorem"><a href="#L115" title="BEAL_PP_RIG_AV_SIGNAL_LT">BEAL_PP_RIG_AV_SIGNAL_LT</a></li>
+<li class="k-definition"><a href="#L145" title="beal_pp_rig_leg">beal_pp_rig_leg</a></li>
+<li class="k-constant"><a href="#L146" title="beal_pp_rig_leg">beal_pp_rig_leg</a></li>
+<li class="k-theorem"><a href="#L152" title="BEAL_PP_RIG_LEG">BEAL_PP_RIG_LEG</a></li>
+<li class="k-definition"><a href="#L159" title="beal_pp_rig_body">beal_pp_rig_body</a></li>
+<li class="k-constant"><a href="#L160" title="beal_pp_rig_body">beal_pp_rig_body</a></li>
+<li class="k-theorem"><a href="#L171" title="BEAL_PP_RIG_BODY">BEAL_PP_RIG_BODY</a></li>
+<li class="k-theorem"><a href="#L180" title="BEAL_PP_RIG_SEP_BODY">BEAL_PP_RIG_SEP_BODY</a></li>
+<li class="k-theorem"><a href="#L191" title="BEAL_PP_RIG_BODY_CONGR">BEAL_PP_RIG_BODY_CONGR</a></li>
+<li class="k-definition"><a href="#L204" title="beal_pp_rig_charge">beal_pp_rig_charge</a></li>
+<li class="k-constant"><a href="#L205" title="beal_pp_rig_charge">beal_pp_rig_charge</a></li>
+<li class="k-theorem"><a href="#L212" title="BEAL_PP_RIG_CHARGE_CONGR">BEAL_PP_RIG_CHARGE_CONGR</a></li>
+<li class="k-definition"><a href="#L220" title="beal_pp_rig_cost">beal_pp_rig_cost</a></li>
+<li class="k-constant"><a href="#L221" title="beal_pp_rig_cost">beal_pp_rig_cost</a></li>
+<li class="k-theorem"><a href="#L225" title="BEAL_PP_RIG_COST_EQ_POWER">BEAL_PP_RIG_COST_EQ_POWER</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_power_price_power_sensors.ml.html">Beal/beal_power_price_power_sensors.ml</a></li><li><a href="beal_cone_price.ml.html">Beal/beal_cone_price.ml</a></li><li><a href="beal_degree_power.ml.html">Beal/beal_degree_power.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="beal_power_price_empirical.ml.html">Beal/beal_power_price_empirical.ml</a></li><li><a href="beal_sensor_formula.ml.html">Beal/beal_sensor_formula.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="256"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The price of a rig of power sensors over a price: the series leg of the   *)</c>
+<c>(* signal of each sensor with a penalty sequence, the body of the rig (the   *)</c>
+<c>(* body of its taps plus the legs of the sensors at their heights), its      *)</c>
+<c>(* cone price (charge) and the price without penalties (cost).               *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_pp_rig_leg iota R p e z s f      the series leg of the signal of   *)</c>
+<c>(*                                         the sensor s with the penalties f *)</c>
+<c>(*   beal_pp_rig_body S iota R p e z f     the body of the rig               *)</c>
+<c>(*   beal_pp_rig_charge S iota R p e z f   its cone price                    *)</c>
+<c>(*   beal_pp_rig_cost S iota R p e z       the price without penalties       *)</c>
+<c>(*   BEAL_PP_RIG_ABSORB_TAP                the body of the taps absorbs the  *)</c>
+<c>(*                                         tap of \x. x at the site vec 0    *)</c>
+<c>(*   BEAL_PP_RIG_AV_SIGNAL_LT              a bound c for the z s i is a      *)</c>
+<c>(*                                         bound for the signal of s         *)</c>
+<c>(*   BEAL_PP_RIG_SEP_BODY                  the body of a rig is separated    *)</c>
+<c>(*   BEAL_PP_RIG_COST_EQ_POWER             the cost with the power legs in   *)</c>
+<c>(*                                         place of the series legs, for     *)</c>
+<c>(*                                         signals of absolute value &lt;= 1    *)</c>
+<c>(*   BEAL_PP_RIG_LEG, BEAL_PP_RIG_BODY     typing: a leg, a body over p on X *)</c>
+<c>(*   BEAL_PP_RIG_BODY_CONGR, BEAL_PP_RIG_CHARGE_CONGR                        *)</c>
+<c>(*                                         body and charge depend on the     *)</c>
+<c>(*                                         penalties f on S only (used in    *)</c>
+<c>(*                                         Beal/beal_power_price_loss.ml for *)</c>
+<c>(*                                         its telescoping sum)              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Rigs: Beal/beal_power_price_power_sensors.ml. A price is p:beal_pmb,    *)</c>
+<c>(*   which is its own price model; its field is beal_cone_pm_ring p, so the  *)</c>
+<c>(*   signal is beal_pp_rig_signal (beal_cone_pm_ring p) iota R e z s. e is   *)</c>
+<c>(*   e:A-&gt;B with ring_homomorphism (ka,beal_cone_pm_ring p) e; z is          *)</c>
+<c>(*   z:idx-&gt;idx-&gt;B, typed on S and iota s.                                   *)</c>
+<c>(* - The penalties are f:idx-&gt;num-&gt;real; no penalties is \s n. &amp;0.           *)</c>
+<c>(* - beal_pp_rig_leg, beal_pp_rig_body: the carrier is                       *)</c>
+<c>(*   beal_pp_rig_carrier R (a rig knows its carrier X); the operations take  *)</c>
+<c>(*   the carriers S, iota that their definitions need. The sum over S of     *)</c>
+<c>(*   bodies is beal_cone_body_sum p X S; beal_cone_leg_series,               *)</c>
+<c>(*   beal_cone_leg_power: Beal/beal_degree_power.ml; beal_cone_leg_at_site,  *)</c>
+<c>(*   beal_cone_body_view, beal_cone_body_tap, beal_cone_body_sep,            *)</c>
+<c>(*   beal_cone_body_cost: the cone files; the leg of the sensor s stands at  *)</c>
+<c>(*   the site beal_cone_up (beal_pp_rig_top R s).                            *)</c>
+<c>(* - BEAL_PP_RIG_ABSORB_TAP: the price model L is over a field of its own    *)</c>
+<c>(*   (L:beal_pmb).                                                           *)</c>
+<c>(* - BEAL_PP_RIG_AV_SIGNAL_LT: the typing of z s on iota s and of e is       *)</c>
+<c>(*   explicit.                                                               *)</c>
+<c>(* - BEAL_PP_RIG_COST_EQ_POWER: the hypothesis on the signals is for         *)</c>
+<c>(*   s IN S and x IN X.                                                      *)</c>
+<c>(* Lemmas: BEAL_PP_VIEW_SUP_COPY, BEAL_PP_BODY_VIEW_ABSORB (a view, and its  *)</c>
+<c>(* body, absorb the copy or tap of a function that the view has at the       *)</c>
+<c>(* site), BEAL_PP_INTEGRAL_MAP (ring homomorphisms preserve integrality      *)</c>
+<c>(* over the integers).                                                       *)</c>
+<c>(* Inputs: Beal/beal_power_price_power_sensors.ml, Beal/beal_cone_price.ml   *)</c>
+<c>(* (beal_cone_body_cost; through it Beal/beal_cone_tap.ml,                   *)</c>
+<c>(* Beal/beal_cone_at_site.ml, Beal/beal_cone_separation.ml,                  *)</c>
+<c>(* Beal/beal_cone_body.ml), Beal/beal_degree_power.ml                        *)</c>
+<c>(* (beal_cone_leg_series, beal_cone_leg_power,                               *)</c>
+<c>(* BEAL_CONE_LEG_SERIES_ZERO_PEN); Tensor/tr_arith_place_value.ml            *)</c>
+<c>(* (TR_ARITH_ABV_LE_ONE_OF_IS_INTEGRAL) through the prelude.                 *)</c>
+<c>(* Arithmetic priority: real; natural number variables are annotated.        *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_power_price_power_sensors.ml.html"><g>"Beal/beal_power_price_power_sensors.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_price.ml.html"><g>"Beal/beal_cone_price.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_degree_power.ml.html"><g>"Beal/beal_degree_power.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* Lemmas: a view absorbs the copy of a function that it has at a site, and  *)</c>
+<c>(* so does its body; used by BEAL_PP_RIG_ABSORB_TAP and in                   *)</c>
+<c>(* Beal/beal_power_price_loss.ml                                             *)</c>
+<k>let</k> <d s=7>BEAL_PP_VIEW_SUP_COPY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>V</v>:(S)<a s=12>view</a>) <v>X</v> <v>a</v> (<v>f</v>:<a s=13>idx</a>-&gt;B).
+        <a s=14>rh_view_carrier</a> <v>V</v> = <v>X</v> <m c=5>/\</m> <a s=17>rh_view_has</a> <v>V</v> <v>a</v> <v>f</v>
+        <m c=6>==&gt;</m> <a s=20>rh_view_sup</a> <v>V</v> (<a s=21>rh_view_copy</a> <v>X</v> <v>a</v> <v>f</v>) = <v>V</v>`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=24>RH_VIEW_EXT</a>; <a s=25>RH_VIEW_REL_SUP</a>; <a s=26>RH_VIEW_REL_COPY</a>; <a s=27>RH_VIEW_REL_IN</a>;
+    <a s=28>rh_view_has</a>]);;
+
+<k>let</k> <d s=29>BEAL_PP_BODY_VIEW_ABSORB</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=30>beal_pm</a>) <v>X</v> <v>V</v> <v>a</v> (<v>f</v>:<a s=13>idx</a>-&gt;B).
+        <a s=31>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=5>/\</m>
+        <a s=14>rh_view_carrier</a> <v>V</v> = <v>X</v> <m c=5>/\</m> <a s=17>rh_view_has</a> <v>V</v> <v>a</v> <v>f</v>
+        <m c=6>==&gt;</m> <a s=34>beal_cone_body_add</a> <v>L</v> <v>X</v> (<a s=35>beal_cone_body_view</a> <v>L</v> <v>X</v> <v>V</v>)
+                                   (<a s=36>beal_cone_body_tap</a> <v>L</v> <v>X</v> <v>a</v> <v>f</v>) =
+            <a s=35>beal_cone_body_view</a> <v>L</v> <v>X</v> <v>V</v>`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=37>beal_cone_body_tap</a>; <a s=38>BEAL_CONE_BODY_VIEW_SUP</a>; <a s=26>RH_VIEW_REL_COPY</a>;
+    <a s=7>BEAL_PP_VIEW_SUP_COPY</a>]);;
+
+<k>let</k> <d s=39>BEAL_PP_RIG_ABSORB_TAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=40>ring</a>) <v>X</v> <v>S</v> <v>iota</v> (<v>R</v>:<a s=41>beal_prig</a>) (<v>L</v>:<a s=42>beal_pmb</a>).
+        <a s=43>field</a> <v>ka</v> <m c=5>/\</m> <a s=44>beal_pp_rig</a> <v>ka</v> <v>X</v> <v>S</v> <v>iota</v> <v>R</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=5>/\</m> <a s=31>beal_cone_price_model</a> <v>L</v>
+        <m c=6>==&gt;</m> <a s=34>beal_cone_body_add</a> <v>L</v> <v>X</v>
+              (<a s=35>beal_cone_body_view</a> <v>L</v> <v>X</v> (<a s=45>beal_pp_rig_tap</a> <v>R</v>))
+              (<a s=36>beal_cone_body_tap</a> <v>L</v> <v>X</v> (<a s=46>vec</a> 0) (\<v>x</v>:<a s=13>idx</a>. <v>x</v>)) =
+            <a s=35>beal_cone_body_view</a> <v>L</v> <v>X</v> (<a s=45>beal_pp_rig_tap</a> <v>R</v>)`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=29>BEAL_PP_BODY_VIEW_ABSORB</a>; <a s=47>BEAL_PP_RIG_TAP</a>; <a s=48>BEAL_PP_RIG_TAP_ZERO</a>]);;
+
+<c>(* A ring homomorphism maps elements integral over the integers to such      *)</c>
+<c>(* elements                                                                  *)</c>
+<k>let</k> <d s=49>BEAL_PP_INTEGRAL_MAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=40>ring</a>) (<v>kb</v>:B <a s=40>ring</a>) <v>e</v> <v>c</v>.
+        <a s=50>ring_homomorphism</a> (<v>ka</v>,<v>kb</v>) <v>e</v> <m c=5>/\</m>
+        <a s=51>integral_element</a> (<a s=52>integer_ring</a>,<v>ka</v>) (<a s=53>ring_of_int</a> <v>ka</v>) <v>c</v>
+        <m c=6>==&gt;</m> <a s=51>integral_element</a> (<a s=52>integer_ring</a>,<v>kb</v>) (<a s=53>ring_of_int</a> <v>kb</v>) (<v>e</v> <v>c</v>)`</t>,
+  <m c=9>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=13>ISPECL</m>
+   [<t>`<a s=52>integer_ring</a>`</t>; <t>`ka:A <a s=40>ring</a>`</t>; <t>`kb:B <a s=40>ring</a>`</t>; <t>`<a s=53>ring_of_int</a> (ka:A <a s=40>ring</a>)`</t>;
+    <t>`e:A-&gt;B`</t>; <t>`c:A`</t>] <a s=64>INTEGRAL_ELEMENT_HOMOMORPHIC_IMAGE</a>) <m c=11>THEN</m>
+  <m c=7>ASM_SMT_TAC</m>[<a s=65>RING_HOMOMORPHISM_INTEGER_RING_OF_INT</a>; <m c=14>FUN_EQ_THM</m>; <m c=15>o_THM</m>;
+    <a s=70>RING_HOMOMORPHISM_RING_OF_INT</a>]);;
+
+<k>let</k> <d s=71>BEAL_PP_RIG_AV_SIGNAL_LT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=40>ring</a>) <v>X</v> <v>S</v> <v>iota</v> (<v>R</v>:<a s=41>beal_prig</a>) (<v>p</v>:<a s=42>beal_pmb</a>) <v>e</v> <v>z</v> <v>s</v> <v>c</v> <v>x</v>.
+        <a s=43>field</a> <v>ka</v> <m c=5>/\</m> <a s=44>beal_pp_rig</a> <v>ka</v> <v>X</v> <v>S</v> <v>iota</v> <v>R</v> <m c=5>/\</m> <a s=31>beal_cone_price_model</a> <v>p</v> <m c=5>/\</m>
+        <a s=50>ring_homomorphism</a> (<v>ka</v>,<a s=72>beal_cone_pm_ring</a> <v>p</v>) <v>e</v> <m c=5>/\</m>
+        <m c=8>FINITE</m> (<v>iota</v> <v>s</v>) <m c=5>/\</m> <v>s</v> <m c=16>IN</m> <v>S</v> <m c=5>/\</m> <v>x</v> <m c=16>IN</m> <v>X</v> <m c=5>/\</m> <m c=17>&amp;</m>0 <m c=18>&lt;</m> <v>c</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>i</v> <m c=16>IN</m> <v>iota</v> <v>s</v>
+             <m c=6>==&gt;</m> <v>z</v> <v>s</v> <v>i</v> <m c=16>IN</m> <a s=85>ring_carrier</a> (<a s=72>beal_cone_pm_ring</a> <v>p</v>) <m c=5>/\</m>
+                 <a s=86>beal_cone_pm_av</a> <v>p</v> (<v>z</v> <v>s</v> <v>i</v>) <m c=18>&lt;</m> <v>c</v>)
+        <m c=6>==&gt;</m> <a s=86>beal_cone_pm_av</a> <v>p</v>
+              (<a s=87>beal_pp_rig_signal</a> (<a s=72>beal_cone_pm_ring</a> <v>p</v>) <v>iota</v> <v>R</v> <v>e</v> <v>z</v> <v>s</v> <v>x</v>) <m c=18>&lt;</m> <v>c</v>`</t>,
+  <m c=9>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=11>THEN</m> <m c=19>REWRITE_TAC</m>[<a s=90>beal_pp_rig_signal</a>] <m c=11>THEN</m>
+  <m c=20>FIRST_ASSUM</m>(<m c=21>ASSUME_TAC</m> <m c=22>o</m> <m c=23>MATCH_MP</m> <a s=99>BEAL_CONE_PM_ULTRA</a>) <m c=11>THEN</m>
+  <m c=20>FIRST_ASSUM</m>(<m c=21>ASSUME_TAC</m> <m c=22>o</m> <m c=23>MATCH_MP</m> <a s=100>NONARCHIMEDEAN_IMP_ABSOLUTE_VALUE</a>) <m c=11>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=103>NONARCHIMEDEAN_ABSOLUTE_VALUE_RING_SUM_LT</a> <m c=11>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=11>THEN</m> <m c=26>X_GEN_TAC</m> <t>`i:<a s=13>idx</a>`</t> <m c=11>THEN</m> <m c=27>DISCH_TAC</m> <m c=11>THEN</m>
+  <m c=28>SUBGOAL_THEN</m>
+   <t>`<a s=51>integral_element</a> (<a s=52>integer_ring</a>,<a s=72>beal_cone_pm_ring</a> (p:<a s=42>beal_pmb</a>))
+      (<a s=53>ring_of_int</a> (<a s=72>beal_cone_pm_ring</a> p))
+      ((e:A-&gt;B) (<a s=112>beal_pp_rig_coeff</a> (R:<a s=41>beal_prig</a>) s i x))`</t>
+  <m c=21>ASSUME_TAC</m> <m c=29>THENL</m>
+   [<m c=7>ASM_SMT_TAC</m>[<a s=49>BEAL_PP_INTEGRAL_MAP</a>; <a s=115>BEAL_PP_RIG_INTEGRAL</a>];
+    <m c=30>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=20>FIRST_ASSUM</m>(<m c=21>ASSUME_TAC</m> <m c=22>o</m> <m c=23>MATCH_MP</m> <a s=118>INTEGRAL_ELEMENT_IN_CARRIER</a>) <m c=11>THEN</m>
+  <m c=7>ASM_SMT_TAC</m>[<a s=119>RING_MUL</a>; <a s=120>ABSOLUTE_VALUE_MUL</a>; <a s=121>TR_ARITH_ABV_LE_ONE_OF_IS_INTEGRAL</a>;
+    <a s=122>ABSOLUTE_VALUE_POS</a>; <m c=31>REAL_LE_LMUL</m>; <m c=32>REAL_MUL_RID</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The leg of a sensor, the body of a rig.                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=127>beal_pp_rig_leg</d> = <m c=33>new_definition</m>
+ <t>`<d s=132>beal_pp_rig_leg</d> (iota:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;<m c=34>bool</m>) (R:<a s=41>beal_prig</a>) (p:<a s=42>beal_pmb</a>)
+                  (e:A-&gt;B) (z:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;B) (s:<a s=13>idx</a>) (f:<m c=35>num</m>-&gt;<m c=36>real</m>) =
+    <a s=139>beal_cone_leg_series</a> p (<a s=140>beal_pp_rig_carrier</a> R)
+      (<a s=87>beal_pp_rig_signal</a> (<a s=72>beal_cone_pm_ring</a> p) iota R e z s) f`</t>;;
+
+<c>(* The leg of a sensor is a leg over p on X *)</c>
+<k>let</k> <d s=141>BEAL_PP_RIG_LEG</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=40>ring</a>) <v>X</v> <v>S</v> <v>iota</v> (<v>R</v>:<a s=41>beal_prig</a>) (<v>p</v>:<a s=42>beal_pmb</a>) (<v>e</v>:A-&gt;B) <v>z</v> <v>s</v> <v>f</v>.
+        <a s=44>beal_pp_rig</a> <v>ka</v> <v>X</v> <v>S</v> <v>iota</v> <v>R</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=5>/\</m> <a s=31>beal_cone_price_model</a> <v>p</v>
+        <m c=6>==&gt;</m> <a s=142>beal_cone_leg</a> <v>p</v> <v>X</v> (<a s=132>beal_pp_rig_leg</a> <v>iota</v> <v>R</v> <v>p</v> <v>e</v> <v>z</v> <v>s</v> <v>f</v>)`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=127>beal_pp_rig_leg</a>; <a s=143>BEAL_PP_RIG_CARRIER</a>; <a s=144>BEAL_CONE_LEG_SERIES</a>;
+    <a s=145>BEAL_PP_RIG_SIGNAL</a>]);;
+
+<k>let</k> <d s=146>beal_pp_rig_body</d> = <m c=33>new_definition</m>
+ <t>`<d s=147>beal_pp_rig_body</d> (S:<a s=13>idx</a>-&gt;<m c=34>bool</m>) (iota:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;<m c=34>bool</m>) (R:<a s=41>beal_prig</a>)
+                   (p:<a s=42>beal_pmb</a>) (e:A-&gt;B) (z:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;B)
+                   (f:<a s=13>idx</a>-&gt;<m c=35>num</m>-&gt;<m c=36>real</m>) =
+    <a s=34>beal_cone_body_add</a> p (<a s=140>beal_pp_rig_carrier</a> R)
+      (<a s=35>beal_cone_body_view</a> p (<a s=140>beal_pp_rig_carrier</a> R) (<a s=45>beal_pp_rig_tap</a> R))
+      (<a s=148>beal_cone_body_sum</a> p (<a s=140>beal_pp_rig_carrier</a> R) S
+         (\<v>s</v>. <a s=149>beal_cone_leg_at_site</a> p (<a s=140>beal_pp_rig_carrier</a> R)
+                (<a s=132>beal_pp_rig_leg</a> iota R p e z <v>s</v> (f <v>s</v>))
+                (<a s=150>beal_cone_up</a> (<a s=151>beal_pp_rig_top</a> R <v>s</v>))))`</t>;;
+
+<c>(* The body of a rig is a body over p on X *)</c>
+<k>let</k> <d s=152>BEAL_PP_RIG_BODY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=40>ring</a>) <v>X</v> <v>S</v> <v>iota</v> (<v>R</v>:<a s=41>beal_prig</a>) (<v>p</v>:<a s=42>beal_pmb</a>) (<v>e</v>:A-&gt;B) <v>z</v> <v>f</v>.
+        <a s=44>beal_pp_rig</a> <v>ka</v> <v>X</v> <v>S</v> <v>iota</v> <v>R</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>S</v> <m c=5>/\</m>
+        <a s=31>beal_cone_price_model</a> <v>p</v>
+        <m c=6>==&gt;</m> <a s=153>beal_cone_body</a> <v>p</v> <v>X</v> (<a s=147>beal_pp_rig_body</a> <v>S</v> <v>iota</v> <v>R</v> <v>p</v> <v>e</v> <v>z</v> <v>f</v>)`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=146>beal_pp_rig_body</a>; <a s=143>BEAL_PP_RIG_CARRIER</a>; <a s=154>BEAL_CONE_BODY_ADD</a>;
+    <a s=155>BEAL_CONE_BODY_VIEW</a>; <a s=47>BEAL_PP_RIG_TAP</a>; <a s=156>BEAL_CONE_BODY_SUM</a>; <a s=157>BEAL_CONE_LEG_AT_SITE</a>;
+    <a s=141>BEAL_PP_RIG_LEG</a>]);;
+
+<k>let</k> <d s=158>BEAL_PP_RIG_SEP_BODY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=40>ring</a>) <v>X</v> <v>S</v> <v>iota</v> (<v>R</v>:<a s=41>beal_prig</a>) (<v>p</v>:<a s=42>beal_pmb</a>) (<v>e</v>:A-&gt;B) <v>z</v> <v>f</v>.
+        <a s=44>beal_pp_rig</a> <v>ka</v> <v>X</v> <v>S</v> <v>iota</v> <v>R</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>S</v> <m c=5>/\</m>
+        <a s=31>beal_cone_price_model</a> <v>p</v>
+        <m c=6>==&gt;</m> <a s=159>beal_cone_body_sep</a> <v>p</v> <v>X</v> (<a s=147>beal_pp_rig_body</a> <v>S</v> <v>iota</v> <v>R</v> <v>p</v> <v>e</v> <v>z</v> <v>f</v>)`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=146>beal_pp_rig_body</a>; <a s=143>BEAL_PP_RIG_CARRIER</a>; <a s=47>BEAL_PP_RIG_TAP</a>;
+    <a s=160>BEAL_CONE_BODY_SEP_ADD_RIGHT</a>; <a s=155>BEAL_CONE_BODY_VIEW</a>; <a s=156>BEAL_CONE_BODY_SUM</a>;
+    <a s=157>BEAL_CONE_LEG_AT_SITE</a>; <a s=141>BEAL_PP_RIG_LEG</a>; <a s=161>BEAL_CONE_BODY_SEP_VIEW</a>;
+    <a s=162>BEAL_PP_RIG_SEPARATES</a>]);;
+
+<c>(* The body depends on the penalties on S only (encoding) *)</c>
+<k>let</k> <d s=163>BEAL_PP_RIG_BODY_CONGR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>S</v> <v>iota</v> (<v>R</v>:<a s=41>beal_prig</a>) (<v>p</v>:<a s=42>beal_pmb</a>) (<v>e</v>:A-&gt;B) <v>z</v> <v>f</v> <v>f'</v>.
+        <a s=31>beal_cone_price_model</a> <v>p</v> <m c=5>/\</m> (<m c=4>!</m><v>s</v>. <v>s</v> <m c=16>IN</m> <v>S</v> <m c=6>==&gt;</m> <v>f</v> <v>s</v> = <v>f'</v> <v>s</v>)
+        <m c=6>==&gt;</m> <a s=147>beal_pp_rig_body</a> <v>S</v> <v>iota</v> <v>R</v> <v>p</v> <v>e</v> <v>z</v> <v>f</v> =
+            <a s=147>beal_pp_rig_body</a> <v>S</v> <v>iota</v> <v>R</v> <v>p</v> <v>e</v> <v>z</v> <v>f'</v>`</t>,
+  <m c=9>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=11>THEN</m> <m c=19>REWRITE_TAC</m>[<a s=146>beal_pp_rig_body</a>] <m c=11>THEN</m>
+  <m c=37>AP_TERM_TAC</m> <m c=11>THEN</m> <m c=7>ASM_SMT_TAC</m>[<a s=166>beal_cone_body_sum</a>; <a s=167>beal_cone_body_monoid</a>;
+    <a s=168>BEAL_CONE_CSUM_EQ</a>; <a s=169>BEAL_CONE_BODY_MONOID</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The price of a rig.                                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=170>beal_pp_rig_charge</d> = <m c=33>new_definition</m>
+ <t>`<d s=171>beal_pp_rig_charge</d> (S:<a s=13>idx</a>-&gt;<m c=34>bool</m>) (iota:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;<m c=34>bool</m>) (R:<a s=41>beal_prig</a>)
+                     (p:<a s=42>beal_pmb</a>) (e:A-&gt;B) (z:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;B)
+                     (f:<a s=13>idx</a>-&gt;<m c=35>num</m>-&gt;<m c=36>real</m>) =
+    <a s=172>beal_cone_body_cost</a> p (<a s=140>beal_pp_rig_carrier</a> R)
+      (<a s=147>beal_pp_rig_body</a> S iota R p e z f) (<a s=173>beal_pp_rig_env</a> R)`</t>;;
+
+<c>(* The charge depends on the penalties on S only (encoding) *)</c>
+<k>let</k> <d s=174>BEAL_PP_RIG_CHARGE_CONGR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>S</v> <v>iota</v> (<v>R</v>:<a s=41>beal_prig</a>) (<v>p</v>:<a s=42>beal_pmb</a>) (<v>e</v>:A-&gt;B) <v>z</v> <v>f</v> <v>f'</v>.
+        <a s=31>beal_cone_price_model</a> <v>p</v> <m c=5>/\</m> (<m c=4>!</m><v>s</v>. <v>s</v> <m c=16>IN</m> <v>S</v> <m c=6>==&gt;</m> <v>f</v> <v>s</v> = <v>f'</v> <v>s</v>)
+        <m c=6>==&gt;</m> <a s=171>beal_pp_rig_charge</a> <v>S</v> <v>iota</v> <v>R</v> <v>p</v> <v>e</v> <v>z</v> <v>f</v> =
+            <a s=171>beal_pp_rig_charge</a> <v>S</v> <v>iota</v> <v>R</v> <v>p</v> <v>e</v> <v>z</v> <v>f'</v>`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=170>beal_pp_rig_charge</a>; <a s=163>BEAL_PP_RIG_BODY_CONGR</a>]);;
+
+<c>(* The price without penalties *)</c>
+<k>let</k> <d s=175>beal_pp_rig_cost</d> = <m c=33>new_definition</m>
+ <t>`<d s=176>beal_pp_rig_cost</d> (S:<a s=13>idx</a>-&gt;<m c=34>bool</m>) (iota:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;<m c=34>bool</m>) (R:<a s=41>beal_prig</a>)
+                   (p:<a s=42>beal_pmb</a>) (e:A-&gt;B) (z:<a s=13>idx</a>-&gt;<a s=13>idx</a>-&gt;B) =
+    <a s=171>beal_pp_rig_charge</a> S iota R p e z (\<v>s</v> (<v>n</v>:<m c=35>num</m>). <m c=17>&amp;</m>0)`</t>;;
+
+<k>let</k> <d s=177>BEAL_PP_RIG_COST_EQ_POWER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>ka</v>:A <a s=40>ring</a>) <v>X</v> <v>S</v> <v>iota</v> (<v>R</v>:<a s=41>beal_prig</a>) (<v>p</v>:<a s=42>beal_pmb</a>) (<v>e</v>:A-&gt;B) <v>z</v>.
+        <a s=44>beal_pp_rig</a> <v>ka</v> <v>X</v> <v>S</v> <v>iota</v> <v>R</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=8>FINITE</m> <v>S</v> <m c=5>/\</m>
+        <a s=31>beal_cone_price_model</a> <v>p</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>s</v> <v>x</v>. <v>s</v> <m c=16>IN</m> <v>S</v> <m c=5>/\</m> <v>x</v> <m c=16>IN</m> <v>X</v>
+               <m c=6>==&gt;</m> <a s=86>beal_cone_pm_av</a> <v>p</v>
+                     (<a s=87>beal_pp_rig_signal</a> (<a s=72>beal_cone_pm_ring</a> <v>p</v>) <v>iota</v> <v>R</v> <v>e</v> <v>z</v> <v>s</v> <v>x</v>)
+                   <m c=38>&lt;=</m> <m c=17>&amp;</m>1)
+        <m c=6>==&gt;</m> <a s=176>beal_pp_rig_cost</a> <v>S</v> <v>iota</v> <v>R</v> <v>p</v> <v>e</v> <v>z</v> =
+            <a s=172>beal_cone_body_cost</a> <v>p</v> <v>X</v>
+              (<a s=34>beal_cone_body_add</a> <v>p</v> <v>X</v>
+                 (<a s=35>beal_cone_body_view</a> <v>p</v> <v>X</v> (<a s=45>beal_pp_rig_tap</a> <v>R</v>))
+                 (<a s=148>beal_cone_body_sum</a> <v>p</v> <v>X</v> <v>S</v>
+                    (\<v>s</v>. <a s=149>beal_cone_leg_at_site</a> <v>p</v> <v>X</v>
+                           (<a s=183>beal_cone_leg_power</a> <v>p</v> <v>X</v>
+                              (<a s=87>beal_pp_rig_signal</a> (<a s=72>beal_cone_pm_ring</a> <v>p</v>) <v>iota</v> <v>R</v>
+                                                  <v>e</v> <v>z</v> <v>s</v>))
+                           (<a s=150>beal_cone_up</a> (<a s=151>beal_pp_rig_top</a> <v>R</v> <v>s</v>)))))
+              (<a s=173>beal_pp_rig_env</a> <v>R</v>)`</t>,
+  <m c=9>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=19>REWRITE_TAC</m>[<a s=175>beal_pp_rig_cost</a>; <a s=170>beal_pp_rig_charge</a>; <a s=146>beal_pp_rig_body</a>;
+              <a s=127>beal_pp_rig_leg</a>] <m c=11>THEN</m>
+  <m c=20>FIRST_ASSUM</m>(<m c=39>SUBST1_TAC</m> <m c=22>o</m> <m c=23>MATCH_MP</m> <a s=143>BEAL_PP_RIG_CARRIER</a>) <m c=11>THEN</m>
+  <m c=40>AP_THM_TAC</m> <m c=11>THEN</m> <m c=37>AP_TERM_TAC</m> <m c=11>THEN</m> <m c=37>AP_TERM_TAC</m> <m c=11>THEN</m>
+  <m c=19>REWRITE_TAC</m>[<a s=166>beal_cone_body_sum</a>; <a s=167>beal_cone_body_monoid</a>] <m c=11>THEN</m>
+  <m c=24>MATCH_MP_TAC</m> <a s=168>BEAL_CONE_CSUM_EQ</a> <m c=11>THEN</m> <m c=41>CONJ_TAC</m> <m c=29>THENL</m>
+   [<m c=42>ASM_SIMP_TAC</m>[<m c=43>GSYM</m> <a s=167>beal_cone_body_monoid</a>; <a s=169>BEAL_CONE_BODY_MONOID</a>];
+    <m c=30>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=42>ASM_SIMP_TAC</m>[<a s=194>BEAL_CONE_LEG_SERIES_ZERO_PEN</a>; <a s=195>beal_cone_pm_int</a>; <m c=44>IN_ELIM_THM</m>;
+    <a s=145>BEAL_PP_RIG_SIGNAL</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[722,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2913,"../../hol-light/smt.ml.html"],[385,"beal_cone_price_model.ml.html"],[2911,"../../hol-light/sets.ml.html"],[367,"beal_cone_body.ml.html"],[394,"beal_cone_tap.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[726,"beal_power_price_power_sensors.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2640,"../../hol-light/ANT/integral.ml.html"],[2868,"../../hol-light/class.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2609,"../../hol-light/ANT/dedekind_absolute.ml.html"],[2380,"../Tensor/tr_arith_place_value.ml.html"],[2906,"../../hol-light/real.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2900,"../../hol-light/nums.ml.html"],[449,"beal_degree_power.ml.html"],[380,"beal_cone_leg.ml.html"],[364,"beal_cone_at_site.ml.html"],[388,"beal_cone_sector.ml.html"],[389,"beal_cone_separation.ml.html"],[391,"beal_cone_support.ml.html"],[384,"beal_cone_price.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2872,"../../hol-light/equal.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,75,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,62,76],[8,80,129],[7,66,55],[0,4771,6041],[6,98,68],[7,161,59],[0,4832,6042],[6,159,69],[7,206,63],[7,270,65],[0,27784,2842],[9,1875,62],[7,97,11],[7,210,28],[7,273,33],[7,75,6],[7,160,17],[4,82,1],[10,40,21],[10,61,18],[0,47602,6205],[11,134,696],[12,123,84],[13,166,39],[13,170,40],[13,169,4],[13,299,17],[4,92,2],[14,37,2976],[15,84,30],[10,42,22],[14,5587,2882],[15,105,26],[15,91,22],[16,87,1241],[15,130,8],[15,136,9],[4,103,3],[14,6357,2883],[17,130,98],[14,22868,2931],[14,508,2861],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[17,825,28],[14,22924,1653],[0,8952,937],[18,35,3],[0,9444,1002],[19,24,2],[14,6595,673],[4,115,4],[10,46,15],[0,47507,6189],[11,39,680],[20,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[20,78,565],[21,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[14,45,2851],[10,50,16],[15,216,29],[0,7614,820],[22,666,55],[15,215,17],[0,6075,670],[5,273,38],[0,6051,664],[5,249,32],[0,98,109],[23,28,7],[0,5702,629],[24,501,17],[10,94,8],[25,115,2],[0,6384,705],[5,582,73],[25,415,27],[0,7623,824],[22,675,59],[0,6274,694],[5,472,62],[0,6234,689],[5,432,57],[0,6507,724],[5,705,92],[15,97,24],[0,5936,641],[5,134,9],[15,142,10],[0,5979,646],[5,177,14],[17,153,3],[14,114,15],[25,162,8],[26,260,23],[25,141,4],[0,41824,4048],[27,639,136],[28,116,22],[0,40587,3900],[4,145,5],[0,5776,631],[0,27952,2870],[29,150,27],[24,575,19],[4,146,15],[0,1065,6264],[30,114,75],[0,29258,6269],[31,62,38],[3,1694,266],[0,39778,6278],[32,141,22],[15,101,25],[4,152,6],[33,111,62],[15,124,7],[32,168,4],[15,222,18],[4,159,7],[4,160,16],[12,140,86],[34,230,20],[35,185,50],[15,94,23],[4,171,8],[12,103,81],[12,453,36],[13,188,7],[12,569,46],[34,236,8],[4,180,9],[36,68,30],[36,238,14],[36,349,24],[15,167,13],[4,191,10],[0,6194,682],[5,392,50],[12,139,7],[12,132,6],[37,111,7],[12,546,44],[4,204,11],[4,205,17],[38,208,48],[15,88,21],[4,212,12],[4,220,13],[4,221,18],[4,225,14],[20,75,564],[21,274,273],[0,29920,6079],[0,44686,6161],[39,44818,2800],[32,271,23],[0,6206,685],[5,404,53],[0,6198,683],[5,396,51],[0,6340,699],[5,538,67],[0,7686,841],[22,738,76],[0,4637,541],[40,373,43],[32,292,11],[10,69,4],[0,47531,4875],[11,63,4]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[15,16],[18,19],[22,23],[32,33],[54,55],[56,57],[58,59],[60,61],[62,63],[66,67],[68,69],[73,74],[75,76,77,78],[79,80,81,82,83,84],[88,89],[91,92],[93,94],[95,96],[97,98],[101,102],[104,105],[106,107],[108,109],[110,111],[113,114],[116,117],[123,124],[125,126],[128,129,130,131],[133,134],[135,136],[137,138],[164,165],[178,179,180,181,182],[184,185],[186,187],[188,189],[190,191],[192,193],[196,197]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

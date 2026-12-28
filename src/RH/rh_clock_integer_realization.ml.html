@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_clock_integer_realization.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_clock_integer_realization.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_clock_integer_realization.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (7)</summary><ul class="outline"><li class="k-theorem"><a href="#L69" title="ERH_CLOCK_REALIZATION_PROD">ERH_CLOCK_REALIZATION_PROD</a></li>
+<li class="k-value"><a href="#L98" title="ERH_CLOCK_REALIZATION_PROD_TAC">ERH_CLOCK_REALIZATION_PROD_TAC</a></li>
+<li class="k-theorem"><a href="#L105" title="RH_CLOCK_REALIZATION_SUP_ZERO">RH_CLOCK_REALIZATION_SUP_ZERO</a></li>
+<li class="k-theorem"><a href="#L110" title="RH_CLOCK_REALIZATION_HOLDS_ZERO">RH_CLOCK_REALIZATION_HOLDS_ZERO</a></li>
+<li class="k-theorem"><a href="#L119" title="RH_CLOCK_REALIZATION_CAN_RUN_OF_WIDTH">RH_CLOCK_REALIZATION_CAN_RUN_OF_WIDTH</a></li>
+<li class="k-theorem"><a href="#L309" title="RH_CLOCK_REALIZATION_OF_WIDTH">RH_CLOCK_REALIZATION_OF_WIDTH</a></li>
+<li class="k-theorem"><a href="#L484" title="RH_CLOCK_REALIZATION">RH_CLOCK_REALIZATION</a></li></ul></details>
+<details open><summary>Loads (7)</summary><ul><li><a href="rh_clock_formula_api.ml.html">RH/rh_clock_formula_api.ml</a></li><li><a href="rh_clock_integer_run.ml.html">RH/rh_clock_integer_run.ml</a></li><li><a href="rh_reflection_fan_splitting.ml.html">RH/rh_reflection_fan_splitting.ml</a></li><li><a href="rh_clock_integer_estimates.ml.html">RH/rh_clock_integer_estimates.ml</a></li><li><a href="rh_primes_digit_width.ml.html">RH/rh_primes_digit_width.ml</a></li><li><a href="rh_resonance_birth_can.ml.html">RH/rh_resonance_birth_can.ml</a></li><li><a href="rh_reflection_fan_theorem.ml.html">RH/rh_reflection_fan_theorem.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="erh_clock_integer_realization.ml.html">RH/erh_clock_integer_realization.ml</a></li><li><a href="rh_clock_job_theorem.ml.html">RH/rh_clock_job_theorem.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="555"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Realizing a clock job for K = Q (Integral realization and estimates in    *)</c>
+<c>(* the ERH paper). Only the correction output is built, as an integral       *)</c>
+<c>(* signal r: split the anchor into its cells, run the formula on that vector *)</c>
+<c>(* with one split per letter occurrence (a block reads one component,        *)</c>
+<c>(* multiplies by the letter, splits and keeps one component), and sum over   *)</c>
+<c>(* the end cells. Widths are controlled by the charge of the formula and     *)</c>
+<c>(* the birth errors are budgeted with rh_birth_can (composition adds errors; *)</c>
+<c>(* the total allowance depends on the number of leaves only).                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (K = Q; RH/rh_clock_integer_run.ml,                              *)</c>
+<c>(* RH/rh_clock_integer_estimates.ml, RH/rh_reflection_fan_splitting.ml,      *)</c>
+<c>(* RH/rh_resonance_birth_can.ml).                                            *)</c>
+<c>(*  - RH_CLOCK_REALIZATION is stated for the ring of integers (the width     *)</c>
+<c>(*    bound is rh_width_le on integers).                                     *)</c>
+<c>(*  - States are views S with rh_birth_state S, the labels of a state are    *)</c>
+<c>(*    the carrier of its view; rh_birth_can S e P (:H) (:L) has the phantom  *)</c>
+<c>(*    cold price types, those at which the splitting theorem                 *)</c>
+<c>(*    RH_FAN_SPLITTING (RH/rh_reflection_fan_theorem.ml, which this file     *)</c>
+<c>(*    also needs) is cited.                                                  *)</c>
+<c>(*  - Signals of integers on the labels, as in RH/rh_clock_peel_job.ml:      *)</c>
+<c>(*    rh_clock_is_split, rh_clock_run and rh_clock_trace are taken over      *)</c>
+<c>(*    product_ring (rh_view_carrier Tv) (\v. integer_ring), whose elements   *)</c>
+<c>(*    are the signals RESTRICTION'ed to the carrier: the compositions of x,  *)</c>
+<c>(*    of the letters and of yy with f, and the components of a vector xs,    *)</c>
+<c>(*    are restricted to the carrier. Vectors of signals are xs:idx-&gt;C-&gt;int.  *)</c>
+<c>(*  - A fan is the data n x y cut with rh_fan n x y cut; the number of its   *)</c>
+<c>(*    bins is CARD (rh_fan_bins n); the end cells are a set with             *)</c>
+<c>(*    ends SUBSET rh_fan_bins n; the walls are a function wall with          *)</c>
+<c>(*    rh_cell (wall cc) on the bins; the correction formula is e with        *)</c>
+<c>(*    rh_clock_is_correction p (rh_fan_bins n) t e rty for any phantom rty   *)</c>
+<c>(*    (only its syntactic budget is used).                                   *)</c>
+<c>(*  - The letters and the anchor are letters:rh_clock_letter-&gt;idx-&gt;int       *)</c>
+<c>(*    (letters of the alphabet) and yy.                                      *)</c>
+<c>(*  - RH_CLOCK_REALIZATION assumes rh_clock_params p.                        *)</c>
+<c>(*  - What does not depend on the ring of integers is stated once, also for  *)</c>
+<c>(*    RH/erh_clock_integer_realization.ml: ERH_CLOCK_REALIZATION_PROD (the   *)</c>
+<c>(*    label product ring of any ring r on RESTRICTION'ed signals) with its   *)</c>
+<c>(*    rewrites ERH_CLOCK_REALIZATION_PROD_TAC, and                           *)</c>
+<c>(*    RH_CLOCK_REALIZATION_CAN_RUN_OF_WIDTH (the induction on the formula    *)</c>
+<c>(*    for a ring r and a width predicate wd that is compatible with the      *)</c>
+<c>(*    ring operations) and RH_CLOCK_REALIZATION_OF_WIDTH (the realization    *)</c>
+<c>(*    for r and wd from walls that split the signals of the fan).            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Priority: prioritize_real (widths, budgets); integers are typed.          *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 6 of the 10 theorems of this file are kept.   *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_clock_formula_api.ml.html"><g>"RH/rh_clock_formula_api.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_clock_integer_run.ml.html"><g>"RH/rh_clock_integer_run.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_reflection_fan_splitting.ml.html"><g>"RH/rh_reflection_fan_splitting.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_clock_integer_estimates.ml.html"><g>"RH/rh_clock_integer_estimates.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_primes_digit_width.ml.html"><g>"RH/rh_primes_digit_width.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_resonance_birth_can.ml.html"><g>"RH/rh_resonance_birth_can.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_reflection_fan_theorem.ml.html"><g>"RH/rh_reflection_fan_theorem.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Auxiliary lemmas: label product rings over a carrier, the zero cell, and  *)</c>
+<c>(* the induction on the formula.                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The label product ring of any ring r on RESTRICTION'ed signals, and its   *)</c>
+<c>(* rewrites as a tactic.                                                     *)</c>
+
+<k>let</k> <d s=7>ERH_CLOCK_REALIZATION_PROD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>E</v>:<a s=13>idx</a>-&gt;<m c=5>bool</m>).
+        (<m c=4>!</m><v>a</v>. <m c=6>RESTRICTION</m> <v>E</v> <v>a</v> <m c=7>IN</m> <a s=20>ring_carrier</a> (<a s=21>product_ring</a> <v>E</v> (\<v>v</v>. <v>r</v>)) &lt;=&gt;
+             <m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <v>E</v> <m c=8>==&gt;</m> <v>a</v> <v>i</v> <m c=7>IN</m> <a s=20>ring_carrier</a> <v>r</v>) <m c=9>/\</m>
+        (<m c=4>!</m><v>a</v> <v>b</v>. <a s=26>ring_mul</a> (<a s=21>product_ring</a> <v>E</v> (\<v>v</v>. <v>r</v>))
+                 (<m c=6>RESTRICTION</m> <v>E</v> <v>a</v>) (<m c=6>RESTRICTION</m> <v>E</v> <v>b</v>) =
+               <m c=6>RESTRICTION</m> <v>E</v> (\<v>i</v>. <a s=26>ring_mul</a> <v>r</v> (<v>a</v> <v>i</v>) (<v>b</v> <v>i</v>))) <m c=9>/\</m>
+        (<m c=4>!</m><v>a</v> <v>b</v>. <a s=27>ring_add</a> (<a s=21>product_ring</a> <v>E</v> (\<v>v</v>. <v>r</v>))
+                 (<m c=6>RESTRICTION</m> <v>E</v> <v>a</v>) (<m c=6>RESTRICTION</m> <v>E</v> <v>b</v>) =
+               <m c=6>RESTRICTION</m> <v>E</v> (\<v>i</v>. <a s=27>ring_add</a> <v>r</v> (<v>a</v> <v>i</v>) (<v>b</v> <v>i</v>))) <m c=9>/\</m>
+        <a s=28>ring_0</a> (<a s=21>product_ring</a> <v>E</v> (\<v>v</v>. <v>r</v>)) = <m c=6>RESTRICTION</m> <v>E</v> (\<v>i</v>. <a s=28>ring_0</a> <v>r</v>) <m c=9>/\</m>
+        (<m c=4>!</m><v>n</v>. <a s=29>ring_of_int</a> (<a s=21>product_ring</a> <v>E</v> (\<v>v</v>. <v>r</v>)) <v>n</v> =
+             <m c=6>RESTRICTION</m> <v>E</v> (\<v>i</v>. <a s=29>ring_of_int</a> <v>r</v> <v>n</v>)) <m c=9>/\</m>
+        (<m c=4>!</m>(<v>s</v>:B-&gt;<m c=5>bool</m>) <v>a</v>.
+            <m c=10>FINITE</m> <v>s</v> <m c=9>/\</m> (<m c=4>!</m><v>j</v> <v>i</v>. <v>j</v> <m c=7>IN</m> <v>s</v> <m c=9>/\</m> <v>i</v> <m c=7>IN</m> <v>E</v> <m c=8>==&gt;</m> <v>a</v> <v>j</v> <v>i</v> <m c=7>IN</m> <a s=20>ring_carrier</a> <v>r</v>)
+            <m c=8>==&gt;</m> <a s=32>ring_sum</a> (<a s=21>product_ring</a> <v>E</v> (\<v>v</v>. <v>r</v>)) <v>s</v>
+                  (\<v>j</v>. <m c=6>RESTRICTION</m> <v>E</v> (<v>a</v> <v>j</v>)) =
+                <m c=6>RESTRICTION</m> <v>E</v> (\<v>i</v>. <a s=32>ring_sum</a> <v>r</v> <v>s</v> (\<v>j</v>. <v>a</v> <v>j</v> <v>i</v>)))`</t>,
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>m</v>. <a s=41>ring_of_num</a> (<a s=21>product_ring</a> E (\<v>v</v>:<a s=13>idx</a>. (r:A <a s=12>ring</a>))) <v>m</v> =
+        <m c=6>RESTRICTION</m> E (\<v>i</v>. <a s=41>ring_of_num</a> r <v>m</v>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>INDUCT_TAC</m> <m c=13>THEN</m>
+    <m c=18>ASM_SIMP_TAC</m>[<a s=50>ring_of_num</a>; <a s=51>PRODUCT_RING</a>; <m c=19>RESTRICTION_EXTENSION</m>; <m c=20>RESTRICTION</m>];
+    <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=18>ASM_SIMP_TAC</m>[<a s=51>PRODUCT_RING</a>; <m c=22>RESTRICTION_IN_CARTESIAN_PRODUCT</m>; <m c=19>RESTRICTION_EXTENSION</m>; <m c=20>RESTRICTION</m>;
+    <m c=23>FORALL_INT_CASES</m>; <a s=62>RING_OF_INT_CASES</a>; <a s=63>RING_SUM_PRODUCT_RING</a>]);;
+
+<k>let</k> <d s=64>ERH_CLOCK_REALIZATION_PROD_TAC</d> =
+  <m c=24>REWRITE_TAC</m>[<m c=25>CONJUNCT1</m>(<m c=26>CONJUNCT2</m> (<m c=27>SPEC_ALL</m> <a s=7>ERH_CLOCK_REALIZATION_PROD</a>));
+              <m c=25>CONJUNCT1</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m> (<m c=27>SPEC_ALL</m> <a s=7>ERH_CLOCK_REALIZATION_PROD</a>)));
+              <m c=25>CONJUNCT1</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m> (<m c=27>SPEC_ALL</m> <a s=7>ERH_CLOCK_REALIZATION_PROD</a>))));
+              <m c=25>CONJUNCT1</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>
+                (<m c=27>SPEC_ALL</m> <a s=7>ERH_CLOCK_REALIZATION_PROD</a>)))))];;
+
+<k>let</k> <d s=73>RH_CLOCK_REALIZATION_SUP_ZERO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>W</v>. <a s=74>rh_cell</a> <v>W</v> <m c=8>==&gt;</m> <a s=75>rh_cell_sup</a> <a s=76>rh_cell_zero</a> <v>W</v> = <v>W</v>`</t>,
+  <m c=11>REPEAT</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m> <m c=24>REWRITE_TAC</m>[<a s=79>rh_cell_sup</a>; <a s=80>rh_cell_zero</a>] <m c=13>THEN</m>
+  <m c=29>ASM_SMT_TAC</m>[<a s=83>RH_CELL_ZERO_MEM</a>; <a s=84>CONVEX_HULL_EQ</a>; <a s=85>RH_CELL_CONVEX</a>]);;
+
+<k>let</k> <d s=86>RH_CLOCK_REALIZATION_HOLDS_ZERO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>V</v>:(<m c=30>real</m>^2)<a s=89>view</a>) (<v>x</v>:<a s=13>idx</a>-&gt;A). <a s=90>rh_view_holds_on</a> (<a s=91>rh_view_center</a> <v>V</v>) <a s=76>rh_cell_zero</a> <v>x</v>`</t>,
+  <m c=18>ASM_SIMP_TAC</m>[<a s=92>rh_view_holds_on</a>; <a s=80>rh_cell_zero</a>; <m c=31>IN_SING</m>; <a s=95>RH_VIEW_HOLDS_ZERO</a>]);;
+
+<c>(* The induction on the formula, over a ring r and a width predicate wd      *)</c>
+<c>(* that is compatible with the ring operations (the integers with            *)</c>
+<c>(* rh_width_le; the integers of a number field with erh_width_le): the       *)</c>
+<c>(* first hypothesis is the core operation for wd.                            *)</c>
+
+<k>let</k> <d s=96>RH_CLOCK_REALIZATION_CAN_RUN_OF_WIDTH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>wd</v>:A-&gt;<m c=30>real</m>-&gt;<m c=5>bool</m>) <v>p</v> (<v>c</v>:C-&gt;<m c=5>bool</m>) <v>hold</v> <v>eta_r</v> (<v>hty</v>:H-&gt;<m c=5>bool</m>)
+    (<v>lty</v>:L-&gt;<m c=5>bool</m>).
+        (<m c=4>!</m><v>S</v> <v>x</v> <v>h</v>.
+           <a s=97>rh_birth_state</a> <v>S</v> <m c=9>/\</m> <m c=32>&amp;</m>0 <m c=33>&lt;=</m> <v>h</v> <m c=9>/\</m> <v>h</v> <m c=33>&lt;=</m> <a s=107>rh_clock_realization_q</a> <v>p</v> <m c=9>/\</m>
+           (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>S</v> <m c=8>==&gt;</m> <v>wd</v> (<v>x</v> <v>i</v>) <v>h</v>)
+           <m c=8>==&gt;</m> <a s=109>rh_birth_can</a> <v>S</v> (<m c=32>&amp;</m>1 <m c=34>/</m> <a s=107>rh_clock_realization_q</a> <v>p</v>)
+                 (\<v>Tv</v> <v>f</v> (<v>xs</v>:<a s=13>idx</a>-&gt;C-&gt;A).
+                    (<m c=4>!</m><v>i</v> <v>cc</v>. <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>Tv</v> <m c=9>/\</m> <v>cc</v> <m c=7>IN</m> <v>c</v>
+                            <m c=8>==&gt;</m> <v>wd</v> (<v>xs</v> <v>i</v> <v>cc</v>)
+                                  (<v>h</v> <m c=35>+</m> <a s=119>rh_clock_realization_overhead</a> <v>p</v>)) <m c=9>/\</m>
+                    <a s=120>rh_clock_is_split</a>
+                      (<a s=21>product_ring</a> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>v</v>. <v>r</v>)) <v>c</v>
+                      (<v>hold</v> <v>Tv</v>)
+                      (<m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>e</v>. <v>x</v> (<v>f</v> <v>e</v>)))
+                      (\<v>cc</v>. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>e</v>. <v>xs</v> <v>e</v> <v>cc</v>)))
+                 <v>hty</v> <v>lty</v>) <m c=9>/\</m>
+        ((<m c=4>!</m><v>x</v> <v>y</v> <v>h</v> <v>h'</v>. <v>wd</v> <v>x</v> <v>h</v> <m c=9>/\</m> <v>wd</v> <v>y</v> <v>h'</v> <m c=8>==&gt;</m> <v>wd</v> (<a s=26>ring_mul</a> <v>r</v> <v>x</v> <v>y</v>) (<v>h</v> <m c=35>+</m> <v>h'</v>)) <m c=9>/\</m>
+         (<m c=4>!</m><v>n</v> <v>h</v>. <m c=36>abs</m>(real_of_int <v>n</v>) <m c=33>&lt;=</m> <a s=125>exp</a> <v>h</v> <m c=8>==&gt;</m> <v>wd</v> (<a s=29>ring_of_int</a> <v>r</v> <v>n</v>) <v>h</v>) <m c=9>/\</m>
+         (<m c=4>!</m><v>h</v>. <v>wd</v> (<a s=28>ring_0</a> <v>r</v>) <v>h</v>) <m c=9>/\</m>
+         (<m c=4>!</m><v>x</v> <v>y</v> <v>h</v> <v>h'</v> <v>u</v>. <v>wd</v> <v>x</v> <v>h</v> <m c=9>/\</m> <v>wd</v> <v>y</v> <v>h'</v> <m c=9>/\</m> <a s=125>exp</a> <v>h</v> <m c=35>+</m> <a s=125>exp</a> <v>h'</v> <m c=33>&lt;=</m> <a s=125>exp</a> <v>u</v>
+                       <m c=8>==&gt;</m> <v>wd</v> (<a s=27>ring_add</a> <v>r</v> <v>x</v> <v>y</v>) <v>u</v>)) <m c=9>/\</m>
+        <a s=126>rh_clock_params</a> <v>p</v> <m c=9>/\</m> <m c=10>FINITE</m> <v>c</v> <m c=9>/\</m> <m c=32>&amp;</m>0 <m c=33>&lt;=</m> <v>eta_r</v>
+        <m c=8>==&gt;</m> <m c=4>!</m><v>e</v>. <a s=127>rh_clock_formula_over</a> <v>c</v> (<a s=128>rh_clock_letters</a> (<a s=129>rh_clock_params_big_b</a> <v>p</v>)) <v>e</v>
+                <m c=8>==&gt;</m> <m c=4>!</m><v>h</v> <v>S</v> <v>letters</v> <v>x</v>.
+                      <m c=32>&amp;</m>0 <m c=33>&lt;=</m> <v>h</v> <m c=9>/\</m>
+                      <v>h</v> <m c=35>+</m> <a s=130>rh_clock_realization_charge</a> <v>p</v> <v>eta_r</v> <v>e</v> <m c=33>&lt;=</m>
+                      <a s=107>rh_clock_realization_q</a> <v>p</v> <m c=9>/\</m>
+                      <a s=97>rh_birth_state</a> <v>S</v> <m c=9>/\</m>
+                      (<m c=4>!</m><v>l</v> <v>i</v>. <v>l</v> <m c=7>IN</m> <a s=128>rh_clock_letters</a> (<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=9>/\</m>
+                             <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>S</v>
+                             <m c=8>==&gt;</m> <v>wd</v> (<v>letters</v> <v>l</v> <v>i</v>)
+                                   (<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 3 <m c=35>+</m>
+                                    <m c=32>&amp;</m>(<a s=137>rh_clock_letter_cost</a> <v>l</v>) <m c=38>*</m> <v>eta_r</v>)) <m c=9>/\</m>
+                      (<m c=4>!</m><v>i</v> <v>cc</v>. <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>S</v> <m c=9>/\</m> <v>cc</v> <m c=7>IN</m> <v>c</v>
+                              <m c=8>==&gt;</m> <v>wd</v> (<v>x</v> <v>i</v> <v>cc</v>) <v>h</v>)
+                      <m c=8>==&gt;</m> <a s=109>rh_birth_can</a> <v>S</v>
+                            (<m c=32>&amp;</m>(<a s=144>rh_clock_expr_leaves</a> <v>e</v>) <m c=38>*</m>
+                             (<m c=32>&amp;</m>1 <m c=34>/</m> <a s=107>rh_clock_realization_q</a> <v>p</v>))
+                            (\<v>Tv</v> <v>f</v> (<v>y</v>:<a s=13>idx</a>-&gt;C-&gt;A).
+                               (<m c=4>!</m><v>i</v> <v>cc</v>. <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>Tv</v> <m c=9>/\</m> <v>cc</v> <m c=7>IN</m> <v>c</v>
+                                       <m c=8>==&gt;</m> <v>wd</v> (<v>y</v> <v>i</v> <v>cc</v>)
+                                             (<v>h</v> <m c=35>+</m> <a s=130>rh_clock_realization_charge</a> <v>p</v> <v>eta_r</v> <v>e</v>)) <m c=9>/\</m>
+                               <a s=145>rh_clock_run</a>
+                                 (<a s=21>product_ring</a> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>v</v>. <v>r</v>)) <v>c</v>
+                                 (<v>hold</v> <v>Tv</v>)
+                                 (\<v>l</v>. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>)
+                                        (\<v>e'</v>. <v>letters</v> <v>l</v> (<v>f</v> <v>e'</v>)))
+                                 <v>e</v>
+                                 (\<v>cc</v>. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>e'</v>. <v>x</v> (<v>f</v> <v>e'</v>) <v>cc</v>))
+                                 (\<v>cc</v>. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>e'</v>. <v>y</v> <v>e'</v> <v>cc</v>)))
+                            <v>hty</v> <v>lty</v>`</t>,
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m> <m c=39>DISCH_THEN</m>(<k>fun</k> th -&gt;
+   <k>let</k> split = <m c=25>CONJUNCT1</m> <a href="#L171">th</a> <k>and</k> ws = <m c=40>CONJUNCTS</m>(<m c=25>CONJUNCT1</m>(<m c=26>CONJUNCT2</m> <a href="#L171">th</a>)) <k>in</k>
+   <k>let</k> wmul = <m c=41>el</m> 0 <a href="#L172">ws</a> <k>and</k> wint = <m c=41>el</m> 1 <a href="#L172">ws</a> <k>and</k> wzero = <m c=41>el</m> 2 <a href="#L172">ws</a> <k>and</k> wadd = <m c=41>el</m> 3 <a href="#L172">ws</a> <k>in</k>
+   (<m c=42>STRIP_ASSUME_TAC</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m> <a href="#L171">th</a>)) <m c=13>THEN</m>
+    <m c=43>MATCH_MP_TAC</m> <a s=156>rh_clock_expr_INDUCT</a> <m c=13>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<a s=157>rh_clock_formula_over</a>; <a s=158>rh_clock_expr_leaves</a>] <m c=13>THEN</m>
+    <m c=11>REPEAT</m> <m c=44>CONJ_TAC</m>) <m c=16>THENL</m>
+  [(<m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`z:<m c=47>int</m>`</t>; <t>`keep:C-&gt;<m c=5>bool</m>`</t>; <t>`h:<m c=30>real</m>`</t>; <t>`S:(<m c=30>real</m>^2)<a s=89>view</a>`</t>;
+                      <t>`letters:<a s=167>rh_clock_letter</a>-&gt;<a s=13>idx</a>-&gt;A`</t>; <t>`x:<a s=13>idx</a>-&gt;C-&gt;A`</t>] <m c=13>THEN</m>
+  <m c=28>STRIP_TAC</m> <m c=13>THEN</m> <m c=43>MATCH_MP_TAC</m> <a s=168>RH_BIRTH_CAN_PURE</a> <m c=13>THEN</m>
+  <m c=48>EXISTS_TAC</m> <t>`\(<v>i</v>:<a s=13>idx</a>) (<v>cc</v>:C). <a s=26>ring_mul</a> (r:A <a s=12>ring</a>)
+                (<a s=29>ring_of_int</a> r (if keep <v>cc</v> then z else <m c=32>&amp;</m>0)) ((x:<a s=13>idx</a>-&gt;C-&gt;A) <v>i</v> <v>cc</v>)`</t> <m c=13>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[<m c=50>REAL_MUL_LZERO</m>; <m c=51>REAL_LE_REFL</m>] <m c=13>THEN</m>
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=52>o_THM</m>] <m c=13>THEN</m> <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=11>REPEAT</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m> <m c=53>ONCE_REWRITE_TAC</m>[<m c=54>REAL_ADD_SYM</m>] <m c=13>THEN</m>
+    <m c=43>MATCH_MP_TAC</m> <a href="#L173">wmul</a> <m c=13>THEN</m> <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=43>MATCH_MP_TAC</m> <a href="#L173">wint</a> <m c=13>THEN</m> <m c=24>REWRITE_TAC</m>[<a s=183>RH_CLOCK_REALIZATION_CHARGE_DIAG</a>];
+      <m c=55>ASM_MESON_TAC</m>[<a s=186>rh_birth_hom</a>]];
+    <m c=43>MATCH_MP_TAC</m> <a s=187>RH_CLOCK_RUN_DIAG_RULE</a> <m c=13>THEN</m> <m c=46>X_GEN_TAC</m> <t>`cc:C`</t> <m c=13>THEN</m> <m c=56>DISCH_TAC</m> <m c=13>THEN</m>
+    <a s=64>ERH_CLOCK_REALIZATION_PROD_TAC</a>]);
+   (<m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`dst:C`</t>; <t>`src:C`</t>; <t>`l:<a s=167>rh_clock_letter</a>`</t>] <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=190>RH_CLOCK_REALIZATION_CHARGE_BLOCK</a>] <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=57>MP_TAC</m>(<m c=27>SPEC_ALL</m> <a s=193>RH_CLOCK_REALIZATION_OVERHEAD_NONNEG</a>) <m c=13>THEN</m> <m c=56>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=57>MP_TAC</m>(<m c=58>SPECL</m>
+   [<t>`S:(<m c=30>real</m>^2)<a s=89>view</a>`</t>;
+    <t>`\<v>i</v>:<a s=13>idx</a>. <a s=26>ring_mul</a> (r:A <a s=12>ring</a>) ((letters:<a s=167>rh_clock_letter</a>-&gt;<a s=13>idx</a>-&gt;A) l <v>i</v>)
+                                 ((x:<a s=13>idx</a>-&gt;C-&gt;A) <v>i</v> (src:C))`</t>;
+    <t>`h <m c=35>+</m> <m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> p) <m c=37>pow</m> 3 <m c=35>+</m> <m c=32>&amp;</m>(<a s=137>rh_clock_letter_cost</a> l) <m c=38>*</m> eta_r`</t>]
+   <a href="#L172">split</a>) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m>
+   [<m c=29>ASM_SMT_TAC</m>[<a href="#L173">wmul</a>; <m c=60>REAL_POW_LE</m>; <m c=61>REAL_LE_MUL</m>];
+    <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=62>REAL_MUL_LID</m>] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=43>MATCH_MP_TAC</m> <m c=63>o</m> <m c=64>MATCH_MP</m> (<m c=65>REWRITE_RULE</m>[<m c=66>IMP_CONJ</m>] <a s=212>RH_BIRTH_CAN_MAP</a>)) <m c=13>THEN</m>
+  <m c=48>EXISTS_TAC</m> <t>`\(<v>t</v>:<a s=13>idx</a>) (<v>v</v>:C-&gt;A) (<v>cc</v>:C). if <v>cc</v> = dst then <v>v</v> dst else <a s=28>ring_0</a> (r:A <a s=12>ring</a>)`</t> <m c=13>THEN</m>
+  <m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`Tv:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`f:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>; <t>`xs:<a s=13>idx</a>-&gt;C-&gt;A`</t>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=11>REPEAT</m>(<m c=39>DISCH_THEN</m> <m c=42>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m> <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=29>ASM_SMT_TAC</m>[<a href="#L173">wzero</a>];
+    <m c=43>MATCH_MP_TAC</m> <a s=213>RH_CLOCK_RUN_BLOCK_RULE</a> <m c=13>THEN</m>
+    <m c=48>EXISTS_TAC</m> <t>`\<v>cc</v>:C. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> (Tv:(<m c=30>real</m>^2)<a s=89>view</a>))
+                         (\<v>e</v>. (xs:<a s=13>idx</a>-&gt;C-&gt;A) <v>e</v> <v>cc</v>)`</t> <m c=13>THEN</m>
+    <m c=49>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <a s=64>ERH_CLOCK_REALIZATION_PROD_TAC</a> <m c=13>THEN</m>
+    <m c=29>ASM_SMT_TAC</m>[]]);
+   (<m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`f1:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>;
+                      <t>`f2:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=67>CONJUNCTS_THEN2</m> (<m c=68>LABEL_TAC</m> <g>"ih1"</g>) (<m c=68>LABEL_TAC</m> <g>"ih2"</g>)) <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`h <m c=35>+</m> <a s=130>rh_clock_realization_charge</a> p eta_r (f1:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>) <m c=33>&lt;=</m>
+    h <m c=35>+</m> <a s=130>rh_clock_realization_charge</a> p eta_r (rh_clock_expr_add f1 f2) <m c=9>/\</m>
+    h <m c=35>+</m> <a s=130>rh_clock_realization_charge</a> p eta_r (f2:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>) <m c=33>&lt;=</m>
+    h <m c=35>+</m> <a s=130>rh_clock_realization_charge</a> p eta_r (rh_clock_expr_add f1 f2)`</t>
+  <m c=42>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=53>ONCE_REWRITE_TAC</m>[<m c=69>GSYM</m> <a s=221>REAL_EXP_MONO_LE</a>] <m c=13>THEN</m>
+    <m c=29>ASM_SMT_TAC</m>[<a s=222>REAL_EXP_POS_LT</a>; <a s=223>RH_CLOCK_REALIZATION_CHARGE_ADD</a>];
+    <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=70>REMOVE_THEN</m> <g>"ih1"</g> <m c=57>MP_TAC</m> <m c=13>THEN</m> <m c=18>ASM_SIMP_TAC</m>[] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m> [<t>`h:<m c=30>real</m>`</t>; <t>`S:(<m c=30>real</m>^2)<a s=89>view</a>`</t>;
+                             <t>`letters:<a s=167>rh_clock_letter</a>-&gt;<a s=13>idx</a>-&gt;A`</t>; <t>`x:<a s=13>idx</a>-&gt;C-&gt;A`</t>]) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=18>ASM_SIMP_TAC</m>[] <m c=13>THEN</m> <m c=71>ASM_REAL_ARITH_TAC</m>;
+    <m c=56>DISCH_TAC</m>] <m c=13>THEN</m>
+  <m c=70>REMOVE_THEN</m> <g>"ih2"</g> <m c=57>MP_TAC</m> <m c=13>THEN</m> <m c=18>ASM_SIMP_TAC</m>[] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m> [<t>`h:<m c=30>real</m>`</t>; <t>`S:(<m c=30>real</m>^2)<a s=89>view</a>`</t>;
+                             <t>`letters:<a s=167>rh_clock_letter</a>-&gt;<a s=13>idx</a>-&gt;A`</t>; <t>`x:<a s=13>idx</a>-&gt;C-&gt;A`</t>]) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=18>ASM_SIMP_TAC</m>[] <m c=13>THEN</m> <m c=71>ASM_REAL_ARITH_TAC</m>;
+    <m c=56>DISCH_TAC</m>] <m c=13>THEN</m>
+  <m c=72>FIRST_X_ASSUM</m>(<k>fun</k> th2 -&gt; <m c=72>FIRST_X_ASSUM</m>(<k>fun</k> th1 -&gt;
+    <m c=57>MP_TAC</m>(<m c=64>MATCH_MP</m> <a s=230>RH_BIRTH_CAN_PROD</a> (<m c=73>CONJ</m> <a href="#L240">th1</a> <a href="#L240">th2</a>)))) <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=69>GSYM</m> <m c=74>REAL_OF_NUM_ADD</m>; <m c=75>REAL_ADD_RDISTRIB</m>] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=43>MATCH_MP_TAC</m> <m c=63>o</m> <m c=64>MATCH_MP</m> (<m c=65>REWRITE_RULE</m>[<m c=66>IMP_CONJ</m>] <a s=212>RH_BIRTH_CAN_MAP</a>)) <m c=13>THEN</m>
+  <m c=48>EXISTS_TAC</m> <t>`\(t:<a s=13>idx</a>) (z:(C-&gt;A)#(C-&gt;A)) (cc:C).
+                 <a s=27>ring_add</a> (r:A <a s=12>ring</a>) (<m c=76>FST</m> z cc) (<m c=77>SND</m> z cc)`</t> <m c=13>THEN</m>
+  <m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`Tv:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`f:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>; <t>`z:<a s=13>idx</a>-&gt;(C-&gt;A)#(C-&gt;A)`</t>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=11>REPEAT</m>(<m c=39>DISCH_THEN</m> <m c=42>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m> <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=29>ASM_SMT_TAC</m>[<a href="#L173">wadd</a>; <a s=223>RH_CLOCK_REALIZATION_CHARGE_ADD</a>];
+    <m c=43>MATCH_MP_TAC</m> <a s=241>RH_CLOCK_RUN_ADD_RULE</a> <m c=13>THEN</m>
+    <m c=45>MAP_EVERY</m> <m c=48>EXISTS_TAC</m>
+     [<t>`\<v>cc</v>:C. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> (Tv:(<m c=30>real</m>^2)<a s=89>view</a>))
+                (\<v>e'</v>. <m c=76>FST</m> ((z:<a s=13>idx</a>-&gt;(C-&gt;A)#(C-&gt;A)) <v>e'</v>) <v>cc</v>)`</t>;
+      <t>`\<v>cc</v>:C. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> (Tv:(<m c=30>real</m>^2)<a s=89>view</a>))
+                (\<v>e'</v>. <m c=77>SND</m> ((z:<a s=13>idx</a>-&gt;(C-&gt;A)#(C-&gt;A)) <v>e'</v>) <v>cc</v>)`</t>] <m c=13>THEN</m>
+    <m c=18>ASM_SIMP_TAC</m>[] <m c=13>THEN</m> <a s=64>ERH_CLOCK_REALIZATION_PROD_TAC</a>]);
+   (<m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`f1:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>;
+                      <t>`f2:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=67>CONJUNCTS_THEN2</m> (<m c=68>LABEL_TAC</m> <g>"ih1"</g>) (<m c=68>LABEL_TAC</m> <g>"ih2"</g>)) <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=242>RH_CLOCK_REALIZATION_CHARGE_MUL</a>] <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=57>MP_TAC</m>(<m c=78>ISPECL</m> [<t>`p:<a s=245>rh_clock_params</a>`</t>; <t>`eta_r:<m c=30>real</m>`</t>; <t>`f1:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>]
+    <a s=246>RH_CLOCK_REALIZATION_CHARGE_NONNEG</a>) <m c=13>THEN</m>
+  <m c=57>MP_TAC</m>(<m c=78>ISPECL</m> [<t>`p:<a s=245>rh_clock_params</a>`</t>; <t>`eta_r:<m c=30>real</m>`</t>; <t>`f2:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>]
+    <a s=246>RH_CLOCK_REALIZATION_CHARGE_NONNEG</a>) <m c=13>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=11>REPEAT</m> <m c=56>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=70>REMOVE_THEN</m> <g>"ih2"</g> <m c=57>MP_TAC</m> <m c=13>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m> [<t>`h:<m c=30>real</m>`</t>; <t>`S:(<m c=30>real</m>^2)<a s=89>view</a>`</t>;
+                             <t>`letters:<a s=167>rh_clock_letter</a>-&gt;<a s=13>idx</a>-&gt;A`</t>; <t>`x:<a s=13>idx</a>-&gt;C-&gt;A`</t>]) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=49>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=71>ASM_REAL_ARITH_TAC</m>; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=43>MATCH_MP_TAC</m> <m c=63>o</m> <m c=64>MATCH_MP</m> (<m c=79>ONCE_REWRITE_RULE</m>[<m c=66>IMP_CONJ</m>] <a s=249>RH_BIRTH_CAN_BIND</a>)) <m c=13>THEN</m>
+  <m c=48>EXISTS_TAC</m> <t>`<m c=32>&amp;</m>(<a s=144>rh_clock_expr_leaves</a> (f1:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>)) <m c=38>*</m>
+              (<m c=32>&amp;</m>1 <m c=34>/</m> <a s=107>rh_clock_realization_q</a> p)`</t> <m c=13>THEN</m>
+  <m c=44>CONJ_TAC</m> <m c=16>THENL</m> [<m c=24>REWRITE_TAC</m>[<m c=69>GSYM</m> <m c=74>REAL_OF_NUM_ADD</m>] <m c=13>THEN</m> <m c=80>REAL_ARITH_TAC</m>; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`Tv:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`f:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>; <t>`y:<a s=13>idx</a>-&gt;C-&gt;A`</t>] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=67>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m>
+   (<m c=67>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> (<m c=68>LABEL_TAC</m> <g>"later"</g>))) <m c=13>THEN</m>
+  <m c=81>USE_THEN</m> <g>"later"</g> (<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m> [<t>`Tv:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`<m c=82>I</m>:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>]) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=49>ASM_REWRITE_TAC</m>[<a s=258>RH_BIRTH_HOM_ID</a>]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=83>I_O_ID</m>] <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=70>REMOVE_THEN</m> <g>"ih1"</g> <m c=57>MP_TAC</m> <m c=13>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m>
+   [<t>`h <m c=35>+</m> <a s=130>rh_clock_realization_charge</a> p eta_r (f2:(C,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>)`</t>;
+    <t>`Tv:(<m c=30>real</m>^2)<a s=89>view</a>`</t>;
+    <t>`\<v>l</v> <v>i</v>. (letters:<a s=167>rh_clock_letter</a>-&gt;<a s=13>idx</a>-&gt;A) <v>l</v> ((f:<a s=13>idx</a>-&gt;<a s=13>idx</a>) <v>i</v>)`</t>;
+    <t>`y:<a s=13>idx</a>-&gt;C-&gt;A`</t>]) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m>
+   [<m c=29>ASM_SMT_TAC</m>[<a s=186>rh_birth_hom</a>];
+    <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=43>MATCH_MP_TAC</m> <m c=63>o</m> <m c=64>MATCH_MP</m> (<m c=65>REWRITE_RULE</m>[<m c=66>IMP_CONJ</m>] <a s=261>RH_BIRTH_CAN_WEAKEN</a>)) <m c=13>THEN</m>
+  <m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`U:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`g:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>; <t>`z:<a s=13>idx</a>-&gt;C-&gt;A`</t>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=11>REPEAT</m>(<m c=39>DISCH_THEN</m> <m c=42>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=70>REMOVE_THEN</m> <g>"later"</g> (<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m> [<t>`U:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`g:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>]) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=49>ASM_REWRITE_TAC</m>[]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=52>o_THM</m>] <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m> <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=29>ASM_SMT_TAC</m>[];
+    <m c=43>MATCH_MP_TAC</m> <a s=262>RH_CLOCK_RUN_MUL_RULE</a> <m c=13>THEN</m>
+    <m c=29>ASM_SMT_TAC</m>[]])]));;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Realizing a correction formula on the integral letters.                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The realization over a ring r and a width predicate wd that is compatible *)</c>
+<c>(* with the ring operations and with finite sums, for walls that split the   *)</c>
+<c>(* signals of the fan (the first hypothesis: what the splitting theorem of   *)</c>
+<c>(* the fan gives at Q = rh_clock_realization_q p): split the anchor, run     *)</c>
+<c>(* the formula, sum over the end cells.                                      *)</c>
+
+<k>let</k> <d s=263>RH_CLOCK_REALIZATION_OF_WIDTH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>wd</v>:A-&gt;<m c=30>real</m>-&gt;<m c=5>bool</m>) (<v>hty</v>:H-&gt;<m c=5>bool</m>) (<v>lty</v>:L-&gt;<m c=5>bool</m>) (<v>rty</v>:R-&gt;<m c=5>bool</m>)
+    <v>p</v> <v>n</v> <v>t</v> <v>e</v> <v>ends</v> <v>eta_r</v> <v>S</v> <v>letters</v> <v>yy</v> <v>wall</v>.
+        (<m c=4>!</m><v>S</v> <v>U</v> (<v>x</v>:<a s=13>idx</a>-&gt;A) <v>h</v>.
+            <a s=97>rh_birth_state</a> <v>S</v> <m c=9>/\</m> <a s=74>rh_cell</a> <v>U</v> <m c=9>/\</m> <m c=32>&amp;</m>0 <m c=33>&lt;=</m> <v>h</v> <m c=9>/\</m>
+            <v>h</v> <m c=33>&lt;=</m> <a s=107>rh_clock_realization_q</a> <v>p</v> <m c=9>/\</m>
+            (<m c=4>!</m><v>e</v>. <v>e</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>S</v> <m c=8>==&gt;</m> <v>wd</v> (<v>x</v> <v>e</v>) <v>h</v>) <m c=9>/\</m>
+            <a s=90>rh_view_holds_on</a> (<a s=91>rh_view_center</a> <v>S</v>) <v>U</v> <v>x</v>
+            <m c=8>==&gt;</m> <a s=109>rh_birth_can</a> <v>S</v> (<m c=32>&amp;</m>1 <m c=34>/</m> <a s=107>rh_clock_realization_q</a> <v>p</v>)
+                  (\<v>Tv</v> <v>g</v> (<v>y</v>:<a s=13>idx</a>-&gt;<a s=264>rh_fan_bin</a>-&gt;A).
+                      (<m c=4>!</m><v>e</v>. <v>e</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>Tv</v>
+                           <m c=8>==&gt;</m> <a s=32>ring_sum</a> <v>r</v> (<a s=265>rh_fan_bins</a> <v>n</v>) (<v>y</v> <v>e</v>) = <v>x</v> (<v>g</v> <v>e</v>)) <m c=9>/\</m>
+                      (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <a s=265>rh_fan_bins</a> <v>n</v>
+                           <m c=8>==&gt;</m> <a s=90>rh_view_holds_on</a> (<a s=91>rh_view_center</a> <v>Tv</v>)
+                                 (<a s=75>rh_cell_sup</a> <v>U</v> (<v>wall</v> <v>i</v>)) (\<v>e</v>. <v>y</v> <v>e</v> <v>i</v>)) <m c=9>/\</m>
+                      (<m c=4>!</m><v>e</v> <v>i</v>. <v>e</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>Tv</v> <m c=9>/\</m> <v>i</v> <m c=7>IN</m> <a s=265>rh_fan_bins</a> <v>n</v>
+                             <m c=8>==&gt;</m> <v>wd</v> (<v>y</v> <v>e</v> <v>i</v>)
+                                   (<v>h</v> <m c=35>+</m> <m c=32>&amp;</m>10000 <m c=38>*</m>
+                                    <a s=266>lib_rlog</a> (<a s=107>rh_clock_realization_q</a> <v>p</v>) <m c=37>pow</m> 2)))
+                  <v>hty</v> <v>lty</v>) <m c=9>/\</m>
+        ((<m c=4>!</m><v>x</v> <v>y</v> <v>h</v> <v>h'</v>. <v>wd</v> <v>x</v> <v>h</v> <m c=9>/\</m> <v>wd</v> <v>y</v> <v>h'</v> <m c=8>==&gt;</m> <v>wd</v> (<a s=26>ring_mul</a> <v>r</v> <v>x</v> <v>y</v>) (<v>h</v> <m c=35>+</m> <v>h'</v>)) <m c=9>/\</m>
+         (<m c=4>!</m><v>n</v> <v>h</v>. <m c=36>abs</m>(real_of_int <v>n</v>) <m c=33>&lt;=</m> <a s=125>exp</a> <v>h</v> <m c=8>==&gt;</m> <v>wd</v> (<a s=29>ring_of_int</a> <v>r</v> <v>n</v>) <v>h</v>) <m c=9>/\</m>
+         (<m c=4>!</m><v>h</v>. <v>wd</v> (<a s=28>ring_0</a> <v>r</v>) <v>h</v>) <m c=9>/\</m>
+         (<m c=4>!</m><v>x</v> <v>y</v> <v>h</v> <v>h'</v> <v>u</v>. <v>wd</v> <v>x</v> <v>h</v> <m c=9>/\</m> <v>wd</v> <v>y</v> <v>h'</v> <m c=9>/\</m> <a s=125>exp</a> <v>h</v> <m c=35>+</m> <a s=125>exp</a> <v>h'</v> <m c=33>&lt;=</m> <a s=125>exp</a> <v>u</v>
+                       <m c=8>==&gt;</m> <v>wd</v> (<a s=27>ring_add</a> <v>r</v> <v>x</v> <v>y</v>) <v>u</v>)) <m c=9>/\</m>
+        ((<m c=4>!</m><v>x</v> <v>h</v>. <v>wd</v> <v>x</v> <v>h</v> <m c=8>==&gt;</m> <v>x</v> <m c=7>IN</m> <a s=20>ring_carrier</a> <v>r</v>) <m c=9>/\</m>
+         (<m c=4>!</m><v>x</v> <v>h</v> <v>h'</v>. <v>wd</v> <v>x</v> <v>h</v> <m c=9>/\</m> <v>h</v> <m c=33>&lt;=</m> <v>h'</v> <m c=8>==&gt;</m> <v>wd</v> <v>x</v> <v>h'</v>) <m c=9>/\</m>
+         (<m c=4>!</m>(<v>f</v>:<a s=264>rh_fan_bin</a>-&gt;A) <v>s</v> <v>h</v> <v>h'</v>.
+              <m c=10>FINITE</m> <v>s</v> <m c=9>/\</m> (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <v>s</v> <m c=8>==&gt;</m> <v>wd</v> (<v>f</v> <v>i</v>) <v>h</v>) <m c=9>/\</m> <m c=32>&amp;</m>(<m c=84>CARD</m> <v>s</v>) <m c=33>&lt;=</m> <a s=125>exp</a> <v>h'</v>
+              <m c=8>==&gt;</m> <v>wd</v> (<a s=32>ring_sum</a> <v>r</v> <v>s</v> <v>f</v>) (<v>h</v> <m c=35>+</m> <v>h'</v>))) <m c=9>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <a s=265>rh_fan_bins</a> <v>n</v> <m c=8>==&gt;</m> <a s=74>rh_cell</a> (<v>wall</v> <v>i</v>)) <m c=9>/\</m>
+        <a s=126>rh_clock_params</a> <v>p</v> <m c=9>/\</m>
+        <m c=32>&amp;</m>(<m c=84>CARD</m> (<a s=265>rh_fan_bins</a> <v>n</v>)) <m c=33>&lt;=</m> <a s=125>exp</a>(<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 4) <m c=9>/\</m>
+        <a s=269>rh_clock_is_correction</a> <v>p</v> (<a s=265>rh_fan_bins</a> <v>n</v>) <v>t</v> <v>e</v> <v>rty</v> <m c=9>/\</m>
+        <v>ends</v> <m c=85>SUBSET</m> <a s=265>rh_fan_bins</a> <v>n</v> <m c=9>/\</m>
+        <m c=32>&amp;</m>0 <m c=33>&lt;=</m> <v>eta_r</v> <m c=9>/\</m> <v>eta_r</v> <m c=33>&lt;=</m> <m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 402 <m c=9>/\</m>
+        <a s=97>rh_birth_state</a> <v>S</v> <m c=9>/\</m>
+        (<m c=4>!</m><v>l</v> <v>i</v>. <v>l</v> <m c=7>IN</m> <a s=128>rh_clock_letters</a> (<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=9>/\</m>
+               <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>S</v>
+               <m c=8>==&gt;</m> <v>wd</v> (<v>letters</v> <v>l</v> <v>i</v>)
+                     (<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 3 <m c=35>+</m>
+                      <m c=32>&amp;</m>(<a s=137>rh_clock_letter_cost</a> <v>l</v>) <m c=38>*</m> <v>eta_r</v>)) <m c=9>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>S</v> <m c=8>==&gt;</m> <v>wd</v> (<v>yy</v> <v>i</v>) (<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>)))
+        <m c=8>==&gt;</m> <a s=109>rh_birth_can</a> <v>S</v> (<a s=272>rh_clock_params_tol</a> <v>p</v>)
+              (\<v>Tv</v> <v>f</v> (<v>z</v>:<a s=13>idx</a>-&gt;A).
+                 (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>Tv</v>
+                      <m c=8>==&gt;</m> <v>wd</v> (<v>z</v> <v>i</v>)
+                            ((<m c=32>&amp;</m>(<a s=273>rh_clock_params_d</a> <v>p</v>) <m c=86>-</m>
+                              <m c=32>&amp;</m>(<a s=281>rh_clock_params_m</a> <v>p</v>)) <m c=38>*</m> <v>eta_r</v> <m c=35>+</m>
+                             <m c=32>&amp;</m>(<a s=281>rh_clock_params_m</a> <v>p</v>) <m c=38>*</m>
+                             <m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 200)) <m c=9>/\</m>
+                 <a s=282>rh_clock_trace</a>
+                   (<a s=21>product_ring</a> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>v</v>. <v>r</v>))
+                   (<a s=265>rh_fan_bins</a> <v>n</v>)
+                   (\<v>cc</v> <v>z</v>. <a s=90>rh_view_holds_on</a> (<a s=91>rh_view_center</a> <v>Tv</v>)
+                             (<v>wall</v> <v>cc</v>) <v>z</v>)
+                   (\<v>l</v>. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>)
+                          (\<v>e'</v>. <v>letters</v> <v>l</v> (<v>f</v> <v>e'</v>)))
+                   (<m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>e'</v>. <v>yy</v> (<v>f</v> <v>e'</v>)))
+                   <v>e</v> <v>ends</v> (<m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>) <v>z</v>))
+              <v>hty</v> <v>lty</v>`</t>,
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m> <m c=39>DISCH_THEN</m>(<k>fun</k> th -&gt;
+   <k>let</k> sup = <m c=25>CONJUNCT1</m> <a href="#L370">th</a> <k>and</k> wth = <m c=25>CONJUNCT1</m>(<m c=26>CONJUNCT2</m> <a href="#L370">th</a>)
+   <k>and</k> ws = <m c=40>CONJUNCTS</m>(<m c=25>CONJUNCT1</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m> <a href="#L370">th</a>))) <k>in</k>
+   <k>let</k> wcar = <m c=41>el</m> 0 <a href="#L372">ws</a> <k>and</k> wmono = <m c=41>el</m> 1 <a href="#L372">ws</a> <k>and</k> wsum = <m c=41>el</m> 2 <a href="#L372">ws</a> <k>in</k>
+   <k>let</k> run = <m c=87>BETA_RULE</m>(<m c=78>ISPECL</m>
+    [<t>`r:A <a s=12>ring</a>`</t>; <t>`wd:A-&gt;<m c=30>real</m>-&gt;<m c=5>bool</m>`</t>; <t>`p:<a s=245>rh_clock_params</a>`</t>; <t>`<a s=265>rh_fan_bins</a> n`</t>;
+     <t>`\(<v>Tv</v>:(<m c=30>real</m>^2)<a s=89>view</a>) <v>cc</v> (<v>z</v>:<a s=13>idx</a>-&gt;A).
+         <a s=90>rh_view_holds_on</a> (<a s=91>rh_view_center</a> <v>Tv</v>)
+           ((wall:<a s=264>rh_fan_bin</a>-&gt;<m c=30>real</m>^2-&gt;<m c=5>bool</m>) <v>cc</v>) <v>z</v>`</t>;
+     <t>`eta_r:<m c=30>real</m>`</t>; <t>`hty:H-&gt;<m c=5>bool</m>`</t>; <t>`lty:L-&gt;<m c=5>bool</m>`</t>]
+    <a s=96>RH_CLOCK_REALIZATION_CAN_RUN_OF_WIDTH</a>) <k>in</k>
+   <m c=42>STRIP_ASSUME_TAC</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m> <a href="#L370">th</a>))) <m c=13>THEN</m>
+   <m c=45>MAP_EVERY</m> (<m c=57>MP_TAC</m> <m c=63>o</m> <m c=27>SPEC_ALL</m>)
+    [<a s=285>RH_CLOCK_REALIZATION_BASE_LE_Q</a>; <a s=193>RH_CLOCK_REALIZATION_OVERHEAD_NONNEG</a>] <m c=13>THEN</m>
+   <m c=49>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=11>REPEAT</m> <m c=56>DISCH_TAC</m> <m c=13>THEN</m>
+   <m c=14>SUBGOAL_THEN</m>
+    <t>`<a s=266>lib_rlog</a> (<a s=107>rh_clock_realization_q</a> p) = <a s=286>log</a> (<a s=107>rh_clock_realization_q</a> p)`</t>
+   <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+    [<m c=18>ASM_SIMP_TAC</m>[<a s=287>LIB_RLOG_POS</a>; <a s=288>rh_clock_realization_q</a>; <a s=222>REAL_EXP_POS_LT</a>];
+     <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=14>SUBGOAL_THEN</m> (<m c=88>lhand</m>(<m c=88>lhand</m>(<m c=89>concl</m> <a href="#L374">run</a>))) (<m c=68>LABEL_TAC</m> <g>"split"</g>) <m c=16>THENL</m>
+    [<m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`T0:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`x0:<a s=13>idx</a>-&gt;A`</t>; <t>`h0:<m c=30>real</m>`</t>] <m c=13>THEN</m>
+     <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+     <m c=57>MP_TAC</m>(<m c=58>SPECL</m> [<t>`T0:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`<a s=76>rh_cell_zero</a>`</t>; <t>`x0:<a s=13>idx</a>-&gt;A`</t>; <t>`h0:<m c=30>real</m>`</t>]
+       <a href="#L371">sup</a>) <m c=13>THEN</m>
+     <m c=49>ASM_REWRITE_TAC</m>[<a s=293>RH_CELL_ZERO</a>; <a s=86>RH_CLOCK_REALIZATION_HOLDS_ZERO</a>] <m c=13>THEN</m>
+     <m c=39>DISCH_THEN</m>(<m c=43>MATCH_MP_TAC</m> <m c=63>o</m> <m c=64>MATCH_MP</m>
+       (<m c=65>REWRITE_RULE</m>[<m c=66>IMP_CONJ</m>] <a s=261>RH_BIRTH_CAN_WEAKEN</a>)) <m c=13>THEN</m>
+     <m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m>
+      [<t>`U:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`g:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>; <t>`xs:<a s=13>idx</a>-&gt;<a s=264>rh_fan_bin</a>-&gt;A`</t>] <m c=13>THEN</m>
+     <m c=24>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=11>REPEAT</m>(<m c=39>DISCH_THEN</m> <m c=42>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+     <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+      [<m c=18>ASM_SIMP_TAC</m>[<a s=294>rh_clock_realization_overhead</a>]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+     <m c=14>SUBGOAL_THEN</m>
+      <t>`<m c=4>!</m><v>u</v> <v>cc</v>. <v>u</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> (U:(<m c=30>real</m>^2)<a s=89>view</a>) <m c=9>/\</m> <v>cc</v> <m c=7>IN</m> <a s=265>rh_fan_bins</a> n
+              <m c=8>==&gt;</m> (xs:<a s=13>idx</a>-&gt;<a s=264>rh_fan_bin</a>-&gt;A) <v>u</v> <v>cc</v> <m c=7>IN</m> <a s=20>ring_carrier</a> r`</t>
+     <m c=15>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=55>ASM_MESON_TAC</m>[<a href="#L373">wcar</a>]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+     <m c=24>REWRITE_TAC</m>[<a s=295>rh_clock_is_split</a>] <m c=13>THEN</m> <m c=11>REPEAT</m> <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+      [<m c=18>ASM_SIMP_TAC</m>[<a s=7>ERH_CLOCK_REALIZATION_PROD</a>];
+       <m c=18>ASM_SIMP_TAC</m>[<a s=7>ERH_CLOCK_REALIZATION_PROD</a>; <a s=296>RH_FAN_BIN_CARD</a>; <m c=19>RESTRICTION_EXTENSION</m>; <m c=90>ETA_AX</m>];
+       <m c=29>ASM_SMT_TAC</m>[<a s=299>RH_VIEW_HOLDS_ON_CONGR</a>; <a s=73>RH_CLOCK_REALIZATION_SUP_ZERO</a>; <a s=300>RH_VIEW_REL_CENTER</a>;
+         <m c=20>RESTRICTION</m>]];
+     <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=70>REMOVE_THEN</m> <g>"split"</g> (<k>fun</k> split -&gt;
+   <m c=91>FIRST_ASSUM</m>(<m c=42>STRIP_ASSUME_TAC</m> <m c=63>o</m>
+     <m c=92>GEN_REWRITE_RULE</m> <m c=93>I</m> [<a s=307>rh_clock_is_correction</a>]) <m c=13>THEN</m>
+   <m c=57>MP_TAC</m>(<m c=78>ISPECL</m> [<t>`p:<a s=245>rh_clock_params</a>`</t>; <t>`<a s=265>rh_fan_bins</a> n`</t>; <t>`t:<a s=264>rh_fan_bin</a>-&gt;<m c=30>real</m>`</t>;
+                  <t>`eta_r:<m c=30>real</m>`</t>; <t>`e:(<a s=264>rh_fan_bin</a>,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>]
+     (<m c=94>INST_TYPE</m> [<t>`:R`</t>,<t>`:R`</t>] <a s=310>RH_CLOCK_REALIZATION_WIDTH_WITH_CHARGE</a>)) <m c=13>THEN</m>
+   <m c=57>MP_TAC</m>(<m c=27>SPEC_ALL</m> <a s=311>RH_CLOCK_REALIZATION_WIDTH_LE_Q</a>) <m c=13>THEN</m>
+   <m c=18>ASM_SIMP_TAC</m>[<a s=307>rh_clock_is_correction</a>] <m c=13>THEN</m> <m c=11>REPEAT</m> <m c=56>DISCH_TAC</m> <m c=13>THEN</m>
+   <m c=57>MP_TAC</m>(<m c=58>SPECL</m> [<t>`S:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`yy:<a s=13>idx</a>-&gt;A`</t>; <t>`<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> p)`</t>]
+     <a href="#L413">split</a>) <m c=13>THEN</m>
+   <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=49>ASM_REWRITE_TAC</m>[<m c=95>REAL_POS</m>]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=39>DISCH_THEN</m>(<m c=43>MATCH_MP_TAC</m> <m c=63>o</m> <m c=64>MATCH_MP</m>
+     (<m c=79>ONCE_REWRITE_RULE</m>[<m c=66>IMP_CONJ</m>] <a s=249>RH_BIRTH_CAN_BIND</a>)) <m c=13>THEN</m>
+   <m c=48>EXISTS_TAC</m>
+    <t>`<m c=32>&amp;</m>(<a s=144>rh_clock_expr_leaves</a> (e:(<a s=264>rh_fan_bin</a>,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>)) <m c=38>*</m>
+     (<m c=32>&amp;</m>1 <m c=34>/</m> <a s=107>rh_clock_realization_q</a> p)`</t> <m c=13>THEN</m>
+   <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+    [<m c=43>MATCH_MP_TAC</m> <a s=314>RH_CLOCK_REALIZATION_BIRTH</a> <m c=13>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[];
+     <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m>
+    [<t>`Tv:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`f:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>; <t>`xs:<a s=13>idx</a>-&gt;<a s=264>rh_fan_bin</a>-&gt;A`</t>] <m c=13>THEN</m>
+   <m c=39>DISCH_THEN</m>(<m c=67>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m>
+    (<m c=67>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> (<m c=68>LABEL_TAC</m> <g>"later"</g>))) <m c=13>THEN</m>
+   <m c=81>USE_THEN</m> <g>"later"</g> (<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m> [<t>`Tv:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`<m c=82>I</m>:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>]) <m c=13>THEN</m>
+   <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=49>ASM_REWRITE_TAC</m>[<a s=258>RH_BIRTH_HOM_ID</a>]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=24>REWRITE_TAC</m>[<m c=83>I_O_ID</m>] <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+   <m c=57>MP_TAC</m> <a href="#L374">run</a> <m c=13>THEN</m>
+   <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=49>ASM_REWRITE_TAC</m>[<a href="#L413">split</a>; <a href="#L371">wth</a>; <a s=296>RH_FAN_BIN_CARD</a>]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=39>DISCH_THEN</m>(<m c=57>MP_TAC</m> <m c=63>o</m> <m c=96>SPEC</m>
+    <t>`e:(<a s=264>rh_fan_bin</a>,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>) <m c=13>THEN</m>
+   <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=49>ASM_REWRITE_TAC</m>[]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=39>DISCH_THEN</m>(<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m>
+    [<t>`<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> p) <m c=35>+</m> <a s=119>rh_clock_realization_overhead</a> p`</t>;
+     <t>`Tv:(<m c=30>real</m>^2)<a s=89>view</a>`</t>;
+     <t>`\<v>l</v> <v>i</v>. (letters:<a s=167>rh_clock_letter</a>-&gt;<a s=13>idx</a>-&gt;A) <v>l</v> ((f:<a s=13>idx</a>-&gt;<a s=13>idx</a>) <v>i</v>)`</t>;
+     <t>`xs:<a s=13>idx</a>-&gt;<a s=264>rh_fan_bin</a>-&gt;A`</t>]) <m c=13>THEN</m>
+   <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=29>ASM_SMT_TAC</m>[<m c=60>REAL_POW_LE</m>; <a s=186>rh_birth_hom</a>]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=39>DISCH_THEN</m>(<m c=43>MATCH_MP_TAC</m> <m c=63>o</m> <m c=64>MATCH_MP</m>
+     (<m c=65>REWRITE_RULE</m>[<m c=66>IMP_CONJ</m>] <a s=212>RH_BIRTH_CAN_MAP</a>)) <m c=13>THEN</m>
+   <m c=48>EXISTS_TAC</m> <t>`\(<v>t</v>:<a s=13>idx</a>) (<v>z</v>:<a s=264>rh_fan_bin</a>-&gt;A).
+                 <a s=32>ring_sum</a> (r:A <a s=12>ring</a>) (ends:<a s=264>rh_fan_bin</a>-&gt;<m c=5>bool</m>) <v>z</v>`</t> <m c=13>THEN</m>
+   <m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m>
+    [<t>`U:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`g:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>; <t>`z:<a s=13>idx</a>-&gt;<a s=264>rh_fan_bin</a>-&gt;A`</t>] <m c=13>THEN</m>
+   <m c=24>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=11>REPEAT</m>(<m c=39>DISCH_THEN</m> <m c=42>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+   <m c=70>REMOVE_THEN</m> <g>"later"</g> (<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m> [<t>`U:(<m c=30>real</m>^2)<a s=89>view</a>`</t>; <t>`g:<a s=13>idx</a>-&gt;<a s=13>idx</a>`</t>]) <m c=13>THEN</m>
+   <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=49>ASM_REWRITE_TAC</m>[]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+   <m c=24>REWRITE_TAC</m>[<m c=52>o_THM</m>] <m c=13>THEN</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m> <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+    [<m c=46>X_GEN_TAC</m> <t>`i:<a s=13>idx</a>`</t> <m c=13>THEN</m> <m c=56>DISCH_TAC</m> <m c=13>THEN</m> <m c=43>MATCH_MP_TAC</m> <a href="#L373">wmono</a> <m c=13>THEN</m>
+     <m c=48>EXISTS_TAC</m>
+      <t>`(<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> p) <m c=35>+</m> <a s=119>rh_clock_realization_overhead</a> p <m c=35>+</m>
+        <a s=130>rh_clock_realization_charge</a> p eta_r
+          (e:(<a s=264>rh_fan_bin</a>,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>)) <m c=35>+</m>
+       <m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> p) <m c=37>pow</m> 4`</t> <m c=13>THEN</m>
+     <m c=29>ASM_SMT_TAC</m>[<a href="#L373">wsum</a>; <m c=97>CARD_SUBSET</m>; <a s=296>RH_FAN_BIN_CARD</a>; <m c=98>FINITE_SUBSET</m>];
+     <m c=24>REWRITE_TAC</m>[<a s=321>rh_clock_trace</a>] <m c=13>THEN</m>
+     <m c=45>MAP_EVERY</m> <m c=48>EXISTS_TAC</m>
+      [<t>`\<v>cc</v>:<a s=264>rh_fan_bin</a>. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> (U:(<m c=30>real</m>^2)<a s=89>view</a>))
+                          (\<v>e'</v>. (xs:<a s=13>idx</a>-&gt;<a s=264>rh_fan_bin</a>-&gt;A) (g <v>e'</v>) <v>cc</v>)`</t>;
+       <t>`\<v>cc</v>:<a s=264>rh_fan_bin</a>. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> (U:(<m c=30>real</m>^2)<a s=89>view</a>))
+                          (\<v>e'</v>. (z:<a s=13>idx</a>-&gt;<a s=264>rh_fan_bin</a>-&gt;A) <v>e'</v> <v>cc</v>)`</t>] <m c=13>THEN</m>
+     <m c=18>ASM_SIMP_TAC</m>[] <m c=13>THEN</m>
+     <m c=99>W</m>(<m c=57>MP_TAC</m> <m c=63>o</m> <m c=100>PART_MATCH</m> (<m c=88>lhand</m> <m c=63>o</m> <m c=101>rand</m>)
+         (<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>(<m c=26>CONJUNCT2</m>
+           (<m c=27>SPEC_ALL</m> <a s=7>ERH_CLOCK_REALIZATION_PROD</a>)))))) <m c=63>o</m> <m c=101>rand</m> <m c=63>o</m> snd) <m c=13>THEN</m>
+     <m c=59>ANTS_TAC</m> <m c=16>THENL</m>
+      [<m c=29>ASM_SMT_TAC</m>[<a href="#L373">wcar</a>; <m c=98>FINITE_SUBSET</m>; <a s=296>RH_FAN_BIN_CARD</a>];
+       <m c=39>DISCH_THEN</m> <m c=102>SUBST1_TAC</m>] <m c=13>THEN</m>
+     <m c=24>REWRITE_TAC</m>[<m c=90>ETA_AX</m>]])));;
+
+<c>(* The trace takes RESTRICTION (rh_view_carrier Tv) r; r itself is           *)</c>
+<c>(* unconstrained off the carrier.                                            *)</c>
+<k>let</k> <d s=330>RH_CLOCK_REALIZATION</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>hty</v>:H-&gt;<m c=5>bool</m>) (<v>lty</v>:L-&gt;<m c=5>bool</m>) (<v>rty</v>:R-&gt;<m c=5>bool</m>).
+        <m c=103>?</m><v>B0</v>. <m c=4>!</m><v>p</v> <v>n</v> <v>x</v> <v>y</v> <v>cut</v> <v>t</v> <v>e</v> <v>ends</v> <v>eta_r</v> <v>S</v> <v>letters</v> <v>yy</v>.
+              <a s=126>rh_clock_params</a> <v>p</v> <m c=9>/\</m> <v>B0</v> <m c=33>&lt;=</m> <a s=129>rh_clock_params_big_b</a> <v>p</v> <m c=9>/\</m>
+              <a s=333>rh_fan</a> <v>n</v> <v>x</v> <v>y</v> <v>cut</v> <m c=9>/\</m>
+              <m c=32>&amp;</m>(<m c=84>CARD</m> (<a s=265>rh_fan_bins</a> <v>n</v>)) <m c=33>&lt;=</m> <a s=125>exp</a>(<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 4) <m c=9>/\</m>
+              <a s=269>rh_clock_is_correction</a> <v>p</v> (<a s=265>rh_fan_bins</a> <v>n</v>) <v>t</v> <v>e</v> <v>rty</v> <m c=9>/\</m>
+              <v>ends</v> <m c=85>SUBSET</m> <a s=265>rh_fan_bins</a> <v>n</v> <m c=9>/\</m>
+              <m c=32>&amp;</m>0 <m c=33>&lt;=</m> <v>eta_r</v> <m c=9>/\</m> <v>eta_r</v> <m c=33>&lt;=</m> <m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 402 <m c=9>/\</m>
+              <a s=97>rh_birth_state</a> <v>S</v> <m c=9>/\</m>
+              (<m c=4>!</m><v>l</v> <v>i</v>. <v>l</v> <m c=7>IN</m> <a s=128>rh_clock_letters</a> (<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=9>/\</m>
+                     <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>S</v>
+                     <m c=8>==&gt;</m> <a s=334>rh_width_le</a> (<v>letters</v> <v>l</v> <v>i</v>)
+                           (<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 3 <m c=35>+</m>
+                            <m c=32>&amp;</m>(<a s=137>rh_clock_letter_cost</a> <v>l</v>) <m c=38>*</m> <v>eta_r</v>)) <m c=9>/\</m>
+              (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>S</v>
+                   <m c=8>==&gt;</m> <a s=334>rh_width_le</a> (<v>yy</v> <v>i</v>) (<m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>)))
+              <m c=8>==&gt;</m> <m c=103>?</m><v>wall</v>.
+                    (<m c=4>!</m><v>cc</v>. <v>cc</v> <m c=7>IN</m> <a s=265>rh_fan_bins</a> <v>n</v> <m c=8>==&gt;</m> <a s=74>rh_cell</a> (<v>wall</v> <v>cc</v>)) <m c=9>/\</m>
+                    (<m c=4>!</m><v>cc</v> <v>P</v>. <v>cc</v> <m c=7>IN</m> <a s=265>rh_fan_bins</a> <v>n</v> <m c=9>/\</m>
+                            <m c=104>~</m>(<v>P</v> <m c=7>IN</m> <a s=337>rh_fan_inside</a> <v>n</v> <v>x</v> <v>y</v> <v>cut</v> <v>cc</v>)
+                            <m c=8>==&gt;</m> <a s=338>rh_clock_params_z</a> <v>p</v> <m c=38>*</m> <a s=339>norm</a> <v>P</v> <m c=33>&lt;=</m>
+                                rh_pl_fun (<a s=340>rh_cell_support</a> (<v>wall</v> <v>cc</v>)) <v>P</v>) <m c=9>/\</m>
+                    <a s=109>rh_birth_can</a> <v>S</v> (<a s=272>rh_clock_params_tol</a> <v>p</v>)
+                      (\<v>Tv</v> <v>f</v> (<v>r</v>:<a s=13>idx</a>-&gt;<m c=47>int</m>).
+                         (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <a s=108>rh_view_carrier</a> <v>Tv</v>
+                              <m c=8>==&gt;</m> <a s=334>rh_width_le</a> (<v>r</v> <v>i</v>)
+                                    ((<m c=32>&amp;</m>(<a s=273>rh_clock_params_d</a> <v>p</v>) <m c=86>-</m>
+                                      <m c=32>&amp;</m>(<a s=281>rh_clock_params_m</a> <v>p</v>)) <m c=38>*</m> <v>eta_r</v> <m c=35>+</m>
+                                     <m c=32>&amp;</m>(<a s=281>rh_clock_params_m</a> <v>p</v>) <m c=38>*</m>
+                                     <m c=32>&amp;</m>(<a s=129>rh_clock_params_big_b</a> <v>p</v>) <m c=37>pow</m> 200)) <m c=9>/\</m>
+                         <a s=282>rh_clock_trace</a>
+                           (<a s=21>product_ring</a> (<a s=108>rh_view_carrier</a> <v>Tv</v>)
+                                         (\<v>v</v>. <a s=341>integer_ring</a>))
+                           (<a s=265>rh_fan_bins</a> <v>n</v>)
+                           (\<v>cc</v> <v>z</v>. <a s=90>rh_view_holds_on</a> (<a s=91>rh_view_center</a> <v>Tv</v>)
+                                     (<v>wall</v> <v>cc</v>) <v>z</v>)
+                           (\<v>l</v>. <m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>)
+                                  (\<v>e'</v>. <v>letters</v> <v>l</v> (<v>f</v> <v>e'</v>)))
+                           (<m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>) (\<v>e'</v>. <v>yy</v> (<v>f</v> <v>e'</v>)))
+                           <v>e</v> <v>ends</v> (<m c=6>RESTRICTION</m> (<a s=108>rh_view_carrier</a> <v>Tv</v>) <v>r</v>))
+                      <v>hty</v> <v>lty</v>`</t>,
+  <m c=11>REPEAT</m> <m c=12>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=57>MP_TAC</m>(<m c=78>ISPECL</m> [<t>`hty:H-&gt;<m c=5>bool</m>`</t>; <t>`lty:L-&gt;<m c=5>bool</m>`</t>] <a s=342>RH_FAN_SPLITTING</a>) <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=105>X_CHOOSE_THEN</m> <t>`C0:<m c=30>real</m>`</t> (<m c=68>LABEL_TAC</m> <g>"fan"</g>)) <m c=13>THEN</m>
+  <m c=57>MP_TAC</m>(<m c=96>SPEC</m> <t>`C0:<m c=30>real</m>`</t> <m c=106>REAL_ARCH_SIMPLE</m>) <m c=13>THEN</m> <m c=39>DISCH_THEN</m>(<m c=107>X_CHOOSE_TAC</m> <t>`B0:<m c=108>num</m>`</t>) <m c=13>THEN</m>
+  <m c=48>EXISTS_TAC</m> <t>`B0:<m c=108>num</m>`</t> <m c=13>THEN</m>
+  <m c=45>MAP_EVERY</m> <m c=46>X_GEN_TAC</m> [<t>`p:<a s=245>rh_clock_params</a>`</t>; <t>`n:<m c=108>num</m>`</t>; <t>`fx:<m c=30>real</m>^2`</t>; <t>`fy:<m c=30>real</m>^2`</t>;
+                       <t>`cut:<m c=108>num</m>-&gt;<m c=30>real</m>`</t>; <t>`t:<a s=264>rh_fan_bin</a>-&gt;<m c=30>real</m>`</t>;
+                       <t>`e:(<a s=264>rh_fan_bin</a>,<a s=167>rh_clock_letter</a>)<a s=214>rh_clock_expr</a>`</t>;
+                       <t>`ends:<a s=264>rh_fan_bin</a>-&gt;<m c=5>bool</m>`</t>; <t>`eta_r:<m c=30>real</m>`</t>; <t>`S:(<m c=30>real</m>^2)<a s=89>view</a>`</t>;
+                       <t>`letters:<a s=167>rh_clock_letter</a>-&gt;<a s=13>idx</a>-&gt;<m c=47>int</m>`</t>; <t>`yy:<a s=13>idx</a>-&gt;<m c=47>int</m>`</t>] <m c=13>THEN</m>
+  <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=45>MAP_EVERY</m> (<m c=57>MP_TAC</m> <m c=63>o</m> <m c=27>SPEC_ALL</m>)
+   [<a s=285>RH_CLOCK_REALIZATION_BASE_LE_Q</a>; <a s=351>RH_CLOCK_REALIZATION_CELLS_LE_Q</a>;
+    <a s=352>RH_CLOCK_REALIZATION_WALLS_LE_Q</a>] <m c=13>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=11>REPEAT</m> <m c=56>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=70>REMOVE_THEN</m> <g>"fan"</g> (<m c=57>MP_TAC</m> <m c=63>o</m> <m c=96>SPEC</m> <t>`<a s=107>rh_clock_realization_q</a> p`</t>) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=29>ASM_SMT_TAC</m>[]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=353>rh_fan_splitting</a>] <m c=13>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=57>MP_TAC</m> <m c=63>o</m> <m c=58>SPECL</m> [<t>`n:<m c=108>num</m>`</t>; <t>`fx:<m c=30>real</m>^2`</t>; <t>`fy:<m c=30>real</m>^2`</t>; <t>`cut:<m c=108>num</m>-&gt;<m c=30>real</m>`</t>] <m c=63>o</m>
+             <m c=25>CONJUNCT1</m>) <m c=13>THEN</m>
+  <m c=59>ANTS_TAC</m> <m c=16>THENL</m> [<m c=29>ASM_SMT_TAC</m>[<a s=296>RH_FAN_BIN_CARD</a>]; <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=43>MATCH_MP_TAC</m> <m c=109>MONO_EXISTS</m> <m c=13>THEN</m> <m c=46>X_GEN_TAC</m> <t>`wall:<a s=264>rh_fan_bin</a>-&gt;<m c=30>real</m>^2-&gt;<m c=5>bool</m>`</t> <m c=13>THEN</m>
+  <m c=28>STRIP_TAC</m> <m c=13>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=44>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=11>REPEAT</m> <m c=28>STRIP_TAC</m> <m c=13>THEN</m>
+    <m c=110>TRANS_TAC</m> <m c=111>REAL_LE_TRANS</m> <t>`<a s=107>rh_clock_realization_q</a> p <m c=38>*</m> <a s=339>norm</a>(P:<m c=30>real</m>^2)`</t> <m c=13>THEN</m>
+    <m c=18>ASM_SIMP_TAC</m>[<m c=112>REAL_LE_RMUL</m>; <a s=362>NORM_POS_LE</a>];
+    <m c=21>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=18>ASM_SIMP_TAC</m>[<a s=263>RH_CLOCK_REALIZATION_OF_WIDTH</a>; <a s=363>INTEGER_RING</a>; <a s=364>INTEGER_RING_OF_INT</a>; <m c=113>I_THM</m>;
+    <a s=367>INTEGER_RING_SUM</a>; <m c=114>IN_UNIV</m>; <a s=370>RH_WIDTH_LE_ZERO</a>; <a s=371>RH_WIDTH_LE_MUL</a>; <a s=372>RH_WIDTH_LE_INT_CAST</a>;
+    <a s=373>RH_WIDTH_LE_ADD_OF_LE</a>; <a s=374>RH_WIDTH_LE_MONO</a>; <a s=375>RH_WIDTH_LE_SUM_OF_CARD</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1873,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2888,"../../hol-light/int.ml.html"],[2066,"rh_price_geometry_base.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2794,"../../hol-light/Multivariate/convex.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[1932,"rh_label_holds.ml.html"],[2193,"rh_resonance_birth_defs.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[1872,"rh_clock_integer_estimates.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[1874,"rh_clock_integer_run.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[1880,"rh_clock_params.ml.html"],[1857,"rh_clock_formula_api.ml.html"],[1895,"rh_clock_window_api.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1859,"rh_clock_formula_expr.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2192,"rh_resonance_birth_can.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2906,"../../hol-light/real.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2127,"rh_reflection_fan_basic.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[2868,"../../hol-light/class.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2083,"rh_primes_digit_defs.ml.html"],[2067,"rh_price_geometry_cell.ml.html"],[2133,"rh_reflection_fan_theorem.ml.html"],[2132,"rh_reflection_fan_splitting.ml.html"],[2086,"rh_primes_digit_width.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,69,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[8,80,129],[0,1065,6264],[9,114,75],[0,50444,6220],[10,2976,711],[0,47507,6189],[10,39,680],[7,45,2851],[7,8876,2894],[0,4832,6042],[6,159,69],[0,4771,6041],[6,98,68],[7,65,2856],[7,61,2855],[7,49,2852],[7,508,2861],[0,47602,6205],[10,134,696],[7,859,2863],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,6507,724],[5,705,92],[7,504,2860],[0,6051,664],[5,249,32],[0,5936,641],[5,134,9],[0,29361,3010],[11,165,21],[0,7686,841],[12,738,76],[7,503,75],[7,8884,894],[0,50466,5287],[10,2998,416],[0,50443,5281],[10,2975,410],[0,5979,646],[5,177,14],[0,50547,5301],[10,3079,430],[13,223,35],[0,44834,4343],[7,557,86],[7,9114,913],[4,98,1],[0,7614,820],[12,666,55],[0,4797,558],[6,124,13],[0,4809,559],[6,136,14],[0,4950,579],[6,277,34],[4,105,2],[14,39,40],[14,128,43],[14,110,42],[0,6490,721],[5,688,89],[14,127,18],[14,109,14],[0,27784,2842],[15,1875,62],[14,42,1],[16,2839,237],[14,50,3],[4,110,3],[3,1694,266],[0,39778,6278],[17,62,76],[18,73,41],[17,308,68],[18,72,4],[0,47689,4909],[10,221,38],[18,271,26],[4,119,4],[19,75,9],[13,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[13,75,564],[20,274,273],[0,29920,6079],[0,44686,6161],[21,44818,2800],[22,43,22],[17,66,55],[19,142,15],[3,1783,261],[0,39867,6154],[23,76,378],[13,105,570],[20,49,270],[0,29695,6076],[0,44716,6167],[24,2659,1253],[25,52,34],[22,47,23],[26,46,18],[13,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[27,451,777],[28,45,21],[29,49,3],[30,51,16],[28,42,20],[22,189,25],[13,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[23,79,379],[31,1149,233],[30,62,18],[13,130,572],[20,146,271],[0,29792,6077],[0,44741,6169],[23,68,376],[32,447,126],[33,266,46],[26,77,19],[0,6441,711],[5,639,79],[0,4825,561],[6,152,16],[0,137,117],[34,67,15],[0,6473,717],[5,671,85],[0,6384,705],[5,582,73],[33,245,19],[29,48,0],[33,265,22],[0,6340,699],[5,538,67],[0,5994,651],[5,192,19],[0,6274,694],[5,472,62],[13,31,592],[0,44642,6279],[30,46,24],[35,36,1],[0,6276,696],[5,474,64],[0,7623,824],[12,675,59],[0,40141,3848],[36,90,11],[3,1723,213],[0,39807,3811],[0,9444,1002],[37,24,2],[0,7618,822],[12,670,57],[3,1720,205],[0,39804,3803],[22,206,15],[0,11267,1107],[38,979,70],[19,78,1],[26,112,8],[0,6234,689],[5,432,57],[22,214,16],[0,6248,690],[5,446,58],[22,128,9],[0,4936,577],[6,263,32],[0,6564,732],[5,762,100],[0,41807,4045],[39,622,133],[3,1724,218],[0,39808,3816],[3,1721,211],[0,39805,3809],[0,98,109],[34,28,7],[0,5702,629],[40,501,17],[0,7592,811],[12,644,46],[41,91,14],[0,7819,860],[35,85,4],[26,114,9],[33,246,51],[0,6422,707],[5,620,75],[0,6046,663],[5,244,31],[0,4637,541],[42,373,43],[27,573,70],[27,511,65],[22,231,18],[0,6093,673],[5,291,41],[0,43762,4289],[43,617,43],[0,6500,723],[5,698,91],[35,148,7],[0,4776,557],[6,103,12],[3,1726,223],[0,39810,3821],[0,41266,3922],[39,81,10],[0,27870,6065],[44,68,70],[0,27873,6066],[44,71,71],[26,116,10],[22,222,17],[0,4967,581],[6,294,36],[28,30,30],[22,199,14],[0,7596,813],[12,648,48],[35,45,2],[0,41286,3925],[0,43711,4287],[43,566,41],[39,101,13],[0,6087,672],[5,285,40],[0,9442,6052],[37,22,18],[19,84,2],[0,9460,1005],[37,40,5],[35,109,5],[26,118,11],[4,309,5],[45,48,16],[45,52,12],[46,25,14],[0,49485,6215],[10,2017,706],[29,63,4],[0,47585,6201],[10,117,692],[28,85,29],[28,62,23],[13,122,571],[20,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[24,2662,1254],[28,36,18],[26,177,20],[0,4635,540],[42,371,42],[22,93,6],[27,954,780],[46,31,2],[22,42,0],[0,4286,498],[42,22,0],[0,1443,274],[9,492,52],[14,112,15],[22,46,1],[26,45,0],[45,93,8],[0,8933,934],[47,16,0],[18,300,31],[17,311,39],[0,6075,670],[5,273,38],[0,7588,809],[12,640,44],[0,90,105],[34,20,3],[29,62,1],[0,1510,282],[9,559,60],[22,298,20],[22,340,21],[48,145,26],[0,40616,3904],[22,132,10],[0,4922,576],[6,249,31],[0,49754,5201],[10,2286,330],[0,48886,5120],[10,1418,249],[26,176,16],[0,96,108],[34,26,6],[0,5648,627],[40,447,15],[0,1361,263],[9,410,41],[0,6206,685],[5,404,53],[4,484,6],[0,4999,6044],[6,326,71],[45,38,11],[49,50,14],[0,5102,6047],[6,429,74],[45,115,14],[28,78,27],[24,411,1243],[50,47,23],[7,22868,2931],[51,25,0],[0,6444,712],[5,642,80],[0,42595,4174],[39,1410,262],[0,6275,695],[5,473,63],[0,29258,6269],[11,62,38],[22,106,7],[22,112,8],[52,83,1],[41,366,63],[0,8094,909],[0,6405,706],[5,603,74],[3,1723,215],[0,39807,3813],[0,41829,4049],[39,644,137],[24,431,94],[7,22870,1644],[7,22984,1662],[0,9456,1004],[37,36,4],[7,22892,1647],[0,47646,4901],[10,178,30],[53,26,1],[53,38,4],[53,82,10],[53,43,5],[53,22,0],[53,72,9]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[14,15],[16,17],[18,19],[22,23],[24,25],[30,31],[33,34],[35,36],[37,38],[39,40],[42,43],[44,45],[46,47],[48,49],[52,53],[54,55],[56,57],[58,59],[60,61],[65,66],[67,68],[69,70],[71,72],[77,78],[81,82],[87,88],[93,94],[98,99,100,101],[102,103,104,105,106],[110,111,112],[113,114,115,116,117,118],[121,122,123,124],[131,132,133,134,135,136],[138,139,140,141,142,143],[146,147],[148,149],[150,151],[152,153],[154,155],[159,160],[161,162],[163,164],[165,166],[169,170],[171,172],[173,174],[175,176],[177,178],[179,180],[181,182],[184,185],[188,189],[191,192],[194,195],[196,197],[198,199],[200,201],[202,203],[204,205],[206,207],[208,209],[210,211],[215,216],[217,218],[219,220],[224,225],[226,227],[228,229],[231,232],[233,234],[235,236],[237,238],[239,240],[243,244],[247,248],[250,251,252,253],[254,255],[256,257],[259,260],[267,268],[270,271],[274,275,276,277,278,279,280],[283,284],[289,290],[291,292],[297,298],[301,302],[303,304],[305,306],[308,309],[312,313],[315,316],[317,318],[319,320],[322,323],[324,325],[326,327],[328,329],[331,332],[335,336],[343,344],[345,346],[347,348],[349,350],[354,355],[356,357],[358,359],[360,361],[365,366],[368,369]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

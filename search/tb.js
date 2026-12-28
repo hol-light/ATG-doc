@@ -1,0 +1,1 @@
+HOLDOC.shard("tb",[["TBND_LOCALLY_CONSTANT","TBND_LOCALLY_CONSTANT","theorem","src/FLT/thetabounds.ml.html#L57","FLT/thetabounds.ml"],["TBND_SCHWARTZ_BRUHAT_ADD","TBND_SCHWARTZ_BRUHAT_ADD","theorem","src/FLT/thetabounds.ml.html#L72","FLT/thetabounds.ml"]]);

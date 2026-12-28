@@ -1,0 +1,1 @@
+HOLDOC.shard("rw",[["rw","rw","value","hol-light/100/transcendence.ml.html#L240","HOL Light: 100/transcendence.ml"],["rws_of","Compute.rws_of","value","hol-light/compute.ml.html#L426","HOL Light: compute.ml"],["rws_of","Compute.rws_of","value","hol-light/hol_lib_inlined.ml.html#L28798","HOL Light: hol_lib_inlined.ml"]]);

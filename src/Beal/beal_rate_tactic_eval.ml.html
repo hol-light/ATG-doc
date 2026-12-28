@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_rate_tactic_eval.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_rate_tactic_eval.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_rate_tactic_eval.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (8)</summary><ul class="outline"><li class="k-value"><a href="#L49" title="beal_rate_tactic_eval_net">beal_rate_tactic_eval_net</a></li>
+<li class="k-value"><a href="#L85" title="beal_rate_tactic_is_u">beal_rate_tactic_is_u</a></li>
+<li class="k-value"><a href="#L93" title="beal_rate_tactic_is_box">beal_rate_tactic_is_box</a></li>
+<li class="k-value"><a href="#L99" title="beal_rate_tactic_eval_raw">beal_rate_tactic_eval_raw</a></li>
+<li class="k-value"><a href="#L163" title="beal_rate_tactic_hash_all">beal_rate_tactic_hash_all</a></li>
+<li class="k-value"><a href="#L175" title="beal_rate_tactic_eval_memo">beal_rate_tactic_eval_memo</a></li>
+<li class="k-value"><a href="#L177" title="beal_rate_tactic_eval">beal_rate_tactic_eval</a></li>
+<li class="k-value"><a href="#L193" title="beal_rate_tactic_holds">beal_rate_tactic_holds</a></li></ul></details>
+<details open><summary>Loads (6)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_rate.ml.html">Beal/beal_rate.ml</a></li><li><a href="beal_rate_ladder.ml.html">Beal/beal_rate_ladder.ml</a></li><li><a href="beal_rate_upper.ml.html">Beal/beal_rate_upper.ml</a></li><li><a href="beal_rate_pair.ml.html">Beal/beal_rate_pair.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_rate_tactic.ml.html">Beal/beal_rate_tactic.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="199"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The evaluator of boxes of the tactic BEAL_RATES_TAC: a part of            *)</c>
+<c>(* Beal/beal_rate_tactic.ml, split off to keep that file below 1500 lines;   *)</c>
+<c>(* Beal/beal_rate_tactic.ml loads it and documents the tactic.               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Every box is computed by inference: beal_rate_tactic_eval tm returns      *)</c>
+<c>(* |- tm = v for a closed term tm made of the operations of                  *)</c>
+<c>(* Beal/beal_rate_pair.ml (beal_rate_ladder_box_add, _box_mul, _box_inter,   *)</c>
+<c>(* _box_home, _box_lit, ...), pairs of the constructors                      *)</c>
+<c>(* Beal_rate_ladder_u_pos i, Beal_rate_ladder_u_zero,                        *)</c>
+<c>(* Beal_rate_ladder_u_neg i, Beal_rate_ladder_u_any, and integer or          *)</c>
+<c>(* natural literals; v is such a pair with integer literals, or T or F       *)</c>
+<c>(* for the predicates beal_rate_ladder_box_le, _box_lt, _box_home_ok. It is  *)</c>
+<c>(* a call-by-value evaluator of the definitions of Beal/beal_rate_ladder.ml  *)</c>
+<c>(* (beal_rate_ladder_cap, _res, _plus_core, _plus_tail, _plus, _half),       *)</c>
+<c>(* Beal/beal_rate_upper.ml and Beal/beal_rate_pair.ml: the arguments first,  *)</c>
+<c>(* then the defining clause (a net of rewrites), conditionals by their       *)</c>
+<c>(* condition, integer and natural arithmetic by the conversions of the       *)</c>
+<c>(* core; 0.2 to 2 ms for an operation; the results are remembered in         *)</c>
+<c>(* beal_rate_tactic_eval_memo.                                               *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_rate_tactic_eval : term -&gt; thm       (with the table)              *)</c>
+<c>(*   beal_rate_tactic_eval_raw : term -&gt; thm   (without it)                  *)</c>
+<c>(*   beal_rate_tactic_holds : term -&gt; thm option  (|- p if p evaluates to T) *)</c>
+<c>(*   beal_rate_tactic_is_u, beal_rate_tactic_is_box : term -&gt; bool           *)</c>
+<c>(*                                        (a bound, a box in normal form)    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* No constant, no statement. Inputs: the definitions of                     *)</c>
+<c>(* Beal/beal_rate_ladder.ml, Beal/beal_rate_upper.ml and                     *)</c>
+<c>(* Beal/beal_rate_pair.ml.                                                   *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_rate.ml.html"><g>"Beal/beal_rate.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_rate_ladder.ml.html"><g>"Beal/beal_rate_ladder.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_rate_upper.ml.html"><g>"Beal/beal_rate_upper.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_rate_pair.ml.html"><g>"Beal/beal_rate_pair.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Part 1. Evaluation of closed box terms.                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>beal_rate_tactic_eval_net</d> =
+  <k>let</k> ths =
+   [<a s=8>beal_rate_ladder_cap</a>; <a s=9>beal_rate_ladder_res</a>;
+    <a s=10>beal_rate_ladder_plus_core</a>; <a s=11>beal_rate_ladder_plus_tail</a>;
+    <a s=12>beal_rate_ladder_plus</a>; <a s=13>beal_rate_ladder_half</a>;
+    <a s=14>beal_rate_ladder_u_le</a>; <a s=15>beal_rate_ladder_u_max</a>; <a s=16>beal_rate_ladder_u_min</a>;
+    <a s=17>beal_rate_ladder_u_add_mixed</a>; <a s=18>beal_rate_ladder_u_add</a>;
+    <a s=19>beal_rate_ladder_u_mul_nn</a>; <a s=20>beal_rate_ladder_u_mul</a>;
+    <a s=21>beal_rate_ladder_u_inv</a>; <a s=22>beal_rate_ladder_u_nonpos</a>;
+    <a s=23>beal_rate_ladder_u_negative</a>; <a s=24>beal_rate_ladder_u_sqrt_u</a>;
+    <a s=25>beal_rate_ladder_u_sqrt_l</a>; <a s=26>beal_rate_ladder_u_exp_u</a>;
+    <a s=27>beal_rate_ladder_u_exp_l</a>; <a s=28>beal_rate_ladder_u_log_pos</a>;
+    <a s=29>beal_rate_ladder_u_log_u</a>; <a s=30>beal_rate_ladder_u_log_l</a>;
+    <a s=31>beal_rate_ladder_box_any</a>; <a s=32>beal_rate_ladder_box_rung</a>;
+    <a s=33>beal_rate_ladder_box_zero</a>; <a s=34>beal_rate_ladder_box_one</a>;
+    <a s=35>beal_rate_ladder_box_nn</a>; <a s=36>beal_rate_ladder_box_inter</a>;
+    <a s=37>beal_rate_ladder_box_above</a>; <a s=38>beal_rate_ladder_box_below</a>;
+    <a s=39>beal_rate_ladder_box_le</a>; <a s=40>beal_rate_ladder_box_lt</a>;
+    <a s=41>beal_rate_ladder_box_neg</a>; <a s=42>beal_rate_ladder_box_add</a>;
+    <a s=43>beal_rate_ladder_box_sub</a>; <a s=44>beal_rate_ladder_box_mul</a>;
+    <a s=45>beal_rate_ladder_box_inv</a>; <a s=46>beal_rate_ladder_box_div</a>;
+    <a s=47>beal_rate_ladder_box_max</a>; <a s=48>beal_rate_ladder_box_min</a>;
+    <a s=49>beal_rate_ladder_box_abs</a>; <a s=50>beal_rate_ladder_box_sq</a>;
+    <a s=51>beal_rate_ladder_box_exp</a>; <a s=52>beal_rate_ladder_box_log_nn</a>;
+    <a s=53>beal_rate_ladder_box_log</a>; <a s=54>beal_rate_ladder_box_sqrt</a>;
+    <a s=55>beal_rate_ladder_box_floor</a>; <a s=56>beal_rate_ladder_box_ceil</a>;
+    <a s=57>beal_rate_ladder_box_tiny</a>; <a s=58>beal_rate_ladder_box_lit</a>;
+    <a s=59>beal_rate_ladder_box_home</a>; <a s=60>beal_rate_ladder_box_home_ok</a>;
+    <a s=61>beal_rate_ladder_box_foreign</a>; <a s=62>beal_rate_ladder_box_smaller</a>;
+    <a s=63>beal_rate_ladder_box_larger</a>;
+    <m c=3>FST</m>; <m c=4>SND</m>;
+    <m c=5>TAUT</m> <t>`(<m c=6>T</m> <m c=7>/\</m> <m c=6>T</m> &lt;=&gt; <m c=6>T</m>) <m c=7>/\</m> (<m c=6>T</m> <m c=7>/\</m> <m c=8>F</m> &lt;=&gt; <m c=8>F</m>) <m c=7>/\</m> (<m c=8>F</m> <m c=7>/\</m> <m c=6>T</m> &lt;=&gt; <m c=8>F</m>) <m c=7>/\</m>
+          (<m c=8>F</m> <m c=7>/\</m> <m c=8>F</m> &lt;=&gt; <m c=8>F</m>)`</t>] <k>in</k>
+  <m c=9>itlist</m> (<m c=10>net_of_thm</m> <k>false</k>) (<m c=9>itlist</m> (<m c=11>mk_rewrites</m> <k>false</k>) <a href="#L50">ths</a> []) <m c=12>empty_net</m>;;
+
+<c>(* a bound in normal form, a box in normal form *)</c>
+<k>let</k> <d s=86>beal_rate_tactic_is_u</d> tm =
+  <k>match</k> <a href="#L85">tm</a> <k>with</k>
+    Const(<g>"Beal_rate_ladder_u_zero"</g>,_) -&gt; <k>true</k>
+  | Const(<g>"Beal_rate_ladder_u_any"</g>,_) -&gt; <k>true</k>
+  | Comb(Const(<g>"Beal_rate_ladder_u_pos"</g>,_),i) -&gt; <m c=13>is_intconst</m> <a href="#L89">i</a>
+  | Comb(Const(<g>"Beal_rate_ladder_u_neg"</g>,_),i) -&gt; <m c=13>is_intconst</m> <a href="#L90">i</a>
+  | _ -&gt; <k>false</k>;;
+
+<k>let</k> <d s=89>beal_rate_tactic_is_box</d> tm =
+  <k>match</k> <a href="#L93">tm</a> <k>with</k>
+    Comb(Comb(Const(<g>","</g>,_),l),u) -&gt;
+      <a s=86>beal_rate_tactic_is_u</a> <a href="#L95">l</a> &amp;&amp; <a s=86>beal_rate_tactic_is_u</a> <a href="#L95">u</a>
+  | _ -&gt; <k>false</k>;;
+
+<k>let</k> <d s=90>beal_rate_tactic_eval_raw</d> =
+  <k>let</k> top_rw = <m c=14>REWRITES_CONV</m> <a s=7>beal_rate_tactic_eval_net</a>
+  <k>and</k> cond_t = <m c=15>GEN_REWRITE_CONV</m> <m c=16>I</m> [<m c=17>CONJUNCT1</m>(<m c=18>SPEC_ALL</m> <m c=19>COND_CLAUSES</m>)]
+  <k>and</k> cond_f = <m c=15>GEN_REWRITE_CONV</m> <m c=16>I</m> [<m c=20>CONJUNCT2</m>(<m c=18>SPEC_ALL</m> <m c=19>COND_CLAUSES</m>)]
+  <k>and</k> int_ty = <t>`:<m c=21>int</m>`</t> <k>in</k>
+  <k>let</k> builtin tm =
+    <k>match</k> <a href="#L104">tm</a> <k>with</k>
+      Comb(Comb(Const(c,_),x),_) -&gt;
+       (<k>match</k> <a href="#L106">c</a> <k>with</k>
+          <g>"int_add"</g> -&gt; <m c=22>INT_ADD_CONV</m> <a href="#L104">tm</a>
+        | <g>"int_sub"</g> -&gt; <m c=23>INT_SUB_CONV</m> <a href="#L104">tm</a>
+        | <g>"int_mul"</g> -&gt; <m c=24>INT_MUL_CONV</m> <a href="#L104">tm</a>
+        | <g>"int_lt"</g> -&gt; <m c=25>INT_LT_CONV</m> <a href="#L104">tm</a>
+        | <g>"int_le"</g> -&gt; <m c=26>INT_LE_CONV</m> <a href="#L104">tm</a>
+        | <g>"int_max"</g> -&gt; <m c=27>INT_MAX_CONV</m> <a href="#L104">tm</a>
+        | <g>"int_min"</g> -&gt; <m c=28>INT_MIN_CONV</m> <a href="#L104">tm</a>
+        | <g>"div"</g> -&gt; <m c=29>INT_DIV_CONV</m> <a href="#L104">tm</a>
+        | <g>"="</g> -&gt; <k>if</k> <m c=30>type_of</m> <a href="#L106">x</a> = <a href="#L103">int_ty</a> <k>then</k> <m c=31>INT_EQ_CONV</m> <a href="#L104">tm</a>
+                 <k>else</k> <m c=32>NUM_EQ_CONV</m> <a href="#L104">tm</a>
+        | <g>"&lt;="</g> -&gt; <m c=33>NUM_LE_CONV</m> <a href="#L104">tm</a>
+        | <g>"&lt;"</g> -&gt; <m c=34>NUM_LT_CONV</m> <a href="#L104">tm</a>
+        | _ -&gt; failwith <g>"builtin"</g>)
+    | Comb(Const(c,_),_) -&gt;
+       (<k>match</k> <a href="#L121">c</a> <k>with</k>
+          <g>"int_neg"</g> -&gt; <m c=35>INT_NEG_CONV</m> <a href="#L104">tm</a>
+        | <g>"int_abs"</g> -&gt; <m c=36>INT_ABS_CONV</m> <a href="#L104">tm</a>
+        | _ -&gt; failwith <g>"builtin"</g>)
+    | _ -&gt; failwith <g>"builtin"</g> <k>in</k>
+  <k>let</k> <k>rec</k> ev tm =
+    <k>if</k> <m c=13>is_intconst</m> <a href="#L127">tm</a> || <m c=37>is_numeral</m> <a href="#L127">tm</a> || <a s=86>beal_rate_tactic_is_u</a> <a href="#L127">tm</a> ||
+       <a s=89>beal_rate_tactic_is_box</a> <a href="#L127">tm</a>
+    <k>then</k> <m c=38>REFL</m> <a href="#L127">tm</a> <k>else</k>
+    <k>match</k> <a href="#L127">tm</a> <k>with</k>
+      Comb(Comb(Comb(Const(<g>"COND"</g>,_) <k>as</k> cnd,c),a),b) -&gt;
+        <k>let</k> cth = <a href="#L127">ev</a> <a href="#L132">c</a> <k>in</k>
+        <k>let</k> th1 = <m c=39>AP_THM</m> (<m c=39>AP_THM</m> (<m c=40>AP_TERM</m> <a href="#L132">cnd</a> <a href="#L133">cth</a>) <a href="#L132">a</a>) <a href="#L132">b</a> <k>in</k>
+        <k>let</k> tm1 = <m c=41>rand</m>(<m c=42>concl</m> <a href="#L134">th1</a>) <k>in</k>
+        (<k>match</k> <m c=41>rand</m>(<m c=42>concl</m> <a href="#L133">cth</a>) <k>with</k>
+           Const(<g>"T"</g>,_) -&gt; <m c=43>TRANS</m> <a href="#L134">th1</a> (<m c=43>TRANS</m> (<a href="#L101">cond_t</a> <a href="#L135">tm1</a>) (<a href="#L127">ev</a> <a href="#L132">a</a>))
+         | Const(<g>"F"</g>,_) -&gt; <m c=43>TRANS</m> <a href="#L134">th1</a> (<m c=43>TRANS</m> (<a href="#L102">cond_f</a> <a href="#L135">tm1</a>) (<a href="#L127">ev</a> <a href="#L132">b</a>))
+         | _ -&gt; failwith <g>"beal_rate_tactic_eval: undecided condition"</g>)
+    | Comb(_,_) -&gt;
+        <k>let</k> f,args = <m c=44>strip_comb</m> <a href="#L127">tm</a> <k>in</k>
+        <k>let</k> ths = <m c=45>map</m> <a href="#L127">ev</a> args <k>in</k>
+        <k>let</k> th0 =
+          <k>if</k> <m c=46>forall</m> (<k>fun</k> th -&gt; <k>let</k> l,r = <m c=47>dest_eq</m>(<m c=42>concl</m> <a href="#L144">th</a>) <k>in</k> <a href="#L144">l</a> == <m c=48>r</m>) <a href="#L142">ths</a>
+          <k>then</k> <m c=38>REFL</m> <a href="#L127">tm</a>
+          <k>else</k> <m c=49>rev_itlist</m> (<k>fun</k> ath th -&gt; MK_COMB(<a href="#L146">th</a>,<a href="#L146">ath</a>)) <a href="#L142">ths</a> (<m c=38>REFL</m> <a href="#L141">f</a>) <k>in</k>
+        <k>let</k> tm' = <m c=41>rand</m>(<m c=42>concl</m> <a href="#L143">th0</a>) <k>in</k>
+        <k>if</k> <m c=13>is_intconst</m> <a href="#L147">tm'</a> <k>then</k> <a href="#L143">th0</a> <k>else</k>
+        (<k>match</k> (<k>try</k> Some(<a href="#L100">top_rw</a> <a href="#L147">tm'</a>) <k>with</k> Failure _ -&gt; None) <k>with</k>
+           Some th1 -&gt; <m c=43>TRANS</m> <a href="#L143">th0</a> (<m c=43>TRANS</m> <a href="#L150">th1</a> (<a href="#L127">ev</a>(<m c=41>rand</m>(<m c=42>concl</m> <a href="#L150">th1</a>))))
+         | None -&gt;
+            (<k>match</k> (<k>try</k> Some(<a href="#L104">builtin</a> <a href="#L147">tm'</a>) <k>with</k> Failure _ -&gt; <a href="#L151">None</a>) <k>with</k>
+               Some th1 -&gt; <m c=43>TRANS</m> <a href="#L143">th0</a> <a href="#L153">th1</a>
+             | None -&gt; <a href="#L143">th0</a>))
+    | Const(_,_) -&gt;
+        (<k>match</k> (<k>try</k> Some(<a href="#L100">top_rw</a> <a href="#L127">tm</a>) <k>with</k> Failure _ -&gt; None) <k>with</k>
+           Some th1 -&gt; <m c=43>TRANS</m> <a href="#L157">th1</a> (<a href="#L127">ev</a>(<m c=41>rand</m>(<m c=42>concl</m> <a href="#L157">th1</a>)))
+         | None -&gt; <m c=38>REFL</m> <a href="#L127">tm</a>)
+    | _ -&gt; <m c=38>REFL</m> <a href="#L127">tm</a> <k>in</k>
+  <a href="#L127">ev</a>;;
+
+<c>(* a hash of the whole term (the standard one looks at the top only) *)</c>
+<k>let</k> <k>rec</k> <d s=163>beal_rate_tactic_hash_all</d> tm =
+  <k>match</k> <a href="#L163">tm</a> <k>with</k>
+    Comb(f,x) -&gt;
+      (<a s=163>beal_rate_tactic_hash_all</a> <a href="#L165">f</a> * 65599 + <a s=163>beal_rate_tactic_hash_all</a> <a href="#L165">x</a>)
+      <k>land</k> 0x3fffffff
+  | Const(<g>"BIT0"</g>,_) -&gt; 3
+  | Const(<g>"BIT1"</g>,_) -&gt; 5
+  | Const(c,_) -&gt; Hashtbl.hash <a href="#L170">c</a>
+  | Var(v,_) -&gt; Hashtbl.hash <a href="#L171">v</a>
+  | Abs(_,b) -&gt; (<a s=163>beal_rate_tactic_hash_all</a> <a href="#L172">b</a> * 31 + 7) <k>land</k> 0x3fffffff;;
+
+<c>(* the evaluations done so far (Hashtbl.reset empties it) *)</c>
+<k>let</k> <d s=164>beal_rate_tactic_eval_memo</d> = (Hashtbl.create 4096 : (int,term * thm) Hashtbl.t);;
+
+<k>let</k> <d s=165>beal_rate_tactic_eval</d> =
+  <k>let</k> tbl = <a s=164>beal_rate_tactic_eval_memo</a> <k>and</k> t_tm = <t>`<m c=6>T</m>`</t> <k>and</k> f_tm = <t>`<m c=8>F</m>`</t> <k>in</k>
+  <k>fun</k> tm -&gt;
+    <k>let</k> h = <a s=163>beal_rate_tactic_hash_all</a> <a href="#L179">tm</a> <k>in</k>
+    <k>try</k> snd(<m c=50>find</m> (<k>fun</k> (t,_) -&gt; <a href="#L181">t</a> = <a href="#L179">tm</a>) (Hashtbl.find_all <a href="#L178">tbl</a> <a href="#L180">h</a>))
+    <k>with</k> Failure _ -&gt;
+      <k>let</k> th = <a s=90>beal_rate_tactic_eval_raw</a> <a href="#L179">tm</a> <k>in</k>
+      <k>let</k> v = <m c=41>rand</m>(<m c=42>concl</m> <a href="#L183">th</a>) <k>in</k>
+      <k>if</k> not(<a s=89>beal_rate_tactic_is_box</a> <a href="#L184">v</a> || <a href="#L184">v</a> = <a href="#L178">t_tm</a> || <a href="#L184">v</a> = <a href="#L178">f_tm</a>) <k>then</k>
+        failwith (<g>"beal_rate_tactic_eval: no normal form of "</g> ^
+                  <m c=51>string_of_term</m> <a href="#L179">tm</a>)
+      <k>else</k>
+       ((<k>if</k> Hashtbl.length <a href="#L178">tbl</a> &gt; 200000 <k>then</k> Hashtbl.reset <a href="#L178">tbl</a> <k>else</k> ());
+        Hashtbl.add <a href="#L178">tbl</a> <a href="#L180">h</a> (<a href="#L179">tm</a>,<a href="#L183">th</a>); <a href="#L183">th</a>);;
+
+<c>(* |- tm if the closed predicate tm evaluates to T *)</c>
+<k>let</k> <d s=170>beal_rate_tactic_holds</d> tm =
+  <k>let</k> th = <a s=165>beal_rate_tactic_eval</a> <a href="#L193">tm</a> <k>in</k>
+  <k>match</k> <m c=41>rand</m>(<m c=42>concl</m> <a href="#L194">th</a>) <k>with</k>
+    Const(<g>"T"</g>,_) -&gt; Some(<m c=52>EQT_ELIM</m> <a href="#L194">th</a>)
+  | _ -&gt; None;;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[843,""],[840,"beal_rate_ladder.ml.html"],[844,"beal_rate_upper.ml.html"],[841,"beal_rate_pair.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2868,"../../hol-light/class.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2898,"../../hol-light/nets.ml.html"],[2888,"../../hol-light/int.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2904,"../../hol-light/printer.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,49,0],[5,58,0],[5,62,1],[5,249,23],[5,256,24],[5,261,25],[5,269,26],[6,104,6],[6,138,7],[6,141,8],[6,196,15],[6,213,17],[6,270,19],[6,366,25],[6,404,27],[6,456,30],[6,471,32],[6,488,34],[6,498,35],[6,533,38],[6,546,39],[6,602,43],[6,624,45],[6,638,46],[7,67,0],[7,71,1],[7,75,2],[7,79,3],[7,82,4],[7,86,5],[7,92,6],[7,96,7],[7,100,8],[7,104,9],[7,108,10],[7,112,11],[7,118,12],[7,122,13],[7,128,14],[7,133,15],[7,137,16],[7,143,17],[7,149,18],[7,155,19],[7,160,20],[7,164,21],[7,169,22],[7,173,23],[7,425,60],[7,432,61],[7,440,62],[7,444,63],[7,596,80],[7,600,81],[7,604,82],[7,632,85],[7,639,86],[0,27889,2861],[8,87,18],[0,27893,2862],[8,91,19],[0,9088,953],[0,9288,986],[9,171,19],[9,371,52],[0,4750,6040],[10,77,67],[0,4771,6041],[10,98,68],[0,5099,6046],[10,426,73],[0,188,125],[11,118,23],[0,7039,770],[12,91,5],[0,7094,773],[12,146,8],[0,2243,373],[13,61,4],[4,85,1],[14,259,39],[0,44870,4347],[4,93,2],[4,99,3],[0,7131,774],[12,183,9],[0,7569,804],[12,621,39],[0,90,105],[11,20,3],[0,4797,558],[10,124,13],[0,4950,579],[10,277,34],[0,9236,976],[9,319,42],[0,4809,559],[10,136,14],[14,31,592],[0,44642,6279],[14,965,363],[0,45576,4671],[14,1039,364],[0,45650,4672],[14,946,362],[0,45557,4670],[14,869,357],[0,45480,4665],[14,869,356],[0,45480,4664],[14,1067,367],[0,45678,4675],[14,1072,368],[0,45683,4676],[14,1776,448],[0,46387,4756],[0,1185,241],[15,234,19],[14,869,360],[0,45480,4668],[0,32219,3349],[16,220,27],[0,32219,3348],[16,220,26],[0,32219,3347],[16,220,25],[14,939,361],[0,45550,4669],[14,1060,366],[0,45671,4674],[0,29438,3018],[17,242,29],[0,1449,275],[15,498,53],[0,4326,504],[18,62,6],[0,4321,503],[18,57,5],[0,1361,263],[15,410,41],[0,1443,274],[15,492,52],[0,1452,276],[15,501,54],[0,1755,309],[19,106,12],[0,118,114],[11,48,12],[0,264,136],[11,194,34],[0,1374,265],[15,423,43],[0,6738,752],[20,936,120],[0,193,126],[11,123,24],[4,163,4],[4,175,5],[4,177,6],[0,305,143],[11,235,41],[0,3141,448],[21,749,71],[4,193,7],[0,4754,552],[10,81,7]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[64,65],[66,67],[68,69,70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[87,88],[91,92],[93,94],[95,96],[97,98],[99,100],[101,102],[103,104],[105,106],[107,108],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[123,124],[125,126],[127,128],[129,130],[131,132],[133,134],[135,136],[137,138],[139,140],[141,142],[143,144],[145,146],[147,148],[149,150],[151,152],[153,154],[155,156],[157,158],[159,160],[161,162],[166,167],[168,169],[171,172]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

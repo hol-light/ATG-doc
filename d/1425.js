@@ -1,0 +1,1 @@
+HOLDOC.defs(1425,[["definition","INT_SERIES_C","|- int_series_c (k:A ring) (p:(1->num)->int) =\n    laurent_embed k (\\m:1->num. ring_of_int k (p m))","FLT/modcurve_x1.ml:16"],["constant","int_series_c","|- int_series_c (k:A ring) (p:(1->num)->int) =\n    laurent_embed k (\\m:1->num. ring_of_int k (p m))","defined by INT_SERIES_C, FLT/modcurve_x1.ml:17"]]);

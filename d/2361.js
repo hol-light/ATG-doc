@@ -1,0 +1,1 @@
+HOLDOC.defs(2361,[["theorem","RH_TENSOR_RATE_RES_LONE","|- !(k:A ring) (s:S->bool) x y.\n        field k /\\ (!a b. a IN s /\\ b IN s ==> a = b) /\\\n        x IN rh_tensor_rate_objs k s /\\ ~(x = tr_schanuel_tensor_price_obj_zero k) /\\\n        y IN rh_tensor_rate_objs k s\n        ==> tr_schanuel_tensor_price_obj_res k x y","Tensor/rh_tensor_rate_singleton.ml:17"]]);

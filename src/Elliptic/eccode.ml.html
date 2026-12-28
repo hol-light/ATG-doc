@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elliptic/eccode.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Elliptic/eccode.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Elliptic/eccode.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (12)</summary><ul class="outline"><li class="k-value"><a href="#L62" title="ellport_eccode_iface">ellport_eccode_iface</a></li>
+<li class="k-value"><a href="#L63" title="ellport_eccode_tie">ellport_eccode_tie</a></li>
+<li class="k-definition"><a href="#L73" title="ec_code">ec_code</a></li>
+<li class="k-constant"><a href="#L74" title="ec_code">ec_code</a></li>
+<li class="k-theorem"><a href="#L77" title="EC_CODE_EQ">EC_CODE_EQ</a></li>
+<li class="k-theorem"><a href="#L82" title="EC_CODE_NONE">EC_CODE_NONE</a></li>
+<li class="k-theorem"><a href="#L90" title="EC_CODE_CARRIER">EC_CODE_CARRIER</a></li>
+<li class="k-theorem"><a href="#L100" title="EC_CODE_TCOORD">EC_CODE_TCOORD</a></li>
+<li class="k-theorem"><a href="#L109" title="EC_CODE_CURVE_CASES">EC_CODE_CURVE_CASES</a></li>
+<li class="k-theorem"><a href="#L126" title="ECD_INV_NONZERO">ECD_INV_NONZERO</a></li>
+<li class="k-theorem"><a href="#L132" title="ECD_ADD_AFFINE">ECD_ADD_AFFINE</a></li>
+<li class="k-theorem"><a href="#L233" title="EC_ADD_CODE_CASES">EC_ADD_CODE_CASES</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="elliptic_base.ml.html">Elliptic/elliptic_base.ml</a></li><li><a href="ecmorph.ml.html">Elliptic/ecmorph.ml</a></li><li><a href="nfreduce.ml.html">Elliptic/nfreduce.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="../H10/diogadget.ml.html">H10/diogadget.ml</a></li><li><a href="../H10/diopoints.ml.html">H10/diopoints.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="309"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Codes of the points of a Weierstrass curve by triples of field elements,  *)</c>
+<c>(* and the graph of the group law on codes as an explicit case formula.      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* ec_code k P codes a point P of a curve over a field k by a triple         *)</c>
+<c>(* (v,x,y) of elements of k: the point at infinity by (0,0,0) and the affine *)</c>
+<c>(* point (x,y) by (1,x,y). The code is injective (EC_CODE_EQ), its first     *)</c>
+<c>(* component tells the point at infinity from the affine points              *)</c>
+<c>(* (EC_CODE_NONE), its components are in k (EC_CODE_CARRIER), and the        *)</c>
+<c>(* quotient x / y of the last two is the coordinate t = x / y of the point,  *)</c>
+<c>(* with the value 0 at infinity (EC_CODE_TCOORD). A triple is the code of a  *)</c>
+<c>(* point of the curve if and only if it is (0,0,0), or v = 1 and (x,y)       *)</c>
+<c>(* satisfies the equation of the curve (EC_CODE_CURVE_CASES).                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* EC_ADD_CODE_CASES is the graph of the addition of points in terms of      *)</c>
+<c>(* codes. For the curve                                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(*         y^2 + a1 x y + a3 y = x^3 + a2 x^2 + a4 x + a6                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* over a field k, three triples (v1,x1,y1), (v2,x2,y2), (v3,x3,y3) are the  *)</c>
+<c>(* codes of P, Q and P + Q for some points P and Q of the curve if and only  *)</c>
+<c>(* if one of the following holds:                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(*  - the first is (0,0,0), the second is the code of a point of the curve,  *)</c>
+<c>(*    and the third is equal to the second;                                  *)</c>
+<c>(*  - the same with the first and the second exchanged;                      *)</c>
+<c>(*  - v1 = v2 = 1, the points (x1,y1) and (x2,y2) are on the curve, and      *)</c>
+<c>(*    either x1 = x2, y1 + y2 + a1 x2 + a3 = 0 and the third is (0,0,0), or  *)</c>
+<c>(*    there are w and l in k with                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(*         x1 = x2,  (y1 + y2 + a1 x2 + a3) w = 1,                           *)</c>
+<c>(*         l (2 y1 + a1 x1 + a3) = 3 x1^2 + 2 a2 x1 + a4 - a1 y1             *)</c>
+<c>(*                                                                           *)</c>
+<c>(*    (the tangent: P = Q, and P is not its own negative) or                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(*         (x2 - x1) w = 1,  l (x2 - x1) = y2 - y1                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(*    (the chord: the x-coordinates are different), and v3 = 1,              *)</c>
+<c>(*                                                                           *)</c>
+<c>(*         x3 = l^2 + a1 l - a2 - x1 - x2,                                   *)</c>
+<c>(*         y3 = -(l + a1) x3 - (y1 - l x1) - a3.                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The conditions are polynomial equations in the nine components, the       *)</c>
+<c>(* slope l and the inverse w, joined by "and" and "or": no division and no   *)</c>
+<c>(* inequation occurs, and nothing is assumed about the discriminant. These   *)</c>
+<c>(* are the formulas of the group law algorithm in J. H. Silverman, The       *)</c>
+<c>(* Arithmetic of Elliptic Curves, III.2.3, with the slope as an unknown.     *)</c>
+<c>(* ========================================================================= *)</c>
+
+<c>(* The common needs lines of the files on elliptic curves, and the priority  *)</c>
+<c>(* wrapper below; see Elliptic/elliptic_base.ml.                             *)</c>
+<a s=0>needs</a> <a href="elliptic_base.ml.html"><g>"Elliptic/elliptic_base.ml"</g></a>;;
+
+<a s=0>needs</a> <a href="ecmorph.ml.html"><g>"Elliptic/ecmorph.ml"</g></a>;;
+<a s=0>needs</a> <a href="nfreduce.ml.html"><g>"Elliptic/nfreduce.ml"</g></a>;;
+
+<c>(* This file's body runs under prioritize_real() and type_invention_error := *)</c>
+<c>(* true, with the caller's interface and flag saved here and restored at the *)</c>
+<c>(* end of the file. prioritize_num() comes first, so that num has priority   *)</c>
+<c>(* under real: a symbol without a real instance (divides, coprime, gcd)      *)</c>
+<c>(* takes num whatever the caller's priority.                                 *)</c>
+<k>let</k> <d s=1>ellport_eccode_iface</d> = !<m c=0>the_interface</m>;;
+<k>let</k> <d s=4>ellport_eccode_tie</d> = !<m c=1>type_invention_error</m>;;
+<m c=2>prioritize_num</m>();;
+<m c=3>prioritize_real</m>();;
+<m c=1>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The code of a point: (0,0,0) for the point at infinity and (1,x,y) for    *)</c>
+<c>(* the affine point (x,y).                                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=11>ec_code</d> = <m c=4>define</m>
+ <t>`(<d s=14>ec_code</d> (k:A <a s=15>ring</a>) (NONE:(A#A)<m c=5>option</m>) = (<a s=18>ring_0</a> k,<a s=18>ring_0</a> k,<a s=18>ring_0</a> k)) <m c=6>/\</m>
+  (<a s=14>ec_code</a> k (SOME(x,y)) = (<a s=21>ring_1</a> k,x,y))`</t>;;
+
+<k>let</k> <d s=22>EC_CODE_EQ</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:A <a s=15>ring</a>) <v>P</v> <v>Q</v>. <a s=27>field</a> <v>k</v> <m c=9>==&gt;</m> (<a s=14>ec_code</a> <v>k</v> <v>P</v> = <a s=14>ec_code</a> <v>k</v> <v>Q</v> &lt;=&gt; <v>P</v> = <v>Q</v>)`</t>,
+  <m c=10>ASM_SIMP_TAC</m>[<m c=11>FORALL_OPTION_THM</m>; <m c=12>FORALL_PAIR_THM</m>; <a s=11>ec_code</a>; <m c=13>PAIR_EQ</m>;
+    <m c=14>option_DISTINCT</m>; <m c=15>option_INJ</m>; <a s=42>FIELD_NONTRIVIAL</a>]);;
+
+<k>let</k> <d s=43>EC_CODE_NONE</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:A <a s=15>ring</a>) <v>P</v>.
+        <a s=27>field</a> <v>k</v>
+        <m c=9>==&gt;</m> (<m c=16>FST</m>(<a s=14>ec_code</a> <v>k</v> <v>P</v>) = <a s=18>ring_0</a> <v>k</v> &lt;=&gt; <v>P</v> = NONE) <m c=6>/\</m>
+            (<m c=16>FST</m>(<a s=14>ec_code</a> <v>k</v> <v>P</v>) = <a s=21>ring_1</a> <v>k</v> &lt;=&gt; <m c=17>~</m>(<v>P</v> = NONE))`</t>,
+  <m c=10>ASM_SIMP_TAC</m>[<m c=11>FORALL_OPTION_THM</m>; <m c=12>FORALL_PAIR_THM</m>; <a s=11>ec_code</a>; <m c=14>option_DISTINCT</m>;
+    <a s=42>FIELD_NONTRIVIAL</a>]);;
+
+<k>let</k> <d s=48>EC_CODE_CARRIER</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:A <a s=15>ring</a>) <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v> <v>P</v>.
+        <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>P</v>
+        <m c=9>==&gt;</m> <a s=14>ec_code</a> <v>k</v> <v>P</v> <m c=18>IN</m>
+            <a s=52>ring_carrier</a> <v>k</v> <m c=19>CROSS</m> <a s=52>ring_carrier</a> <v>k</v> <m c=19>CROSS</m> <a s=52>ring_carrier</a> <v>k</v>`</t>,
+  <m c=10>ASM_SIMP_TAC</m>[<m c=11>FORALL_OPTION_THM</m>; <m c=12>FORALL_PAIR_THM</m>; <a s=11>ec_code</a>; <a s=55>ec_curve</a>; <m c=20>IN_CROSS</m>;
+    <a s=58>RING_0</a>; <a s=59>RING_1</a>]);;
+
+<c>(* The coordinate t = x / y of a point, 0 at infinity, read off the code.    *)</c>
+
+<k>let</k> <d s=60>EC_CODE_TCOORD</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:A <a s=15>ring</a>) <v>P</v>.
+        <a s=61>nf_ec_tcoord</a> <v>k</v> <v>P</v> =
+        <a s=62>ring_div</a> <v>k</v> (<m c=16>FST</m>(<m c=21>SND</m>(<a s=14>ec_code</a> <v>k</v> <v>P</v>))) (<m c=21>SND</m>(<m c=21>SND</m>(<a s=14>ec_code</a> <v>k</v> <v>P</v>)))`</t>,
+  <m c=10>ASM_SIMP_TAC</m>[<m c=11>FORALL_OPTION_THM</m>; <m c=12>FORALL_PAIR_THM</m>; <a s=11>ec_code</a>; <a s=65>nf_ec_tcoord</a>;
+    <a s=66>ring_div</a>; <a s=67>RING_INV_0</a>; <a s=68>RING_MUL_LZERO</a>; <a s=58>RING_0</a>]);;
+
+<c>(* The triples that are codes of points of a given curve.                    *)</c>
+
+<k>let</k> <d s=69>EC_CODE_CURVE_CASES</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:A <a s=15>ring</a>) <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v> <v>v</v> <v>x</v> <v>y</v>.
+        (<m c=22>?</m><v>P</v>. <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>P</v> <m c=6>/\</m> (<v>v</v>,<v>x</v>,<v>y</v>) = <a s=14>ec_code</a> <v>k</v> <v>P</v>) &lt;=&gt;
+        <v>v</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>x</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>y</v> = <a s=18>ring_0</a> <v>k</v> <m c=23>\/</m>
+        <v>v</v> = <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m> <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (SOME(<v>x</v>,<v>y</v>))`</t>,
+  <m c=24>REPEAT</m> <m c=25>GEN_TAC</m> <m c=26>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=28>EXISTS_OPTION_THM</m>; <m c=29>EXISTS_PAIR_THM</m>; <a s=11>ec_code</a>;
+              <m c=30>CONJUNCT1</m> <a s=55>ec_curve</a>; <m c=13>PAIR_EQ</m>] <m c=26>THEN</m>
+  <m c=31>MESON_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The sum of two affine points. An element with an inverse is not zero, so  *)</c>
+<c>(* the equation (y1 + y2 + a1 x2 + a3) w = 1, or (x2 - x1) w = 1, excludes   *)</c>
+<c>(* the case in which the sum is the point at infinity, and then any solution *)</c>
+<c>(* l of the slope equation gives the sum (EC_ADD_BY_SLOPE).                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=90>ECD_INV_NONZERO</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:A <a s=15>ring</a>) <v>x</v> <v>w</v>.
+        <a s=27>field</a> <v>k</v> <m c=6>/\</m> <v>w</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m> <a s=91>ring_mul</a> <v>k</v> <v>x</v> <v>w</v> = <a s=21>ring_1</a> <v>k</v>
+        <m c=9>==&gt;</m> <m c=17>~</m>(<v>x</v> = <a s=18>ring_0</a> <v>k</v>)`</t>,
+  <m c=32>ASM_SMT_TAC</m>[<a s=68>RING_MUL_LZERO</a>; <a s=42>FIELD_NONTRIVIAL</a>]);;
+
+<k>let</k> <d s=94>ECD_ADD_AFFINE</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:A <a s=15>ring</a>) <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v> <v>x1</v> <v>y1</v> <v>x2</v> <v>y2</v> <v>v3</v> <v>x3</v> <v>y3</v>.
+        <a s=27>field</a> <v>k</v> <m c=6>/\</m>
+        <v>a1</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>a2</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+        <v>a3</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>a4</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+        <v>a6</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+        <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (SOME(<v>x1</v>,<v>y1</v>)) <m c=6>/\</m>
+        <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (SOME(<v>x2</v>,<v>y2</v>))
+        <m c=9>==&gt;</m> ((<v>v3</v>,<v>x3</v>,<v>y3</v>) =
+             <a s=14>ec_code</a> <v>k</v>
+              (<a s=95>ec_add</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (SOME(<v>x1</v>,<v>y1</v>)) (SOME(<v>x2</v>,<v>y2</v>))) &lt;=&gt;
+             <v>x1</v> = <v>x2</v> <m c=6>/\</m>
+             <a s=96>ring_add</a> <v>k</v> <v>y1</v>
+               (<a s=96>ring_add</a> <v>k</v> <v>y2</v> (<a s=96>ring_add</a> <v>k</v> (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>x2</v>) <v>a3</v>)) =
+             <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m>
+             <v>v3</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>x3</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>y3</v> = <a s=18>ring_0</a> <v>k</v> <m c=23>\/</m>
+             <m c=22>?</m><v>w</v> <v>l</v>. <v>w</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>l</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+                   (<v>x1</v> = <v>x2</v> <m c=6>/\</m>
+                    <a s=91>ring_mul</a> <v>k</v>
+                      (<a s=96>ring_add</a> <v>k</v> <v>y1</v>
+                         (<a s=96>ring_add</a> <v>k</v> <v>y2</v>
+                            (<a s=96>ring_add</a> <v>k</v> (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>x2</v>) <v>a3</v>))) <v>w</v> =
+                    <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m>
+                    <a s=91>ring_mul</a> <v>k</v> <v>l</v>
+                      (<a s=96>ring_add</a> <v>k</v> (<a s=91>ring_mul</a> <v>k</v> (<a s=97>ring_of_num</a> <v>k</v> 2) <v>y1</v>)
+                                  (<a s=96>ring_add</a> <v>k</v> (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>x1</v>) <v>a3</v>)) =
+                    <a s=98>ring_sub</a> <v>k</v>
+                      (<a s=96>ring_add</a> <v>k</v>
+                         (<a s=91>ring_mul</a> <v>k</v> (<a s=97>ring_of_num</a> <v>k</v> 3) (<a s=99>ring_pow</a> <v>k</v> <v>x1</v> 2))
+                         (<a s=96>ring_add</a> <v>k</v>
+                            (<a s=91>ring_mul</a> <v>k</v> (<a s=97>ring_of_num</a> <v>k</v> 2)
+                                        (<a s=91>ring_mul</a> <v>k</v> <v>a2</v> <v>x1</v>)) <v>a4</v>))
+                      (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>y1</v>) <m c=23>\/</m>
+                    <a s=91>ring_mul</a> <v>k</v> (<a s=98>ring_sub</a> <v>k</v> <v>x2</v> <v>x1</v>) <v>w</v> = <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m>
+                    <a s=91>ring_mul</a> <v>k</v> <v>l</v> (<a s=98>ring_sub</a> <v>k</v> <v>x2</v> <v>x1</v>) = <a s=98>ring_sub</a> <v>k</v> <v>y2</v> <v>y1</v>) <m c=6>/\</m>
+                   <v>v3</v> = <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m>
+                   <v>x3</v> = <a s=98>ring_sub</a> <v>k</v>
+                          (<a s=96>ring_add</a> <v>k</v> (<a s=99>ring_pow</a> <v>k</v> <v>l</v> 2) (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>l</v>))
+                          (<a s=96>ring_add</a> <v>k</v> <v>a2</v> (<a s=96>ring_add</a> <v>k</v> <v>x1</v> <v>x2</v>)) <m c=6>/\</m>
+                   <v>y3</v> = <a s=98>ring_sub</a> <v>k</v>
+                          (<a s=100>ring_neg</a> <v>k</v>
+                             (<a s=96>ring_add</a> <v>k</v>
+                                (<a s=91>ring_mul</a> <v>k</v> (<a s=96>ring_add</a> <v>k</v> <v>l</v> <v>a1</v>) <v>x3</v>)
+                                (<a s=98>ring_sub</a> <v>k</v> <v>y1</v> (<a s=91>ring_mul</a> <v>k</v> <v>l</v> <v>x1</v>))))
+                          <v>a3</v>)`</t>,
+  <m c=24>REPEAT</m> <m c=25>GEN_TAC</m> <m c=26>THEN</m> <m c=33>STRIP_TAC</m> <m c=26>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`x1 <m c=18>IN</m> <a s=52>ring_carrier</a> k <m c=6>/\</m> y1 <m c=18>IN</m> <a s=52>ring_carrier</a> k <m c=6>/\</m>
+    x2 <m c=18>IN</m> <a s=52>ring_carrier</a> k <m c=6>/\</m> y2 <m c=18>IN</m> <a s=52>ring_carrier</a> (k:A <a s=15>ring</a>)`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=36>THENL</m>
+   [<m c=32>ASM_SMT_TAC</m>[<a s=55>ec_curve</a>];
+    <m c=37>ALL_TAC</m>] <m c=26>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=96>ring_add</a> k y1 (<a s=96>ring_add</a> k y2 (<a s=96>ring_add</a> k (<a s=91>ring_mul</a> k a1 x2) a3)) <m c=18>IN</m>
+    <a s=52>ring_carrier</a> (k:A <a s=15>ring</a>)`</t>
+  <m c=38>ASSUME_TAC</m> <m c=36>THENL</m> [<a s=113>RING_CARRIER_TAC</a>; <m c=37>ALL_TAC</m>] <m c=26>THEN</m>
+  <m c=39>EQ_TAC</m> <m c=36>THENL</m>
+   [<m c=40>ASM_CASES_TAC</m>
+     <t>`x1:A = x2 <m c=6>/\</m>
+      <a s=96>ring_add</a> k y1 (<a s=96>ring_add</a> k y2 (<a s=96>ring_add</a> k (<a s=91>ring_mul</a> k a1 x2) a3)) =
+      <a s=18>ring_0</a> k`</t>
+    <m c=36>THENL</m>
+     [<m c=32>ASM_SMT_TAC</m>[<a s=118>EC_ADD_EQ_NONE</a>; <a s=11>ec_code</a>];
+      <m c=37>ALL_TAC</m>] <m c=26>THEN</m>
+    <m c=41>MP_TAC</m>(<m c=42>ISPECL</m>
+     [<t>`k:A <a s=15>ring</a>`</t>; <t>`a1:A`</t>; <t>`a2:A`</t>; <t>`a3:A`</t>; <t>`a4:A`</t>; <t>`a6:A`</t>;
+      <t>`x1:A`</t>; <t>`y1:A`</t>; <t>`x2:A`</t>; <t>`y2:A`</t>] <a s=123>EC_ADD_EXPLICIT</a>) <m c=26>THEN</m>
+    <m c=43>ASM_REWRITE_TAC</m>[] <m c=26>THEN</m>
+    <m c=44>DISCH_THEN</m>(<m c=45>X_CHOOSE_THEN</m> <t>`l:A`</t> (<m c=46>CONJUNCTS_THEN2</m> <m c=38>ASSUME_TAC</m>
+     (<m c=46>CONJUNCTS_THEN2</m> <m c=41>MP_TAC</m> <m c=47>SUBST1_TAC</m>))) <m c=26>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<a s=11>ec_code</a>; <m c=13>PAIR_EQ</m>] <m c=26>THEN</m>
+    <m c=40>ASM_CASES_TAC</m> <t>`x1:A = x2`</t> <m c=36>THENL</m>
+     [<m c=32>ASM_SMT_TAC</m>[<a s=134>RING_INV</a>; <a s=135>FIELD_MUL_RINV</a>];
+      <m c=32>ASM_SMT_TAC</m>[<a s=134>RING_INV</a>; <a s=136>RING_SUB</a>; <a s=135>FIELD_MUL_RINV</a>; <a s=137>RING_SUB_EQ_0</a>]];
+    <m c=44>DISCH_THEN</m>(<m c=48>DISJ_CASES_THEN2</m> <m c=35>STRIP_ASSUME_TAC</m> <m c=41>MP_TAC</m>) <m c=36>THENL</m>
+     [<m c=32>ASM_SMT_TAC</m>[<a s=118>EC_ADD_EQ_NONE</a>; <a s=11>ec_code</a>];
+      <m c=37>ALL_TAC</m>] <m c=26>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<m c=49>LEFT_IMP_EXISTS_THM</m>] <m c=26>THEN</m>
+    <m c=24>REPEAT</m> <m c=25>GEN_TAC</m> <m c=26>THEN</m>
+    <m c=44>DISCH_THEN</m>(<m c=46>CONJUNCTS_THEN2</m> <m c=38>ASSUME_TAC</m> (<m c=46>CONJUNCTS_THEN2</m> <m c=38>ASSUME_TAC</m>
+     (<m c=46>CONJUNCTS_THEN2</m> <m c=41>MP_TAC</m> <m c=35>STRIP_ASSUME_TAC</m>))) <m c=26>THEN</m>
+    <m c=33>STRIP_TAC</m> <m c=36>THENL</m>
+     [<m c=50>UNDISCH_THEN</m> <t>`x1:A = x2`</t> <m c=51>SUBST_ALL_TAC</m> <m c=26>THEN</m>
+      <m c=41>MP_TAC</m>(<m c=42>ISPECL</m>
+       [<t>`k:A <a s=15>ring</a>`</t>; <t>`a1:A`</t>; <t>`a2:A`</t>; <t>`a3:A`</t>; <t>`a4:A`</t>; <t>`a6:A`</t>;
+        <t>`x2:A`</t>; <t>`y1:A`</t>; <t>`x2:A`</t>; <t>`y2:A`</t>; <t>`l:A`</t>] <a s=146>EC_ADD_BY_SLOPE</a>) <m c=26>THEN</m>
+      <m c=32>ASM_SMT_TAC</m>[<a s=90>ECD_INV_NONZERO</a>; <a s=11>ec_code</a>];
+      <m c=34>SUBGOAL_THEN</m> <t>`<m c=17>~</m>(<a s=98>ring_sub</a> k x2 x1:A = <a s=18>ring_0</a> k)`</t> <m c=41>MP_TAC</m> <m c=36>THENL</m>
+       [<m c=10>ASM_SIMP_TAC</m>[<a s=90>ECD_INV_NONZERO</a>];
+        <m c=10>ASM_SIMP_TAC</m>[<a s=137>RING_SUB_EQ_0</a>] <m c=26>THEN</m> <m c=44>DISCH_THEN</m>(<m c=38>ASSUME_TAC</m> <m c=52>o</m> <m c=53>GSYM</m>)] <m c=26>THEN</m>
+      <m c=41>MP_TAC</m>(<m c=42>ISPECL</m>
+       [<t>`k:A <a s=15>ring</a>`</t>; <t>`a1:A`</t>; <t>`a2:A`</t>; <t>`a3:A`</t>; <t>`a4:A`</t>; <t>`a6:A`</t>;
+        <t>`x1:A`</t>; <t>`y1:A`</t>; <t>`x2:A`</t>; <t>`y2:A`</t>; <t>`l:A`</t>] <a s=146>EC_ADD_BY_SLOPE</a>) <m c=26>THEN</m>
+      <m c=43>ASM_REWRITE_TAC</m>[] <m c=26>THEN</m> <m c=44>DISCH_THEN</m> <m c=47>SUBST1_TAC</m> <m c=26>THEN</m>
+      <m c=27>REWRITE_TAC</m>[<a s=11>ec_code</a>]]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The graph of the group law on codes: the two cases with a point at        *)</c>
+<c>(* infinity among the summands, and the case of two affine points.           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=151>EC_ADD_CODE_CASES</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:A <a s=15>ring</a>) <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v> <v>v1</v> <v>x1</v> <v>y1</v> <v>v2</v> <v>x2</v> <v>y2</v> <v>v3</v> <v>x3</v> <v>y3</v>.
+        <a s=27>field</a> <v>k</v> <m c=6>/\</m>
+        <v>a1</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>a2</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+        <v>a3</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>a4</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+        <v>a6</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v>
+        <m c=9>==&gt;</m> ((<m c=22>?</m><v>P</v> <v>Q</v>. <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>P</v> <m c=6>/\</m>
+                    <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>Q</v> <m c=6>/\</m>
+                    (<v>v1</v>,<v>x1</v>,<v>y1</v>) = <a s=14>ec_code</a> <v>k</v> <v>P</v> <m c=6>/\</m>
+                    (<v>v2</v>,<v>x2</v>,<v>y2</v>) = <a s=14>ec_code</a> <v>k</v> <v>Q</v> <m c=6>/\</m>
+                    (<v>v3</v>,<v>x3</v>,<v>y3</v>) =
+                    <a s=14>ec_code</a> <v>k</v> (<a s=95>ec_add</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>P</v> <v>Q</v>)) &lt;=&gt;
+             <v>v1</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>x1</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>y1</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m>
+             (<m c=22>?</m><v>Q</v>. <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>Q</v> <m c=6>/\</m>
+                  (<v>v2</v>,<v>x2</v>,<v>y2</v>) = <a s=14>ec_code</a> <v>k</v> <v>Q</v>) <m c=6>/\</m>
+             <v>v3</v> = <v>v2</v> <m c=6>/\</m> <v>x3</v> = <v>x2</v> <m c=6>/\</m> <v>y3</v> = <v>y2</v> <m c=23>\/</m>
+             <v>v2</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>x2</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>y2</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m>
+             (<m c=22>?</m><v>P</v>. <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>P</v> <m c=6>/\</m>
+                  (<v>v1</v>,<v>x1</v>,<v>y1</v>) = <a s=14>ec_code</a> <v>k</v> <v>P</v>) <m c=6>/\</m>
+             <v>v3</v> = <v>v1</v> <m c=6>/\</m> <v>x3</v> = <v>x1</v> <m c=6>/\</m> <v>y3</v> = <v>y1</v> <m c=23>\/</m>
+             <v>v1</v> = <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m> <v>v2</v> = <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m>
+             <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (SOME(<v>x1</v>,<v>y1</v>)) <m c=6>/\</m>
+             <a s=49>ec_curve</a> (<v>k</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (SOME(<v>x2</v>,<v>y2</v>)) <m c=6>/\</m>
+             (<v>x1</v> = <v>x2</v> <m c=6>/\</m>
+              <a s=96>ring_add</a> <v>k</v> <v>y1</v>
+                (<a s=96>ring_add</a> <v>k</v> <v>y2</v> (<a s=96>ring_add</a> <v>k</v> (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>x2</v>) <v>a3</v>)) =
+              <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m>
+              <v>v3</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>x3</v> = <a s=18>ring_0</a> <v>k</v> <m c=6>/\</m> <v>y3</v> = <a s=18>ring_0</a> <v>k</v> <m c=23>\/</m>
+              <m c=22>?</m><v>w</v> <v>l</v>. <v>w</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>l</v> <m c=18>IN</m> <a s=52>ring_carrier</a> <v>k</v> <m c=6>/\</m>
+                    (<v>x1</v> = <v>x2</v> <m c=6>/\</m>
+                     <a s=91>ring_mul</a> <v>k</v>
+                       (<a s=96>ring_add</a> <v>k</v> <v>y1</v>
+                          (<a s=96>ring_add</a> <v>k</v> <v>y2</v>
+                             (<a s=96>ring_add</a> <v>k</v> (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>x2</v>) <v>a3</v>))) <v>w</v> =
+                     <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m>
+                     <a s=91>ring_mul</a> <v>k</v> <v>l</v>
+                       (<a s=96>ring_add</a> <v>k</v> (<a s=91>ring_mul</a> <v>k</v> (<a s=97>ring_of_num</a> <v>k</v> 2) <v>y1</v>)
+                                   (<a s=96>ring_add</a> <v>k</v> (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>x1</v>) <v>a3</v>)) =
+                     <a s=98>ring_sub</a> <v>k</v>
+                       (<a s=96>ring_add</a> <v>k</v>
+                          (<a s=91>ring_mul</a> <v>k</v> (<a s=97>ring_of_num</a> <v>k</v> 3) (<a s=99>ring_pow</a> <v>k</v> <v>x1</v> 2))
+                          (<a s=96>ring_add</a> <v>k</v>
+                             (<a s=91>ring_mul</a> <v>k</v> (<a s=97>ring_of_num</a> <v>k</v> 2)
+                                         (<a s=91>ring_mul</a> <v>k</v> <v>a2</v> <v>x1</v>)) <v>a4</v>))
+                       (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>y1</v>) <m c=23>\/</m>
+                     <a s=91>ring_mul</a> <v>k</v> (<a s=98>ring_sub</a> <v>k</v> <v>x2</v> <v>x1</v>) <v>w</v> = <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m>
+                     <a s=91>ring_mul</a> <v>k</v> <v>l</v> (<a s=98>ring_sub</a> <v>k</v> <v>x2</v> <v>x1</v>) = <a s=98>ring_sub</a> <v>k</v> <v>y2</v> <v>y1</v>) <m c=6>/\</m>
+                    <v>v3</v> = <a s=21>ring_1</a> <v>k</v> <m c=6>/\</m>
+                    <v>x3</v> = <a s=98>ring_sub</a> <v>k</v>
+                           (<a s=96>ring_add</a> <v>k</v> (<a s=99>ring_pow</a> <v>k</v> <v>l</v> 2) (<a s=91>ring_mul</a> <v>k</v> <v>a1</v> <v>l</v>))
+                           (<a s=96>ring_add</a> <v>k</v> <v>a2</v> (<a s=96>ring_add</a> <v>k</v> <v>x1</v> <v>x2</v>)) <m c=6>/\</m>
+                    <v>y3</v> = <a s=98>ring_sub</a> <v>k</v>
+                           (<a s=100>ring_neg</a> <v>k</v>
+                              (<a s=96>ring_add</a> <v>k</v>
+                                 (<a s=91>ring_mul</a> <v>k</v> (<a s=96>ring_add</a> <v>k</v> <v>l</v> <v>a1</v>) <v>x3</v>)
+                                 (<a s=98>ring_sub</a> <v>k</v> <v>y1</v> (<a s=91>ring_mul</a> <v>k</v> <v>l</v> <v>x1</v>))))
+                           <v>a3</v>))`</t>,
+  <m c=24>REPEAT</m> <m c=25>GEN_TAC</m> <m c=26>THEN</m> <m c=33>STRIP_TAC</m> <m c=26>THEN</m> <m c=39>EQ_TAC</m> <m c=36>THENL</m>
+   [<m c=27>REWRITE_TAC</m>[<a s=69>EC_CODE_CURVE_CASES</a>; <m c=49>LEFT_IMP_EXISTS_THM</m>; <m c=11>FORALL_OPTION_THM</m>;
+      <m c=12>FORALL_PAIR_THM</m>] <m c=26>THEN</m>
+    <m c=32>ASM_SMT_TAC</m>[<a s=11>ec_code</a>; <a s=152>ec_add</a>; <a s=94>ECD_ADD_AFFINE</a>];
+    <m c=44>DISCH_THEN</m>(<m c=48>DISJ_CASES_THEN2</m> <m c=41>MP_TAC</m> (<m c=48>DISJ_CASES_THEN2</m> <m c=41>MP_TAC</m> <m c=41>MP_TAC</m>)) <m c=36>THENL</m>
+     [<m c=33>STRIP_TAC</m> <m c=26>THEN</m>
+      <m c=54>MAP_EVERY</m> <m c=55>EXISTS_TAC</m> [<t>`NONE:(A#A)<m c=5>option</m>`</t>; <t>`Q:(A#A)<m c=5>option</m>`</t>] <m c=26>THEN</m>
+      <m c=43>ASM_REWRITE_TAC</m>[<a s=11>ec_code</a>; <m c=30>CONJUNCT1</m> <a s=55>ec_curve</a>; <m c=30>CONJUNCT1</m> <a s=152>ec_add</a>];
+      <m c=33>STRIP_TAC</m> <m c=26>THEN</m>
+      <m c=54>MAP_EVERY</m> <m c=55>EXISTS_TAC</m> [<t>`P:(A#A)<m c=5>option</m>`</t>; <t>`NONE:(A#A)<m c=5>option</m>`</t>] <m c=26>THEN</m>
+      <m c=43>ASM_REWRITE_TAC</m>[<a s=11>ec_code</a>; <m c=30>CONJUNCT1</m> <a s=55>ec_curve</a>;
+                      <m c=30>CONJUNCT1</m>(<m c=56>CONJUNCT2</m> <a s=152>ec_add</a>)];
+      <m c=44>DISCH_THEN</m>(<m c=46>CONJUNCTS_THEN2</m> <m c=38>ASSUME_TAC</m> (<m c=46>CONJUNCTS_THEN2</m> <m c=38>ASSUME_TAC</m>
+       (<m c=46>CONJUNCTS_THEN2</m> <m c=38>ASSUME_TAC</m> (<m c=46>CONJUNCTS_THEN2</m> <m c=38>ASSUME_TAC</m> <m c=41>MP_TAC</m>)))) <m c=26>THEN</m>
+      <m c=41>MP_TAC</m>(<m c=57>SPEC_ALL</m> <a s=94>ECD_ADD_AFFINE</a>) <m c=26>THEN</m> <m c=43>ASM_REWRITE_TAC</m>[] <m c=26>THEN</m>
+      <m c=44>DISCH_THEN</m>(<m c=47>SUBST1_TAC</m> <m c=52>o</m> <m c=58>SYM</m>) <m c=26>THEN</m> <m c=32>ASM_SMT_TAC</m>[<a s=11>ec_code</a>]]]);;
+
+<c>(* The caller's interface and type_invention_error again.                    *)</c>
+<m c=0>the_interface</m> := <a s=1>ellport_eccode_iface</a>;;
+<m c=1>type_invention_error</m> := <a s=4>ellport_eccode_tie</a>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[1121,""],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2904,"../../hol-light/printer.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2870,"../../hol-light/define.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2901,"../../hol-light/pair.ml.html"],[1127,"ecgroup.ml.html"],[2911,"../../hol-light/sets.ml.html"],[1196,"nfreduce.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2868,"../../hol-light/class.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[1131,"ecmorph.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2872,"../../hol-light/equal.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,62,0],[2,2491,400],[3,99,23],[1,63,1],[2,3200,453],[4,27,2],[5,48,0],[2,38132,3598],[5,1757,225],[2,39841,3823],[1,73,2],[2,57722,6038],[6,960,40],[1,74,11],[7,37,2976],[2,35876,6272],[8,972,91],[7,49,2852],[2,4771,6041],[9,98,68],[7,53,2853],[1,77,3],[2,6709,747],[10,907,115],[2,4917,6043],[9,244,70],[7,5587,2882],[2,4832,6042],[9,159,69],[2,7686,841],[11,738,76],[2,35882,3421],[8,978,45],[2,28152,2876],[12,350,33],[2,27875,2859],[12,73,16],[2,36333,3436],[8,1429,60],[2,36337,3437],[8,1433,61],[7,5605,587],[1,82,4],[2,27870,6065],[12,68,70],[2,5102,6047],[9,429,74],[1,90,5],[13,41,70],[2,47507,6189],[14,39,680],[7,45,2851],[2,50211,6217],[14,2743,708],[13,40,2],[2,50213,5242],[14,2745,371],[7,92,10],[7,96,11],[1,100,6],[15,84,156],[7,2445,2873],[2,27873,6066],[12,71,71],[15,83,6],[7,2444,232],[7,2658,262],[7,309,46],[1,109,7],[2,4999,6044],[9,326,71],[2,5046,6045],[9,373,72],[2,5985,648],[10,183,16],[2,6320,697],[10,518,65],[2,5936,640],[10,134,8],[2,7614,820],[11,666,55],[2,35886,3422],[8,982,46],[2,28156,2877],[12,354,34],[2,4797,558],[9,124,13],[2,11269,1108],[16,981,71],[1,126,8],[7,65,2856],[2,27784,2842],[17,1875,62],[1,132,9],[13,67,73],[7,61,2855],[7,504,2860],[7,69,2857],[7,718,2862],[7,57,2854],[2,6490,721],[10,688,89],[2,6507,724],[10,705,92],[2,6473,717],[10,671,85],[2,5936,641],[10,134,9],[2,5979,646],[10,177,14],[2,6051,664],[10,249,32],[7,6166,637],[2,6253,691],[10,451,59],[2,9082,952],[18,165,18],[13,218,21],[2,6248,690],[10,446,58],[2,4967,581],[9,294,36],[13,344,27],[2,7623,824],[11,675,59],[2,6441,711],[10,639,79],[2,6444,712],[10,642,80],[2,6422,707],[10,620,75],[2,6206,685],[10,404,53],[7,2487,241],[7,5837,612],[7,109,14],[7,360,54],[2,6434,709],[10,632,77],[19,333,54],[2,8061,900],[2,6495,722],[10,693,90],[2,6209,686],[10,407,54],[20,367,18],[2,98,109],[21,28,7],[2,4637,541],[22,373,43],[1,233,10],[13,66,5],[2,5994,651],[10,192,19],[2,6276,696],[10,474,64],[2,4809,559],[9,136,14],[2,4950,579],[9,277,34],[2,4330,505],[22,66,7]];window.HOLDOC_SETS=[[2,3],[5,6],[7,8],[9,10],[12,13],[16,17],[19,20],[23,24],[25,26],[28,29],[30,31],[32,33],[34,35],[36,37],[38,39],[40,41],[44,45],[46,47],[50,51],[53,54],[56,57],[63,64],[70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[92,93],[101,102],[103,104],[105,106],[107,108],[109,110],[111,112],[114,115],[116,117],[119,120],[121,122],[124,125],[126,127],[128,129],[130,131],[132,133],[138,139],[140,141],[142,143],[144,145],[147,148],[149,150],[153,154],[155,156],[157,158],[159,160],[161,162]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

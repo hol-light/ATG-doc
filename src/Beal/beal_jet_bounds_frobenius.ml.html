@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_jet_bounds_frobenius.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_jet_bounds_frobenius.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_jet_bounds_frobenius.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (15)</summary><ul class="outline"><li class="k-type"><a href="#L113" title="beal_jb_frobenius_frame">beal_jb_frobenius_frame</a></li>
+<li class="k-theorem"><a href="#L123" title="BEAL_JETS_SUPPLY_OF_COOL">BEAL_JETS_SUPPLY_OF_COOL</a></li>
+<li class="k-theorem"><a href="#L170" title="BEAL_JETS_FRAME_ONE">BEAL_JETS_FRAME_ONE</a></li>
+<li class="k-theorem"><a href="#L216" title="BEAL_JETS_FREQ_STEP">BEAL_JETS_FREQ_STEP</a></li>
+<li class="k-theorem"><a href="#L222" title="BEAL_JETS_STEP_THRESHOLD">BEAL_JETS_STEP_THRESHOLD</a></li>
+<li class="k-definition"><a href="#L238" title="beal_jets_twist">beal_jets_twist</a></li>
+<li class="k-constant"><a href="#L239" title="beal_jets_twist">beal_jets_twist</a></li>
+<li class="k-theorem"><a href="#L243" title="BEAL_JETS_TWIST">BEAL_JETS_TWIST</a></li>
+<li class="k-theorem"><a href="#L251" title="BEAL_JB_FROBENIUS_GAL">BEAL_JB_FROBENIUS_GAL</a></li>
+<li class="k-theorem"><a href="#L273" title="BEAL_JETS_TWIST_SPEC">BEAL_JETS_TWIST_SPEC</a></li>
+<li class="k-theorem"><a href="#L324" title="BEAL_JETS_FRAME_JET_TWIST">BEAL_JETS_FRAME_JET_TWIST</a></li>
+<li class="k-theorem"><a href="#L419" title="BEAL_JETS_READY_REALIZES_PROFILE_IFF">BEAL_JETS_READY_REALIZES_PROFILE_IFF</a></li>
+<li class="k-theorem"><a href="#L456" title="BEAL_JB_FROBENIUS_SETUP">BEAL_JB_FROBENIUS_SETUP</a></li>
+<li class="k-theorem"><a href="#L475" title="BEAL_JETS_REALIZES_PROFILE_FROB_IFF">BEAL_JETS_REALIZES_PROFILE_FROB_IFF</a></li>
+<li class="k-theorem"><a href="#L541" title="BEAL_JETS_FEEDS_FROB">BEAL_JETS_FEEDS_FROB</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_jet_bounds_requests.ml.html">Beal/beal_jet_bounds_requests.ml</a></li><li><a href="beal_profile_existence.ml.html">Beal/beal_profile_existence.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_jet_bounds_cover.ml.html">Beal/beal_jet_bounds_cover.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="674"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The Frobenius shift. Twisting a conjugate by the inverse of the           *)</c>
+<c>(* Frobenius element multiplies the frequency by p: the first jet at the     *)</c>
+<c>(* next shift and the twisted branch lies inside the j-jet of the branch     *)</c>
+<c>(* under a j-fold energy bound (contact of the two slots:                    *)</c>
+<c>(* BEAL_JETS_FRAME_JET_TWIST). From it: the Frobenius shift of ordinary      *)</c>
+<c>(* windows at low energy and of marker supplies                              *)</c>
+<c>(* (BEAL_JETS_REALIZES_PROFILE_FROB_IFF, BEAL_JETS_FEEDS_FROB: two of the    *)</c>
+<c>(* jet laws, here with the hypothesis beal_jets_lower).                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_jets_twist k v ta      twisting the slot to multiply frequency by  *)</c>
+<c>(*                               p (BEAL_JETS_TWIST: an element of the       *)</c>
+<c>(*                               Galois group)                               *)</c>
+<c>(* Theorems: BEAL_JETS_SUPPLY_OF_COOL, BEAL_JETS_FRAME_ONE,                  *)</c>
+<c>(* BEAL_JETS_FREQ_STEP, _STEP_THRESHOLD, BEAL_JETS_TWIST, _TWIST_SPEC,       *)</c>
+<c>(* BEAL_JETS_FRAME_JET_TWIST, BEAL_JETS_READY_REALIZES_PROFILE_IFF (not      *)</c>
+<c>(* BEAL_JETS_READY_IFF_REALIZES_PROFILE, which is a theorem of               *)</c>
+<c>(* Beal/beal_jet_bounds_bridge.ml), BEAL_JETS_REALIZES_PROFILE_FROB_IFF,     *)</c>
+<c>(* BEAL_JETS_FEEDS_FROB.                                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (Beal/beal_jet_bounds_bridge.ml, Beal/beal_jet_bounds_lower.ml). *)</c>
+<c>(* - The Galois group is galois_group (subfield_generated k {},k) I: its     *)</c>
+<c>(*   product is composition and its inverse is inverse (Library/galois.ml),  *)</c>
+<c>(*   so beal_jets_twist k v ta is ta o inverse (beal_frob k v), with         *)</c>
+<c>(*   beal_frob of Beal/beal_frobenius.ml (always an element of the group).   *)</c>
+<c>(*   That the field is Galois is galois_extension                            *)</c>
+<c>(*   (subfield_generated k {},k) I, a hypothesis of BEAL_JETS_TWIST_SPEC,    *)</c>
+<c>(*   BEAL_JETS_FRAME_JET_TWIST, BEAL_JETS_REALIZES_PROFILE_FROB_IFF and      *)</c>
+<c>(*   BEAL_JETS_FEEDS_FROB (not of BEAL_JETS_READY_REALIZES_PROFILE_IFF; the  *)</c>
+<c>(*   definition of beal_jets_twist does not use it).                         *)</c>
+<c>(* - The place datum is (e,av) with beal_place_abs_emb k v e av; the         *)</c>
+<c>(*   embedding of a branch ta is beal_jets_emb k e ta; the size of a         *)</c>
+<c>(*   difference of values of two branches is av of the complex number (the   *)</c>
+<c>(*   form of BEAL_JETS_PRISM_CONTACT_FROB, to which BEAL_JETS_TWIST_SPEC is  *)</c>
+<c>(*   applied).                                                               *)</c>
+<c>(* - BEAL_JETS_SUPPLY_OF_COOL uses only the series: it is stated for an      *)</c>
+<c>(*   arbitrary series L and prime p with the frame block of                  *)</c>
+<c>(*   Beal/beal_jet_bounds_curved.ml (as the supply rules of                  *)</c>
+<c>(*   Beal/beal_jet_bounds_bridge.ml). BEAL_JETS_FRAME_JET_TWIST is stated    *)</c>
+<c>(*   for an arbitrary series with THE PLACE FRAME BLOCK                      *)</c>
+<c>(*       beal_pc_series L /\ beal_place_abs_emb k v e av /\                  *)</c>
+<c>(*       beal_jets_prism k (tr_arith_fin_place_res_prime k v) av P /\        *)</c>
+<c>(*       beal_jets_budget (tr_arith_fin_place_res_prime k v) b /\            *)</c>
+<c>(*       beal_jets_frame L k (tr_arith_fin_place_res_prime k v) av P b tt    *)</c>
+<c>(*   (it does not need the series of a scaled model).                        *)</c>
+<c>(*   BEAL_JETS_READY_REALIZES_PROFILE_IFF has the model block of             *)</c>
+<c>(*   Beal/beal_jet_bounds_bridge.ml.                                         *)</c>
+<c>(* - That the discriminant has absolute value 1 at v is                      *)</c>
+<c>(*   tr_arith_fin_place_abv k v (ring_of_int k                               *)</c>
+<c>(*   (number_field_discriminant k)) = &amp;1 (BEAL_JETS_DISCR_NORM of            *)</c>
+<c>(*   Beal/beal_jet_bounds_bridge.ml turns it into the form of the            *)</c>
+<c>(*   conditions of the prism); the threshold is beal_jets_threshold          *)</c>
+<c>(*   (tr_arith_fin_place_res_prime k v) 1; the Frobenius element acts on     *)</c>
+<c>(*   values as \z w. beal_frob k v (x z w), and after the inverse of the     *)</c>
+<c>(*   automorphism of a slot as \z w. beal_frob k v                           *)</c>
+<c>(*   (inverse (beal_packet_slot_sigma s) (x z w)), as in the laws of         *)</c>
+<c>(*   Beal/beal_jet_bounds_jet_laws.ml.                                       *)</c>
+<c>(* - The hypotheses beal_jets_lower (:R) (:B) (:I) k and, for a place        *)</c>
+<c>(*   datum, beal_jets_available (:B) (:I) k v e av P are those of the        *)</c>
+<c>(*   header of Beal/beal_jet_bounds_lower.ml; R is a type variable that      *)</c>
+<c>(*   occurs only there.                                                      *)</c>
+<c>(* - The profile laws: Beal/beal_profile_existence.ml is loaded.             *)</c>
+<c>(*   BEAL_JETS_REALIZES_PROFILE_FROB_IFF and BEAL_JETS_FEEDS_FROB are the    *)</c>
+<c>(*   two statements from which Beal/beal_jet_bounds_local_jets.ml proves     *)</c>
+<c>(*   the conjuncts of beal_jb_jet_api with the projections                   *)</c>
+<c>(*   BEAL_JB_JET_API_REALIZES_PROFILE_FROB and _FEEDS_FROB: they have the    *)</c>
+<c>(*   hypotheses of those conjuncts, the hypothesis beal_jets_lower, the      *)</c>
+<c>(*   Galois hypothesis and the scaled model.                                 *)</c>
+<c>(* - BEAL_JETS_FRAME_ONE: the existential names the predicates of the        *)</c>
+<c>(*   budget and of the frame and beal_jets_strip b g; the prism has its      *)</c>
+<c>(*   validity as a hypothesis.                                               *)</c>
+<c>(* - Integrality of x is a hypothesis of                                     *)</c>
+<c>(*   BEAL_JETS_READY_REALIZES_PROFILE_IFF (as in the statements of           *)</c>
+<c>(*   Beal/beal_jet_bounds_bridge.ml). BEAL_JETS_REALIZES_PROFILE_FROB_IFF    *)</c>
+<c>(*   has NO such hypothesis: each side of the equivalence implies it         *)</c>
+<c>(*   (beal_sm_realizes_profile is normalized and the Frobenius element       *)</c>
+<c>(*   permutes the integers); BEAL_JETS_FEEDS_FROB gets it from               *)</c>
+<c>(*   beal_sm_feeds.                                                          *)</c>
+<c>(* - BEAL_JETS_TWIST_SPEC has x in the integers of k;                        *)</c>
+<c>(*   BEAL_JETS_STEP_THRESHOLD has number_field k and v a finite place (the   *)</c>
+<c>(*   prime is positive).                                                     *)</c>
+<c>(* Inputs: Beal/beal_jet_bounds_requests.ml (beal_jets_strip_wants,          *)</c>
+<c>(* BEAL_JETS_READY_FEEDS; through it Beal/beal_jet_bounds_bridge.ml,         *)</c>
+<c>(* Beal/beal_jet_bounds_marker_readings.ml and                               *)</c>
+<c>(* Beal/beal_jet_bounds_jet_laws.ml with beal_frob),                         *)</c>
+<c>(* Beal/beal_profile_existence.ml (the profile laws).                        *)</c>
+<c>(* Lemmas (prefix BEAL_JB_FROBENIUS_): _GAL (an element of the Galois group  *)</c>
+<c>(* and its inverse are                                                       *)</c>
+<c>(* permutations of the field that preserve the integers), _SETUP (what the   *)</c>
+<c>(* hypothesis beal_jets_lower gives for a scaled model and a window: the     *)</c>
+<c>(* beginning of the proofs of BEAL_JETS_REALIZES_PROFILE_FROB_IFF and        *)</c>
+<c>(* BEAL_JETS_FEEDS_FROB); and a type abbreviation for the quotations of the  *)</c>
+<c>(* proofs (beal_jb_frobenius_frame, removed again at the end of the file).   *)</c>
+<c>(* Arithmetic priority: real. The natural-number binders m, j are annotated. *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_jet_bounds_requests.ml.html"><g>"Beal/beal_jet_bounds_requests.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_profile_existence.ml.html"><g>"Beal/beal_profile_existence.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Supply through cooled probes; a frame with one shift.                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* An abbreviation for the type of the frame of a scaled model, for the      *)</c>
+<c>(* quotations in the proofs of this file; it is removed again at the end of  *)</c>
+<c>(* the file.                                                                 *)</c>
+<m c=3>new_type_abbrev</m>(<g>"<d s=9>beal_jb_frobenius_frame</d>"</g>,
+ <t>`:(<a s=10>beal_sm_iota</a>-&gt;(<a s=11>idx</a>)<a s=12>ring</a>)#(<a s=10>beal_sm_iota</a>-&gt;<a s=11>idx</a>-&gt;<a s=11>idx</a>)#
+   (R-&gt;<a s=10>beal_sm_iota</a>-&gt;<a s=11>idx</a>)#
+   (<a s=13>beal_sector</a>-&gt;(<m c=4>real</m>-&gt;<m c=4>real</m>)-&gt;
+    (B,<a s=10>beal_sm_iota</a>)<m c=5>beal_pc_world</m>-&gt;
+    (<a s=10>beal_sm_iota</a>-&gt;(B,<a s=10>beal_sm_iota</a>)<m c=6>beal_pc_samples</m>-&gt;<a s=11>idx</a>)-&gt;<m c=7>bool</m>)#
+   (<m c=8>num</m>#(K-&gt;<a s=24>complex</a>)-&gt;<a s=13>beal_sector</a>-&gt;(<m c=4>real</m>-&gt;<m c=4>real</m>)-&gt;
+    (B,<a s=10>beal_sm_iota</a>)<m c=5>beal_pc_world</m>-&gt;
+    (<a s=10>beal_sm_iota</a>-&gt;(B,<a s=10>beal_sm_iota</a>)<m c=6>beal_pc_samples</m>-&gt;<a s=11>idx</a>)-&gt;<m c=7>bool</m>)`</t>);;
+
+<k>let</k> <d s=25>BEAL_JETS_SUPPLY_OF_COOL</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>L</v>:<a s=30>beal_series</a>) (<v>k</v>:K <a s=12>ring</a>) <v>p</v> <v>av</v> (<v>P</v>:<a s=31>beal_prism</a>) <v>b</v> (<v>tt</v>:<a s=32>beal_frame</a>) <v>W</v> <v>c</v>
+    <v>A</v> <v>B</v> <v>t</v> <v>x</v>.
+        <a s=33>beal_pc_series</a> <v>L</v> <m c=11>/\</m> <a s=36>beal_jets_prism</a> <v>k</v> <v>p</v> <v>av</v> <v>P</v> <m c=11>/\</m> <a s=37>beal_jets_budget</a> <v>p</v> <v>b</v> <m c=11>/\</m>
+        <a s=38>beal_jets_frame</a> <v>L</v> <v>k</v> <v>p</v> <v>av</v> <v>P</v> <v>b</v> <v>tt</v> <m c=11>/\</m>
+        <a s=39>beal_pc_b_probe</a> <v>L</v> (<a s=40>beal_cut_j</a> <v>c</v>) (\<v>i</v>. <a s=41>ring_additive_group</a> (<a s=42>beal_jets_frame_x</a> <v>tt</v> <v>i</v>)) <v>A</v> <m c=11>/\</m>
+        <a s=39>beal_pc_b_probe</a> <v>L</v> (<a s=40>beal_cut_j</a> <v>c</v>) (\<v>i</v>. <a s=41>ring_additive_group</a> (<a s=42>beal_jets_frame_x</a> <v>tt</v> <v>i</v>)) <v>B</v> <m c=11>/\</m>
+        <m c=12>&amp;</m>0 <m c=13>&lt;=</m> <v>t</v> <m c=11>/\</m>
+        <a s=52>beal_pc_world_has_tap_mod</a> <v>L</v> <v>k</v> <v>W</v> <v>c</v> <v>t</v> 0 <v>x</v> <m c=11>/\</m>
+        <a s=53>beal_pc_world_supplies</a> <v>L</v> (\<v>i</v>. <a s=41>ring_additive_group</a> (<a s=42>beal_jets_frame_x</a> <v>tt</v> <v>i</v>)) <v>W</v> <v>c</v> <v>B</v>
+          (<a s=54>beal_jets_frame_push</a> <v>k</v> <v>p</v> <v>b</v> <v>tt</v> <v>x</v>) <m c=11>/\</m>
+        <a s=55>beal_pc_probe_le</a>
+          (<a s=56>beal_pc_b_probe_cool</a> <v>L</v> (<a s=40>beal_cut_j</a> <v>c</v>) (\<v>i</v>. <a s=41>ring_additive_group</a> (<a s=42>beal_jets_frame_x</a> <v>tt</v> <v>i</v>)) <v>A</v> <v>t</v>)
+          (<a s=56>beal_pc_b_probe_cool</a> <v>L</v> (<a s=40>beal_cut_j</a> <v>c</v>) (\<v>i</v>. <a s=41>ring_additive_group</a> (<a s=42>beal_jets_frame_x</a> <v>tt</v> <v>i</v>)) <v>B</v> <v>t</v>)
+        <m c=14>==&gt;</m> <a s=53>beal_pc_world_supplies</a> <v>L</v> (\<v>i</v>. <a s=41>ring_additive_group</a> (<a s=42>beal_jets_frame_x</a> <v>tt</v> <v>i</v>)) <v>W</v> <v>c</v> <v>A</v>
+              (<a s=54>beal_jets_frame_push</a> <v>k</v> <v>p</v> <v>b</v> <v>tt</v> <v>x</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <a s=65>BEAL_JETS_FRAME_TYPING_TAC</a> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m>
+   <t>`X = \<v>i</v>:I. <a s=41>ring_additive_group</a> (<a s=42>beal_jets_frame_x</a> (tt:<a s=32>beal_frame</a>) <v>i</v>)`</t> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m>
+   <t>`T0 = <a s=68>beal_pc_probe_tap</a> (L:<a s=30>beal_series</a>) (<a s=40>beal_cut_j</a> c) X (<a s=69>beal_cone_up</a> t)`</t> <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=72>beal_pc_probe</a> (L:<a s=30>beal_series</a>) (<a s=40>beal_cut_j</a> c) X A <m c=11>/\</m>
+    <a s=72>beal_pc_probe</a> L (<a s=40>beal_cut_j</a> c) X B <m c=11>/\</m>
+    <a s=72>beal_pc_probe</a> L (<a s=40>beal_cut_j</a> c) X T0`</t>
+  <m c=20>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=79>BEAL_PC_PROBE_TAP</a>; <a s=80>BEAL_PC_B_PROBE_RAW</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=85>beal_pc_world_supplies</a>] <m c=17>THEN</m>
+  <m c=25>MATCH_MP_TAC</m> <a s=88>BEAL_PC_WORLD_HAS_MONO</a> <m c=17>THEN</m>
+  <m c=26>EXISTS_TAC</m>
+   <t>`<a s=91>beal_pc_probe_focus</a> (L:<a s=30>beal_series</a>) (<a s=40>beal_cut_j</a> c) X
+      (<a s=92>beal_pc_probe_sup</a> B T0) (<a s=93>beal_cut_i</a> c) (<a s=94>vec</a> 0)`</t> <m c=17>THEN</m>
+  <m c=27>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=28>ASM_SIMP_TAC</m>[<a s=99>BEAL_PC_PROBE_FOCUS_SUP</a>; <a s=100>BEAL_CUT_LE</a>; <a s=101>BEAL_PC_WORLD_HAS_SUP</a>] <m c=17>THEN</m> <m c=27>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=28>ASM_SIMP_TAC</m>[<m c=29>GSYM</m> <a s=85>beal_pc_world_supplies</a>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=30>MAP_EVERY</m> <m c=31>EXPAND_TAC</m> [<g>"T0"</g>; <g>"X"</g>] <m c=17>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<m c=29>GSYM</m> <a s=108>beal_pc_probe_mask</a>; <a s=109>beal_jets_frame_push</a>] <m c=17>THEN</m>
+    <m c=25>MATCH_MP_TAC</m> <a s=110>BEAL_PC_WORLD_HAS_TAP_MOD_SEND_EXACT</a> <m c=17>THEN</m>
+    <m c=22>ASM_SMT_TAC</m>[<a s=111>NUMBER_FIELD_IMP_FIELD</a>; <a s=112>GROUP_HOMOMORPHISM_RING_ADDITIVE_GROUP</a>;
+      <a s=113>BEAL_JETS_FRAME_GLOBAL</a>];
+    <m c=22>ASM_SMT_TAC</m>[<a s=114>BEAL_PC_PROBE_FOCUS_MONO</a>; <a s=100>BEAL_CUT_LE</a>; <a s=115>BEAL_PC_PROBE_SUP</a>; <a s=116>BEAL_PC_PROBE_LE_TRANS</a>;
+      <a s=117>BEAL_PC_PROBE_LE_SUP_LEFT</a>; <a s=118>BEAL_PC_B_PROBE_SHIFT_COOL</a>; <a s=119>BEAL_PC_PROBE_SHIFT_LE_SHIFT_IFF</a>;
+        <a s=80>BEAL_PC_B_PROBE_RAW</a>; <a s=120>BEAL_PC_B_PROBE_COOL</a>]]);;
+
+<c>(* A ready frame with one shift and a strip that is a given window at the    *)</c>
+<c>(* frequency of the first shift                                              *)</c>
+<k>let</k> <d s=121>BEAL_JETS_FRAME_ONE</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>e</v> <v>av</v> (<v>P</v>:<a s=31>beal_prism</a>) <v>kappa</v> (<v>Z</v>:<a s=122>beal_sm</a>) <v>f</v>.
+        <a s=123>beal_place_abs_emb</a> <v>k</v> <v>v</v> <v>e</v> <v>av</v> <m c=11>/\</m>
+        <a s=36>beal_jets_prism</a> <v>k</v> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>av</v> <v>P</v> <m c=11>/\</m>
+        <a s=125>beal_jets_available</a> (:B) (:I) <v>k</v> <v>v</v> <v>e</v> <v>av</v> <v>P</v> <m c=11>/\</m>
+        <a s=126>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=11>/\</m> <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>kappa</v> <m c=11>/\</m>
+        <a s=133>beal_prof_window</a> (<m c=12>&amp;</m>0) <v>f</v>
+        <m c=14>==&gt;</m> <m c=33>?</m><v>b</v> <v>tt</v> <v>g</v>.
+                <a s=37>beal_jets_budget</a> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=11>/\</m>
+                <a s=38>beal_jets_frame</a> (<a s=136>beal_sm_series</a> <v>Z</v>) <v>k</v> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>av</v> <v>P</v> <v>b</v> <v>tt</v> <m c=11>/\</m>
+                <a s=137>beal_jets_strip</a> <v>b</v> <v>g</v> <m c=11>/\</m>
+                <a s=138>beal_jets_ready</a> <v>k</v> <v>v</v> <v>e</v> <v>kappa</v> <v>Z</v> <v>b</v> <v>tt</v> <m c=11>/\</m>
+                1 <m c=13>&lt;=</m> <a s=139>beal_jets_budget_shifts</a> <v>b</v> <m c=11>/\</m>
+                (<m c=10>!</m><v>r</v>. <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>r</v> <m c=14>==&gt;</m> <v>g</v> <v>r</v> = <v>f</v> (<a s=140>beal_jets_freq</a> <v>k</v> <v>v</v> <v>kappa</v> 1 <m c=34>*</m> <v>r</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`q = <a s=140>beal_jets_freq</a> (k:K <a s=12>ring</a>) v kappa 1`</t> <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`<m c=12>&amp;</m>0 <m c=32>&lt;</m> q`</t> <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=31>EXPAND_TAC</m> <g>"q"</g> <m c=17>THEN</m> <m c=28>ASM_SIMP_TAC</m>[<a s=149>BEAL_JETS_FREQ_POS</a>; <a s=150>BEAL_PLACE_ABS_EMB_NUMBER_FIELD</a>;
+      <a s=151>BEAL_PLACE_ABS_EMB_FIN_PLACE</a>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`<m c=12>&amp;</m>0`</t>; <t>`f:<m c=4>real</m>-&gt;<m c=4>real</m>`</t>; <t>`q:<m c=4>real</m>`</t>] <a s=156>BEAL_PROF_WINDOW_DILATE</a>) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=35>ASSUME_TAC</m> <a href="#L191">th</a> <m c=17>THEN</m> <m c=36>MP_TAC</m> <a href="#L191">th</a>) <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=161>beal_prof_window</a>; <a s=162>beal_prof_radial</a>] <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m>(<m c=40>CONJUNCTS_THEN2</m>
+   (<m c=40>CONJUNCTS_THEN2</m> (<m c=41>K</m> <m c=23>ALL_TAC</m>)
+     (<m c=40>CONJUNCTS_THEN2</m> <m c=35>ASSUME_TAC</m>
+       (<m c=40>CONJUNCTS_THEN2</m> (<m c=42>X_CHOOSE_TAC</m> <t>`M:<m c=4>real</m>`</t>) (<m c=41>K</m> <m c=23>ALL_TAC</m>))))
+   (<m c=42>X_CHOOSE_TAC</m> <t>`u:<m c=4>real</m>`</t>)) <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+   [<t>`k:K <a s=12>ring</a>`</t>; <t>`v:K-&gt;<m c=7>bool</m>`</t>; <t>`e:K-&gt;<a s=24>complex</a>`</t>; <t>`av:<a s=24>complex</a>-&gt;<m c=4>real</m>`</t>;
+    <t>`P:<a s=31>beal_prism</a>`</t>; <t>`kappa:<m c=4>real</m>`</t>; <t>`Z:<a s=122>beal_sm</a>`</t>;
+    <t>`max u (<m c=12>&amp;</m>1) <m c=34>*</m> max M (<m c=12>&amp;</m>0)`</t>; <t>`1`</t>; <t>`0`</t>] <a s=169>BEAL_JETS_AVAILABLE</a>) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=25>MATCH_MP_TAC</m> <m c=43>MONO_EXISTS</m> <m c=17>THEN</m> <m c=44>X_GEN_TAC</m> <t>`b:<a s=174>beal_budget</a>`</t> <m c=17>THEN</m>
+  <m c=25>MATCH_MP_TAC</m> <m c=43>MONO_EXISTS</m> <m c=17>THEN</m> <m c=45>GEN_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=26>EXISTS_TAC</m> <t>`<a s=177>beal_jets_strip_clip</a> b (\<v>r</v>. (f:<m c=4>real</m>-&gt;<m c=4>real</m>) (q <m c=34>*</m> <v>r</v>))`</t> <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=27>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=28>ASM_SIMP_TAC</m>[<a s=178>BEAL_JETS_STRIP_CLIP</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=44>X_GEN_TAC</m> <t>`r:<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=46>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=25>MATCH_MP_TAC</m> <a s=181>BEAL_JETS_STRIP_CLIP_OF_LOW</a> <m c=17>THEN</m> <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=188>BEAL_JETS_BUDGET_POS</a>) <m c=17>THEN</m>
+  <m c=50>ASM_CASES_TAC</m> <t>`u <m c=13>&lt;=</m> r`</t> <m c=21>THENL</m>
+   [<m c=28>ASM_SIMP_TAC</m>[<m c=51>REAL_MUL_RZERO</m>; <m c=52>REAL_LT_IMP_LE</m>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=53>TRANS_TAC</m> <m c=54>REAL_LE_TRANS</m> <t>`max u (<m c=12>&amp;</m>1) <m c=34>*</m> max M (<m c=12>&amp;</m>0)`</t> <m c=17>THEN</m> <m c=22>ASM_SMT_TAC</m>[<m c=55>REAL_LE_MUL2</m>]);;
+
+<k>let</k> <d s=201>BEAL_JETS_FREQ_STEP</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> <v>r</v>.
+        <m c=12>&amp;</m>(<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=34>*</m> (<a s=140>beal_jets_freq</a> <v>k</v> <v>v</v> <v>kappa</v> 0 <m c=34>*</m> <v>r</v>) =
+        <a s=140>beal_jets_freq</a> <v>k</v> <v>v</v> <v>kappa</v> 1 <m c=34>*</m> <v>r</v>`</t>,
+  <m c=24>REWRITE_TAC</m>[<a s=202>beal_jets_freq</a>; <m c=56>real_pow</m>; <m c=57>REAL_POW_1</m>] <m c=17>THEN</m> <m c=58>REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=211>BEAL_JETS_STEP_THRESHOLD</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> <v>r</v> <v>d</v> <v>C</v>.
+        <a s=212>number_field</a> <v>k</v> <m c=11>/\</m> <v>v</v> <m c=59>IN</m> <a s=215>tr_arith_fin_place</a> <v>k</v> <m c=11>/\</m> <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>kappa</v> <m c=11>/\</m>
+        <a s=140>beal_jets_freq</a> <v>k</v> <v>v</v> <v>kappa</v> 1 <m c=34>*</m> <v>r</v> <m c=34>*</m> <v>d</v> <m c=13>&lt;=</m> <v>kappa</v> <m c=34>*</m> <v>C</v>
+        <m c=14>==&gt;</m> <v>r</v> <m c=34>*</m> <v>d</v> <m c=13>&lt;=</m> <v>C</v> <m c=60>/</m> <m c=12>&amp;</m>(<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=45>GEN_TAC</m> <m c=17>THEN</m> <m c=24>REWRITE_TAC</m>[<a s=202>beal_jets_freq</a>; <m c=57>REAL_POW_1</m>] <m c=17>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=28>ASM_SIMP_TAC</m>[<m c=61>REAL_LE_RDIV_EQ</m>; <a s=221>TR_ARITH_FIN_PLACE_RES_PRIME_POS</a>] <m c=17>THEN</m>
+  <m c=25>MATCH_MP_TAC</m> <m c=62>REAL_LE_LCANCEL_IMP</m> <m c=17>THEN</m> <m c=26>EXISTS_TAC</m> <t>`kappa:<m c=4>real</m>`</t> <m c=17>THEN</m>
+  <m c=22>ASM_SMT_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The twist by the Frobenius element.                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* Twisting the slot to multiply frequency by p *)</c>
+<k>let</k> <d s=224>beal_jets_twist</d> = <m c=63>new_definition</m>
+ <t>`<d s=229>beal_jets_twist</d> (k:K <a s=12>ring</a>) (v:K-&gt;<m c=7>bool</m>) (ta:K-&gt;K) =
+    ta <m c=64>o</m> <a s=232>inverse</a> (<a s=233>beal_frob</a> k v)`</t>;;
+
+<c>(* The twist is an element of the Galois group *)</c>
+<k>let</k> <d s=234>BEAL_JETS_TWIST</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>ta</v>.
+        <v>ta</v> <m c=59>IN</m> <a s=235>group_carrier</a> (<a s=236>galois_group</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m>)
+        <m c=14>==&gt;</m> <a s=229>beal_jets_twist</a> <v>k</v> <v>v</v> <v>ta</v> <m c=59>IN</m> <a s=235>group_carrier</a> (<a s=236>galois_group</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=224>beal_jets_twist</a>; <a s=240>GROUP_INV</a>; <a s=241>BEAL_FROB</a>; <a s=242>GALOIS_GROUP</a>; <a s=243>GROUP_MUL</a>]);;
+
+<c>(* an element of the Galois group and its inverse: permutations of the       *)</c>
+<c>(* field that preserve the integers                                          *)</c>
+<k>let</k> <d s=244>BEAL_JB_FROBENIUS_GAL</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>ta</v>.
+        <v>ta</v> <m c=59>IN</m> <a s=235>group_carrier</a> (<a s=236>galois_group</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m>)
+        <m c=14>==&gt;</m> <v>ta</v> <a s=245>permutes</a> <a s=246>ring_carrier</a> <v>k</v> <m c=11>/\</m>
+            <a s=232>inverse</a> <v>ta</v> <a s=245>permutes</a> <a s=246>ring_carrier</a> <v>k</v> <m c=11>/\</m>
+            <a s=232>inverse</a> <v>ta</v> <m c=59>IN</m>
+            <a s=235>group_carrier</a> (<a s=236>galois_group</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m>) <m c=11>/\</m>
+            (<m c=10>!</m><v>x</v>. <v>ta</v> (<a s=232>inverse</a> <v>ta</v> <v>x</v>) = <v>x</v>) <m c=11>/\</m> (<m c=10>!</m><v>x</v>. <a s=232>inverse</a> <v>ta</v> (<v>ta</v> <v>x</v>) = <v>x</v>) <m c=11>/\</m>
+            (<m c=10>!</m><v>x</v>. <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> <v>k</v> <m c=14>==&gt;</m> <v>ta</v> <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> <v>k</v>) <m c=11>/\</m>
+            (<m c=10>!</m><v>x</v>. <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> <v>k</v> <m c=14>==&gt;</m> <a s=232>inverse</a> <v>ta</v> <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> <v>k</v>) <m c=11>/\</m>
+            (<m c=10>!</m><v>x</v>. <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> (<a s=247>ring_of_integers</a> <v>k</v>)
+                 <m c=14>==&gt;</m> <v>ta</v> <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> (<a s=247>ring_of_integers</a> <v>k</v>)) <m c=11>/\</m>
+            (<m c=10>!</m><v>x</v>. <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> (<a s=247>ring_of_integers</a> <v>k</v>)
+                 <m c=14>==&gt;</m> <a s=232>inverse</a> <v>ta</v> <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> (<a s=247>ring_of_integers</a> <v>k</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=45>GEN_TAC</m> <m c=17>THEN</m> <m c=46>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=36>MP_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=248>GALOIS_GROUP_RING_OF_INTEGERS</a>) <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`<m c=65>I</m>:K-&gt;K`</t>; <t>`<a s=237>subfield_generated</a> (k:K <a s=12>ring</a>) {}`</t>; <t>`k:K <a s=12>ring</a>`</t>;
+                 <t>`<a s=232>inverse</a> (ta:K-&gt;K)`</t>] <a s=248>GALOIS_GROUP_RING_OF_INTEGERS</a>) <m c=17>THEN</m>
+  <m c=28>ASM_SIMP_TAC</m>[<m c=66>SUBSET</m>; <m c=67>FORALL_IN_IMAGE</m>; <a s=242>GALOIS_GROUP</a>] <m c=17>THEN</m> <m c=22>ASM_SMT_TAC</m>[<a s=253>IN_GALOIS_GROUP</a>;
+    <a s=254>PERMUTES_INVERSES</a>;
+    <a s=255>PERMUTES_IN_IMAGE</a>; <a s=240>GROUP_INV</a>; <a s=242>GALOIS_GROUP</a>]);;
+
+<k>let</k> <d s=256>BEAL_JETS_TWIST_SPEC</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>e</v> <v>av</v> <v>ta</v> <v>x</v>.
+        <a s=123>beal_place_abs_emb</a> <v>k</v> <v>v</v> <v>e</v> <v>av</v> <m c=11>/\</m> <a s=257>galois_extension</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m> <m c=11>/\</m>
+        <v>ta</v> <m c=59>IN</m> <a s=235>group_carrier</a> (<a s=236>galois_group</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m>) <m c=11>/\</m>
+        <v>x</v> <m c=59>IN</m> <a s=246>ring_carrier</a> (<a s=247>ring_of_integers</a> <v>k</v>)
+        <m c=14>==&gt;</m> <v>av</v> (<a s=258>beal_jets_emb</a> <v>k</v> <v>e</v> (<a s=229>beal_jets_twist</a> <v>k</v> <v>v</v> <v>ta</v>) <v>x</v> <m c=68>-</m>
+                <a s=258>beal_jets_emb</a> <v>k</v> <v>e</v> <v>ta</v> <v>x</v> <m c=69>pow</m> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>)) <m c=32>&lt;</m> <m c=12>&amp;</m>1`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=150>BEAL_PLACE_ABS_EMB_NUMBER_FIELD</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=151>BEAL_PLACE_ABS_EMB_FIN_PLACE</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=272>BEAL_PLACE_ABS_EMB_HOM</a>) <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=70>SPEC_ALL</m> <a s=244>BEAL_JB_FROBENIUS_GAL</a>) <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`<a s=233>beal_frob</a> (k:K <a s=12>ring</a>) v`</t>]
+    <a s=244>BEAL_JB_FROBENIUS_GAL</a>) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[<a s=241>BEAL_FROB</a>] <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`fr = <a s=233>beal_frob</a> (k:K <a s=12>ring</a>) v`</t> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`p = <a s=124>tr_arith_fin_place_res_prime</a> (k:K <a s=12>ring</a>) v`</t> <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`y = <a s=232>inverse</a> (ta:K-&gt;K) x`</t> <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`(x:K) <m c=59>IN</m> <a s=246>ring_carrier</a> k <m c=11>/\</m>
+    (y:K) <m c=59>IN</m> <a s=246>ring_carrier</a> (<a s=247>ring_of_integers</a> k) <m c=11>/\</m> y <m c=59>IN</m> <a s=246>ring_carrier</a> k <m c=11>/\</m>
+    (fr:K-&gt;K) y <m c=59>IN</m> <a s=246>ring_carrier</a> k <m c=11>/\</m>
+    <a s=275>ring_pow</a> k y p <m c=59>IN</m> <a s=246>ring_carrier</a> k`</t>
+  <m c=20>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=276>RING_OF_INTEGERS_SUBSET</a>; <a s=277>RING_POW</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=258>beal_jets_emb</a> (k:K <a s=12>ring</a>) e (<a s=229>beal_jets_twist</a> k v ta) x = e ((fr:K-&gt;K) y) <m c=11>/\</m>
+    <a s=258>beal_jets_emb</a> k e ta x = e y`</t>
+  (<m c=71>CONJUNCTS_THEN</m> <m c=72>SUBST1_TAC</m>) <m c=21>THENL</m>
+   [<m c=28>ASM_SIMP_TAC</m>[<a s=282>BEAL_JETS_EMB_APPLY</a>] <m c=17>THEN</m> <m c=73>AP_TERM_TAC</m> <m c=17>THEN</m>
+    <m c=38>ASM_REWRITE_TAC</m>[<a s=224>beal_jets_twist</a>] <m c=17>THEN</m>
+    <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`(ta:K-&gt;K) <m c=64>o</m> <a s=232>inverse</a> (fr:K-&gt;K)`</t>; <t>`<a s=246>ring_carrier</a> (k:K <a s=12>ring</a>)`</t>]
+      <a s=285>PERMUTES_INVERSE_EQ</a>) <m c=17>THEN</m>
+    <m c=22>ASM_SMT_TAC</m>[<a s=286>PERMUTES_COMPOSE</a>; <m c=74>o_THM</m>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`(e:K-&gt;<a s=24>complex</a>) ((fr:K-&gt;K) y) <m c=68>-</m> e y <m c=69>pow</m> p =
+    e (<a s=289>ring_sub</a> k (fr y) (<a s=275>ring_pow</a> k y p))`</t>
+  <m c=72>SUBST1_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=290>RING_HOMOMORPHISM_SUB</a>; <a s=291>RING_HOMOMORPHISM_POW</a>; <a s=292>algebraic_numbers</a>;
+     <a s=293>RING_SUB_SUBRING_GENERATED</a>; <a s=294>RING_POW_SUBRING_GENERATED</a>; <a s=295>COMPLEX_RING_SUB</a>; <a s=296>COMPLEX_RING_POW</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+   [<t>`k:K <a s=12>ring</a>`</t>; <t>`v:K-&gt;<m c=7>bool</m>`</t>; <t>`e:K-&gt;<a s=24>complex</a>`</t>; <t>`av:<a s=24>complex</a>-&gt;<m c=4>real</m>`</t>;
+    <t>`<a s=289>ring_sub</a> k ((fr:K-&gt;K) y) (<a s=275>ring_pow</a> k y p)`</t>] <a s=297>BEAL_PLACE_ABS_EMB_NORM</a>) <m c=17>THEN</m>
+  <m c=22>ASM_SMT_TAC</m>[<a s=298>RING_SUB</a>; <a s=299>BEAL_FROB_SPEC</a>]);;
+
+<c>(* Contact with the next-shift slot moves its first jet inside this slot's   *)</c>
+<c>(* j-jet, under a j-fold energy bound                                        *)</c>
+<k>let</k> <d s=300>BEAL_JETS_FRAME_JET_TWIST</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>L</v>:<a s=30>beal_series</a>) (<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>e</v> <v>av</v> (<v>P</v>:<a s=31>beal_prism</a>) <v>b</v> (<v>tt</v>:<a s=32>beal_frame</a>) <v>si</v>
+    <v>ta</v> (<v>j</v>:<m c=8>num</m>) <v>g</v>.
+        <a s=33>beal_pc_series</a> <v>L</v> <m c=11>/\</m> <a s=123>beal_place_abs_emb</a> <v>k</v> <v>v</v> <v>e</v> <v>av</v> <m c=11>/\</m>
+        <a s=36>beal_jets_prism</a> <v>k</v> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>av</v> <v>P</v> <m c=11>/\</m>
+        <a s=37>beal_jets_budget</a> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=11>/\</m>
+        <a s=38>beal_jets_frame</a> <v>L</v> <v>k</v> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>av</v> <v>P</v> <v>b</v> <v>tt</v> <m c=11>/\</m>
+        <a s=257>galois_extension</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m> <m c=11>/\</m>
+        <a s=301>tr_arith_fin_place_abv</a> <v>k</v> <v>v</v> (<a s=302>ring_of_int</a> <v>k</v> (<a s=303>number_field_discriminant</a> <v>k</v>)) = <m c=12>&amp;</m>1 <m c=11>/\</m>
+        1 <m c=13>&lt;=</m> <a s=139>beal_jets_budget_shifts</a> <v>b</v> <m c=11>/\</m>
+        <v>ta</v> <m c=59>IN</m> <a s=235>group_carrier</a> (<a s=236>galois_group</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m>) <m c=11>/\</m>
+        <v>j</v> <m c=13>&lt;=</m> 2 <m c=11>/\</m> <a s=137>beal_jets_strip</a> <v>b</v> <v>g</v> <m c=11>/\</m>
+        <a s=304>beal_jets_strip_low</a> <v>g</v> (<m c=12>&amp;</m><v>j</v> <m c=34>*</m> <a s=305>beal_jets_threshold</a> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) 1)
+        <m c=14>==&gt;</m> <a s=55>beal_pc_probe_le</a>
+              (<a s=306>beal_jets_frame_jet</a> <v>L</v> <v>k</v> <v>P</v> <v>b</v> <v>tt</v> <v>si</v>
+                 (1,<a s=258>beal_jets_emb</a> <v>k</v> <v>e</v> (<a s=229>beal_jets_twist</a> <v>k</v> <v>v</v> <v>ta</v>)) 1 <v>g</v>)
+              (<a s=306>beal_jets_frame_jet</a> <v>L</v> <v>k</v> <v>P</v> <v>b</v> <v>tt</v> <v>si</v>
+                 (0,<a s=258>beal_jets_emb</a> <v>k</v> <v>e</v> <v>ta</v>) <v>j</v> <v>g</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=70>SPEC_ALL</m> <a s=307>BEAL_JETS_DISCR_NORM</a>) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=46>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=75>GEN</m> <t>`x:K`</t> (<m c=70>SPEC_ALL</m> <a s=256>BEAL_JETS_TWIST_SPEC</a>)) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=46>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`p = <a s=124>tr_arith_fin_place_res_prime</a> (k:K <a s=12>ring</a>) v`</t> <m c=17>THEN</m>
+  <a s=65>BEAL_JETS_FRAME_TYPING_TAC</a> <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=310>BEAL_JETS_PRISM_PABS</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=76>CONJUNCT2</m> <m c=48>o</m> <m c=77>GEN_REWRITE_RULE</m> <m c=78>I</m> [<a s=317>BEAL_PABS</a>]) <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`<a s=318>integral_domain</a> (<a s=319>pbeal_cp</a> av) <m c=11>/\</m> <m c=12>&amp;</m>0 <m c=32>&lt;</m> <m c=12>&amp;</m>p`</t>
+  <m c=20>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=320>PBEAL_M4_CP_DOMAIN</a>; <a s=321>PRIME_IMP_NZ</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`h = <a s=258>beal_jets_emb</a> (k:K <a s=12>ring</a>) e (<a s=229>beal_jets_twist</a> k v ta)`</t> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`g0 = <a s=258>beal_jets_emb</a> (k:K <a s=12>ring</a>) e ta`</t> <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`(h:K-&gt;<a s=24>complex</a>) <m c=59>IN</m> <a s=322>complex_embeddings</a> k <m c=11>/\</m>
+    (g0:K-&gt;<a s=24>complex</a>) <m c=59>IN</m> <a s=322>complex_embeddings</a> k`</t>
+  <m c=20>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=323>BEAL_JETS_EMB</a>; <a s=234>BEAL_JETS_TWIST</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`(1,(h:K-&gt;<a s=24>complex</a>)) <m c=59>IN</m> <a s=324>beal_jets_slot</a> k <m c=11>/\</m>
+    (0,(g0:K-&gt;<a s=24>complex</a>)) <m c=59>IN</m> <a s=324>beal_jets_slot</a> k`</t>
+  <m c=20>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=38>ASM_REWRITE_TAC</m>[<a s=325>beal_jets_slot</a>; <m c=79>IN_ELIM_THM</m>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=328>pbeal_cnorm</a> av
+      (<a s=329>beal_jets_prism_ev</a> (P:<a s=31>beal_prism</a>) (1,(h:K-&gt;<a s=24>complex</a>))
+         (<a s=330>beal_jets_prism_eta</a> P (0,(g0:K-&gt;<a s=24>complex</a>)))) = <a s=331>inv</a> (<m c=12>&amp;</m>p)`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+     [<t>`k:K <a s=12>ring</a>`</t>; <t>`p:<m c=8>num</m>`</t>; <t>`av:<a s=24>complex</a>-&gt;<m c=4>real</m>`</t>; <t>`P:<a s=31>beal_prism</a>`</t>; <t>`0`</t>;
+      <t>`g0:K-&gt;<a s=24>complex</a>`</t>; <t>`h:K-&gt;<a s=24>complex</a>`</t>] <a s=332>BEAL_JETS_PRISM_CONTACT_FROB</a>) <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[<m c=80>ADD_CLAUSES</m>] <m c=17>THEN</m> <m c=39>DISCH_THEN</m> <m c=72>SUBST1_TAC</m> <m c=17>THEN</m>
+    <m c=25>MATCH_MP_TAC</m> <a s=335>BEAL_JETS_CP_NORM_P</a> <m c=17>THEN</m> <m c=28>ASM_SIMP_TAC</m>[];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=336>beal_jets_prism_w</a> p av (P:<a s=31>beal_prism</a>) (1,(h:K-&gt;<a s=24>complex</a>))
+      (<a s=330>beal_jets_prism_eta</a> P (0,(g0:K-&gt;<a s=24>complex</a>))) =
+    <a s=305>beal_jets_threshold</a> p 1`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=28>ASM_SIMP_TAC</m>[<a s=337>beal_jets_prism_w</a>; <a s=338>beal_jets_threshold</a>; <a s=339>lib_rlog</a>; <m c=81>REAL_INV_EQ_0</m>; <m c=82>REAL_LT_IMP_NZ</m>;
+      <m c=83>REAL_ABS_INV</m>; <a s=346>LOG_INV</a>; <m c=84>REAL_ARITH</m> <t>`<m c=12>&amp;</m>0 <m c=32>&lt;</m> x <m c=14>==&gt;</m> <m c=85>abs</m> x = x`</t>; <m c=86>REAL_NEG_NEG</m>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=275>ring_pow</a> (<a s=359>beal_jets_prism_ring</a> (P:<a s=31>beal_prism</a>))
+      (<a s=330>beal_jets_prism_eta</a> P (0,(g0:K-&gt;<a s=24>complex</a>))) j <m c=59>IN</m>
+    <a s=246>ring_carrier</a> (<a s=359>beal_jets_prism_ring</a> P)`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m> [<m c=28>ASM_SIMP_TAC</m>[<a s=277>RING_POW</a>; <a s=360>BEAL_JETS_PRISM_ETA</a>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<m c=87>~</m>(<a s=329>beal_jets_prism_ev</a> (P:<a s=31>beal_prism</a>) (1,(h:K-&gt;<a s=24>complex</a>))
+        (<a s=275>ring_pow</a> (<a s=359>beal_jets_prism_ring</a> P)
+           (<a s=330>beal_jets_prism_eta</a> P (0,(g0:K-&gt;<a s=24>complex</a>))) j) =
+      <a s=363>ring_0</a> (<a s=319>pbeal_cp</a> av))`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+     [<t>`k:K <a s=12>ring</a>`</t>; <t>`p:<m c=8>num</m>`</t>; <t>`av:<a s=24>complex</a>-&gt;<m c=4>real</m>`</t>; <t>`P:<a s=31>beal_prism</a>`</t>;
+      <t>`(1,(h:K-&gt;<a s=24>complex</a>))`</t>] <a s=364>BEAL_JETS_PRISM_EV</a>) <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[] <m c=17>THEN</m>
+    <m c=39>DISCH_THEN</m>(<k>fun</k> th -&gt;
+      <m c=28>ASM_SIMP_TAC</m>[<m c=49>MATCH_MP</m> <a s=291>RING_HOMOMORPHISM_POW</a> <a href="#L402">th</a>; <a s=360>BEAL_JETS_PRISM_ETA</a>] <m c=17>THEN</m>
+      <m c=36>MP_TAC</m>(<m c=77>GEN_REWRITE_RULE</m> <m c=78>I</m> [<a s=365>ring_homomorphism</a>] <a href="#L402">th</a>)) <m c=17>THEN</m>
+    <m c=24>REWRITE_TAC</m>[<m c=66>SUBSET</m>; <m c=67>FORALL_IN_IMAGE</m>] <m c=17>THEN</m>
+    <m c=22>ASM_SMT_TAC</m>[<a s=366>INTEGRAL_DOMAIN_POW_EQ_0</a>; <a s=367>BEAL_JETS_PRISM_EV_ETA_NE</a>; <a s=360>BEAL_JETS_PRISM_ETA</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=28>ASM_SIMP_TAC</m>[<a s=368>BEAL_JETS_FRAME_JET_EQ_KER</a>; <m c=88>LE_0</m>; <a s=371>BEAL_JETS_COEFF_LE_KER</a>; <a s=372>BEAL_JETS_FRAME_JET</a>;
+    <a s=373>BEAL_JETS_FRAME_F</a>; <a s=374>BEAL_JETS_FRAME_JET_LE</a>; <a s=375>BEAL_JETS_FRAME_ONE_SCALAR</a>; <a s=376>BEAL_JETS_PRISM_W_POW</a>;
+    <a s=377>BEAL_JETS_STRIP_TILT_EQ_BOT</a>; <a s=378>BEAL_JETS_FRAME_JET_BOT</a>; <a s=360>BEAL_JETS_PRISM_ETA</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The Frobenius shift of windows and of marker supplies.                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* For a ready frame: the window is realized at the values                   *)</c>
+<c>(* inverse ta (x z w) iff the world supplies the first jet at the shift m    *)</c>
+<c>(* and the branch ta (no Galois hypothesis)                                  *)</c>
+<k>let</k> <d s=379>BEAL_JETS_READY_REALIZES_PROFILE_IFF</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>e</v> <v>av</v> <v>kappa</v> (<v>Z</v>:<a s=122>beal_sm</a>) (<v>P</v>:<a s=31>beal_prism</a>) <v>b</v> <v>tt</v> <v>W</v> <v>c</v> (<v>m</v>:<m c=8>num</m>) <v>ta</v>
+    <v>f</v> <v>g</v> <v>x</v>.
+        <a s=123>beal_place_abs_emb</a> <v>k</v> <v>v</v> <v>e</v> <v>av</v> <m c=11>/\</m> <a s=126>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=11>/\</m>
+        <a s=36>beal_jets_prism</a> <v>k</v> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>av</v> <v>P</v> <m c=11>/\</m>
+        <a s=37>beal_jets_budget</a> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=11>/\</m>
+        <a s=38>beal_jets_frame</a> (<a s=136>beal_sm_series</a> <v>Z</v>) <v>k</v>
+          (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>av</v> <v>P</v> <v>b</v> <v>tt</v> <m c=11>/\</m>
+        <a s=138>beal_jets_ready</a> <v>k</v> <v>v</v> <v>e</v> <v>kappa</v> <v>Z</v> <v>b</v> <v>tt</v> <m c=11>/\</m>
+        <v>m</v> <m c=13>&lt;=</m> <a s=139>beal_jets_budget_shifts</a> <v>b</v> <m c=11>/\</m>
+        <v>ta</v> <m c=59>IN</m> <a s=235>group_carrier</a> (<a s=236>galois_group</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m>) <m c=11>/\</m>
+        <a s=133>beal_prof_window</a> (<m c=12>&amp;</m>0) <v>f</v> <m c=11>/\</m> <a s=137>beal_jets_strip</a> <v>b</v> <v>g</v> <m c=11>/\</m>
+        (<m c=10>!</m><v>z</v> <v>w</v>. <v>x</v> <v>z</v> <v>w</v> <m c=59>IN</m> <a s=246>ring_carrier</a> (<a s=247>ring_of_integers</a> <v>k</v>)) <m c=11>/\</m>
+        (<m c=10>!</m><v>r</v>. <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>r</v> <m c=14>==&gt;</m> <v>g</v> <v>r</v> = <v>f</v> (<a s=140>beal_jets_freq</a> <v>k</v> <v>v</v> <v>kappa</v> <v>m</v> <m c=34>*</m> <v>r</v>))
+        <m c=14>==&gt;</m> (<a s=380>beal_sm_realizes_profile</a> <v>k</v> <v>Z</v> <v>W</v> <v>c</v> <v>f</v> (\<v>z</v> <v>w</v>. <a s=232>inverse</a> <v>ta</v> (<v>x</v> <v>z</v> <v>w</v>)) &lt;=&gt;
+             <a s=381>beal_pc_world_typed</a> (<a s=136>beal_sm_series</a> <v>Z</v>) <v>W</v> (<a s=93>beal_cut_i</a> <v>c</v>) <v>x</v> <m c=11>/\</m>
+             <a s=382>beal_pc_world_at</a> (<a s=136>beal_sm_series</a> <v>Z</v>) <v>W</v> (<a s=94>vec</a> 0) <v>x</v> <m c=11>/\</m>
+             <a s=53>beal_pc_world_supplies</a> (<a s=136>beal_sm_series</a> <v>Z</v>)
+               (\<v>z</v>. <a s=41>ring_additive_group</a> (<a s=42>beal_jets_frame_x</a> <v>tt</v> <v>z</v>)) <v>W</v> <v>c</v>
+               (<a s=306>beal_jets_frame_jet</a> (<a s=136>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>P</v> <v>b</v> <v>tt</v> (<a s=40>beal_cut_j</a> <v>c</v>)
+                  (<v>m</v>,<a s=258>beal_jets_emb</a> <v>k</v> <v>e</v> <v>ta</v>) 1 <v>g</v>)
+               (<a s=54>beal_jets_frame_push</a> <v>k</v> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <v>tt</v> <v>x</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=89>EQ_TAC</m> <m c=21>THENL</m>
+   [<m c=46>DISCH_TAC</m> <m c=17>THEN</m> <m c=15>REPEAT</m> <m c=27>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=28>ASM_SIMP_TAC</m>[<a s=385>BEAL_JETS_READY_TYPED</a>];
+      <m c=28>ASM_SIMP_TAC</m>[<a s=386>BEAL_JETS_READY_FLOOR</a>];
+      <m c=25>MATCH_MP_TAC</m> <a s=387>BEAL_JETS_READY_OF_REALIZES_PROFILE</a> <m c=17>THEN</m>
+      <m c=22>ASM_SMT_TAC</m>[]];
+    <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+    <m c=36>MP_TAC</m>(<m c=70>SPEC_ALL</m> <a s=388>BEAL_JETS_READY_REALIZES_PROFILE</a>) <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[<m c=90>REAL_LE_REFL</m>]]);;
+
+<c>(* what the hypothesis beal_jets_lower gives for a scaled model and a        *)</c>
+<c>(* window (the beginning of the proofs of                                    *)</c>
+<c>(* BEAL_JETS_REALIZES_PROFILE_FROB_IFF and BEAL_JETS_FEEDS_FROB): a place    *)</c>
+<c>(* datum, a prism and a ready frame with one shift whose strip is the        *)</c>
+<c>(* window at the frequency of the first shift                                *)</c>
+<k>let</k> <d s=391>BEAL_JB_FROBENIUS_SETUP</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=122>beal_sm</a>) <v>f</v>.
+        <a s=392>beal_jets_lower</a> (:R) (:B) (:I) <v>k</v> <m c=11>/\</m>
+        <a s=126>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=11>/\</m> <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>kappa</v> <m c=11>/\</m>
+        <a s=133>beal_prof_window</a> (<m c=12>&amp;</m>0) <v>f</v>
+        <m c=14>==&gt;</m> <m c=33>?</m><v>e</v> <v>av</v> (<v>P</v>:<a s=31>beal_prism</a>) <v>b</v> <v>tt</v> <v>g</v>.
+                <a s=123>beal_place_abs_emb</a> <v>k</v> <v>v</v> <v>e</v> <v>av</v> <m c=11>/\</m>
+                <a s=36>beal_jets_prism</a> <v>k</v> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>av</v> <v>P</v> <m c=11>/\</m>
+                <a s=37>beal_jets_budget</a> (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=11>/\</m>
+                <a s=38>beal_jets_frame</a> (<a s=136>beal_sm_series</a> <v>Z</v>) <v>k</v>
+                  (<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>av</v> <v>P</v> <v>b</v> <v>tt</v> <m c=11>/\</m>
+                <a s=137>beal_jets_strip</a> <v>b</v> <v>g</v> <m c=11>/\</m>
+                <a s=138>beal_jets_ready</a> <v>k</v> <v>v</v> <v>e</v> <v>kappa</v> <v>Z</v> <v>b</v> <v>tt</v> <m c=11>/\</m>
+                1 <m c=13>&lt;=</m> <a s=139>beal_jets_budget_shifts</a> <v>b</v> <m c=11>/\</m>
+                (<m c=10>!</m><v>r</v>. <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>r</v> <m c=14>==&gt;</m> <v>g</v> <v>r</v> = <v>f</v> (<a s=140>beal_jets_freq</a> <v>k</v> <v>v</v> <v>kappa</v> 1 <m c=34>*</m> <v>r</v>))`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=393>BEAL_SM_NUMBER_FIELD</a>; <a s=394>BEAL_SM_FIN_PLACE</a>; <a s=395>BEAL_PLACE_ABS_EMB_EXISTS</a>;
+    <a s=396>BEAL_JETS_LOWER_PRISM</a>; <a s=121>BEAL_JETS_FRAME_ONE</a>]);;
+
+<c>(* The Frobenius shift of ordinary windows at low energy *)</c>
+<k>let</k> <d s=397>BEAL_JETS_REALIZES_PROFILE_FROB_IFF</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=122>beal_sm</a>) <v>W</v> <v>c</v> <v>f</v> <v>x</v>.
+        <a s=392>beal_jets_lower</a> (:R) (:B) (:I) <v>k</v> <m c=11>/\</m>
+        <a s=257>galois_extension</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m> <m c=11>/\</m>
+        <a s=126>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=11>/\</m> <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>kappa</v> <m c=11>/\</m>
+        <a s=301>tr_arith_fin_place_abv</a> <v>k</v> <v>v</v> (<a s=302>ring_of_int</a> <v>k</v> (<a s=303>number_field_discriminant</a> <v>k</v>)) = <m c=12>&amp;</m>1 <m c=11>/\</m>
+        <a s=133>beal_prof_window</a> (<m c=12>&amp;</m>0) <v>f</v> <m c=11>/\</m>
+        (<m c=10>!</m><v>r</v>. <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>r</v> <m c=14>==&gt;</m> <v>r</v> <m c=34>*</m> <v>f</v> <v>r</v> <m c=13>&lt;=</m> <v>kappa</v> <m c=34>*</m> <a s=398>log</a>(<m c=12>&amp;</m>(<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>)))
+        <m c=14>==&gt;</m> (<a s=380>beal_sm_realizes_profile</a> <v>k</v> <v>Z</v> <v>W</v> <v>c</v>
+               (\<v>r</v>. <v>f</v> (<m c=12>&amp;</m>(<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=34>*</m> <v>r</v>)) <v>x</v> &lt;=&gt;
+             <a s=380>beal_sm_realizes_profile</a> <v>k</v> <v>Z</v> <v>W</v> <v>c</v> <v>f</v>
+               (\<v>z</v> <v>w</v>. <a s=233>beal_frob</a> <v>k</v> <v>v</v> (<v>x</v> <v>z</v> <v>w</v>)))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=70>SPEC_ALL</m> <a s=391>BEAL_JB_FROBENIUS_SETUP</a>) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=393>BEAL_SM_NUMBER_FIELD</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=394>BEAL_SM_FIN_PLACE</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=399>BEAL_SM_SERIES</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=400>BEAL_SM_RES_PRIME</a>) <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`<a s=233>beal_frob</a> (k:K <a s=12>ring</a>) v`</t>]
+    <a s=244>BEAL_JB_FROBENIUS_GAL</a>) <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=241>BEAL_FROB</a>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`(<m c=65>I</m>:K-&gt;K) <m c=59>IN</m> <a s=235>group_carrier</a> (<a s=236>galois_group</a> (<a s=237>subfield_generated</a> k {},k) <m c=65>I</m>)`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=91>MESON_TAC</m>[<a s=403>GROUP_ID</a>; <a s=242>GALOIS_GROUP</a>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=232>inverse</a> (<a s=229>beal_jets_twist</a> (k:K <a s=12>ring</a>) v <m c=65>I</m>) = <a s=233>beal_frob</a> k v`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=28>ASM_SIMP_TAC</m>[<a s=224>beal_jets_twist</a>; <m c=92>I_O_ID</m>; <a s=406>PERMUTES_INVERSE_INVERSE</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=306>beal_jets_frame_jet</a> (<a s=136>beal_sm_series</a> (Z:<a s=122>beal_sm</a>)) (k:K <a s=12>ring</a>)
+      (P:<a s=31>beal_prism</a>) b (tt:<a s=9>beal_jb_frobenius_frame</a>) (<a s=40>beal_cut_j</a> c)
+      (1,<a s=258>beal_jets_emb</a> k e (<a s=229>beal_jets_twist</a> k v <m c=65>I</m>)) 1 g =
+    <a s=306>beal_jets_frame_jet</a> (<a s=136>beal_sm_series</a> Z) k P b tt (<a s=40>beal_cut_j</a> c)
+      (0,<a s=258>beal_jets_emb</a> k e <m c=65>I</m>) 1 g`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=25>MATCH_MP_TAC</m> <a s=407>BEAL_PC_B_PROBE_EQ_OF_CAP_LE</a> <m c=17>THEN</m>
+    <m c=30>MAP_EVERY</m> <m c=26>EXISTS_TAC</m>
+     [<t>`<a s=136>beal_sm_series</a> (Z:<a s=122>beal_sm</a>)`</t>; <t>`<a s=40>beal_cut_j</a> c`</t>;
+      <t>`\<v>z</v>:<a s=10>beal_sm_iota</a>. <a s=41>ring_additive_group</a>
+          (<a s=42>beal_jets_frame_x</a> (tt:<a s=9>beal_jb_frobenius_frame</a>) <v>z</v>)`</t>] <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[<a s=372>BEAL_JETS_FRAME_JET</a>; <a s=408>BEAL_JETS_FRAME_CAP_ONE</a>; <m c=88>LE_0</m>;
+                 <m c=90>REAL_LE_REFL</m>; <a s=325>beal_jets_slot</a>; <m c=79>IN_ELIM_THM</m>; <a s=323>BEAL_JETS_EMB</a>; <a s=234>BEAL_JETS_TWIST</a>] <m c=17>THEN</m>
+    <m c=25>MATCH_MP_TAC</m> <a s=300>BEAL_JETS_FRAME_JET_TWIST</a> <m c=17>THEN</m>
+    <m c=26>EXISTS_TAC</m> <t>`av:<a s=24>complex</a>-&gt;<m c=4>real</m>`</t> <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[<m c=93>ARITH</m>; <m c=94>REAL_MUL_LID</m>; <a s=413>beal_jets_strip_low</a>;
+                    <a s=338>beal_jets_threshold</a>; <m c=57>REAL_POW_1</m>] <m c=17>THEN</m>
+    <m c=22>ASM_SMT_TAC</m>[<a s=211>BEAL_JETS_STEP_THRESHOLD</a>; <m c=95>REAL_MUL_ASSOC</m>; <m c=96>REAL_LT_MUL</m>; <a s=149>BEAL_JETS_FREQ_POS</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=50>ASM_CASES_TAC</m>
+   <t>`<m c=10>!</m><v>z</v> <v>w</v>. (x:<a s=10>beal_sm_iota</a>-&gt;<a s=418>beal_sm_samples</a>-&gt;K) <v>z</v> <v>w</v> <m c=59>IN</m> <a s=246>ring_carrier</a> (<a s=247>ring_of_integers</a> k)`</t>
+  <m c=21>THENL</m>
+   [<m c=36>MP_TAC</m>(<m c=97>INST</m> [<t>`0`</t>,<t>`m:<m c=8>num</m>`</t>; <t>`<m c=65>I</m>:K-&gt;K`</t>,<t>`ta:K-&gt;K`</t>;
+      <t>`\<v>r</v>. (f:<m c=4>real</m>-&gt;<m c=4>real</m>) (<m c=12>&amp;</m>(<a s=124>tr_arith_fin_place_res_prime</a> (k:K <a s=12>ring</a>) v) <m c=34>*</m> <v>r</v>)`</t>,
+      <t>`f:<m c=4>real</m>-&gt;<m c=4>real</m>`</t>] (<m c=70>SPEC_ALL</m> <a s=379>BEAL_JETS_READY_REALIZES_PROFILE_IFF</a>)) <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[<m c=88>LE_0</m>; <a s=421>INVERSE_I</a>; <m c=98>I_THM</m>; <m c=99>ETA_AX</m>; <a s=156>BEAL_PROF_WINDOW_DILATE</a>;
+      <m c=100>REAL_OF_NUM_LT</m>; <m c=101>LT_NZ</m>; <a s=321>PRIME_IMP_NZ</a>; <a s=201>BEAL_JETS_FREQ_STEP</a>] <m c=17>THEN</m>
+    <m c=39>DISCH_THEN</m> <m c=72>SUBST1_TAC</m> <m c=17>THEN</m>
+    <m c=36>MP_TAC</m>(<m c=97>INST</m> [<t>`1`</t>,<t>`m:<m c=8>num</m>`</t>; <t>`<a s=229>beal_jets_twist</a> (k:K <a s=12>ring</a>) v <m c=65>I</m>`</t>,<t>`ta:K-&gt;K`</t>]
+      (<m c=70>SPEC_ALL</m> <a s=379>BEAL_JETS_READY_REALIZES_PROFILE_IFF</a>)) <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[<a s=234>BEAL_JETS_TWIST</a>] <m c=17>THEN</m> <m c=39>DISCH_THEN</m> <m c=72>SUBST1_TAC</m> <m c=17>THEN</m> <m c=24>REWRITE_TAC</m>[];
+    <m c=22>ASM_SMT_TAC</m>[<a s=430>beal_sm_realizes_profile</a>]]);;
+
+<c>(* The Frobenius shift of marker supplies *)</c>
+<k>let</k> <d s=431>BEAL_JETS_FEEDS_FROB</d> = <m c=9>prove</m>
+ (<t>`<m c=10>!</m>(<v>k</v>:K <a s=12>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=122>beal_sm</a>) <v>W</v> <v>c</v> <v>f</v> <v>s</v> <v>a</v> <v>t</v> <v>x</v>.
+        <a s=392>beal_jets_lower</a> (:R) (:B) (:I) <v>k</v> <m c=11>/\</m>
+        <a s=257>galois_extension</a> (<a s=237>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=65>I</m> <m c=11>/\</m>
+        <a s=126>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=11>/\</m> <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>kappa</v> <m c=11>/\</m>
+        <a s=301>tr_arith_fin_place_abv</a> <v>k</v> <v>v</v> (<a s=302>ring_of_int</a> <v>k</v> (<a s=303>number_field_discriminant</a> <v>k</v>)) = <m c=12>&amp;</m>1 <m c=11>/\</m>
+        <a s=133>beal_prof_window</a> (<m c=12>&amp;</m>0) <v>f</v> <m c=11>/\</m>
+        <m c=12>&amp;</m>0 <m c=13>&lt;=</m> <v>a</v> <m c=11>/\</m> <v>a</v> <m c=13>&lt;=</m> <v>t</v> <m c=11>/\</m>
+        (<m c=10>!</m><v>r</v>. <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>r</v>
+             <m c=14>==&gt;</m> <v>r</v> <m c=34>*</m> (<v>f</v> <v>r</v> <m c=68>-</m> <v>a</v>) <m c=13>&lt;=</m>
+                 <v>kappa</v> <m c=34>*</m> (<m c=12>&amp;</m>2 <m c=34>*</m> <a s=398>log</a>(<m c=12>&amp;</m>(<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>)))) <m c=11>/\</m>
+        (<m c=10>!</m><v>r</v>. <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>r</v>
+             <m c=14>==&gt;</m> <v>f</v> (<m c=12>&amp;</m>(<a s=124>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=34>*</m> <v>r</v>) <m c=13>&lt;=</m>
+                 <a s=432>beal_band_up</a> (<a s=433>beal_packet_slot_band</a> <v>s</v>) <v>a</v> <v>t</v> <v>r</v>) <m c=11>/\</m>
+        <a s=434>beal_sm_feeds</a> <v>k</v> <v>Z</v> <v>W</v> <v>c</v> <v>s</v> <v>t</v> <v>x</v> <m c=11>/\</m>
+        <a s=52>beal_pc_world_has_tap_mod</a> (<a s=136>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>W</v> <v>c</v> <v>a</v> 0 <v>x</v>
+        <m c=14>==&gt;</m> <a s=380>beal_sm_realizes_profile</a> <v>k</v> <v>Z</v> <v>W</v> <v>c</v> <v>f</v>
+              (\<v>z</v> <v>w</v>. <a s=233>beal_frob</a> <v>k</v> <v>v</v>
+                       (<a s=232>inverse</a> (<a s=435>beal_packet_slot_sigma</a> <v>s</v>) (<v>x</v> <v>z</v> <v>w</v>)))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=102>FIRST_X_ASSUM</m>(<m c=103>LABEL_TAC</m> <g>"en"</g> <m c=48>o</m> <m c=104>check</m> (<m c=105>free_in</m> <t>`<a s=398>log</a>`</t> <m c=48>o</m> <m c=106>concl</m>)) <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=70>SPEC_ALL</m> <a s=391>BEAL_JB_FROBENIUS_SETUP</a>) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=393>BEAL_SM_NUMBER_FIELD</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=394>BEAL_SM_FIN_PLACE</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=399>BEAL_SM_SERIES</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=400>BEAL_SM_RES_PRIME</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=446>BEAL_JETS_PRIME_GT</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=447>BEAL_JETS_LOG_PRIME_POS</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=49>MATCH_MP</m> <a s=448>BEAL_SM_FEEDS_VAL</a>) <m c=17>THEN</m>
+  <m c=47>FIRST_ASSUM</m>(<m c=35>ASSUME_TAC</m> <m c=48>o</m> <m c=77>GEN_REWRITE_RULE</m> <m c=78>I</m> [<a s=449>beal_packet_slot</a>] <m c=48>o</m>
+    <m c=49>MATCH_MP</m> <a s=450>BEAL_SM_FEEDS_SLOT</a>) <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`p = <a s=124>tr_arith_fin_place_res_prime</a> (k:K <a s=12>ring</a>) v`</t> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`sg = <a s=435>beal_packet_slot_sigma</a> (s:<a s=451>beal_packet_slot</a>)`</t> <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m> <t>`q1 = <a s=140>beal_jets_freq</a> (k:K <a s=12>ring</a>) v kappa 1`</t> <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`<m c=10>!</m><v>r</v>. q1 <m c=34>*</m> <v>r</v> = <m c=12>&amp;</m>p <m c=34>*</m> kappa <m c=34>*</m> <v>r</v>`</t> <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=201>BEAL_JETS_FREQ_STEP</a>; <a s=452>BEAL_JETS_FREQ_ZERO</a>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`<a s=233>beal_frob</a> (k:K <a s=12>ring</a>) v`</t>]
+    <a s=244>BEAL_JB_FROBENIUS_GAL</a>) <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=241>BEAL_FROB</a>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`sg:K-&gt;K`</t>] <a s=244>BEAL_JB_FROBENIUS_GAL</a>) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`v:K-&gt;<m c=7>bool</m>`</t>; <t>`sg:K-&gt;K`</t>] <a s=234>BEAL_JETS_TWIST</a>) <m c=17>THEN</m>
+  <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=46>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<m c=10>!</m><v>y</v>. <a s=232>inverse</a> (<a s=229>beal_jets_twist</a> (k:K <a s=12>ring</a>) v sg) <v>y</v> =
+        <a s=233>beal_frob</a> k v (<a s=232>inverse</a> sg <v>y</v>)`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=45>GEN_TAC</m> <m c=17>THEN</m> <m c=24>REWRITE_TAC</m>[<a s=224>beal_jets_twist</a>] <m c=17>THEN</m>
+    <m c=36>MP_TAC</m>(<m c=37>ISPECL</m> [<t>`(sg:K-&gt;K) <m c=64>o</m> <a s=232>inverse</a> (<a s=233>beal_frob</a> (k:K <a s=12>ring</a>) v)`</t>;
+                   <t>`<a s=246>ring_carrier</a> (k:K <a s=12>ring</a>)`</t>] <a s=285>PERMUTES_INVERSE_EQ</a>) <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[<a s=286>PERMUTES_COMPOSE</a>; <m c=74>o_THM</m>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`(1,<a s=258>beal_jets_emb</a> (k:K <a s=12>ring</a>) e (<a s=229>beal_jets_twist</a> k v sg)) <m c=59>IN</m>
+    <a s=324>beal_jets_slot</a> k <m c=11>/\</m>
+    (0,<a s=258>beal_jets_emb</a> k e sg) <m c=59>IN</m> <a s=324>beal_jets_slot</a> k`</t>
+  <m c=20>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=24>REWRITE_TAC</m>[<a s=325>beal_jets_slot</a>; <m c=79>IN_ELIM_THM</m>] <m c=17>THEN</m> <m c=107>ASM_MESON_TAC</m>[<a s=323>BEAL_JETS_EMB</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>ABBREV_TAC</m>
+   <t>`D = <a s=455>beal_band_scale</a> (<a s=433>beal_packet_slot_band</a> (s:<a s=451>beal_packet_slot</a>))
+                        (<a s=331>inv</a> kappa)`</t> <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<m c=10>!</m><v>r</v>. <v>r</v> <m c=59>IN</m> <a s=456>beal_band_set</a> D &lt;=&gt;
+        kappa <m c=34>*</m> <v>r</v> <m c=59>IN</m> <a s=456>beal_band_set</a> (<a s=433>beal_packet_slot_band</a> (s:<a s=451>beal_packet_slot</a>))`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=457>BEAL_BAND_MEM_SCALE</a>; <m c=108>REAL_LT_INV_EQ</m>; <m c=109>real_div</m>; <m c=110>REAL_INV_INV</m>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<m c=10>!</m><v>r</v>. <m c=12>&amp;</m>0 <m c=32>&lt;</m> <v>r</v>
+        <m c=14>==&gt;</m> g <v>r</v> <m c=13>&lt;=</m> <a s=432>beal_band_up</a> (<a s=433>beal_packet_slot_band</a> (s:<a s=451>beal_packet_slot</a>))
+                                a t (kappa <m c=34>*</m> <v>r</v>)`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<m c=96>REAL_LT_MUL</m>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=137>beal_jets_strip</a> b (<a s=464>beal_jets_strip_cut</a> g D) <m c=11>/\</m>
+    <a s=137>beal_jets_strip</a> b (<a s=465>beal_jets_strip_cool</a> g a) <m c=11>/\</m>
+    <a s=137>beal_jets_strip</a> b (<a s=465>beal_jets_strip_cool</a> (<a s=464>beal_jets_strip_cut</a> g D) a)`</t>
+  <m c=20>STRIP_ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=28>ASM_SIMP_TAC</m>[<a s=466>BEAL_JETS_STRIP_CUT</a>; <a s=467>BEAL_JETS_STRIP_COOL</a>]; <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=468>beal_jets_strip_wants</a> (<a s=464>beal_jets_strip_cut</a> g D)
+      (<a s=140>beal_jets_freq</a> (k:K <a s=12>ring</a>) v kappa 0)
+      (<a s=433>beal_packet_slot_band</a> (s:<a s=451>beal_packet_slot</a>)) t`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=24>REWRITE_TAC</m>[<a s=469>beal_jets_strip_wants</a>; <a s=470>beal_jets_strip_ceil</a>;
+                <a s=452>BEAL_JETS_FREQ_ZERO</a>; <a s=471>beal_jets_strip_cut</a>] <m c=17>THEN</m>
+    <m c=22>ASM_SMT_TAC</m>[<a s=472>BEAL_BAND_UP_OF_MEM</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<a s=465>beal_jets_strip_cool</a> (<a s=464>beal_jets_strip_cut</a> g D) a =
+    <a s=465>beal_jets_strip_cool</a> g a`</t>
+  <m c=35>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=25>MATCH_MP_TAC</m> <a s=473>BEAL_JETS_STRIP_EXT_POS</a> <m c=17>THEN</m> <m c=26>EXISTS_TAC</m> <t>`b:<a s=174>beal_budget</a>`</t> <m c=17>THEN</m>
+    <m c=38>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=44>X_GEN_TAC</m> <t>`r:<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=46>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=28>ASM_SIMP_TAC</m>[<a s=474>BEAL_JETS_STRIP_COOL_APPLY</a>] <m c=17>THEN</m>
+    <m c=22>ASM_SMT_TAC</m>[<a s=471>beal_jets_strip_cut</a>; <a s=475>BEAL_BAND_UP_OF_NOT_MEM</a>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=36>MP_TAC</m>(<m c=97>INST</m> [<t>`1`</t>,<t>`m:<m c=8>num</m>`</t>; <t>`<a s=229>beal_jets_twist</a> (k:K <a s=12>ring</a>) v sg`</t>,<t>`ta:K-&gt;K`</t>]
+    (<m c=70>SPEC_ALL</m> <a s=379>BEAL_JETS_READY_REALIZES_PROFILE_IFF</a>)) <m c=17>THEN</m>
+  <m c=28>ASM_SIMP_TAC</m>[<a s=476>BEAL_PC_WORLD_HAS_TAP_MOD_TYPED</a>;
+               <a s=477>BEAL_PC_WORLD_HAS_TAP_MOD_FLOOR</a>] <m c=17>THEN</m>
+  <m c=39>DISCH_THEN</m> <m c=72>SUBST1_TAC</m> <m c=17>THEN</m>
+  <m c=25>MATCH_MP_TAC</m> <a s=25>BEAL_JETS_SUPPLY_OF_COOL</a> <m c=17>THEN</m>
+  <m c=30>MAP_EVERY</m> <m c=26>EXISTS_TAC</m>
+   [<t>`av:<a s=24>complex</a>-&gt;<m c=4>real</m>`</t>; <t>`P:<a s=31>beal_prism</a>`</t>;
+    <t>`<a s=306>beal_jets_frame_jet</a> (<a s=136>beal_sm_series</a> (Z:<a s=122>beal_sm</a>)) (k:K <a s=12>ring</a>)
+       (P:<a s=31>beal_prism</a>) b (tt:<a s=9>beal_jb_frobenius_frame</a>) (<a s=40>beal_cut_j</a> c)
+       (0,<a s=258>beal_jets_emb</a> k e sg) 2 (<a s=464>beal_jets_strip_cut</a> g D)`</t>;
+    <t>`a:<m c=4>real</m>`</t>] <m c=17>THEN</m>
+  <m c=28>ASM_SIMP_TAC</m>[<a s=372>BEAL_JETS_FRAME_JET</a>; <a s=478>BEAL_JETS_FRAME_JET_COOL</a>] <m c=17>THEN</m>
+  <m c=27>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=36>MP_TAC</m>(<m c=97>INST</m> [<t>`0`</t>,<t>`m:<m c=8>num</m>`</t>; <t>`<a s=464>beal_jets_strip_cut</a> g D`</t>,<t>`g:<m c=4>real</m>-&gt;<m c=4>real</m>`</t>]
+      (<m c=70>SPEC_ALL</m> <a s=479>BEAL_JETS_READY_FEEDS</a>)) <m c=17>THEN</m>
+    <m c=38>ASM_REWRITE_TAC</m>[<m c=88>LE_0</m>];
+    <m c=23>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=25>MATCH_MP_TAC</m> <a s=300>BEAL_JETS_FRAME_JET_TWIST</a> <m c=17>THEN</m>
+  <m c=26>EXISTS_TAC</m> <t>`av:<a s=24>complex</a>-&gt;<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=38>ASM_REWRITE_TAC</m>[<m c=93>ARITH</m>; <a s=413>beal_jets_strip_low</a>;
+    <a s=338>beal_jets_threshold</a>; <m c=57>REAL_POW_1</m>] <m c=17>THEN</m>
+  <m c=44>X_GEN_TAC</m> <t>`r:<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=46>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=28>ASM_SIMP_TAC</m>[<a s=474>BEAL_JETS_STRIP_COOL_APPLY</a>] <m c=17>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`r <m c=34>*</m> (g r <m c=68>-</m> a) <m c=13>&lt;=</m> (<m c=12>&amp;</m>2 <m c=34>*</m> <a s=398>log</a>(<m c=12>&amp;</m>p)) <m c=60>/</m> <m c=12>&amp;</m>p`</t> <m c=36>MP_TAC</m> <m c=21>THENL</m>
+   [<m c=36>MP_TAC</m>(<m c=37>ISPECL</m>
+     [<t>`k:K <a s=12>ring</a>`</t>; <t>`v:K-&gt;<m c=7>bool</m>`</t>; <t>`kappa:<m c=4>real</m>`</t>; <t>`r:<m c=4>real</m>`</t>;
+      <t>`(g:<m c=4>real</m>-&gt;<m c=4>real</m>) r <m c=68>-</m> a`</t>; <t>`<m c=12>&amp;</m>2 <m c=34>*</m> <a s=398>log</a>(<m c=12>&amp;</m>p)`</t>] <a s=211>BEAL_JETS_STEP_THRESHOLD</a>) <m c=17>THEN</m>
+    <m c=22>ASM_SMT_TAC</m>[<m c=96>REAL_LT_MUL</m>];
+    <m c=28>ASM_SIMP_TAC</m>[]] <m c=17>THEN</m>
+  <m c=22>ASM_SMT_TAC</m>[<m c=111>REAL_LE_DIV</m>; <m c=112>real_max</m>]);;
+
+<c>(* The type abbreviation of the proofs is removed again                      *)</c>
+<m c=113>remove_type_abbrev</m> <g>"beal_jb_frobenius_frame"</g>;;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[529,""],[847,"beal_scaled_model.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[388,"beal_cone_sector.ml.html"],[798,"beal_probe_calculus_saturation_world.ml.html"],[794,"beal_probe_calculus_saturation_samples.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[559,"beal_jets_prism.ml.html"],[528,"beal_jet_bounds_frame.ml.html"],[516,"beal_jet_bounds_bounded_probes.ml.html"],[397,"beal_cut.ml.html"],[2780,"../../hol-light/Library/ring_groups.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[859,"beal_sector_tap_definitions.ml.html"],[531,"beal_jet_bounds_gate.ml.html"],[518,"beal_jet_bounds_bridge.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[522,"beal_jet_bounds_curved.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[785,"beal_probe_calculus_reading_laws_a.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[786,"beal_probe_calculus_reading_laws_b.ml.html"],[2872,"../../hol-light/equal.ml.html"],[856,"beal_sector_tap_basic.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[517,"beal_jet_bounds_bounded_probes_b.ml.html"],[627,"beal_lib_place_abs.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[536,"beal_jet_bounds_lower.ml.html"],[822,"beal_profile_radial.ml.html"],[853,"beal_scaled_model_series.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[546,"beal_jet_bounds_strip.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2868,"../../hol-light/class.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2906,"../../hol-light/real.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2380,"../Tensor/tr_arith_place_value.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2773,"../../hol-light/Library/permutations.ml.html"],[480,"beal_frobenius.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2764,"../../hol-light/Library/galois.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2646,"../../hol-light/ANT/nf_decomposition.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[249,"../ANT/algebraic_numbers.ml.html"],[2792,"../../hol-light/Multivariate/complex_ring.ml.html"],[2620,"../../hol-light/ANT/discriminant.ml.html"],[530,"beal_jet_bounds_full_rank.ml.html"],[532,"beal_jet_bounds_jet.ml.html"],[418,"beal_cyclic_jets.ml.html"],[1021,"pbeal_m4_defs.ml.html"],[1020,"pbeal_m4_cp.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2594,"../../hol-light/ANT/complex_embeddings.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[520,"beal_jet_bounds_coefficients.ml.html"],[851,"beal_scaled_model_profile_realization.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[810,"beal_profile_definitions.ml.html"],[808,"beal_profile_band.ml.html"],[684,"beal_packet.ml.html"],[533,"beal_jet_bounds_jet_laws.ml.html"],[2860,"../../hol-light/basics.ml.html"],[283,"beal_band.ml.html"],[543,"beal_jet_bounds_requests.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[0,3254,461],[1,81,10],[4,113,14],[5,110,52],[6,80,129],[7,37,2976],[8,74,60],[3,1694,266],[0,39778,6278],[9,97,46],[9,101,47],[10,111,30],[10,115,31],[0,1065,6264],[11,114,75],[0,29258,6269],[12,62,38],[13,12,385],[4,123,0],[0,6709,747],[14,907,115],[0,4917,6043],[15,244,70],[16,50,22],[17,155,83],[18,342,75],[16,58,13],[0,4771,6041],[15,98,68],[17,201,80],[18,165,57],[18,389,73],[19,132,59],[20,49,12],[21,44,47],[18,349,68],[22,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[22,75,564],[23,274,273],[0,29920,6079],[0,44686,6161],[24,44818,2800],[25,112,15],[26,82,30],[27,355,34],[28,147,64],[19,191,68],[0,4832,6042],[15,159,69],[0,5985,648],[14,183,16],[0,6490,721],[14,688,89],[0,5936,640],[14,134,8],[29,377,13],[0,7696,844],[30,748,79],[28,193,72],[8,185,50],[0,6507,724],[14,705,92],[28,142,63],[0,6473,717],[14,671,85],[0,5936,641],[14,134,9],[0,27784,2842],[31,1875,62],[32,974,87],[19,202,10],[0,5979,646],[14,177,14],[0,7614,820],[30,666,55],[26,81,0],[0,6384,705],[14,582,73],[32,655,53],[0,6276,696],[14,474,64],[28,247,81],[28,150,65],[20,46,11],[33,87,1241],[0,6340,699],[14,538,67],[0,7686,841],[30,738,76],[34,1198,102],[20,54,5],[32,718,62],[0,4637,541],[35,373,43],[0,5994,651],[14,192,19],[0,7714,845],[30,766,80],[28,252,28],[27,354,11],[36,202,9],[37,363,7],[21,66,3],[27,335,10],[34,1171,99],[32,941,83],[32,852,75],[32,862,77],[38,745,39],[34,739,59],[38,644,32],[4,170,1],[5,106,51],[39,111,18],[40,107,57],[41,216,11],[5,134,46],[22,78,565],[23,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[42,93,55],[0,4999,6044],[15,326,71],[43,60,5],[18,207,59],[27,166,32],[18,147,55],[27,583,35],[22,130,572],[23,146,271],[0,29792,6077],[0,44741,6169],[13,68,376],[44,447,126],[0,6051,664],[14,249,32],[27,590,23],[39,120,1],[39,124,2],[0,6248,690],[14,446,58],[0,4967,581],[15,294,36],[42,352,33],[0,7623,824],[30,675,59],[0,6441,711],[14,639,79],[42,92,1],[42,84,0],[0,6422,707],[14,620,75],[0,92,106],[45,22,4],[0,6275,695],[14,473,63],[27,208,4],[46,366,63],[0,8094,909],[0,6274,694],[14,472,62],[18,141,74],[0,6320,697],[14,518,65],[47,291,72],[47,295,33],[0,6234,689],[14,432,57],[47,324,35],[0,6075,670],[14,273,38],[0,98,109],[45,28,7],[0,5702,629],[48,501,17],[18,173,5],[0,9082,952],[49,165,18],[0,40137,3847],[50,86,10],[51,24,2],[0,40495,3880],[0,6405,706],[14,603,74],[3,1723,215],[0,39807,3813],[0,42147,4106],[52,962,194],[4,216,2],[27,582,21],[3,1778,231],[0,39862,3829],[0,42172,4109],[52,987,197],[0,41286,3925],[0,43711,4287],[53,566,41],[52,101,13],[4,222,3],[37,96,67],[0,47507,6189],[54,39,680],[40,103,56],[3,1783,261],[0,39867,6154],[13,76,378],[0,42094,4096],[52,909,184],[55,61,3],[0,42041,4086],[52,856,174],[4,238,4],[0,5776,631],[0,27952,2870],[56,150,27],[48,575,19],[4,239,13],[0,9439,6051],[57,19,17],[58,15,161],[59,59,4],[4,243,5],[60,30,1525],[61,26,292],[62,294,708],[0,9442,6052],[57,22,18],[60,41,6],[59,75,1],[61,30,1],[60,41,7],[4,251,6],[58,8,160],[7,45,2851],[37,100,68],[63,97,0],[0,47584,4886],[54,116,15],[0,47721,4916],[54,253,45],[61,57,2],[58,166,28],[58,139,22],[4,273,7],[61,662,293],[41,104,9],[22,122,571],[23,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[33,2662,1254],[22,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[13,79,379],[64,1149,233],[39,130,3],[0,4950,579],[15,277,34],[7,718,2862],[37,787,27],[7,721,107],[0,6431,708],[14,629,76],[0,6206,685],[14,404,53],[41,107,1],[0,6194,682],[14,392,50],[58,188,33],[58,353,49],[0,9444,1002],[57,24,2],[7,69,2857],[7,6535,666],[7,6543,667],[65,60,2],[7,3547,385],[7,3551,386],[66,65,8],[66,83,11],[39,150,6],[7,109,14],[59,144,3],[4,324,8],[40,123,61],[7,508,2861],[67,48,18],[18,241,62],[68,403,41],[69,303,45],[27,242,6],[0,4975,582],[15,302,37],[17,379,16],[0,4809,559],[15,136,14],[0,7588,809],[30,640,44],[0,90,105],[45,20,3],[70,72,1],[7,5579,2881],[71,83,10],[72,295,4],[73,741,135],[74,102,22],[41,113,2],[17,143,70],[17,142,0],[0,47531,4875],[54,63,4],[71,86,11],[17,167,74],[17,179,78],[13,72,377],[17,609,40],[23,60,4],[0,29706,3027],[68,396,17],[17,337,81],[17,336,11],[68,402,18],[75,24,0],[0,41874,4058],[52,689,146],[0,41556,3992],[52,371,80],[0,41954,4072],[52,769,160],[76,995,144],[51,536,31],[51,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[53,557,40],[22,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[0,40145,3849],[50,94,12],[17,161,72],[17,479,29],[0,5102,6047],[15,429,74],[7,49,2852],[17,393,18],[7,6356,641],[7,5642,593],[17,508,33],[69,455,29],[23,322,55],[0,29968,3078],[77,738,38],[69,311,17],[18,572,36],[69,343,20],[69,638,40],[17,792,54],[47,463,49],[69,357,21],[4,419,9],[78,65,7],[28,104,55],[28,114,57],[0,6253,691],[14,451,59],[27,645,26],[27,662,27],[27,720,29],[27,801,31],[3,1723,213],[0,39807,3811],[4,456,10],[41,239,12],[5,197,13],[5,202,14],[39,523,16],[41,247,8],[4,475,11],[76,954,780],[43,79,3],[5,207,15],[0,11269,1108],[79,981,71],[60,41,5],[0,9460,1005],[57,40,5],[58,362,51],[19,558,42],[69,547,35],[0,32195,3339],[80,196,17],[3,1721,211],[0,39805,3809],[18,240,15],[3,1721,210],[0,39805,3808],[0,41278,3924],[52,93,12],[81,197,12],[0,1514,283],[11,563,61],[58,38,7],[0,9456,1004],[57,36,4],[0,8933,934],[49,16,0],[0,41202,3912],[52,17,0],[23,459,78],[0,30105,3101],[78,64,0],[4,541,12],[82,91,20],[83,384,106],[84,252,55],[83,381,105],[0,6500,723],[14,698,91],[0,6046,663],[14,244,31],[0,165,122],[45,95,20],[0,1895,323],[85,246,26],[0,1443,274],[11,492,52],[47,98,0],[47,102,1],[84,327,9],[83,387,27],[84,320,8],[83,378,133],[27,586,22],[0,11267,1107],[79,979,70],[86,170,40],[86,91,36],[86,190,27],[0,41893,4060],[52,708,148],[3,1782,232],[0,39866,3830],[0,41866,4056],[52,681,144],[47,476,76],[47,411,74],[47,480,51],[47,415,42],[87,102,13],[87,101,0],[47,163,10],[47,475,50],[82,110,10],[47,116,3],[47,425,43],[82,114,11],[25,143,3],[25,149,4],[69,394,24],[87,438,12],[0,42349,4136],[52,1164,224],[3,1785,233],[0,39869,3831],[0,3254,462],[1,81,11]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[7,8],[14,15],[16,17],[18,19],[20,21],[22,23],[26,27],[28,29],[34,35],[43,44,45,46],[47,48,49,50,51],[57,58],[59,60],[61,62],[63,64],[66,67],[70,71],[73,74],[75,76],[77,78],[81,82],[83,84],[86,87],[89,90],[95,96],[97,98],[102,103],[104,105],[106,107],[127,128,129,130,131,132],[134,135],[141,142,143,144,145,146],[147,148],[152,153],[154,155],[157,158],[159,160],[163,164],[165,166],[167,168],[170,171],[172,173],[175,176],[179,180],[182,183],[184,185],[186,187],[189,190],[191,192],[193,194],[195,196],[197,198],[199,200],[203,204],[205,206],[207,208,209,210],[213,214],[216,217,218],[219,220],[222,223],[225,226,227,228],[230,231],[238,239],[249,250],[251,252],[259,260,261,262,263,264,265],[266,267,268,269,270,271],[273,274],[278,279],[280,281],[283,284],[287,288],[308,309],[311,312],[313,314],[315,316],[326,327],[333,334],[340,341],[342,343],[344,345],[347,348,349,350,351,352],[353,354,355,356],[357,358],[361,362],[369,370],[383,384],[389,390],[401,402],[404,405],[409,410],[411,412],[414,415],[416,417],[419,420],[422,423],[424,425],[426,427],[428,429],[436,437],[438,439],[440,441],[442,443],[444,445],[453,454],[458,459],[460,461],[462,463],[480,481],[482,483],[484,485]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

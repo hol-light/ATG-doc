@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_witt_weights_subst.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_witt_weights_subst.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_witt_weights_subst.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (19)</summary><ul class="outline"><li class="k-theorem"><a href="#L34" title="ABC_WITT_HOM_POLY_EXPAND">ABC_WITT_HOM_POLY_EXPAND</a></li>
+<li class="k-theorem"><a href="#L55" title="ABC_WITT_HOM_POLYNOMIAL">ABC_WITT_HOM_POLYNOMIAL</a></li>
+<li class="k-theorem"><a href="#L72" title="ABC_WITT_SUBST_OF_COEFF_GEN">ABC_WITT_SUBST_OF_COEFF_GEN</a></li>
+<li class="k-theorem"><a href="#L125" title="ABC_WITT_DEG_SUBST_OF_COEFF">ABC_WITT_DEG_SUBST_OF_COEFF</a></li>
+<li class="k-theorem"><a href="#L138" title="ABC_WITT_DEG_SUBST">ABC_WITT_DEG_SUBST</a></li>
+<li class="k-theorem"><a href="#L150" title="ABC_WITT_LOW_SUBST">ABC_WITT_LOW_SUBST</a></li>
+<li class="k-theorem"><a href="#L159" title="ABC_WITT_HIGH_SUBST_OF_COEFF">ABC_WITT_HIGH_SUBST_OF_COEFF</a></li>
+<li class="k-theorem"><a href="#L173" title="ABC_WITT_HIGH_SUBST">ABC_WITT_HIGH_SUBST</a></li>
+<li class="k-theorem"><a href="#L184" title="ABC_WITT_HOMOG_SUBST_OF_COEFF">ABC_WITT_HOMOG_SUBST_OF_COEFF</a></li>
+<li class="k-theorem"><a href="#L198" title="ABC_WITT_HOMOG_SUBST">ABC_WITT_HOMOG_SUBST</a></li>
+<li class="k-theorem"><a href="#L213" title="ABC_WITT_DEG_EVAL2_HOM">ABC_WITT_DEG_EVAL2_HOM</a></li>
+<li class="k-theorem"><a href="#L223" title="ABC_WITT_DEG_AEVAL">ABC_WITT_DEG_AEVAL</a></li>
+<li class="k-theorem"><a href="#L233" title="ABC_WITT_DEG_RENAME">ABC_WITT_DEG_RENAME</a></li>
+<li class="k-theorem"><a href="#L239" title="ABC_WITT_LOW_EVAL2_HOM">ABC_WITT_LOW_EVAL2_HOM</a></li>
+<li class="k-theorem"><a href="#L249" title="ABC_WITT_LOW_RENAME">ABC_WITT_LOW_RENAME</a></li>
+<li class="k-theorem"><a href="#L254" title="ABC_WITT_HIGH_EVAL2_HOM">ABC_WITT_HIGH_EVAL2_HOM</a></li>
+<li class="k-theorem"><a href="#L264" title="ABC_WITT_HIGH_AEVAL">ABC_WITT_HIGH_AEVAL</a></li>
+<li class="k-theorem"><a href="#L275" title="ABC_WITT_HOMOG_EVAL2_HOM">ABC_WITT_HOMOG_EVAL2_HOM</a></li>
+<li class="k-theorem"><a href="#L285" title="ABC_WITT_HOMOG_AEVAL">ABC_WITT_HOMOG_AEVAL</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="abc_witt_weights_basic.ml.html">ABC/abc_witt_weights_basic.ml</a></li></ul></details>
+<details><summary>Loaded by (6)</summary><ul><li><a href="abc_decoder_parameter.ml.html">ABC/abc_decoder_parameter.ml</a></li><li><a href="abc_decoder_transfer.ml.html">ABC/abc_decoder_transfer.ml</a></li><li><a href="abc_residual_substitute.ml.html">ABC/abc_residual_substitute.ml</a></li><li><a href="abc_vanishing_stability.ml.html">ABC/abc_vanishing_stability.ml</a></li><li><a href="abc_witt_determinant.ml.html">ABC/abc_witt_determinant.ml</a></li><li><a href="abc_witt_ops.ml.html">ABC/abc_witt_ops.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="294"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Real-weighted bounds under substitution: if each variable of weight w i   *)</c>
+<c>(* is sent to a polynomial of weighted degree at most w i (and the           *)</c>
+<c>(* coefficients to polynomials of degree at most 0), substitution preserves  *)</c>
+<c>(* degree bounds (abc_witt_deg); likewise for homogeneity (abc_witt_homog)   *)</c>
+<c>(* and for lower bounds (abc_witt_low; abc_witt_high uses lower bounds on    *)</c>
+<c>(* the images). Special cases (ABC_WITT_DEG_EVAL2_HOM, ABC_WITT_DEG_AEVAL,   *)</c>
+<c>(* ABC_WITT_DEG_RENAME, and the same for the three other predicates, the     *)</c>
+<c>(* renaming for abc_witt_low only): the substitutions poly_extend and the    *)</c>
+<c>(* renaming of the variables.                                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Encodings of ABC/abc_witt_weights_basic.ml. A substitution is a ring    *)</c>
+<c>(*   homomorphism g from poly_ring r (:V) to poly_ring k (:W); the           *)</c>
+<c>(*   conditions on the support of f are conditions on the m with f m         *)</c>
+<c>(*   nonzero.                                                                *)</c>
+<c>(* - The special cases are poly_extend (r,poly_ring k (:W)) c x for a ring   *)</c>
+<c>(*   homomorphism c from r to poly_ring k (:W) (_EVAL2_HOM),                 *)</c>
+<c>(*   poly_extend (r,poly_ring k (:W)) (poly_const k o h) x for a ring        *)</c>
+<c>(*   homomorphism h from r to k (_AEVAL), and tr_mv_polynomial_rename r j    *)</c>
+<c>(*   (Tensor/tr_shared_mv_polynomial_sum.ml; _RENAME). The polynomial f and  *)</c>
+<c>(*   the images of the variables are assumed to be polynomials               *)</c>
+<c>(*   (ring_polynomial, carrier membership).                                  *)</c>
+<c>(* Priority: real (weights).                                                 *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 19 of the 23 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="abc_witt_weights_basic.ml.html"><g>"ABC/abc_witt_weights_basic.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>ABC_WITT_HOM_POLY_EXPAND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>f</v>:(V-&gt;<m c=5>num</m>)-&gt;A).
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v>
+        <m c=7>==&gt;</m> <v>g</v> <v>f</v> =
+            <a s=22>ring_sum</a> (<a s=16>poly_ring</a> <v>k</v> (:W)) {m | <m c=8>~</m>(<v>f</v> m = <a s=25>ring_0</a> <v>r</v>)}
+              (\<v>m</v>. <a s=26>poly_mul</a> <v>k</v> (<v>g</v> (<a s=27>poly_const</a> <v>r</v> (<v>f</v> <v>m</v>)))
+                     (<a s=28>ring_product</a> (<a s=16>poly_ring</a> <v>k</v> (:W)) (<a s=29>monomial_vars</a> <v>m</v>)
+                        (\<v>i</v>. <m c=9>poly_pow</m> <v>k</v> (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)) (<v>m</v> <v>i</v>))))`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>MP_TAC</m>(<m c=14>ISPECL</m> [<t>`r:A <a s=12>ring</a>`</t>; <t>`<a s=16>poly_ring</a> (k:B <a s=12>ring</a>) (:W)`</t>; <t>`(:V)`</t>;
+                 <t>`(g:((V-&gt;<m c=5>num</m>)-&gt;A)-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) <m c=15>o</m> <a s=27>poly_const</a> r`</t>;
+                 <t>`(g:((V-&gt;<m c=5>num</m>)-&gt;A)-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) <m c=15>o</m> <a s=32>poly_var</a> r`</t>;
+                 <t>`g:((V-&gt;<m c=5>num</m>)-&gt;A)-&gt;(W-&gt;<m c=5>num</m>)-&gt;B`</t>; <t>`f:(V-&gt;<m c=5>num</m>)-&gt;A`</t>]
+    <a s=45>POLY_EXTEND_UNIQUE</a>) <m c=12>THEN</m>
+  <m c=16>ANTS_TAC</m> <m c=17>THENL</m>
+   [<m c=18>ASM_REWRITE_TAC</m>[<m c=19>o_THM</m>; <a s=54>POLY_RING_CLAUSES</a>; <m c=20>IN_ELIM_THM</m>; <m c=21>SUBSET_UNIV</m>] <m c=12>THEN</m>
+    <m c=22>ASM_SMT_TAC</m>[<a s=61>RING_HOMOMORPHISM_COMPOSE</a>; <a s=62>RING_HOMOMORPHISM_POLY_CONST</a>];
+    <m c=23>DISCH_THEN</m>(<m c=24>SUBST1_TAC</m> <m c=25>o</m> <m c=26>SYM</m>)] <m c=12>THEN</m>
+  <m c=27>ASM_SIMP_TAC</m>[<a s=73>poly_extend</a>; <m c=19>o_THM</m>; <a s=54>POLY_RING_CLAUSES</a>]);;
+
+<k>let</k> <d s=74>ABC_WITT_HOM_POLYNOMIAL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>p</v>:(V-&gt;<m c=5>num</m>)-&gt;A).
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>p</v>
+        <m c=7>==&gt;</m> <a s=19>ring_polynomial</a> <v>k</v> (<v>g</v> <v>p</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>MP_TAC</m>(<m c=14>ISPECL</m> [<t>`<a s=16>poly_ring</a> (r:A <a s=12>ring</a>) (:V)`</t>; <t>`<a s=16>poly_ring</a> (k:B <a s=12>ring</a>) (:W)`</t>;
+                 <t>`g:((V-&gt;<m c=5>num</m>)-&gt;A)-&gt;(W-&gt;<m c=5>num</m>)-&gt;B`</t>; <t>`p:(V-&gt;<m c=5>num</m>)-&gt;A`</t>]
+    <a s=75>RING_HOMOMORPHISM_IN_CARRIER</a>) <m c=12>THEN</m>
+  <m c=27>ASM_SIMP_TAC</m>[<a s=54>POLY_RING_CLAUSES</a>; <m c=20>IN_ELIM_THM</m>; <m c=21>SUBSET_UNIV</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* General substitutions.                                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* One lemma for the four predicates: D bounds the result and the images of  *)</c>
+<c>(* the coefficients, E the images of the variables; both are closed under    *)</c>
+<c>(* the operations named in the first four hypotheses.                        *)</c>
+<k>let</k> <d s=76>ABC_WITT_SUBST_OF_COEFF_GEN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>w</v>:V-&gt;<m c=28>real</m>) <v>D</v> <v>E</v> <v>d</v> <v>f</v>.
+        (<m c=4>!</m><v>e</v> (<v>t</v>:(V-&gt;<m c=5>num</m>)-&gt;<m c=29>bool</m>) <v>h</v>.
+             <m c=30>FINITE</m> <v>t</v> <m c=6>/\</m>
+             (<m c=4>!</m><v>m</v>. <v>m</v> <m c=31>IN</m> <v>t</v> <m c=7>==&gt;</m> <v>h</v> <v>m</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W)) <m c=6>/\</m> <v>D</v> <v>e</v> (<v>h</v> <v>m</v>))
+             <m c=7>==&gt;</m> <v>D</v> <v>e</v> (<a s=22>ring_sum</a> (<a s=16>poly_ring</a> <v>k</v> (:W)) <v>t</v> <v>h</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>e</v> <v>e'</v> <v>p</v> <v>q</v>. <a s=19>ring_polynomial</a> <v>k</v> <v>p</v> <m c=6>/\</m> <a s=19>ring_polynomial</a> <v>k</v> <v>q</v> <m c=6>/\</m> <v>D</v> <v>e</v> <v>p</v> <m c=6>/\</m> <v>E</v> <v>e'</v> <v>q</v>
+                    <m c=7>==&gt;</m> <v>D</v> (<v>e</v> <m c=32>+</m> <v>e'</v>) (<a s=26>poly_mul</a> <v>k</v> <v>p</v> <v>q</v>)) <m c=6>/\</m>
+        (<m c=4>!</m>(<v>t</v>:V-&gt;<m c=29>bool</m>) <v>h</v> <v>c</v>.
+             <m c=30>FINITE</m> <v>t</v> <m c=6>/\</m>
+             (<m c=4>!</m><v>i</v>. <v>i</v> <m c=31>IN</m> <v>t</v> <m c=7>==&gt;</m> <v>h</v> <v>i</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W)) <m c=6>/\</m> <v>E</v> (<v>c</v> <v>i</v>) (<v>h</v> <v>i</v>))
+             <m c=7>==&gt;</m> <v>E</v> (<m c=33>sum</m> <v>t</v> <v>c</v>) (<a s=28>ring_product</a> (<a s=16>poly_ring</a> <v>k</v> (:W)) <v>t</v> <v>h</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>e</v> <v>p</v> <v>n</v>. <a s=19>ring_polynomial</a> <v>k</v> <v>p</v> <m c=6>/\</m> <v>E</v> <v>e</v> <v>p</v> <m c=7>==&gt;</m> <v>E</v> (<m c=34>&amp;</m><v>n</v> <m c=35>*</m> <v>e</v>) (<m c=9>poly_pow</m> <v>k</v> <v>p</v> <v>n</v>)) <m c=6>/\</m>
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>m</v>. <m c=8>~</m>(<v>f</v> <v>m</v> = <a s=25>ring_0</a> <v>r</v>)
+             <m c=7>==&gt;</m> <v>D</v> (<v>d</v> <m c=36>-</m> <a s=111>abc_witt_weight</a> <v>w</v> <v>m</v>) (<v>g</v> (<a s=27>poly_const</a> <v>r</v> (<v>f</v> <v>m</v>)))) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>E</v> (<v>w</v> <v>i</v>) (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)))
+        <m c=7>==&gt;</m> <v>D</v> <v>d</v> (<v>g</v> <v>f</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=37>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=23>DISCH_THEN</m>(<m c=38>CONJUNCTS_THEN2</m> (<m c=39>LABEL_TAC</m> <g>"sum"</g>) (<m c=38>CONJUNCTS_THEN2</m> (<m c=39>LABEL_TAC</m> <g>"mul"</g>)
+   (<m c=38>CONJUNCTS_THEN2</m> (<m c=39>LABEL_TAC</m> <g>"prod"</g>) (<m c=38>CONJUNCTS_THEN2</m> (<m c=39>LABEL_TAC</m> <g>"pow"</g>)
+     <m c=40>STRIP_ASSUME_TAC</m>)))) <m c=12>THEN</m>
+  <m c=27>ASM_SIMP_TAC</m>[<a s=7>ABC_WITT_HOM_POLY_EXPAND</a>] <m c=12>THEN</m> <m c=41>USE_THEN</m> <g>"sum"</g> <m c=42>MATCH_MP_TAC</m> <m c=12>THEN</m>
+  <m c=43>CONJ_TAC</m> <m c=17>THENL</m> [<m c=22>ASM_SMT_TAC</m>[<a s=126>ring_polynomial</a>]; <m c=44>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=45>X_GEN_TAC</m> <t>`m:V-&gt;<m c=5>num</m>`</t> <m c=12>THEN</m> <m c=46>REWRITE_TAC</m>[<m c=20>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=47>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=48>SUBGOAL_THEN</m> <t>`<m c=30>FINITE</m>(<a s=29>monomial_vars</a>(m:V-&gt;<m c=5>num</m>))`</t> <m c=49>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=126>ring_polynomial</a>; <a s=139>ring_powerseries</a>; <m c=50>INFINITE</m>]; <m c=44>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=48>SUBGOAL_THEN</m>
+   <t>`<a s=19>ring_polynomial</a> (k:B <a s=12>ring</a>)
+      ((g:((V-&gt;<m c=5>num</m>)-&gt;A)-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<a s=27>poly_const</a> r ((f:(V-&gt;<m c=5>num</m>)-&gt;A) m))) <m c=6>/\</m>
+    (<m c=4>!</m><v>i</v>. <a s=19>ring_polynomial</a> k (g (<a s=32>poly_var</a> r <v>i</v>:(V-&gt;<m c=5>num</m>)-&gt;A)))`</t>
+  <m c=40>STRIP_ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=22>ASM_SMT_TAC</m>[<a s=74>ABC_WITT_HOM_POLYNOMIAL</a>; <a s=142>RING_POLYNOMIAL_VAR</a>; <a s=143>RING_POLYNOMIAL_CONST</a>;
+      <a s=126>ring_polynomial</a>; <a s=139>ring_powerseries</a>];
+    <m c=44>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=48>SUBGOAL_THEN</m>
+   <t>`<a s=19>ring_polynomial</a> (k:B <a s=12>ring</a>)
+     (<a s=28>ring_product</a> (<a s=16>poly_ring</a> k (:W)) (<a s=29>monomial_vars</a>(m:V-&gt;<m c=5>num</m>))
+       (\<v>i</v>. <m c=9>poly_pow</m> k ((g:((V-&gt;<m c=5>num</m>)-&gt;A)-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<a s=32>poly_var</a> r <v>i</v>)) (m <v>i</v>)))`</t>
+  <m c=49>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=13>MP_TAC</m>(<m c=14>ISPECL</m> [<t>`<a s=16>poly_ring</a> (k:B <a s=12>ring</a>) (:W)`</t>; <t>`<a s=29>monomial_vars</a>(m:V-&gt;<m c=5>num</m>)`</t>;
+       <t>`\<v>i</v>. <m c=9>poly_pow</m> k ((g:((V-&gt;<m c=5>num</m>)-&gt;A)-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<a s=32>poly_var</a> r <v>i</v>))
+                     ((m:V-&gt;<m c=5>num</m>) <v>i</v>)`</t>] <a s=144>RING_PRODUCT</a>) <m c=12>THEN</m>
+    <m c=51>SIMP_TAC</m>[<a s=54>POLY_RING_CLAUSES</a>; <m c=20>IN_ELIM_THM</m>];
+    <m c=44>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=43>CONJ_TAC</m> <m c=17>THENL</m>
+   [<m c=27>ASM_SIMP_TAC</m>[<a s=54>POLY_RING_CLAUSES</a>; <m c=20>IN_ELIM_THM</m>; <m c=21>SUBSET_UNIV</m>; <a s=147>RING_POLYNOMIAL_MUL</a>];
+    <m c=44>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=24>SUBST1_TAC</m>(<m c=52>REAL_ARITH</m>
+   <t>`d = (d <m c=36>-</m> <a s=111>abc_witt_weight</a> (w:V-&gt;<m c=28>real</m>) m) <m c=32>+</m> <a s=111>abc_witt_weight</a> w m`</t>) <m c=12>THEN</m>
+  <m c=27>ASM_SIMP_TAC</m>[<a s=154>abc_witt_weight</a>; <a s=54>POLY_RING_CLAUSES</a>; <m c=20>IN_ELIM_THM</m>; <m c=21>SUBSET_UNIV</m>;
+    <a s=155>RING_POLYNOMIAL_POW</a>]);;
+<k>let</k> <d s=156>ABC_WITT_DEG_SUBST_OF_COEFF</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>m</v>. <m c=8>~</m>(<v>f</v> <v>m</v> = <a s=25>ring_0</a> <v>r</v>)
+             <m c=7>==&gt;</m> <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> (<v>d</v> <m c=36>-</m> <a s=111>abc_witt_weight</a> <v>w</v> <v>m</v>)
+                              (<v>g</v> (<a s=27>poly_const</a> <v>r</v> (<v>f</v> <v>m</v>)))) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)))
+        <m c=7>==&gt;</m> <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> <v>d</v> (<v>g</v> <v>f</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=42>MATCH_MP_TAC</m> <a s=76>ABC_WITT_SUBST_OF_COEFF_GEN</a> <m c=12>THEN</m>
+  <m c=53>MAP_EVERY</m> <m c=54>EXISTS_TAC</m>
+   [<t>`r:A <a s=12>ring</a>`</t>; <t>`k:B <a s=12>ring</a>`</t>; <t>`w:V-&gt;<m c=28>real</m>`</t>; <t>`<a s=157>abc_witt_deg</a> (k:B <a s=12>ring</a>) (v:W-&gt;<m c=28>real</m>)`</t>] <m c=12>THEN</m>
+  <m c=18>ASM_REWRITE_TAC</m>[<a s=162>ABC_WITT_DEG_SUM</a>; <a s=163>ABC_WITT_DEG_MUL</a>; <a s=164>ABC_WITT_DEG_PROD</a>; <a s=165>ABC_WITT_DEG_POW</a>]);;
+<k>let</k> <d s=166>ABC_WITT_DEG_SUBST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=157>abc_witt_deg</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>c</v>. <v>c</v> <m c=31>IN</m> <a s=85>ring_carrier</a> <v>r</v>
+             <m c=7>==&gt;</m> <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> (<m c=34>&amp;</m>0) (<v>g</v> (<a s=27>poly_const</a> <v>r</v> <v>c</v>))) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)))
+        <m c=7>==&gt;</m> <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> <v>d</v> (<v>g</v> <v>f</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=42>MATCH_MP_TAC</m> <a s=156>ABC_WITT_DEG_SUBST_OF_COEFF</a> <m c=12>THEN</m>
+  <m c=22>ASM_SMT_TAC</m>[<a s=126>ring_polynomial</a>; <a s=139>ring_powerseries</a>; <a s=167>abc_witt_deg</a>;
+    <a s=168>abc_witt_on_supp</a>]);;
+
+<k>let</k> <d s=169>ABC_WITT_LOW_SUBST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=170>abc_witt_low</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>c</v>. <v>c</v> <m c=31>IN</m> <a s=85>ring_carrier</a> <v>r</v>
+             <m c=7>==&gt;</m> <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<m c=34>&amp;</m>0) (<v>g</v> (<a s=27>poly_const</a> <v>r</v> <v>c</v>))) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)))
+        <m c=7>==&gt;</m> <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> <v>d</v> (<v>g</v> <v>f</v>)`</t>,
+  <m c=46>REWRITE_TAC</m>[<a s=171>ABC_WITT_LOW_IFF_DEG_NEG</a>; <m c=55>REAL_NEG_0</m>; <a s=166>ABC_WITT_DEG_SUBST</a>]);;
+<k>let</k> <d s=174>ABC_WITT_HIGH_SUBST_OF_COEFF</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>m</v>. <m c=8>~</m>(<v>f</v> <v>m</v> = <a s=25>ring_0</a> <v>r</v>)
+             <m c=7>==&gt;</m> <a s=175>abc_witt_high</a> <v>k</v> <v>v</v> (<v>d</v> <m c=36>-</m> <a s=111>abc_witt_weight</a> <v>w</v> <v>m</v>)
+                              (<v>g</v> (<a s=27>poly_const</a> <v>r</v> (<v>f</v> <v>m</v>)))) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)))
+        <m c=7>==&gt;</m> <a s=175>abc_witt_high</a> <v>k</v> <v>v</v> <v>d</v> (<v>g</v> <v>f</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=42>MATCH_MP_TAC</m> <a s=76>ABC_WITT_SUBST_OF_COEFF_GEN</a> <m c=12>THEN</m>
+  <m c=53>MAP_EVERY</m> <m c=54>EXISTS_TAC</m>
+   [<t>`r:A <a s=12>ring</a>`</t>; <t>`k:B <a s=12>ring</a>`</t>; <t>`w:V-&gt;<m c=28>real</m>`</t>; <t>`<a s=170>abc_witt_low</a> (k:B <a s=12>ring</a>) (v:W-&gt;<m c=28>real</m>)`</t>] <m c=12>THEN</m>
+  <m c=18>ASM_REWRITE_TAC</m>[<a s=176>ABC_WITT_HIGH_SUM</a>; <a s=177>ABC_WITT_HIGH_MUL_LOW</a>; <a s=178>ABC_WITT_LOW_PROD</a>;
+                  <a s=179>ABC_WITT_LOW_POW</a>]);;
+<k>let</k> <d s=180>ABC_WITT_HIGH_SUBST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=175>abc_witt_high</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>c</v>. <v>c</v> <m c=31>IN</m> <a s=85>ring_carrier</a> <v>r</v>
+             <m c=7>==&gt;</m> <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<m c=34>&amp;</m>0) (<v>g</v> (<a s=27>poly_const</a> <v>r</v> <v>c</v>))) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)))
+        <m c=7>==&gt;</m> <a s=175>abc_witt_high</a> <v>k</v> <v>v</v> <v>d</v> (<v>g</v> <v>f</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=42>MATCH_MP_TAC</m> <a s=174>ABC_WITT_HIGH_SUBST_OF_COEFF</a> <m c=12>THEN</m>
+  <m c=22>ASM_SMT_TAC</m>[<a s=181>ABC_WITT_LOW_HIGH</a>; <a s=126>ring_polynomial</a>; <a s=139>ring_powerseries</a>; <a s=182>abc_witt_high</a>;
+    <a s=168>abc_witt_on_supp</a>]);;
+<k>let</k> <d s=183>ABC_WITT_HOMOG_SUBST_OF_COEFF</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>m</v>. <m c=8>~</m>(<v>f</v> <v>m</v> = <a s=25>ring_0</a> <v>r</v>)
+             <m c=7>==&gt;</m> <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> (<v>d</v> <m c=36>-</m> <a s=111>abc_witt_weight</a> <v>w</v> <v>m</v>)
+                              (<v>g</v> (<a s=27>poly_const</a> <v>r</v> (<v>f</v> <v>m</v>)))) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)))
+        <m c=7>==&gt;</m> <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> <v>d</v> (<v>g</v> <v>f</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=42>MATCH_MP_TAC</m> <a s=76>ABC_WITT_SUBST_OF_COEFF_GEN</a> <m c=12>THEN</m>
+  <m c=53>MAP_EVERY</m> <m c=54>EXISTS_TAC</m>
+   [<t>`r:A <a s=12>ring</a>`</t>; <t>`k:B <a s=12>ring</a>`</t>; <t>`w:V-&gt;<m c=28>real</m>`</t>; <t>`<a s=184>abc_witt_homog</a> (k:B <a s=12>ring</a>) (v:W-&gt;<m c=28>real</m>)`</t>] <m c=12>THEN</m>
+  <m c=18>ASM_REWRITE_TAC</m>[<a s=185>ABC_WITT_HOMOG_SUM</a>; <a s=186>ABC_WITT_HOMOG_MUL</a>; <a s=187>ABC_WITT_HOMOG_PROD</a>;
+                  <a s=188>ABC_WITT_HOMOG_POW</a>]);;
+<k>let</k> <d s=189>ABC_WITT_HOMOG_SUBST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>g</v> (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<a s=16>poly_ring</a> <v>r</v> (:V),<a s=16>poly_ring</a> <v>k</v> (:W)) <v>g</v> <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=184>abc_witt_homog</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>c</v>. <v>c</v> <m c=31>IN</m> <a s=85>ring_carrier</a> <v>r</v>
+             <m c=7>==&gt;</m> <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> (<m c=34>&amp;</m>0) (<v>g</v> (<a s=27>poly_const</a> <v>r</v> <v>c</v>))) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>g</v> (<a s=32>poly_var</a> <v>r</v> <v>i</v>)))
+        <m c=7>==&gt;</m> <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> <v>d</v> (<v>g</v> <v>f</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=42>MATCH_MP_TAC</m> <a s=183>ABC_WITT_HOMOG_SUBST_OF_COEFF</a> <m c=12>THEN</m>
+  <m c=53>MAP_EVERY</m> <m c=54>EXISTS_TAC</m> [<t>`r:A <a s=12>ring</a>`</t>; <t>`w:V-&gt;<m c=28>real</m>`</t>] <m c=12>THEN</m> <m c=22>ASM_SMT_TAC</m>[<a s=190>abc_witt_homog</a>;
+    <a s=168>abc_witt_on_supp</a>; <a s=126>ring_polynomial</a>; <a s=139>ring_powerseries</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Convenient forms: poly_extend and the renaming of the variables.          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+<k>let</k> <d s=191>ABC_WITT_DEG_EVAL2_HOM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>c</v> (<v>x</v>:V-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) <v>c</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>x</v> <v>i</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W))) <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=157>abc_witt_deg</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v>. <v>a</v> <m c=31>IN</m> <a s=85>ring_carrier</a> <v>r</v> <m c=7>==&gt;</m> <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> (<m c=34>&amp;</m>0) (<v>c</v> <v>a</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>x</v> <v>i</v>))
+        <m c=7>==&gt;</m> <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> <v>d</v> (<a s=192>poly_extend</a> (<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) <v>c</v> <v>x</v> <v>f</v>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=166>ABC_WITT_DEG_SUBST</a>; <a s=193>RING_HOMOMORPHISM_POLY_EXTEND</a>; <a s=194>POLY_EXTEND_CONST</a>;
+    <a s=195>POLY_EXTEND_VAR</a>]);;
+<k>let</k> <d s=196>ABC_WITT_DEG_AEVAL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>h</v> (<v>x</v>:V-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<v>r</v>,<v>k</v>) <v>h</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>x</v> <v>i</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W))) <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=157>abc_witt_deg</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>x</v> <v>i</v>))
+        <m c=7>==&gt;</m> <a s=157>abc_witt_deg</a> <v>k</v> <v>v</v> <v>d</v>
+              (<a s=192>poly_extend</a> (<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) (<a s=27>poly_const</a> <v>k</v> <m c=15>o</m> <v>h</v>) <v>x</v> <v>f</v>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=191>ABC_WITT_DEG_EVAL2_HOM</a>; <m c=19>o_THM</m>; <a s=197>ABC_WITT_DEG_C</a>; <a s=61>RING_HOMOMORPHISM_COMPOSE</a>;
+    <a s=62>RING_HOMOMORPHISM_POLY_CONST</a>]);;
+<k>let</k> <d s=198>ABC_WITT_DEG_RENAME</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>j</v>:V-&gt;W) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=157>abc_witt_deg</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m> (<m c=4>!</m><v>i</v>. <v>v</v> (<v>j</v> <v>i</v>) <m c=56>&lt;=</m> <v>w</v> <v>i</v>)
+        <m c=7>==&gt;</m> <a s=157>abc_witt_deg</a> <v>r</v> <v>v</v> <v>d</v> (<a s=204>tr_mv_polynomial_rename</a> <v>r</v> <v>j</v> <v>f</v>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=205>tr_mv_polynomial_rename</a>; <a s=191>ABC_WITT_DEG_EVAL2_HOM</a>; <a s=62>RING_HOMOMORPHISM_POLY_CONST</a>;
+    <a s=197>ABC_WITT_DEG_C</a>; <a s=206>ABC_WITT_DEG_X</a>; <a s=207>POLY_VAR_UNIV</a>]);;
+<k>let</k> <d s=208>ABC_WITT_LOW_EVAL2_HOM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>c</v> (<v>x</v>:V-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) <v>c</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>x</v> <v>i</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W))) <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=170>abc_witt_low</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v>. <v>a</v> <m c=31>IN</m> <a s=85>ring_carrier</a> <v>r</v> <m c=7>==&gt;</m> <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<m c=34>&amp;</m>0) (<v>c</v> <v>a</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>x</v> <v>i</v>))
+        <m c=7>==&gt;</m> <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> <v>d</v> (<a s=192>poly_extend</a> (<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) <v>c</v> <v>x</v> <v>f</v>)`</t>,
+  <m c=46>REWRITE_TAC</m>[<a s=171>ABC_WITT_LOW_IFF_DEG_NEG</a>; <m c=55>REAL_NEG_0</m>; <a s=191>ABC_WITT_DEG_EVAL2_HOM</a>]);;
+
+<k>let</k> <d s=209>ABC_WITT_LOW_RENAME</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>j</v>:V-&gt;W) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=170>abc_witt_low</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m> (<m c=4>!</m><v>i</v>. <v>w</v> <v>i</v> <m c=56>&lt;=</m> <v>v</v> (<v>j</v> <v>i</v>))
+        <m c=7>==&gt;</m> <a s=170>abc_witt_low</a> <v>r</v> <v>v</v> <v>d</v> (<a s=204>tr_mv_polynomial_rename</a> <v>r</v> <v>j</v> <v>f</v>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=171>ABC_WITT_LOW_IFF_DEG_NEG</a>; <a s=198>ABC_WITT_DEG_RENAME</a>]);;
+<k>let</k> <d s=210>ABC_WITT_HIGH_EVAL2_HOM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>c</v> (<v>x</v>:V-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) <v>c</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>x</v> <v>i</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W))) <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=175>abc_witt_high</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v>. <v>a</v> <m c=31>IN</m> <a s=85>ring_carrier</a> <v>r</v> <m c=7>==&gt;</m> <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<m c=34>&amp;</m>0) (<v>c</v> <v>a</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>x</v> <v>i</v>))
+        <m c=7>==&gt;</m> <a s=175>abc_witt_high</a> <v>k</v> <v>v</v> <v>d</v> (<a s=192>poly_extend</a> (<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) <v>c</v> <v>x</v> <v>f</v>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=180>ABC_WITT_HIGH_SUBST</a>; <a s=193>RING_HOMOMORPHISM_POLY_EXTEND</a>; <a s=194>POLY_EXTEND_CONST</a>;
+    <a s=195>POLY_EXTEND_VAR</a>]);;
+<k>let</k> <d s=211>ABC_WITT_HIGH_AEVAL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>h</v> (<v>x</v>:V-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<v>r</v>,<v>k</v>) <v>h</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>x</v> <v>i</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W))) <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=175>abc_witt_high</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=170>abc_witt_low</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>x</v> <v>i</v>))
+        <m c=7>==&gt;</m> <a s=175>abc_witt_high</a> <v>k</v> <v>v</v> <v>d</v>
+              (<a s=192>poly_extend</a> (<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) (<a s=27>poly_const</a> <v>k</v> <m c=15>o</m> <v>h</v>) <v>x</v> <v>f</v>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=210>ABC_WITT_HIGH_EVAL2_HOM</a>; <m c=19>o_THM</m>; <a s=212>ABC_WITT_LOW_C</a>; <a s=61>RING_HOMOMORPHISM_COMPOSE</a>;
+    <a s=62>RING_HOMOMORPHISM_POLY_CONST</a>]);;
+
+<k>let</k> <d s=213>ABC_WITT_HOMOG_EVAL2_HOM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>c</v> (<v>x</v>:V-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) <v>c</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>x</v> <v>i</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W))) <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=184>abc_witt_homog</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>a</v>. <v>a</v> <m c=31>IN</m> <a s=85>ring_carrier</a> <v>r</v> <m c=7>==&gt;</m> <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> (<m c=34>&amp;</m>0) (<v>c</v> <v>a</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>x</v> <v>i</v>))
+        <m c=7>==&gt;</m> <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> <v>d</v> (<a s=192>poly_extend</a> (<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) <v>c</v> <v>x</v> <v>f</v>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=189>ABC_WITT_HOMOG_SUBST</a>; <a s=193>RING_HOMOMORPHISM_POLY_EXTEND</a>; <a s=194>POLY_EXTEND_CONST</a>;
+    <a s=195>POLY_EXTEND_VAR</a>]);;
+<k>let</k> <d s=214>ABC_WITT_HOMOG_AEVAL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>k</v>:B <a s=12>ring</a>) <v>h</v> (<v>x</v>:V-&gt;(W-&gt;<m c=5>num</m>)-&gt;B) (<v>w</v>:V-&gt;<m c=28>real</m>) (<v>v</v>:W-&gt;<m c=28>real</m>) <v>d</v> <v>f</v>.
+        <a s=15>ring_homomorphism</a>(<v>r</v>,<v>k</v>) <v>h</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>x</v> <v>i</v> <m c=31>IN</m> <a s=85>ring_carrier</a>(<a s=16>poly_ring</a> <v>k</v> (:W))) <m c=6>/\</m>
+        <a s=19>ring_polynomial</a> <v>r</v> <v>f</v> <m c=6>/\</m> <a s=184>abc_witt_homog</a> <v>r</v> <v>w</v> <v>d</v> <v>f</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>i</v>. <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> (<v>w</v> <v>i</v>) (<v>x</v> <v>i</v>))
+        <m c=7>==&gt;</m> <a s=184>abc_witt_homog</a> <v>k</v> <v>v</v> <v>d</v>
+              (<a s=192>poly_extend</a> (<v>r</v>,<a s=16>poly_ring</a> <v>k</v> (:W)) (<a s=27>poly_const</a> <v>k</v> <m c=15>o</m> <v>h</v>) <v>x</v> <v>f</v>)`</t>,
+  <m c=22>ASM_SMT_TAC</m>[<a s=213>ABC_WITT_HOMOG_EVAL2_HOM</a>; <m c=19>o_THM</m>; <a s=215>ABC_WITT_HOMOG_C</a>; <a s=61>RING_HOMOMORPHISM_COMPOSE</a>;
+    <a s=62>RING_HOMOMORPHISM_POLY_CONST</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[236,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2587,"../../hol-light/100/transcendence.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[233,"abc_witt_weight.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[234,"abc_witt_weights_basic.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,34,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[0,29258,6269],[8,62,38],[7,6357,2883],[7,24780,2955],[0,4771,6041],[6,98,68],[7,24187,2944],[0,4832,6042],[6,159,69],[7,859,2863],[0,5102,6047],[6,429,74],[7,49,2852],[7,24217,2952],[7,24198,2946],[7,1852,2864],[7,23714,2940],[9,5150,1052],[7,24894,2956],[7,24222,2953],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[0,9439,6051],[10,19,17],[7,26057,1972],[0,6564,732],[5,762,100],[0,5936,641],[5,134,9],[0,7623,824],[11,675,59],[0,9444,1002],[10,24,2],[7,24978,1882],[0,47531,4875],[12,63,4],[0,47890,4940],[12,422,69],[0,27784,2842],[13,1875,62],[7,6888,703],[7,25322,1924],[0,6441,711],[5,639,79],[0,6206,685],[5,404,53],[0,98,109],[14,28,7],[0,4330,505],[15,66,7],[0,7686,841],[11,738,76],[7,25709,1953],[4,55,1],[7,6500,660],[4,72,2],[3,1694,266],[0,39778,6278],[0,1065,6264],[16,114,75],[0,47602,6205],[12,134,696],[0,47507,6189],[12,39,680],[7,45,2851],[17,105,570],[18,49,270],[0,29695,6076],[0,44716,6167],[19,2659,1253],[20,52,34],[0,54918,6250],[21,2070,351],[17,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[17,130,572],[18,146,271],[0,29792,6077],[0,44741,6169],[22,68,376],[23,447,126],[17,122,571],[18,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[19,2662,1254],[24,46,8],[0,6320,697],[5,518,65],[0,6422,707],[5,620,75],[0,6046,663],[5,244,31],[0,6473,717],[5,671,85],[0,6087,672],[5,285,40],[0,6384,705],[5,582,73],[0,6340,699],[5,538,67],[7,24186,1797],[0,5979,646],[5,177,14],[0,6274,694],[5,472,62],[0,7614,820],[11,666,55],[0,6234,689],[5,432,57],[0,6507,724],[5,705,92],[0,6051,664],[5,249,32],[7,24181,1796],[0,47605,4893],[12,137,22],[7,24318,1824],[7,24309,1823],[7,1882,186],[0,7680,838],[11,732,73],[7,24370,1831],[25,536,31],[25,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[26,557,40],[24,45,0],[7,24916,1875],[4,125,3],[24,58,10],[0,5994,651],[5,192,19],[0,6276,696],[5,474,64],[27,71,7],[27,112,16],[27,138,20],[27,132,19],[4,138,4],[24,57,2],[24,53,1],[4,150,5],[24,62,11],[27,161,22],[0,40171,3854],[28,120,17],[4,159,6],[24,66,12],[27,244,39],[27,362,61],[27,225,36],[27,220,35],[4,173,7],[27,348,58],[24,65,4],[4,184,8],[24,70,13],[27,286,47],[27,317,53],[27,340,57],[27,334,56],[4,198,9],[24,69,5],[4,213,10],[7,25710,2957],[7,26003,1969],[7,25750,1958],[7,25778,1961],[4,223,11],[27,95,12],[4,233,12],[17,75,564],[18,274,273],[0,29920,6079],[0,44686,6161],[29,44818,2800],[20,164,35],[20,163,16],[27,103,14],[7,25190,1908],[4,239,13],[4,249,14],[4,254,15],[4,264,16],[27,185,27],[4,275,17],[4,285,18],[27,303,50]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[17,18],[20,21],[23,24],[30,31],[33,34],[35,36],[37,38],[39,40],[41,42],[43,44],[46,47],[48,49],[50,51],[52,53],[55,56],[57,58],[59,60],[63,64],[65,66],[67,68],[69,70],[71,72],[77,78],[79,80],[81,82],[83,84],[86,87,88,89,90,91],[92,93],[94,95,96,97],[98,99,100,101,102,103],[104,105,106,107,108,109,110],[112,113],[114,115],[116,117],[118,119],[120,121],[122,123],[124,125],[127,128],[129,130],[131,132],[133,134],[135,136],[137,138],[140,141],[145,146],[148,149,150,151,152,153],[158,159],[160,161],[172,173],[199,200,201,202,203]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

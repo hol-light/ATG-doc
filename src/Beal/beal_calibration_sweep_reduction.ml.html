@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_calibration_sweep_reduction.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_calibration_sweep_reduction.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_calibration_sweep_reduction.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (10)</summary><ul class="outline"><li class="k-definition"><a href="#L82" title="beal_cal_sweep_data_tag_estimate">beal_cal_sweep_data_tag_estimate</a></li>
+<li class="k-constant"><a href="#L83" title="beal_cal_sweep_data_tag_estimate">beal_cal_sweep_data_tag_estimate</a></li>
+<li class="k-theorem"><a href="#L104" title="BEAL_CAL_SWEEP_DATA_TAG_ESTIMATE_APPLY">BEAL_CAL_SWEEP_DATA_TAG_ESTIMATE_APPLY</a></li>
+<li class="k-theorem"><a href="#L129" title="BEAL_CAL_SWEEP_DATA_RAW_READ">BEAL_CAL_SWEEP_DATA_RAW_READ</a></li>
+<li class="k-theorem"><a href="#L172" title="BEAL_CAL_SWEEP_DATA_PURE">BEAL_CAL_SWEEP_DATA_PURE</a></li>
+<li class="k-theorem"><a href="#L182" title="BEAL_CAL_SWEEP_DATA_ST_LE_SUB">BEAL_CAL_SWEEP_DATA_ST_LE_SUB</a></li>
+<li class="k-theorem"><a href="#L201" title="BEAL_CAL_SWEEP_DATA_WARM_BOUND">BEAL_CAL_SWEEP_DATA_WARM_BOUND</a></li>
+<li class="k-theorem"><a href="#L278" title="BEAL_CAL_SWEEP_DATA_COLD_LIMIT">BEAL_CAL_SWEEP_DATA_COLD_LIMIT</a></li>
+<li class="k-theorem"><a href="#L292" title="BEAL_CAL_SWEEP_DATA_COLD_BOUND">BEAL_CAL_SWEEP_DATA_COLD_BOUND</a></li>
+<li class="k-theorem"><a href="#L350" title="BEAL_CAL_SWEEP_DATA_SWEEP_UPPER_OF_ESTIMATES">BEAL_CAL_SWEEP_DATA_SWEEP_UPPER_OF_ESTIMATES</a></li></ul></details>
+<details open><summary>Loads (7)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_calibration_sweep_instantiate.ml.html">Beal/beal_calibration_sweep_instantiate.ml</a></li><li><a href="beal_window_price_system.ml.html">Beal/beal_window_price_system.ml</a></li><li><a href="beal_calibration_sweep_dither.ml.html">Beal/beal_calibration_sweep_dither.ml</a></li><li><a href="beal_calibration_sweep_bookkeeping.ml.html">Beal/beal_calibration_sweep_bookkeeping.ml</a></li><li><a href="beal_packet_laws.ml.html">Beal/beal_packet_laws.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_calibration_sweep_tag.ml.html">Beal/beal_calibration_sweep_tag.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="370"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The reduction of the cold sweep bound to the noise estimate and the tag   *)</c>
+<c>(* estimate: in a scaled model at an unramified sweep prime the dither       *)</c>
+<c>(* inequality bills the sweep test (warm bound); the product formula at one  *)</c>
+<c>(* place carries the bound to the cold price as the temperature tends to 0   *)</c>
+<c>(* (cold bound); hence beal_cal_sweep_upper for the cold price of a system.  *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_cal_sweep_data_tag_estimate (:B) (:I) k g  the tag estimate        *)</c>
+<c>(*   BEAL_CAL_SWEEP_DATA_RAW_READ                    the reading of the taps *)</c>
+<c>(*   BEAL_CAL_SWEEP_DATA_PURE                        the test is pure        *)</c>
+<c>(*   BEAL_CAL_SWEEP_DATA_WARM_BOUND                  the warm bound          *)</c>
+<c>(*   BEAL_CAL_SWEEP_DATA_COLD_BOUND                  the cold bound          *)</c>
+<c>(*   BEAL_CAL_SWEEP_DATA_SWEEP_UPPER_OF_ESTIMATES    the reduction           *)</c>
+<c>(* (The name BEAL_CAL_SWEEP_DATA_TAG_ESTIMATE is that of the theorem of      *)</c>
+<c>(* Beal/beal_calibration_sweep_tag.ml that proves the estimate; the          *)</c>
+<c>(* unfolding of the definition is BEAL_CAL_SWEEP_DATA_TAG_ESTIMATE_APPLY.)   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_calibration_sweep_instantiate.ml and          *)</c>
+<c>(* Beal/beal_window_price_system.ml).                                        *)</c>
+<c>(* - Generic in the field: k:K ring. A scaled model is Z:beal_sm (type       *)</c>
+<c>(*   variables K, B, I) with beal_sm_scaled_model k v kappa Z (v the place,  *)</c>
+<c>(*   kappa the temperature); its series beal_sm_series Z is a series with    *)</c>
+<c>(*   laboratories over B on the index type beal_sm_iota =                    *)</c>
+<c>(*   I#(B)beal_lm_iota. A system is P:beal_wp_system with beal_wp_system     *)</c>
+<c>(*   (:B) (:I) k P (which contains number_field k); its cold price is        *)</c>
+<c>(*   beal_wp_system_c P; the test price of a scaled model is                 *)</c>
+<c>(*   beal_sm_test_price k v kappa Z.                                         *)</c>
+<c>(* - beal_cal_sweep_data_tag_estimate quantifies over all scaled models at   *)</c>
+<c>(*   a place inside a definition: the predicate has the types B, I of the    *)</c>
+<c>(*   scaled models as phantom arguments (as beal_wp_system (:B) (:I) k P).   *)</c>
+<c>(*   The tagging scheme t carries its validity beal_cal_sweep_data_tags      *)</c>
+<c>(*   (beal_sm_series Z) k A J sd t inside the existential; the equation for  *)</c>
+<c>(*   beal_cal_sweep_data_tags_markers t is an equation of readings           *)</c>
+<c>(*   (equality of normalized predicates).                                    *)</c>
+<c>(* - beal_cal_sweep_data_noise_estimate is used at the series of the scaled  *)</c>
+<c>(*   models: its phantom types are (:B) (:beal_sm_iota); the tag estimate    *)</c>
+<c>(*   and the system have (:B) (:I). So                                       *)</c>
+<c>(*   BEAL_CAL_SWEEP_DATA_SWEEP_UPPER_OF_ESTIMATES is polymorphic in B and I, *)</c>
+<c>(*   and Beal/beal_calibration_sweep.ml, which uses it, supplies the noise   *)</c>
+<c>(*   estimate at these types.                                                *)</c>
+<c>(* - The standard part of an asymptotic quantity is beal_asym_st u x for a   *)</c>
+<c>(*   representative x:I-&gt;real; 0 &lt;= x is beal_asym_le u (\i. &amp;0) x.          *)</c>
+<c>(* - The quotient by q * omega * card A is written as in                     *)</c>
+<c>(*   beal_cal_sweep_upper; for all sufficiently large g is ?g0. !g.          *)</c>
+<c>(*   beal_rate_le g0 g ==&gt; ..                                                *)</c>
+<c>(* - BEAL_CAL_SWEEP_DATA_WARM_BOUND and _COLD_BOUND have ~(A = {}) and the   *)</c>
+<c>(*   typing of the datum; BEAL_CAL_SWEEP_DATA_SWEEP_UPPER_OF_ESTIMATES is    *)</c>
+<c>(*   proved from _COLD_BOUND, BEAL_CAL_SWEEP_DATA_PRIME_UNRAMIFIED and the   *)</c>
+<c>(*   definition of beal_cal_sweep_upper.                                     *)</c>
+<c>(* - BEAL_CAL_SWEEP_DATA_PURE needs number_field k, FINITE A and the datum.  *)</c>
+<c>(* Inputs: Beal/beal_calibration_sweep_instantiate.ml                        *)</c>
+<c>(* (BEAL_CAL_SWEEP_DATA_PRIME_UNRAMIFIED, the noise estimate,                *)</c>
+<c>(* beal_cal_sweep_data_tile, beal_cal_sweep_data_error),                     *)</c>
+<c>(* Beal/beal_window_price_system.ml (systems, BEAL_WP_SYSTEM_PF_SINGLE,      *)</c>
+<c>(* _W_TRANSFER and the transfer tactic),                                     *)</c>
+<c>(* Beal/beal_calibration_sweep_dither.ml (BEAL_CAL_SWEEP_DATA_TAGS_DITHER),  *)</c>
+<c>(* Beal/beal_calibration_sweep_bookkeeping.ml                                *)</c>
+<c>(* (BEAL_CAL_SWEEP_DATA_DITHER_TEST_PRICE), Beal/beal_packet_laws.ml         *)</c>
+<c>(* (BEAL_PACKET_MARKERS_PURE, _TAPS_TAPS, BEAL_ANGLE_LEAF_LEN_LE).           *)</c>
+<c>(* Arithmetic priority: real. Natural-number binders (q) annotated.          *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_sweep_instantiate.ml.html"><g>"Beal/beal_calibration_sweep_instantiate.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_price_system.ml.html"><g>"Beal/beal_window_price_system.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_sweep_dither.ml.html"><g>"Beal/beal_calibration_sweep_dither.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_sweep_bookkeeping.ml.html"><g>"Beal/beal_calibration_sweep_bookkeeping.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_packet_laws.ml.html"><g>"Beal/beal_packet_laws.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The tag estimate.                                                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The tag estimate for g: the rebate part of the estimate: saturated tags   *)</c>
+<c>(* and affordable markers supplying them. The types B, I of the scaled       *)</c>
+<c>(* models are phantom arguments.                                             *)</c>
+<k>let</k> <d s=7>beal_cal_sweep_data_tag_estimate</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_cal_sweep_data_tag_estimate</d> (ub:B-&gt;<m c=4>bool</m>) (ui:I-&gt;<m c=4>bool</m>) (k:K <a s=15>ring</a>)
+                                   (g:<a s=16>beal_rate</a>) &lt;=&gt;
+    <m c=5>!</m>(<v>q</v>:<m c=6>num</m>) <v>A</v> <v>J</v> <v>sd</v> <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=21>beal_sm</a>).
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <m c=7>FINITE</m> <v>J</v> <m c=8>/\</m>
+        <a s=26>beal_cal_sweep_data</a> k <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=8>/\</m>
+        <a s=27>beal_cal_sweep_data_valid</a> k <v>q</v> <v>A</v> <v>J</v> <v>sd</v> g <m c=8>/\</m>
+        <v>v</v> <m c=9>IN</m> <a s=30>tr_arith_fin_place</a> k <m c=8>/\</m> <a s=31>beal_cal_sweep_prime_ok</a> k g <v>v</v> <m c=8>/\</m>
+        <a s=32>tr_arith_fin_place_abv</a> k <v>v</v>
+          (<a s=33>ring_of_int</a> k (<a s=34>number_field_discriminant</a> k)) = <m c=10>&amp;</m>1 <m c=8>/\</m>
+        <m c=10>&amp;</m>0 <m c=11>&lt;</m> <v>kappa</v> <m c=8>/\</m> <a s=45>beal_sm_scaled_model</a> k <v>v</v> <v>kappa</v> <v>Z</v>
+        <m c=12>==&gt;</m> <m c=13>?</m><v>t</v>. <a s=50>beal_cal_sweep_data_tags</a> (<a s=51>beal_sm_series</a> <v>Z</v>) k <v>A</v> <v>J</v> <v>sd</v> <v>t</v> <m c=8>/\</m>
+                <a s=52>beal_cal_sweep_data_tags_valid</a> (<a s=51>beal_sm_series</a> <v>Z</v>) k <v>q</v> <v>A</v> <v>J</v> <v>sd</v>
+                  (<a s=53>beal_cal_sweep_data_tile</a> k <v>v</v>) <v>t</v> (<a s=54>beal_rate_r</a> g (<m c=10>&amp;</m>12000)) <m c=8>/\</m>
+                <a s=55>beal_cal_sweep_data_tags_markers</a> <v>t</v> =
+                <a s=56>beal_wp_test_read</a> k <v>v</v> <v>kappa</v> <v>Z</v>
+                  (<a s=57>beal_packet_env</a> <v>A</v> (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>))
+                  (<a s=59>beal_packet_markers</a> k <v>q</v> <v>A</v> (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>)
+                     (<a s=60>beal_cal_sweep_data_slots</a> <v>sd</v>)
+                     (<a s=61>beal_cal_sweep_data_top</a> <v>sd</v>))`</t>;;
+
+<c>(* The unfolding of the tag estimate at a scaled model                       *)</c>
+<k>let</k> <d s=62>BEAL_CAL_SWEEP_DATA_TAG_ESTIMATE_APPLY</d> = <m c=14>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:K <a s=15>ring</a>) <v>g</v> (<v>q</v>:<m c=6>num</m>) <v>A</v> <v>J</v> <v>sd</v> <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=21>beal_sm</a>).
+        <a s=12>beal_cal_sweep_data_tag_estimate</a> (:B) (:I) <v>k</v> <v>g</v> <m c=8>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <m c=7>FINITE</m> <v>J</v> <m c=8>/\</m>
+        <a s=26>beal_cal_sweep_data</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=8>/\</m>
+        <a s=27>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <m c=8>/\</m>
+        <v>v</v> <m c=9>IN</m> <a s=30>tr_arith_fin_place</a> <v>k</v> <m c=8>/\</m> <a s=31>beal_cal_sweep_prime_ok</a> <v>k</v> <v>g</v> <v>v</v> <m c=8>/\</m>
+        <a s=32>tr_arith_fin_place_abv</a> <v>k</v> <v>v</v>
+          (<a s=33>ring_of_int</a> <v>k</v> (<a s=34>number_field_discriminant</a> <v>k</v>)) = <m c=10>&amp;</m>1 <m c=8>/\</m>
+        <m c=10>&amp;</m>0 <m c=11>&lt;</m> <v>kappa</v> <m c=8>/\</m> <a s=45>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+        <m c=12>==&gt;</m> <m c=13>?</m><v>t</v>. <a s=50>beal_cal_sweep_data_tags</a> (<a s=51>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>A</v> <v>J</v> <v>sd</v> <v>t</v> <m c=8>/\</m>
+                <a s=52>beal_cal_sweep_data_tags_valid</a> (<a s=51>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v>
+                  (<a s=53>beal_cal_sweep_data_tile</a> <v>k</v> <v>v</v>) <v>t</v> (<a s=54>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>12000)) <m c=8>/\</m>
+                <a s=55>beal_cal_sweep_data_tags_markers</a> <v>t</v> =
+                <a s=56>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+                  (<a s=57>beal_packet_env</a> <v>A</v> (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>))
+                  (<a s=59>beal_packet_markers</a> <v>k</v> <v>q</v> <v>A</v> (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>)
+                     (<a s=60>beal_cal_sweep_data_slots</a> <v>sd</v>)
+                     (<a s=61>beal_cal_sweep_data_top</a> <v>sd</v>))`</t>,
+  <m c=15>ASM_SMT_TAC</m>[<a s=7>beal_cal_sweep_data_tag_estimate</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The reading of the taps and the purity of the test.                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=67>BEAL_CAL_SWEEP_DATA_RAW_READ</d> = <m c=14>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:K <a s=15>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=21>beal_sm</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v>.
+        <a s=45>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=8>/\</m> <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m>
+        <a s=26>beal_cal_sweep_data</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v>
+        <m c=12>==&gt;</m> <a s=56>beal_wp_test_read</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+              (<a s=57>beal_packet_env</a> <v>A</v> (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>))
+              (<a s=68>beal_packet_taps</a> <v>k</v> <v>q</v> <v>A</v> (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>)
+                 (<a s=69>beal_cal_sweep_data_mat_b</a> <v>sd</v>) (<a s=70>beal_cal_sweep_data_h</a> <v>sd</v>) 0) =
+            <a s=71>beal_cal_sweep_data_raw</a> (<a s=51>beal_sm_series</a> <v>Z</v>) <v>k</v> <v>q</v> <v>A</v> <v>sd</v>`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>INST</m> [<t>`<a s=58>beal_cal_sweep_data_p</a> (sd:<a s=82>beal_cal_sweep_data</a>)`</t>,<t>`P:<a s=83>beal_packet</a>`</t>]
+    (<m c=21>SPEC_ALL</m> <a s=86>BEAL_PACKET_ENV_FINITE</a>)) <m c=18>THEN</m>
+  <m c=22>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_MESON_TAC</m>[<a s=93>BEAL_CAL_SWEEP_DATA_PACKET</a>]; <m c=17>STRIP_TAC</m>] <m c=18>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<a s=96>beal_packet_taps</a>; <a s=97>beal_packet_tap</a>; <a s=98>beal_cal_sweep_data_raw</a>;
+    <a s=99>BEAL_WP_TEST_READ_SUM</a>; <a s=100>BEAL_WP_TEST_SUM</a>; <m c=26>FINITE_NUMSEG_LT</m>; <a s=103>BEAL_WP_TEST_TAP</a>;
+    <a s=104>BEAL_PACKET_ROW_TAP</a>; <a s=105>BEAL_WP_TEST_READ_TAP</a>; <a s=106>beal_wp_tap_read</a>;
+    <a s=107>BEAL_PACKET_ROW_TAP_CLAUSES</a>] <m c=18>THEN</m>
+  <m c=27>SUBGOAL_THEN</m>
+   <t>`<m c=5>!</m><v>a</v> (<v>i</v>:<m c=6>num</m>).
+        <v>a</v> <m c=9>IN</m> A
+        <m c=12>==&gt;</m> <a s=110>beal_pc_read_tap_mod</a> (<a s=51>beal_sm_series</a> (Z:<a s=21>beal_sm</a>)) (k:K <a s=15>ring</a>)
+              (<a s=57>beal_packet_env</a> A (<a s=58>beal_cal_sweep_data_p</a> sd))
+              (<a s=111>beal_angle_cut</a> (<a s=112>beal_packet_angle</a> (<a s=58>beal_cal_sweep_data_p</a> sd)))
+              (<a s=70>beal_cal_sweep_data_h</a> sd <v>a</v>) 0
+              (<m c=28>RESTRICTION</m>
+                 (<a s=115>beal_cone_env_carrier</a>
+                    (<a s=57>beal_packet_env</a> A (<a s=58>beal_cal_sweep_data_p</a> sd)))
+                 (<a s=116>beal_packet_row</a> k q A (<a s=58>beal_cal_sweep_data_p</a> sd)
+                    (<a s=69>beal_cal_sweep_data_mat_b</a> sd <v>a</v>) <v>i</v>)) =
+            <a s=110>beal_pc_read_tap_mod</a> (<a s=51>beal_sm_series</a> Z) k
+              (<a s=57>beal_packet_env</a> A (<a s=58>beal_cal_sweep_data_p</a> sd))
+              (<a s=111>beal_angle_cut</a> (<a s=112>beal_packet_angle</a> (<a s=58>beal_cal_sweep_data_p</a> sd)))
+              (<a s=70>beal_cal_sweep_data_h</a> sd <v>a</v>) 0
+              (\<v>x</v>. <a s=117>rmatrix_apply</a> (<a s=118>ring_of_integers</a> k) A A
+                     (<a s=69>beal_cal_sweep_data_mat_b</a> sd)
+                     (<a s=119>beal_cal_sweep_data_output</a> k q A sd <v>i</v> <v>x</v>) <v>a</v>)`</t>
+  <m c=29>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m> <m c=30>MATCH_MP_TAC</m> <a s=124>BEAL_PC_READ_TAP_MOD_AGREE</a> <m c=18>THEN</m>
+    <m c=25>ASM_SIMP_TAC</m>[<m c=31>RESTRICTION</m>; <a s=127>RMATRIX_APPLY_COMPONENT</a>; <a s=128>beal_packet_row</a>;
+      <a s=129>beal_cal_sweep_data_output</a>];
+    <m c=32>REWRITE_TAC</m>[<a s=132>beal_pc_read_fsup</a>; <m c=33>FUN_EQ_THM</m>] <m c=18>THEN</m> <m c=15>ASM_SMT_TAC</m>[]]);;
+
+<k>let</k> <d s=135>BEAL_CAL_SWEEP_DATA_PURE</d> = <m c=14>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:K <a s=15>ring</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v>.
+        <a s=136>number_field</a> <v>k</v> <m c=8>/\</m> <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <a s=26>beal_cal_sweep_data</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v>
+        <m c=12>==&gt;</m> <a s=137>beal_wp_test_pure</a> <v>k</v> (<a s=138>beal_cal_sweep_data_test</a> <v>k</v> <v>q</v> <v>A</v> <v>sd</v>)`</t>,
+  <m c=15>ASM_SMT_TAC</m>[<a s=139>beal_cal_sweep_data_test</a>; <a s=140>beal_wp_test_pure</a>; <a s=141>BEAL_WP_TEST_ALL_ADD</a>;
+    <a s=142>BEAL_PACKET_MARKERS_PURE</a>; <a s=93>BEAL_CAL_SWEEP_DATA_PACKET</a>;
+    <a s=143>BEAL_CAL_SWEEP_DATA_SLOTS</a>; <a s=144>BEAL_WP_TEST_TAPS_PURE</a>; <a s=145>BEAL_PACKET_TAPS_TAPS</a>]);;
+
+<c>(* The standard part of a nonnegative asymptotic quantity that is bounded    *)</c>
+<c>(* above                                                                     *)</c>
+<k>let</k> <d s=146>BEAL_CAL_SWEEP_DATA_ST_LE_SUB</d> = <m c=14>prove</m>
+ (<t>`<m c=5>!</m>(<v>u</v>:(I)<a s=147>net</a>) <v>x</v> <v>a</v> <v>b</v>.
+        <a s=148>lib_ultrafilter</a> <v>u</v> <m c=8>/\</m>
+        <a s=149>beal_asym_le</a> <v>u</v> (\<v>i</v>. <m c=10>&amp;</m>0) <v>x</v> <m c=8>/\</m>
+        <a s=149>beal_asym_le</a> <v>u</v> (\<v>i</v>. <v>x</v> <v>i</v> <m c=34>+</m> <v>a</v>) (\<v>i</v>. <v>b</v>)
+        <m c=12>==&gt;</m> <a s=156>beal_asym_st</a> <v>u</v> <v>x</v> <m c=34>+</m> <v>a</v> <m c=35>&lt;=</m> <v>b</v>`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`u:(I)<a s=147>net</a>`</t>; <t>`x:I-&gt;<m c=37>real</m>`</t>; <t>`b <m c=38>-</m> a:<m c=37>real</m>`</t>]
+    <a s=173>BEAL_ASYM_CONST_ST_OF_NONNEG</a>) <m c=18>THEN</m>
+  <m c=39>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m> <m c=22>ANTS_TAC</m> <m c=23>THENL</m>
+   [<a s=176>BEAL_ASYM_ASM_ARITH_TAC</a>[]; <m c=40>DISCH_TAC</m>] <m c=18>THEN</m>
+  <m c=41>FIRST_ASSUM</m>(<k>fun</k> th -&gt;
+    <m c=42>GEN_REWRITE_TAC</m> <m c=43>I</m> [<m c=44>GSYM</m>(<m c=45>MATCH_MP</m> <a s=189>BEAL_ASYM_CONST_LE</a> <a href="#L193">th</a>)]) <m c=18>THEN</m>
+  <a s=176>BEAL_ASYM_ASM_ARITH_TAC</a>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The warm and the cold bound.                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=190>BEAL_CAL_SWEEP_DATA_WARM_BOUND</d> = <m c=14>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:K <a s=15>ring</a>) <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=21>beal_sm</a>).
+        <a s=191>beal_cal_sweep_data_noise_estimate</a> (:B) (:<a s=192>beal_sm_iota</a>) <v>k</v> <v>g</v> <m c=8>/\</m>
+        <a s=12>beal_cal_sweep_data_tag_estimate</a> (:B) (:I) <v>k</v> <v>g</v> <m c=8>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <m c=46>~</m>(<v>A</v> = {}) <m c=8>/\</m> <m c=7>FINITE</m> <v>J</v> <m c=8>/\</m>
+        <a s=26>beal_cal_sweep_data</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=8>/\</m>
+        <a s=27>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <m c=8>/\</m>
+        <v>v</v> <m c=9>IN</m> <a s=30>tr_arith_fin_place</a> <v>k</v> <m c=8>/\</m> <a s=31>beal_cal_sweep_prime_ok</a> <v>k</v> <v>g</v> <v>v</v> <m c=8>/\</m>
+        <a s=32>tr_arith_fin_place_abv</a> <v>k</v> <v>v</v>
+          (<a s=33>ring_of_int</a> <v>k</v> (<a s=34>number_field_discriminant</a> <v>k</v>)) = <m c=10>&amp;</m>1 <m c=8>/\</m>
+        <m c=10>&amp;</m>0 <m c=11>&lt;</m> <v>kappa</v> <m c=8>/\</m> <a s=45>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+        <m c=12>==&gt;</m> <a s=195>beal_sm_test_price</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v>
+              (<a s=57>beal_packet_env</a> <v>A</v> (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>))
+              (<a s=138>beal_cal_sweep_data_test</a> <v>k</v> <v>q</v> <v>A</v> <v>sd</v>) <m c=47>/</m>
+            (<m c=10>&amp;</m><v>q</v> <m c=48>*</m> <a s=205>beal_angle_omega</a> (<a s=112>beal_packet_angle</a>
+                                      (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>)) <m c=48>*</m>
+             <m c=10>&amp;</m>(<m c=49>CARD</m> <v>A</v>)) <m c=35>&lt;=</m>
+            <a s=208>beal_cal_sweep_data_pred</a> <v>k</v> <v>A</v> <v>J</v> <v>sd</v> <m c=34>+</m> <a s=54>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>7500)`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m>
+  <m c=41>FIRST_ASSUM</m>(<m c=29>ASSUME_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a s=211>BEAL_SM_NUMBER_FIELD</a>) <m c=18>THEN</m>
+  <m c=41>FIRST_ASSUM</m>(<m c=29>ASSUME_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a s=212>BEAL_SM_SERIES</a>) <m c=18>THEN</m>
+  <m c=41>FIRST_ASSUM</m>(<m c=29>ASSUME_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a s=213>BEAL_SM_UU</a>) <m c=18>THEN</m>
+  <m c=41>FIRST_ASSUM</m>(<m c=29>ASSUME_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a s=214>BEAL_SM_COUNTABLY_INCOMPLETE</a>) <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=36>ISPECL</m>
+   [<t>`k:K <a s=15>ring</a>`</t>; <t>`g:<a s=16>beal_rate</a>`</t>; <t>`q:<m c=6>num</m>`</t>; <t>`A:<a s=215>idx</a>-&gt;<m c=4>bool</m>`</t>; <t>`J:<a s=215>idx</a>-&gt;<m c=4>bool</m>`</t>;
+    <t>`sd:<a s=82>beal_cal_sweep_data</a>`</t>; <t>`v:K-&gt;<m c=4>bool</m>`</t>; <t>`<a s=51>beal_sm_series</a> (Z:<a s=21>beal_sm</a>)`</t>]
+   <a s=216>BEAL_CAL_SWEEP_DATA_NOISE_ESTIMATE_APPLY</a>) <m c=18>THEN</m>
+  <m c=39>ASM_REWRITE_TAC</m>[<a s=217>BEAL_SM_SERIES_U</a>] <m c=18>THEN</m>
+  <m c=51>DISCH_THEN</m>(<m c=52>X_CHOOSE_THEN</m> <t>`c:<m c=37>real</m>`</t> (<m c=52>X_CHOOSE_THEN</m> <t>`e:<m c=37>real</m>`</t>
+    <m c=53>STRIP_ASSUME_TAC</m>)) <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=21>SPEC_ALL</m> <a s=62>BEAL_CAL_SWEEP_DATA_TAG_ESTIMATE_APPLY</a>) <m c=18>THEN</m>
+  <m c=39>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m>
+  <m c=51>DISCH_THEN</m>(<m c=54>CHOOSE_THEN</m> <m c=53>STRIP_ASSUME_TAC</m>) <m c=18>THEN</m>
+  <m c=41>FIRST_ASSUM</m>(<m c=19>MP_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> (<m c=55>REWRITE_RULE</m>[<m c=56>IMP_CONJ</m>]
+   (<m c=36>ISPECL</m> [<t>`<a s=51>beal_sm_series</a> (Z:<a s=21>beal_sm</a>)`</t>; <t>`k:K <a s=15>ring</a>`</t>; <t>`q:<m c=6>num</m>`</t>; <t>`A:<a s=215>idx</a>-&gt;<m c=4>bool</m>`</t>;
+            <t>`J:<a s=215>idx</a>-&gt;<m c=4>bool</m>`</t>; <t>`sd:<a s=82>beal_cal_sweep_data</a>`</t>;
+            <t>`<a s=53>beal_cal_sweep_data_tile</a> (k:K <a s=15>ring</a>) v`</t>]
+     <a s=230>BEAL_CAL_SWEEP_DATA_TAGS_DITHER</a>))) <m c=18>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<a s=231>BEAL_CAL_SWEEP_DATA_TILE</a>] <m c=18>THEN</m>
+  <m c=51>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=41>FIRST_ASSUM</m>(<m c=19>MP_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a href="#L240">th</a>)) <m c=18>THEN</m>
+  <m c=51>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=50>o</m> <m c=57>SPECL</m>
+   [<t>`g:<a s=16>beal_rate</a>`</t>; <t>`c:<m c=37>real</m>`</t>; <t>`e:<m c=37>real</m>`</t>; <t>`<a s=54>beal_rate_r</a> g (<m c=10>&amp;</m>12000)`</t>]) <m c=18>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<m c=58>REAL_LE_REFL</m>; <a s=217>BEAL_SM_SERIES_U</a>; <m c=44>GSYM</m> <a s=67>BEAL_CAL_SWEEP_DATA_RAW_READ</a>;
+    <m c=44>GSYM</m> <a s=236>BEAL_WP_TEST_READ_ADD</a>; <m c=44>GSYM</m> <a s=139>beal_cal_sweep_data_test</a>] <m c=18>THEN</m>
+  <m c=40>DISCH_TAC</m> <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>INST</m> [<t>`<a s=58>beal_cal_sweep_data_p</a> (sd:<a s=82>beal_cal_sweep_data</a>)`</t>,<t>`P:<a s=83>beal_packet</a>`</t>]
+    (<m c=21>SPEC_ALL</m> <a s=86>BEAL_PACKET_ENV_FINITE</a>)) <m c=18>THEN</m>
+  <m c=22>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=93>BEAL_CAL_SWEEP_DATA_PACKET</a>]; <m c=17>STRIP_TAC</m>] <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=36>ISPECL</m>
+   [<t>`<a s=237>beal_sm_uu</a> (Z:<a s=21>beal_sm</a>)`</t>;
+    <t>`<a s=238>beal_pc_read_cost</a> (<a s=51>beal_sm_series</a> (Z:<a s=21>beal_sm</a>))
+       (\<v>z</v>. <a s=57>beal_packet_env</a> A (<a s=58>beal_cal_sweep_data_p</a> sd))
+       (<a s=56>beal_wp_test_read</a> (k:K <a s=15>ring</a>) v kappa Z
+          (<a s=57>beal_packet_env</a> A (<a s=58>beal_cal_sweep_data_p</a> sd))
+          (<a s=138>beal_cal_sweep_data_test</a> k q A sd))`</t>;
+    <t>`<a s=239>beal_cal_sweep_data_reward</a> q A J (sd:<a s=82>beal_cal_sweep_data</a>)
+       (<a s=54>beal_rate_r</a> g (<m c=10>&amp;</m>12000))`</t>;
+    <t>`<a s=240>beal_cal_sweep_data_leaf_cost</a> A (sd:<a s=82>beal_cal_sweep_data</a>) <m c=34>+</m>
+     <a s=241>beal_cal_sweep_data_marker_cost</a> q A J sd <m c=34>+</m>
+     <a s=242>beal_cal_sweep_data_entropy</a> (k:K <a s=15>ring</a>) q A sd c e <m c=34>+</m>
+     <a s=243>beal_cal_sweep_data_padding</a> q A J sd (<a s=54>beal_rate_r</a> g (<m c=10>&amp;</m>12000))`</t>]
+   <a s=146>BEAL_CAL_SWEEP_DATA_ST_LE_SUB</a>) <m c=18>THEN</m>
+  <m c=39>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m> <m c=22>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=244>BEAL_PC_READ_COST_NONNEG</a>; <a s=217>BEAL_SM_SERIES_U</a>; <a s=245>BEAL_WP_TEST_READ</a>;
+     <a s=246>BEAL_CAL_SWEEP_DATA_TEST</a>];
+    <m c=32>REWRITE_TAC</m>[<m c=44>GSYM</m> <a s=247>BEAL_SM_TEST_PRICE_COST</a>] <m c=18>THEN</m> <m c=40>DISCH_TAC</m>] <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>INST</m>
+   [<t>`<a s=54>beal_rate_r</a> g (<m c=10>&amp;</m>12000)`</t>,<t>`H:<m c=37>real</m>`</t>;
+    <t>`<a s=195>beal_sm_test_price</a> (k:K <a s=15>ring</a>) v kappa (Z:<a s=21>beal_sm</a>)
+       (<a s=57>beal_packet_env</a> A (<a s=58>beal_cal_sweep_data_p</a> sd))
+       (<a s=138>beal_cal_sweep_data_test</a> k q A sd)`</t>,<t>`cost:<m c=37>real</m>`</t>]
+   (<m c=21>SPEC_ALL</m> <a s=248>BEAL_CAL_SWEEP_DATA_DITHER_TEST_PRICE</a>)) <m c=18>THEN</m>
+  <m c=15>ASM_SMT_TAC</m>[<a s=249>beal_cal_sweep_data_error</a>; <a s=250>BEAL_CAL_SWEEP_DATA_VALID_BASE_LE_TOP</a>;
+    <a s=251>BEAL_ANGLE_LEAF_LEN_LE</a>; <a s=252>BEAL_ANGLE_POS</a>]);;
+
+<c>(* A bound for every positive temperature holds in the limit (kappa to 0)    *)</c>
+<k>let</k> <d s=253>BEAL_CAL_SWEEP_DATA_COLD_LIMIT</d> = <m c=14>prove</m>
+ (<t>`<m c=5>!</m><v>c</v> <v>x</v> <v>f</v>. (<m c=5>!</m><v>kappa</v>. <m c=10>&amp;</m>0 <m c=11>&lt;</m> <v>kappa</v> <m c=12>==&gt;</m> <v>c</v> <m c=35>&lt;=</m> <v>x</v> <m c=34>+</m> <v>kappa</v> <m c=48>*</m> <v>f</v>) <m c=12>==&gt;</m> <v>c</v> <m c=35>&lt;=</m> <v>x</v>`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m> <m c=59>ASM_CASES_TAC</m> <t>`f <m c=35>&lt;=</m> <m c=10>&amp;</m>0`</t> <m c=23>THENL</m>
+   [<m c=60>FIRST_X_ASSUM</m>(<m c=19>MP_TAC</m> <m c=50>o</m> <m c=61>SPEC</m> <t>`<m c=10>&amp;</m>1`</t>) <m c=18>THEN</m> <m c=62>ASM_REAL_ARITH_TAC</m>;
+    <m c=63>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=30>MATCH_MP_TAC</m>(<m c=64>REAL_ARITH</m> <t>`<m c=46>~</m>(<m c=10>&amp;</m>0 <m c=11>&lt;</m> c <m c=38>-</m> x) <m c=12>==&gt;</m> c <m c=35>&lt;=</m> x`</t>) <m c=18>THEN</m> <m c=40>DISCH_TAC</m> <m c=18>THEN</m>
+  <m c=60>FIRST_X_ASSUM</m>(<m c=19>MP_TAC</m> <m c=50>o</m> <m c=61>SPEC</m> <t>`(c <m c=38>-</m> x) <m c=47>/</m> (<m c=10>&amp;</m>2 <m c=48>*</m> f)`</t>) <m c=18>THEN</m>
+  <m c=27>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> <m c=10>&amp;</m>2 <m c=48>*</m> f`</t> <m c=29>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=62>ASM_REAL_ARITH_TAC</m>; <m c=63>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<m c=65>REAL_LT_DIV</m>] <m c=18>THEN</m>
+  <m c=27>SUBGOAL_THEN</m> <t>`(c <m c=38>-</m> x) <m c=47>/</m> (<m c=10>&amp;</m>2 <m c=48>*</m> f) <m c=48>*</m> f = (c <m c=38>-</m> x) <m c=47>/</m> <m c=10>&amp;</m>2`</t> <m c=66>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=67>UNDISCH_TAC</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> <m c=10>&amp;</m>2 <m c=48>*</m> f`</t> <m c=18>THEN</m> <m c=68>CONV_TAC</m> <m c=69>REAL_FIELD</m>;
+    <m c=62>ASM_REAL_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=280>BEAL_CAL_SWEEP_DATA_COLD_BOUND</d> = <m c=14>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:K <a s=15>ring</a>) <v>P</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <v>v</v>.
+        <a s=281>beal_wp_system</a> (:B) (:I) <v>k</v> <v>P</v> <m c=8>/\</m>
+        <a s=191>beal_cal_sweep_data_noise_estimate</a> (:B) (:<a s=192>beal_sm_iota</a>) <v>k</v> <v>g</v> <m c=8>/\</m>
+        <a s=12>beal_cal_sweep_data_tag_estimate</a> (:B) (:I) <v>k</v> <v>g</v> <m c=8>/\</m>
+        <m c=7>FINITE</m> <v>A</v> <m c=8>/\</m> <m c=46>~</m>(<v>A</v> = {}) <m c=8>/\</m> <m c=7>FINITE</m> <v>J</v> <m c=8>/\</m>
+        <a s=26>beal_cal_sweep_data</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <m c=8>/\</m>
+        <a s=27>beal_cal_sweep_data_valid</a> <v>k</v> <v>q</v> <v>A</v> <v>J</v> <v>sd</v> <v>g</v> <m c=8>/\</m>
+        <v>v</v> <m c=9>IN</m> <a s=30>tr_arith_fin_place</a> <v>k</v> <m c=8>/\</m> <a s=31>beal_cal_sweep_prime_ok</a> <v>k</v> <v>g</v> <v>v</v> <m c=8>/\</m>
+        <a s=32>tr_arith_fin_place_abv</a> <v>k</v> <v>v</v>
+          (<a s=33>ring_of_int</a> <v>k</v> (<a s=34>number_field_discriminant</a> <v>k</v>)) = <m c=10>&amp;</m>1
+        <m c=12>==&gt;</m> <a s=282>beal_wp_system_c</a> <v>P</v>
+              (<a s=57>beal_packet_env</a> <v>A</v> (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>))
+              (<a s=138>beal_cal_sweep_data_test</a> <v>k</v> <v>q</v> <v>A</v> <v>sd</v>) <m c=47>/</m>
+            (<m c=10>&amp;</m><v>q</v> <m c=48>*</m> <a s=205>beal_angle_omega</a> (<a s=112>beal_packet_angle</a>
+                                      (<a s=58>beal_cal_sweep_data_p</a> <v>sd</v>)) <m c=48>*</m>
+             <m c=10>&amp;</m>(<m c=49>CARD</m> <v>A</v>)) <m c=35>&lt;=</m>
+            <a s=208>beal_cal_sweep_data_pred</a> <v>k</v> <v>A</v> <v>J</v> <v>sd</v> <m c=34>+</m> <a s=54>beal_rate_r</a> <v>g</v> (<m c=10>&amp;</m>7500)`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m>
+  <m c=41>FIRST_ASSUM</m>(<m c=29>ASSUME_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a s=283>BEAL_WP_SYSTEM_NUMBER_FIELD</a>) <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=20>INST</m> [<t>`<a s=58>beal_cal_sweep_data_p</a> (sd:<a s=82>beal_cal_sweep_data</a>)`</t>,<t>`P:<a s=83>beal_packet</a>`</t>]
+    (<m c=21>SPEC_ALL</m> <a s=86>BEAL_PACKET_ENV_FINITE</a>)) <m c=18>THEN</m>
+  <m c=22>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=93>BEAL_CAL_SWEEP_DATA_PACKET</a>]; <m c=17>STRIP_TAC</m>] <m c=18>THEN</m>
+  <m c=27>SUBGOAL_THEN</m>
+   <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> <m c=10>&amp;</m>q <m c=48>*</m>
+         <a s=205>beal_angle_omega</a>
+           (<a s=112>beal_packet_angle</a> (<a s=58>beal_cal_sweep_data_p</a> (sd:<a s=82>beal_cal_sweep_data</a>))) <m c=48>*</m>
+         <m c=10>&amp;</m>(<m c=49>CARD</m>(A:<a s=215>idx</a>-&gt;<m c=4>bool</m>))`</t>
+  <m c=29>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<m c=70>REAL_LT_MUL</m>; <a s=286>BEAL_CAL_SWEEP_DATA_VALID_Q_POS</a>;
+     <a s=287>BEAL_ANGLE_OMEGA_POS</a>; <m c=71>CARD_EQ_0</m>];
+    <m c=63>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<m c=72>REAL_LE_LDIV_EQ</m>] <m c=18>THEN</m>
+  <m c=30>MATCH_MP_TAC</m> <a s=253>BEAL_CAL_SWEEP_DATA_COLD_LIMIT</a> <m c=18>THEN</m>
+  <m c=73>EXISTS_TAC</m>
+   <t>`<a s=294>beal_wp_test_fee</a> (k:K <a s=15>ring</a>)
+      (<a s=57>beal_packet_env</a> A (<a s=58>beal_cal_sweep_data_p</a> sd))
+      (<a s=138>beal_cal_sweep_data_test</a> k q A sd) <m c=47>/</m>
+    <a s=295>tr_arith_place_weight</a> k (INR v)`</t> <m c=18>THEN</m>
+  <m c=74>X_GEN_TAC</m> <t>`kappa:<m c=37>real</m>`</t> <m c=18>THEN</m> <m c=40>DISCH_TAC</m> <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=36>ISPECL</m>
+   [<t>`k:K <a s=15>ring</a>`</t>; <t>`P:<a s=298>beal_wp_system</a>`</t>;
+    <t>`<a s=57>beal_packet_env</a> A (<a s=58>beal_cal_sweep_data_p</a> (sd:<a s=82>beal_cal_sweep_data</a>))`</t>;
+    <t>`v:K-&gt;<m c=4>bool</m>`</t>; <t>`kappa:<m c=37>real</m>`</t>; <t>`<a s=138>beal_cal_sweep_data_test</a> (k:K <a s=15>ring</a>) q A sd`</t>]
+   (<m c=75>INST_TYPE</m> [<t>`:B`</t>,<t>`:B`</t>; <t>`:I`</t>,<t>`:I`</t>] <a s=301>BEAL_WP_SYSTEM_PF_SINGLE</a>)) <m c=18>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<a s=246>BEAL_CAL_SWEEP_DATA_TEST</a>; <a s=135>BEAL_CAL_SWEEP_DATA_PURE</a>] <m c=18>THEN</m>
+  <m c=30>MATCH_MP_TAC</m>(<m c=64>REAL_ARITH</m> <t>`w <m c=35>&lt;=</m> x <m c=12>==&gt;</m> c <m c=38>-</m> w <m c=35>&lt;=</m> kf <m c=12>==&gt;</m> c <m c=35>&lt;=</m> x <m c=34>+</m> kf`</t>) <m c=18>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[<m c=44>GSYM</m> <m c=72>REAL_LE_LDIV_EQ</m>] <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`k:K <a s=15>ring</a>`</t>; <t>`P:<a s=298>beal_wp_system</a>`</t>; <t>`v:K-&gt;<m c=4>bool</m>`</t>; <t>`kappa:<m c=37>real</m>`</t>]
+    (<m c=75>INST_TYPE</m> [<t>`:B`</t>,<t>`:B`</t>; <t>`:I`</t>,<t>`:I`</t>] <a s=302>BEAL_WP_SYSTEM_W_TRANSFER</a>)) <m c=18>THEN</m>
+  <m c=25>ASM_SIMP_TAC</m>[] <m c=18>THEN</m>
+  <m c=51>DISCH_THEN</m>(<k>fun</k> th -&gt;
+    <a s=303>BEAL_WP_TRANSFER_PRICE_TAC</a> [<a s=304>beal_wp_test_price_at</a>] <a href="#L344">th</a>) <m c=23>THENL</m>
+   [<m c=15>ASM_SMT_TAC</m>[<a s=190>BEAL_CAL_SWEEP_DATA_WARM_BOUND</a>];
+    <m c=32>REWRITE_TAC</m>[<a s=246>BEAL_CAL_SWEEP_DATA_TEST</a>]]);;
+
+<c>(* Reduction of the cold sweep bound to tag and noise estimates              *)</c>
+<k>let</k> <d s=305>BEAL_CAL_SWEEP_DATA_SWEEP_UPPER_OF_ESTIMATES</d> = <m c=14>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:K <a s=15>ring</a>) <v>P</v>.
+        <a s=281>beal_wp_system</a> (:B) (:I) <v>k</v> <v>P</v> <m c=8>/\</m>
+        (<m c=13>?</m><v>g0</v>. <m c=5>!</m><v>g</v>. <a s=306>beal_rate_le</a> <v>g0</v> <v>g</v>
+                  <m c=12>==&gt;</m> <a s=191>beal_cal_sweep_data_noise_estimate</a>
+                        (:B) (:<a s=192>beal_sm_iota</a>) <v>k</v> <v>g</v>) <m c=8>/\</m>
+        (<m c=13>?</m><v>g0</v>. <m c=5>!</m><v>g</v>. <a s=306>beal_rate_le</a> <v>g0</v> <v>g</v>
+                  <m c=12>==&gt;</m> <a s=12>beal_cal_sweep_data_tag_estimate</a> (:B) (:I) <v>k</v> <v>g</v>)
+        <m c=12>==&gt;</m> <m c=13>?</m><v>g0</v>. <m c=5>!</m><v>g</v>. <a s=306>beal_rate_le</a> <v>g0</v> <v>g</v>
+                     <m c=12>==&gt;</m> <a s=307>beal_cal_sweep_upper</a> <v>k</v> <v>g</v> (<a s=282>beal_wp_system_c</a> <v>P</v>)`</t>,
+  <m c=16>REPEAT</m> <m c=76>GEN_TAC</m> <m c=18>THEN</m>
+  <m c=51>DISCH_THEN</m>(<m c=77>CONJUNCTS_THEN2</m> <m c=29>ASSUME_TAC</m> <m c=19>MP_TAC</m>) <m c=18>THEN</m>
+  <m c=41>FIRST_ASSUM</m>(<m c=29>ASSUME_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a s=283>BEAL_WP_SYSTEM_NUMBER_FIELD</a>) <m c=18>THEN</m>
+  <m c=51>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a s=312>BEAL_RATE_EVENTUALLY_AND</a>) <m c=18>THEN</m>
+  <m c=19>MP_TAC</m>(<m c=21>SPEC_ALL</m> <a s=313>BEAL_CAL_SWEEP_DATA_PRIME_UNRAMIFIED</a>) <m c=18>THEN</m>
+  <m c=39>ASM_REWRITE_TAC</m>[<m c=78>IMP_IMP</m>] <m c=18>THEN</m>
+  <m c=51>DISCH_THEN</m>(<m c=19>MP_TAC</m> <m c=50>o</m> <m c=45>MATCH_MP</m> <a s=312>BEAL_RATE_EVENTUALLY_AND</a>) <m c=18>THEN</m>
+  <m c=15>ASM_SMT_TAC</m>[<a s=316>beal_cal_sweep_upper</a>;
+    <a s=280>BEAL_CAL_SWEEP_DATA_COLD_BOUND</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[343,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[839,"beal_rate.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2900,"../../hol-light/nums.ml.html"],[847,"beal_scaled_model.ml.html"],[2911,"../../hol-light/sets.ml.html"],[336,"beal_calibration_sweep_definitions.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[341,"beal_calibration_sweep_prime.ml.html"],[2620,"../../hol-light/ANT/discriminant.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[342,"beal_calibration_sweep_protocol.ml.html"],[853,"beal_scaled_model_series.ml.html"],[339,"beal_calibration_sweep_instantiate.ml.html"],[985,"beal_window_price_read.ml.html"],[684,"beal_packet.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2912,"../../hol-light/simp.ml.html"],[993,"beal_window_price_test.ml.html"],[859,"beal_sector_tap_definitions.ml.html"],[375,"beal_cone_environment.ml.html"],[1502,"../Library/rmatrix.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[2868,"../../hol-light/class.ml.html"],[687,"beal_packet_laws.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2290,"../Tensor/lib_nets.ml.html"],[280,"beal_asymptotic.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[277,"beal_angle.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[337,"beal_calibration_sweep_dither.ml.html"],[344,"beal_calibration_sweep_setup.ml.html"],[787,"beal_probe_calculus_reading_laws_c.ml.html"],[335,"beal_calibration_sweep_bookkeeping.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2906,"../../hol-light/real.ml.html"],[992,"beal_window_price_system.ml.html"],[995,"beal_window_price_transfer.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,82,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,83,9],[0,1065,6264],[7,114,75],[8,37,2976],[9,57,48],[0,4917,6043],[10,244,70],[0,29258,6269],[11,62,38],[12,106,51],[0,47602,6205],[13,134,696],[0,4771,6041],[10,98,68],[14,324,77],[14,410,80],[0,47507,6189],[13,39,680],[15,103,56],[16,77,8],[15,123,61],[8,508,2861],[17,48,18],[18,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[18,78,565],[19,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[12,134,46],[0,4832,6042],[10,159,69],[0,4999,6044],[10,326,71],[20,484,73],[21,60,5],[20,589,76],[22,129,16],[9,81,43],[20,474,70],[23,147,24],[24,557,117],[14,267,67],[24,792,123],[14,279,71],[14,276,70],[4,104,1],[0,6709,747],[25,907,115],[0,27784,2842],[26,1875,62],[4,129,2],[24,814,126],[14,270,68],[14,273,69],[20,364,64],[0,5985,648],[25,183,16],[0,6490,721],[25,688,89],[0,5936,640],[25,134,8],[0,6248,690],[25,446,58],[0,1514,283],[7,563,61],[14,260,83],[24,325,132],[0,4950,579],[10,277,34],[24,678,58],[0,6564,732],[25,762,100],[0,5936,641],[25,134,9],[0,11267,1107],[27,979,70],[14,334,30],[0,7686,841],[28,738,76],[24,813,74],[24,806,73],[20,363,22],[23,263,16],[29,436,42],[0,51064,5352],[13,3596,481],[29,703,75],[24,881,81],[23,240,14],[23,118,3],[24,870,80],[0,6507,724],[25,705,92],[30,211,17],[24,220,94],[24,329,101],[0,50444,6220],[13,2976,711],[31,149,81],[24,708,120],[32,1023,165],[33,100,68],[20,272,61],[0,6051,664],[25,249,32],[0,6384,705],[25,582,73],[30,273,14],[0,50443,5281],[13,2975,410],[32,1026,121],[24,707,61],[20,271,14],[0,7614,820],[28,666,55],[34,291,35],[0,8952,937],[35,35,3],[4,172,3],[33,96,67],[29,681,148],[14,369,78],[14,368,34],[29,680,72],[29,948,106],[36,263,7],[14,350,32],[29,978,110],[36,279,9],[4,182,4],[37,10763,2807],[38,118,17],[39,79,55],[18,105,570],[19,49,270],[0,29695,6076],[0,44716,6167],[40,2659,1253],[41,52,34],[39,144,57],[18,75,564],[19,274,273],[0,29920,6079],[0,44686,6161],[37,44818,2800],[0,4967,581],[10,294,36],[3,1694,266],[0,39778,6278],[18,122,571],[19,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[40,2662,1254],[39,622,50],[0,7623,824],[28,675,59],[39,637,52],[0,6234,689],[25,432,57],[0,6075,670],[25,273,38],[0,7610,818],[28,662,53],[0,90,105],[42,20,3],[0,4637,541],[43,373,43],[0,5702,629],[6,501,17],[39,566,44],[4,201,5],[22,369,19],[12,110,52],[0,5102,6047],[10,429,74],[23,304,25],[3,1783,261],[0,39867,6154],[44,76,378],[18,130,572],[19,146,271],[0,29792,6077],[0,44741,6169],[44,68,376],[45,447,126],[46,104,46],[0,49485,6215],[13,2017,706],[14,386,79],[0,98,109],[42,28,7],[12,197,13],[21,79,3],[12,302,30],[12,333,34],[47,80,129],[22,384,15],[21,68,1],[0,6441,711],[25,639,79],[0,6444,712],[25,642,80],[0,6473,717],[25,671,85],[0,6447,713],[25,645,81],[0,7592,811],[28,644,46],[48,91,14],[0,7819,860],[49,914,22],[22,153,3],[0,4936,577],[10,263,32],[3,1723,213],[0,39807,3811],[23,218,12],[12,156,47],[34,302,90],[50,154,30],[50,122,27],[50,140,29],[50,131,28],[50,163,31],[51,941,82],[23,196,10],[14,378,35],[23,310,19],[52,301,14],[22,353,13],[22,243,11],[36,206,4],[46,181,15],[4,278,6],[0,9082,952],[35,165,18],[0,6500,723],[25,698,91],[0,4922,576],[10,249,31],[0,43762,4289],[53,617,43],[0,5979,646],[25,177,14],[54,536,31],[54,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[53,557,40],[0,42345,4135],[55,1160,223],[0,6206,685],[25,404,53],[0,6260,692],[25,458,60],[0,6152,678],[25,350,46],[0,43790,4293],[53,645,47],[4,292,7],[56,123,21],[56,107,18],[56,171,6],[0,41278,3924],[55,93,12],[14,490,38],[46,272,33],[0,49543,5184],[13,2075,313],[0,42102,4097],[55,917,185],[0,6276,696],[25,474,64],[29,667,145],[15,320,69],[0,6274,694],[25,472,62],[56,102,22],[0,1510,282],[7,559,60],[56,262,15],[56,187,8],[57,127,3],[56,88,0],[4,350,8],[9,89,45],[14,671,81],[0,6320,697],[25,518,65],[0,6422,707],[25,620,75],[9,257,37],[22,99,0],[48,95,15],[0,7823,861],[14,670,58]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[17,18],[19,20],[22,23],[24,25],[28,29],[35,36,37,38],[39,40,41,42,43,44],[46,47],[48,49],[63,64],[65,66],[72,73],[74,75],[76,77],[78,79],[80,81],[84,85],[87,88],[89,90],[91,92],[94,95],[101,102],[108,109],[113,114],[120,121],[122,123],[125,126],[130,131],[133,134],[150,151,152,153,154,155],[157,158,159,160,161],[162,163],[164,165],[166,167,168,169,170,171,172],[174,175],[177,178],[179,180],[181,182],[183,184],[185,186],[187,188],[193,194],[196,197,198],[199,200,201,202,203,204],[206,207],[209,210],[218,219],[220,221],[222,223],[224,225],[226,227],[228,229],[232,233],[234,235],[254,255],[256,257],[258,259],[260,261],[262,263],[264,265,266,267,268,269],[270,271],[272,273],[274,275],[276,277],[278,279],[284,285],[288,289],[290,291],[292,293],[296,297],[299,300],[308,309],[310,311],[314,315]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

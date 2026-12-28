@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_degree_transfer.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_degree_transfer.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_degree_transfer.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (15)</summary><ul class="outline"><li class="k-theorem"><a href="#L89" title="BEAL_DEG_PENALTY_SEP">BEAL_DEG_PENALTY_SEP</a></li>
+<li class="k-theorem"><a href="#L112" title="BEAL_DEG_PENALTY_DECOUPLE_AFFINE">BEAL_DEG_PENALTY_DECOUPLE_AFFINE</a></li>
+<li class="k-theorem"><a href="#L179" title="BEAL_DEG_PENALTY_DECOUPLE">BEAL_DEG_PENALTY_DECOUPLE</a></li>
+<li class="k-theorem"><a href="#L266" title="BEAL_DEG_PENALTY_TRANSLATE">BEAL_DEG_PENALTY_TRANSLATE</a></li>
+<li class="k-theorem"><a href="#L346" title="BEAL_DEG_PENALTY_LEG_SUB_MEM">BEAL_DEG_PENALTY_LEG_SUB_MEM</a></li>
+<li class="k-theorem"><a href="#L372" title="BEAL_DEG_PENALTY_LATCH_LE">BEAL_DEG_PENALTY_LATCH_LE</a></li>
+<li class="k-theorem"><a href="#L387" title="BEAL_DEG_PENALTY_LATCH">BEAL_DEG_PENALTY_LATCH</a></li>
+<li class="k-theorem"><a href="#L418" title="BEAL_DEG_PENALTY_BODY_AC">BEAL_DEG_PENALTY_BODY_AC</a></li>
+<li class="k-value"><a href="#L433" title="BEAL_DEG_PENALTY_AC_TAC">BEAL_DEG_PENALTY_AC_TAC</a></li>
+<li class="k-theorem"><a href="#L438" title="BEAL_DEG_PENALTY_SUB_ADD">BEAL_DEG_PENALTY_SUB_ADD</a></li>
+<li class="k-theorem"><a href="#L446" title="BEAL_DEG_PENALTY_TRANSFER_ISO">BEAL_DEG_PENALTY_TRANSFER_ISO</a></li>
+<li class="k-theorem"><a href="#L489" title="BEAL_DEG_PENALTY_FRAME_LEGS">BEAL_DEG_PENALTY_FRAME_LEGS</a></li>
+<li class="k-theorem"><a href="#L552" title="BEAL_DEG_PENALTY_TRANSFER_FRAME">BEAL_DEG_PENALTY_TRANSFER_FRAME</a></li>
+<li class="k-theorem"><a href="#L652" title="BEAL_DEG_PENALTY_TRANSFER_COST">BEAL_DEG_PENALTY_TRANSFER_COST</a></li>
+<li class="k-theorem"><a href="#L703" title="BEAL_DEG_PENALTY_TRANSFER">BEAL_DEG_PENALTY_TRANSFER</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_degree_power_body.ml.html">Beal/beal_degree_power_body.ml</a></li><li><a href="beal_degree_gain.ml.html">Beal/beal_degree_gain.ml</a></li><li><a href="beal_cone.ml.html">Beal/beal_cone.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_degree_penalty.ml.html">Beal/beal_degree_penalty.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="803"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Decoupling (if a mixed body r(x,y) becomes b(x) upon tapping y at some    *)</c>
+<c>(* height, the joint price with c(y) dominates the sum of the prices of b    *)</c>
+<c>(* and c) and the transfer from a model input y to a target z: when the      *)</c>
+<c>(* translate y - z is realized up to high precision by a permutation of y    *)</c>
+<c>(* depending on z, the model penalty-price drop covers the target price      *)</c>
+<c>(* drop, up to an error wire.                                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Theorems: BEAL_DEG_PENALTY_SEP, _DECOUPLE, _TRANSLATE, _LATCH,            *)</c>
+<c>(* _TRANSFER. (BEAL_DEG_PENALTY_THEORY_BOUND of                              *)</c>
+<c>(* Beal/beal_degree_penalty.ml is the penalty bound, not a theorem of this   *)</c>
+<c>(* file.) The file has no definition.                                        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (legs, series and power as in Beal/beal_degree_power.ml).        *)</c>
+<c>(* - X, Y are finite sets of idx; their product is ixprod X Y with the       *)</c>
+<c>(*   projections ixfst, ixsnd; an environment on X is A:beal_env with        *)</c>
+<c>(*   beal_cone_env_carrier A = X; the product of two environments is         *)</c>
+<c>(*   beal_cone_env_prod A B; the order of legs is SUBSET.                    *)</c>
+<c>(* - That z is integral (its absolute value is at most 1 at every x) is      *)</c>
+<c>(*   written out: !x. x IN X ==&gt; z x IN beal_cone_pm_int L (with it z x is   *)</c>
+<c>(*   in the carrier of the field); y - z is                                  *)</c>
+<c>(*   \x. ring_sub (ring) (y x) (z x).                                        *)</c>
+<c>(* - A monotone penalty is pen:num-&gt;real with                                *)</c>
+<c>(*   !m n. m &lt;= n ==&gt; pen m &lt;= pen n (the form of                            *)</c>
+<c>(*   BEAL_CONE_LEG_GEN_SERIES); the series of z without penalty is           *)</c>
+<c>(*   beal_cone_leg_series L X z (\n. &amp;0).                                    *)</c>
+<c>(* - The permutations of Y that depend on an element of the field are        *)</c>
+<c>(*   sg:A-&gt;idx-&gt;idx with BIJ (sg t) Y Y for t in the carrier of the field    *)</c>
+<c>(*   (sg is used at the values z x only).                                    *)</c>
+<c>(* - The height h is the point beal_cone_up h; the tap of the observation    *)</c>
+<c>(*   z at the point d is beal_cone_body_tap L X d z; the cost of the error   *)</c>
+<c>(*   wire is beal_bose_cost (dist(d,beal_cone_up h)) b.                      *)</c>
+<c>(* - BEAL_DEG_PENALTY_TRANSFER: the hypothesis on the precision is stated    *)</c>
+<c>(*   for x IN X and v IN Y.                                                  *)</c>
+<c>(* Inputs: Beal/beal_degree_power_body.ml (BEAL_CONE_BODY_WIRE_POWER,        *)</c>
+<c>(* BEAL_CONE_BODY_FRAME_LE_SANDWICH; through it Beal/beal_degree_power.ml,   *)</c>
+<c>(* Beal/beal_cone_costs.ml and Beal/beal_bose_cost.ml),                      *)</c>
+<c>(* Beal/beal_degree_gain.ml (BEAL_DEG_LOAD_TRANSLATE at a one-point index    *)</c>
+<c>(* set, for BEAL_DEG_PENALTY_TRANSLATE). THE COST LAWS:                      *)</c>
+<c>(* BEAL_DEG_PENALTY_DECOUPLE and BEAL_DEG_PENALTY_TRANSFER use the cost      *)</c>
+<c>(* laws BEAL_CONE_COSTS_FREE_LOW, _COST_SHIFT, _COST_PROD, _COST_SLIDE,      *)</c>
+<c>(* _DRIFT_MIX, _COST_ISO: needs Beal/beal_cone.ml.                           *)</c>
+<c>(* Proofs. BEAL_DEG_PENALTY_SEP: from BEAL_CONE_BODY_ENCODES_PAIR,           *)</c>
+<c>(* _ENCODES_ADD_RIGHT, _ENCODES_ADD_LEFT, _SEP_ENCODES_COMAP and             *)</c>
+<c>(* _ENCODES_MONO. BEAL_DEG_PENALTY_DECOUPLE: the affine identity below the   *)</c>
+<c>(* free height (BEAL_DEG_PENALTY_DECOUPLE_AFFINE, from the cost laws         *)</c>
+<c>(* BEAL_CONE_COSTS_COST_PROD and _COST_SHIFT; its hypothesis on the free     *)</c>
+<c>(* taps is given by BEAL_CONE_COSTS_FREE_LOW) and the cost laws              *)</c>
+<c>(* BEAL_CONE_COSTS_COST_SLIDE and _DRIFT_MIX at the half-way shift.          *)</c>
+<c>(* BEAL_DEG_PENALTY_TRANSLATE: BEAL_DEG_LOAD_TRANSLATE at the one-point      *)</c>
+<c>(* index set {0} of numbers, with BEAL_CONE_LEG_GEN_SERIES.                  *)</c>
+<c>(* BEAL_DEG_PENALTY_LATCH:                                                   *)</c>
+<c>(* BEAL_CONE_LEG_CLOSED_ADD_LE and BEAL_CONE_LEG_CLOSED_POWER_LE both ways.  *)</c>
+<c>(* BEAL_DEG_PENALTY_TRANSFER: BEAL_DEG_PENALTY_DECOUPLE at the mixed body    *)</c>
+<c>(* with the equation from BEAL_DEG_PENALTY_LATCH; then the cost laws         *)</c>
+<c>(* BEAL_CONE_COSTS_COST_PROD and _COST_ISO (BEAL_DEG_PENALTY_TRANSFER_ISO)   *)</c>
+<c>(* and BEAL_CONE_BODY_FRAME_LE_COST reduce the claim to a frame inequality   *)</c>
+<c>(* (BEAL_DEG_PENALTY_TRANSFER_COST, stated for any bodies), which after the  *)</c>
+<c>(* comaps are pushed to the legs and taps is BEAL_DEG_PENALTY_TRANSFER_FRAME *)</c>
+<c>(* with the common context added. The frame inequality is stated for any     *)</c>
+<c>(* legs and bodies in BEAL_DEG_PENALTY_FRAME_LEGS                            *)</c>
+<c>(* (BEAL_CONE_BODY_FRAME_LE_SANDWICH; the rearrangements of sums of bodies   *)</c>
+<c>(* are done by the tactic BEAL_DEG_PENALTY_AC_TAC: conditional AC rewriting  *)</c>
+<c>(* with BEAL_DEG_PENALTY_BODY_AC); BEAL_DEG_PENALTY_TRANSFER_FRAME is its    *)</c>
+<c>(* instance with BEAL_CONE_BODY_WIRE_POWER for the error,                    *)</c>
+<c>(* BEAL_DEG_PENALTY_TRANSLATE and BEAL_CONE_LEG_POWER_ADD_LE. Lemmas:        *)</c>
+<c>(* BEAL_DEG_PENALTY_DECOUPLE_AFFINE, BEAL_DEG_PENALTY_LEG_SUB_MEM,           *)</c>
+<c>(* BEAL_DEG_PENALTY_LATCH_LE, BEAL_DEG_PENALTY_BODY_AC,                      *)</c>
+<c>(* BEAL_DEG_PENALTY_SUB_ADD, BEAL_DEG_PENALTY_TRANSFER_ISO,                  *)</c>
+<c>(* BEAL_DEG_PENALTY_FRAME_LEGS, BEAL_DEG_PENALTY_TRANSFER_FRAME,             *)</c>
+<c>(* BEAL_DEG_PENALTY_TRANSFER_COST.                                           *)</c>
+<c>(* Arithmetic priority: real; natural number variables are annotated.        *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_degree_power_body.ml.html"><g>"Beal/beal_degree_power_body.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_degree_gain.ml.html"><g>"Beal/beal_degree_gain.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone.ml.html"><g>"Beal/beal_cone.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Decoupling.                                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>BEAL_DEG_PENALTY_SEP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>Y</v> <v>r</v> <v>c</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>Y</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> <m c=5>/\</m> <a s=18>beal_cone_body</a> <v>L</v> <v>Y</v> <v>c</v> <m c=5>/\</m>
+        <a s=20>beal_cone_body_encodes</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> <a s=21>ixfst</a> <m c=5>/\</m>
+        <a s=22>beal_cone_body_sep</a> <v>L</v> <v>Y</v> <v>c</v>
+        <m c=7>==&gt;</m> <a s=22>beal_cone_body_sep</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+              (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v>
+                 (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>Y</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c</v> <a s=27>ixsnd</a>))`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=36>beal_cone_body_sep</a>] <m c=10>THEN</m>
+  <m c=12>MATCH_MP_TAC</m>(<m c=13>INST_TYPE</m> [<t>`:<a s=41>idx</a>#<a s=41>idx</a>`</t>,<t>`:B`</t>; <t>`:<a s=41>idx</a>`</t>,<t>`:C`</t>]
+    <a s=42>BEAL_CONE_BODY_ENCODES_MONO</a>) <m c=10>THEN</m>
+  <m c=14>EXISTS_TAC</m> <t>`\<v>a</v>:<a s=41>idx</a>. <a s=21>ixfst</a> <v>a</v>,<a s=27>ixsnd</a> <v>a</v>`</t> <m c=10>THEN</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=12>MATCH_MP_TAC</m> <a s=49>BEAL_CONE_BODY_ENCODES_PAIR</a> <m c=10>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=52>BEAL_CONE_BODY_ADD</a>; <a s=53>BEAL_CONE_BODY_ENCODES_ADD_RIGHT</a>;
+      <a s=54>BEAL_CONE_BODY_ENCODES_ADD_LEFT</a>; <a s=55>BEAL_CONE_BODY_SEP_ENCODES_COMAP</a>; <a s=56>BEAL_CONE_BODY_COMAP</a>;
+        <a s=57>TR_BASIC_IXPROD_FST_SND</a>; <a s=58>TR_BASIC_FINITE_IXPROD</a>];
+    <m c=11>REWRITE_TAC</m>[<m c=18>PAIR_EQ</m>] <m c=10>THEN</m> <m c=19>MESON_TAC</m>[<a s=57>TR_BASIC_IXPROD_FST_SND</a>]]);;
+
+<c>(* A step of the proof of BEAL_DEG_PENALTY_DECOUPLE: below the free height   *)</c>
+<c>(* the cost of the shifted mixed body with c is the sum of the costs plus    *)</c>
+<c>(* the drift (the free taps are given as a hypothesis)                       *)</c>
+<k>let</k> <d s=63>BEAL_DEG_PENALTY_DECOUPLE_AFFINE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>Y</v> <v>A</v> <v>B</v> <v>b</v> <v>c</v> <v>r</v> <v>h</v> <v>si</v> <v>d</v> <v>t</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>Y</v> <m c=5>/\</m>
+        <m c=20>~</m>(<v>X</v> = {}) <m c=5>/\</m> <m c=20>~</m>(<v>Y</v> = {}) <m c=5>/\</m>
+        <a s=66>beal_cone_env_carrier</a> <v>A</v> = <v>X</v> <m c=5>/\</m> <a s=66>beal_cone_env_carrier</a> <v>B</v> = <v>Y</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>b</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>Y</v> <v>c</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>Y</v> <v>c</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> <m c=5>/\</m>
+        <a s=20>beal_cone_body_encodes</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> <a s=21>ixfst</a> <m c=5>/\</m>
+        <a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v>
+          (<a s=67>beal_cone_body_tap</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) (<a s=68>beal_cone_up</a> <v>h</v>) <a s=27>ixsnd</a>) =
+        <a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+          (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>X</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>b</v> <a s=21>ixfst</a>)
+          (<a s=67>beal_cone_body_tap</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) (<a s=68>beal_cone_up</a> <v>h</v>) <a s=27>ixsnd</a>) <m c=5>/\</m>
+        (<m c=4>!</m><v>c'</v> <v>tt</v>. <a s=18>beal_cone_body</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c'</v> <m c=5>/\</m>
+                 <a s=22>beal_cone_body_sep</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+                   (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c'</v>
+                      (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>Y</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c</v> <a s=27>ixsnd</a>)) <m c=5>/\</m>
+                 <m c=6>FINITE</m> <v>tt</v> <m c=5>/\</m>
+                 (<m c=4>!</m><v>a</v> <v>s</v>. <v>a</v> <m c=21>IN</m> <v>tt</v> <m c=5>/\</m> <v>s</v> <m c=21>IN</m> <a s=71>beal_cone_sector_set</a> <v>si</v>
+                        <m c=7>==&gt;</m> <a s=72>beal_cone_temp</a> <v>s</v> <v>a</v> <m c=22>&lt;=</m> <v>d</v>)
+                 <m c=7>==&gt;</m> <a s=78>beal_cone_body_cost</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+                       (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+                          (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c'</v>
+                             (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>Y</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c</v> <a s=27>ixsnd</a>))
+                          (<a s=79>beal_cone_body_taps</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>tt</v> <a s=27>ixsnd</a>))
+                       (<a s=80>beal_cone_env_prod</a> <v>A</v> <v>B</v>) =
+                     <a s=78>beal_cone_body_cost</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+                       (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c'</v>
+                          (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>Y</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c</v> <a s=27>ixsnd</a>))
+                       (<a s=80>beal_cone_env_prod</a> <v>A</v> <v>B</v>)) <m c=5>/\</m>
+        <v>t</v> <m c=22>&lt;=</m> <v>d</v> <m c=23>-</m> <v>h</v>
+        <m c=7>==&gt;</m> <a s=78>beal_cone_body_cost</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+              (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+                 (<a s=88>beal_cone_body_shift</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> (<a s=68>beal_cone_up</a> <v>t</v>))
+                 (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>Y</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c</v> <a s=27>ixsnd</a>))
+              (<a s=80>beal_cone_env_prod</a> <v>A</v> <v>B</v>) =
+            <a s=78>beal_cone_body_cost</a> <v>L</v> <v>X</v> <v>b</v> <v>A</v> <m c=24>+</m>
+            <a s=95>beal_cone_env_drift</a> <v>A</v> (<a s=68>beal_cone_up</a> <v>t</v>) <m c=24>+</m>
+            <a s=78>beal_cone_body_cost</a> <v>L</v> <v>Y</v> <v>c</v> <v>B</v>`</t>,
+  <m c=8>REPEAT</m> <m c=25>GEN_TAC</m> <m c=10>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=27>REPEAT_TCL</m> <m c=28>CONJUNCTS_THEN</m> <m c=29>ASSUME_TAC</m>) <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<a s=18>beal_cone_body</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))
+      (<a s=26>beal_cone_body_comap</a> L X (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=88>beal_cone_body_shift</a> L X b
+          (<a s=68>beal_cone_up</a> t)) <a s=21>ixfst</a>)`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=12>MATCH_MP_TAC</m> <a s=56>BEAL_CONE_BODY_COMAP</a> <m c=10>THEN</m> <m c=32>ASM_SIMP_TAC</m>[<a s=112>beal_cone_body_shift</a>; <a s=113>BEAL_CONE_BODY_MAP</a>;
+      <a s=57>TR_BASIC_IXPROD_FST_SND</a>];
+      <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<a s=79>beal_cone_body_taps</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) {<a s=68>beal_cone_up</a> (h <m c=24>+</m> t)} <a s=27>ixsnd</a> =
+    <a s=88>beal_cone_body_shift</a> L (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=67>beal_cone_body_tap</a> (L:<a s=12>beal_pm</a>)
+        (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=68>beal_cone_up</a> h) <a s=27>ixsnd</a>) (<a s=68>beal_cone_up</a> t)`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=116>BEAL_CONE_BODY_TAPS_SINGLETON</a>; <a s=117>BEAL_CONE_UP_ADD</a>; <a s=118>BEAL_CONE_BODY_SHIFT_TAP</a>;
+      <a s=58>TR_BASIC_FINITE_IXPROD</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<a s=119>BEAL_CONE_TEMP_UP</a>; <m c=34>FINITE_SING</m>; <a s=122>BEAL_CONE_BODY_COMAP_SHIFT</a>; <a s=123>BEAL_CONE_BODY_SEP_PROD</a>;
+    <a s=124>BEAL_CONE_COSTS_COST_PROD</a>; <a s=125>BEAL_CONE_COSTS_COST_SHIFT</a>; <a s=7>BEAL_DEG_PENALTY_SEP</a>;
+    <a s=112>beal_cone_body_shift</a>; <a s=126>BEAL_CONE_BODY_ENCODES_MAP</a>; <a s=127>BEAL_CONE_SEPARATION_ADD_RCOMM</a>;
+    <a s=128>BEAL_CONE_BODY_ADD_SHIFT</a>; <a s=129>BEAL_CONE_BODY_TAP</a>; <a s=130>BEAL_CONE_BODY_SEP_SHIFT</a>; <a s=113>BEAL_CONE_BODY_MAP</a>;
+      <a s=56>BEAL_CONE_BODY_COMAP</a>; <a s=57>TR_BASIC_IXPROD_FST_SND</a>; <a s=58>TR_BASIC_FINITE_IXPROD</a>]);;
+
+<c>(* Decoupling: if a mixed body r(x,y) becomes b(x) upon tapping y at some    *)</c>
+<c>(* height, the joint price with c(y) dominates the sum of the prices of b    *)</c>
+<c>(* and c                                                                     *)</c>
+<k>let</k> <d s=131>BEAL_DEG_PENALTY_DECOUPLE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>Y</v> <v>A</v> <v>B</v> <v>b</v> <v>c</v> <v>r</v> <v>h</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>Y</v> <m c=5>/\</m>
+        <m c=20>~</m>(<v>X</v> = {}) <m c=5>/\</m> <m c=20>~</m>(<v>Y</v> = {}) <m c=5>/\</m>
+        <a s=66>beal_cone_env_carrier</a> <v>A</v> = <v>X</v> <m c=5>/\</m> <a s=66>beal_cone_env_carrier</a> <v>B</v> = <v>Y</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>b</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>Y</v> <v>c</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>Y</v> <v>c</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> <m c=5>/\</m>
+        <a s=20>beal_cone_body_encodes</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> <a s=21>ixfst</a> <m c=5>/\</m>
+        <a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v>
+          (<a s=67>beal_cone_body_tap</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) (<a s=68>beal_cone_up</a> <v>h</v>) <a s=27>ixsnd</a>) =
+        <a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+          (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>X</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>b</v> <a s=21>ixfst</a>)
+          (<a s=67>beal_cone_body_tap</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) (<a s=68>beal_cone_up</a> <v>h</v>) <a s=27>ixsnd</a>)
+        <m c=7>==&gt;</m> <a s=78>beal_cone_body_cost</a> <v>L</v> <v>X</v> <v>b</v> <v>A</v> <m c=24>+</m> <a s=78>beal_cone_body_cost</a> <v>L</v> <v>Y</v> <v>c</v> <v>B</v> <m c=22>&lt;=</m>
+            <a s=78>beal_cone_body_cost</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+              (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v>
+                 (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>Y</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c</v> <a s=27>ixsnd</a>))
+              (<a s=80>beal_cone_env_prod</a> <v>A</v> <v>B</v>)`</t>,
+  <m c=8>REPEAT</m> <m c=25>GEN_TAC</m> <m c=10>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=27>REPEAT_TCL</m> <m c=28>CONJUNCTS_THEN</m> <m c=29>ASSUME_TAC</m>) <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<m c=6>FINITE</m> (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) <m c=5>/\</m> <m c=20>~</m>((<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) = {}) <m c=5>/\</m>
+       <a s=66>beal_cone_env_carrier</a> (<a s=80>beal_cone_env_prod</a> (A:<a s=132>beal_env</a>) (B:<a s=132>beal_env</a>)) = (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>)
+       (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=32>ASM_SIMP_TAC</m>[<a s=58>TR_BASIC_FINITE_IXPROD</a>; <a s=135>TR_BASIC_IXPROD_EQ_EMPTY</a>;
+                 <a s=136>BEAL_CONE_ENV_PROD</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=36>X_CHOOSE_TAC</m> <t>`si:<a s=139>beal_sector</a>`</t> (<m c=37>SPEC</m> <t>`(<a s=80>beal_cone_env_prod</a> (A:<a s=132>beal_env</a>) (B:<a s=132>beal_env</a>))`</t>
+      <a s=142>BEAL_CONE_ENV_TYPED_EXISTS</a>) <m c=10>THEN</m>
+  <m c=38>FIRST_X_ASSUM</m>(<m c=39>MP_TAC</m> <m c=40>o</m> <m c=41>ISPEC</m> <t>`<a s=27>ixsnd</a>`</t> <m c=40>o</m> <m c=42>MATCH_MP</m> <a s=153>BEAL_CONE_ENV_TYPED_POST</a>) <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=43>ETA_AX</m>] <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>`</t>; <t>`c:<a s=160>beal_body</a>`</t>; <t>`si:<a s=139>beal_sector</a>`</t>]
+    <a s=161>BEAL_CONE_COSTS_FREE_LOW</a>) <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[] <m c=10>THEN</m> <m c=26>DISCH_THEN</m>(<m c=36>X_CHOOSE_TAC</m> <t>`d:<m c=46>real</m>`</t>) <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>u</v>. <a s=18>beal_cone_body</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=88>beal_cone_body_shift</a> L
+       (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) r <v>u</v>) <m c=5>/\</m>
+        <a s=22>beal_cone_body_sep</a> L (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))
+          (<a s=25>beal_cone_body_add</a> L (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=88>beal_cone_body_shift</a> L
+              (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) r <v>u</v>) (<a s=26>beal_cone_body_comap</a> (L:<a s=12>beal_pm</a>) Y (<a s=19>ixprod</a>
+              (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) c <a s=27>ixsnd</a>))`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=112>beal_cone_body_shift</a>; <a s=113>BEAL_CONE_BODY_MAP</a>; <a s=7>BEAL_DEG_PENALTY_SEP</a>;
+     <a s=126>BEAL_CONE_BODY_ENCODES_MAP</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=47>GEN</m> <t>`t:<m c=46>real</m>`</t> (<m c=48>SPEC_ALL</m> <a s=63>BEAL_DEG_PENALTY_DECOUPLE_AFFINE</a>)) <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=57>TR_BASIC_IXPROD_FST_SND</a>] <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=49>ABBREV_TAC</m> <t>`t0 = min (d <m c=23>-</m> h) (<m c=50>&amp;</m>0)`</t> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m> <t>`t0 <m c=22>&lt;=</m> d <m c=23>-</m> h <m c=5>/\</m> t0 <m c=24>+</m> t0 <m c=22>&lt;=</m> d <m c=23>-</m> h`</t> <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=51>EXPAND_TAC</m> <g>"t0"</g> <m c=10>THEN</m> <m c=52>REAL_ARITH_TAC</m>; <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=45>ISPECL</m>
+   [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`(<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))`</t>; <t>`<m c=50>&amp;</m>1 <m c=53>/</m> <m c=50>&amp;</m>2`</t>;
+    <t>`<a s=25>beal_cone_body_add</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))
+       (<a s=88>beal_cone_body_shift</a> L (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) r (<a s=183>vec</a> 0))
+           (<a s=26>beal_cone_body_comap</a> (L:<a s=12>beal_pm</a>) Y (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) c <a s=27>ixsnd</a>)`</t>;
+    <t>`<a s=25>beal_cone_body_add</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))
+       (<a s=88>beal_cone_body_shift</a> L (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) r (<a s=68>beal_cone_up</a> (t0 <m c=24>+</m> t0)))
+           (<a s=26>beal_cone_body_comap</a> (L:<a s=12>beal_pm</a>) Y (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) c <a s=27>ixsnd</a>)`</t>;
+    <t>`<a s=25>beal_cone_body_add</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))
+       (<a s=88>beal_cone_body_shift</a> L (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) r
+          ((<m c=50>&amp;</m>1 <m c=23>-</m> <m c=50>&amp;</m>1 <m c=53>/</m> <m c=50>&amp;</m>2) <a s=184>%</a> <a s=183>vec</a> 0 <m c=24>+</m> <m c=50>&amp;</m>1 <m c=53>/</m> <m c=50>&amp;</m>2 <a s=184>%</a> <a s=68>beal_cone_up</a> (t0 <m c=24>+</m> t0))) (<a s=26>beal_cone_body_comap</a>
+              (L:<a s=12>beal_pm</a>) Y (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) c <a s=27>ixsnd</a>)`</t>;
+    <t>`(<a s=80>beal_cone_env_prod</a> (A:<a s=132>beal_env</a>) (B:<a s=132>beal_env</a>))`</t>] <a s=185>BEAL_CONE_COSTS_COST_SLIDE</a>) <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[] <m c=10>THEN</m> <m c=54>ANTS_TAC</m> <m c=16>THENL</m>
+   [<m c=15>CONJ_TAC</m> <m c=16>THENL</m> [<m c=33>ALL_TAC</m>; <m c=52>REAL_ARITH_TAC</m>] <m c=10>THEN</m>
+    <m c=32>ASM_SIMP_TAC</m>[<a s=188>BEAL_CONE_BODY_SLIDE_RULES</a>; <a s=57>TR_BASIC_IXPROD_FST_SND</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`(<m c=50>&amp;</m>1 <m c=23>-</m> <m c=50>&amp;</m>1 <m c=53>/</m> <m c=50>&amp;</m>2) <a s=184>%</a> <a s=183>vec</a> 0 <m c=24>+</m> <m c=50>&amp;</m>1 <m c=53>/</m> <m c=50>&amp;</m>2 <a s=184>%</a> <a s=68>beal_cone_up</a> (t0 <m c=24>+</m> t0) =
+    <a s=68>beal_cone_up</a> t0`</t>
+  <m c=55>SUBST1_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=191>BEAL_CONE_UP_MUL</a>; <a s=192>VECTOR_MUL_RZERO</a>; <a s=193>VECTOR_ADD_LID</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=194>BEAL_CONE_BODY_SHIFT_ZERO</a>] <m c=10>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`A:<a s=132>beal_env</a>`</t>; <t>`<m c=50>&amp;</m>1`</t>; <t>`<m c=50>&amp;</m>1`</t>; <t>`<a s=68>beal_cone_up</a> t0`</t>;
+                 <t>`<a s=68>beal_cone_up</a> t0`</t>] <a s=195>BEAL_CONE_COSTS_DRIFT_MIX</a>) <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=196>VECTOR_MUL_LID</a>; <m c=56>GSYM</m> <a s=117>BEAL_CONE_UP_ADD</a>] <m c=10>THEN</m>
+  <m c=26>DISCH_THEN</m> <m c=55>SUBST1_TAC</m> <m c=10>THEN</m> <m c=52>REAL_ARITH_TAC</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Transfer.                                                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* Translating the penalized series to y when raw powers of y - z are        *)</c>
+<c>(* present                                                                   *)</c>
+<k>let</k> <d s=199>BEAL_DEG_PENALTY_TRANSLATE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>z</v> <v>y</v> <v>pen</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>z</v> <v>x</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>y</v> <v>x</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        <v>pen</v> 0 = <m c=50>&amp;</m>0 <m c=5>/\</m> (<m c=4>!</m>(<v>m</v>:<m c=57>num</m>) (<v>n</v>:<m c=57>num</m>). <v>m</v> <m c=22>&lt;=</m> <v>n</v> <m c=7>==&gt;</m> <v>pen</v> <v>m</v> <m c=22>&lt;=</m> <v>pen</v> <v>n</v>)
+        <m c=7>==&gt;</m> <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v>
+              (<a s=204>beal_cone_leg_power</a> <v>L</v> <v>X</v>
+                 (\<v>x</v>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> <v>L</v>) (<v>y</v> <v>x</v>) (<v>z</v> <v>x</v>)))
+              (<a s=207>beal_cone_leg_series</a> <v>L</v> <v>X</v> <v>y</v> <v>pen</v>) <m c=58>SUBSET</m>
+            <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v>
+              (<a s=207>beal_cone_leg_series</a> <v>L</v> <v>X</v> <v>z</v> <v>pen</v>)
+              (<a s=204>beal_cone_leg_power</a> <v>L</v> <v>X</v>
+                 (\<v>x</v>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> <v>L</v>) (<v>y</v> <v>x</v>) (<v>z</v> <v>x</v>)))`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> X
+        <m c=7>==&gt;</m> (z:<a s=41>idx</a>-&gt;A) <v>x</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) <m c=5>/\</m>
+            (y:<a s=41>idx</a>-&gt;A) <v>x</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> L)`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=59>RULE_ASSUM_TAC</m>(<m c=60>REWRITE_RULE</m>[<a s=215>beal_cone_pm_int</a>; <m c=61>IN_ELIM_THM</m>]) <m c=10>THEN</m>
+    <m c=32>ASM_SIMP_TAC</m>[];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=49>ABBREV_TAC</m>
+   <t>`Q = <a s=204>beal_cone_leg_power</a> (L:<a s=12>beal_pm</a>) X
+          (\<v>x</v>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L) ((y:<a s=41>idx</a>-&gt;A) <v>x</v>) ((z:<a s=41>idx</a>-&gt;A) <v>x</v>))`</t> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<a s=218>beal_cone_leg</a> (L:<a s=12>beal_pm</a>) X Q <m c=5>/\</m> <a s=219>beal_cone_leg_closed</a> L X Q <m c=5>/\</m>
+    <a s=218>beal_cone_leg</a> L X (<a s=207>beal_cone_leg_series</a> L X (z:<a s=41>idx</a>-&gt;A) pen) <m c=5>/\</m>
+    <a s=218>beal_cone_leg</a> L X (<a s=207>beal_cone_leg_series</a> L X (y:<a s=41>idx</a>-&gt;A) pen)`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=220>BEAL_CONE_LEG_POWER</a>; <a s=221>BEAL_CONE_LEG_CLOSED_POWER</a>; <a s=222>BEAL_CONE_LEG_SERIES</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=49>ABBREV_TAC</m>
+   <t>`N = <a s=203>beal_cone_leg_add</a> (L:<a s=12>beal_pm</a>) X (<a s=207>beal_cone_leg_series</a> L X (z:<a s=41>idx</a>-&gt;A) pen) Q`</t> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m> <t>`<a s=218>beal_cone_leg</a> (L:<a s=12>beal_pm</a>) X N`</t> <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=51>EXPAND_TAC</m> <g>"N"</g> <m c=10>THEN</m> <m c=32>ASM_SIMP_TAC</m>[<a s=223>BEAL_CONE_LEG_ADD</a>]; <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<a s=224>beal_deg_load</a> (L:<a s=12>beal_pm</a>) {0} N (\<v>i</v>:<m c=57>num</m>. (y:<a s=41>idx</a>-&gt;A)) (\<v>k</v>. pen (<v>k</v> 0))`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=51>EXPAND_TAC</m> <g>"N"</g> <m c=10>THEN</m> <m c=12>MATCH_MP_TAC</m> <a s=225>BEAL_DEG_LOAD_TRANSLATE</a> <m c=10>THEN</m>
+    <m c=14>EXISTS_TAC</m> <t>`\<v>i</v>:<m c=57>num</m>. (z:<a s=41>idx</a>-&gt;A)`</t> <m c=10>THEN</m>
+    <m c=32>ASM_SIMP_TAC</m>[<m c=34>FINITE_SING</m>; <m c=62>IN_SING</m>] <m c=10>THEN</m> <m c=8>REPEAT</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=11>REWRITE_TAC</m>[<a s=228>beal_deg_load</a>] <m c=10>THEN</m> <m c=63>X_GEN_TAC</m> <t>`k:<m c=57>num</m>-&gt;<m c=57>num</m>`</t> <m c=10>THEN</m>
+      <m c=12>MATCH_MP_TAC</m> <a s=231>BEAL_CONE_LEG_SPANS_LEG_CONGR</a> <m c=10>THEN</m>
+      <m c=64>MAP_EVERY</m> <m c=14>EXISTS_TAC</m>
+       [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`X:<a s=41>idx</a>-&gt;<m c=31>bool</m>`</t>;
+        <t>`\<v>x</v>:<a s=41>idx</a>. <a s=234>ring_mul</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>))
+                   (<a s=235>beal_cone_pm_scl</a> L (pen ((k:<m c=57>num</m>-&gt;<m c=57>num</m>) 0)))
+                   (<a s=236>ring_pow</a> (<a s=206>beal_cone_pm_ring</a> L) ((z:<a s=41>idx</a>-&gt;A) <v>x</v>) (k 0))`</t>] <m c=10>THEN</m>
+      <m c=65>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+       [<m c=17>ASM_SMT_TAC</m>[<a s=239>BEAL_CONE_LEG_GEN_SERIES</a>; <a s=240>BEAL_CONE_LEG_GEN_MEM</a>; <m c=66>IN_UNIV</m>];
+        <m c=32>ASM_SIMP_TAC</m>[<a s=243>RING_PRODUCT_SING</a>; <a s=244>RING_POW</a>]];
+      <m c=17>ASM_SMT_TAC</m>[];
+      <m c=17>ASM_SMT_TAC</m>[<a s=245>BEAL_CONE_LEG_MEM_POWER</a>; <a s=246>IN_SUBRING_SUB</a>; <a s=247>BEAL_CONE_PM_INT_SUBRING</a>]];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m> <t>`<a s=207>beal_cone_leg_series</a> (L:<a s=12>beal_pm</a>) X (y:<a s=41>idx</a>-&gt;A) pen <m c=58>SUBSET</m> N`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=39>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`X:<a s=41>idx</a>-&gt;<m c=31>bool</m>`</t>; <t>`y:<a s=41>idx</a>-&gt;A`</t>; <t>`pen:<m c=57>num</m>-&gt;<m c=46>real</m>`</t>]
+      <a s=239>BEAL_CONE_LEG_GEN_SERIES</a>) <m c=10>THEN</m>
+    <m c=65>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+    <m c=26>DISCH_THEN</m>(<m c=12>MATCH_MP_TAC</m> <m c=40>o</m> <m c=42>MATCH_MP</m>
+      (<m c=67>ONCE_REWRITE_RULE</m>[<m c=68>IMP_CONJ</m>] <a s=252>BEAL_CONE_LEG_GEN_LE</a>)) <m c=10>THEN</m>
+    <m c=65>ASM_REWRITE_TAC</m>[<m c=66>IN_UNIV</m>] <m c=10>THEN</m> <m c=63>X_GEN_TAC</m> <t>`i:<m c=57>num</m>`</t> <m c=10>THEN</m>
+    <m c=12>MATCH_MP_TAC</m> <a s=231>BEAL_CONE_LEG_SPANS_LEG_CONGR</a> <m c=10>THEN</m>
+    <m c=64>MAP_EVERY</m> <m c=14>EXISTS_TAC</m>
+     [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`X:<a s=41>idx</a>-&gt;<m c=31>bool</m>`</t>;
+      <t>`\<v>x</v>:<a s=41>idx</a>. <a s=234>ring_mul</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) (<a s=235>beal_cone_pm_scl</a> L (pen (i:<m c=57>num</m>)))
+                 (<a s=253>ring_product</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) {0} (\<v>j</v>:<m c=57>num</m>. <a s=236>ring_pow</a>
+                     (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) ((y:<a s=41>idx</a>-&gt;A) <v>x</v>) i))`</t>] <m c=10>THEN</m>
+    <m c=65>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=38>FIRST_X_ASSUM</m>(<m c=39>MP_TAC</m> <m c=40>o</m> <m c=37>SPEC</m> <t>`\<v>j</v>:<m c=57>num</m>. (i:<m c=57>num</m>)`</t> <m c=40>o</m>
+        <m c=69>GEN_REWRITE_RULE</m> <m c=70>I</m> [<a s=228>beal_deg_load</a>]) <m c=10>THEN</m>
+      <m c=11>REWRITE_TAC</m>[];
+      <m c=32>ASM_SIMP_TAC</m>[<a s=243>RING_PRODUCT_SING</a>; <a s=244>RING_POW</a>]];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<a s=258>BEAL_CONE_LEG_ADD_MONO</a>; <a s=259>BEAL_CONE_LEG_ADD_SYM</a>;
+    <a s=260>BEAL_CONE_LEG_ADD_ASSOC</a>; <a s=261>beal_cone_leg_closed</a>]);;
+
+<c>(* A leg is closed under differences                                         *)</c>
+<k>let</k> <d s=262>BEAL_DEG_PENALTY_LEG_SUB_MEM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>M</v> <v>f</v> <v>g</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <a s=218>beal_cone_leg</a> <v>L</v> <v>X</v> <v>M</v> <m c=5>/\</m> <v>f</v> <m c=21>IN</m> <v>M</v> <m c=5>/\</m> <v>g</v> <m c=21>IN</m> <v>M</v>
+        <m c=7>==&gt;</m> (\<v>x</v>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> (<v>L</v>:<a s=12>beal_pm</a>)) (<v>f</v> <v>x</v>) (<v>g</v> <v>x</v>)) <m c=21>IN</m> <v>M</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`(\<v>x</v>. <a s=234>ring_mul</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>))
+           (<a s=263>ring_neg</a> (<a s=206>beal_cone_pm_ring</a> L) (<a s=264>ring_1</a> (<a s=206>beal_cone_pm_ring</a> L)))
+           ((g:<a s=41>idx</a>-&gt;A) <v>x</v>)) <m c=21>IN</m> M`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=265>BEAL_CONE_LEG_SPANS_LEG_SMUL</a>; <a s=247>BEAL_CONE_PM_INT_SUBRING</a>; <a s=266>subring_of</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=71>FIRST_ASSUM</m>(<m c=35>STRIP_ASSUME_TAC</m> <m c=40>o</m> <m c=42>MATCH_MP</m> <a s=269>BEAL_CONE_LEG_SPANS_LEG_CLAUSES</a>) <m c=10>THEN</m>
+  <m c=12>MATCH_MP_TAC</m> <a s=231>BEAL_CONE_LEG_SPANS_LEG_CONGR</a> <m c=10>THEN</m>
+  <m c=64>MAP_EVERY</m> <m c=14>EXISTS_TAC</m>
+   [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`X:<a s=41>idx</a>-&gt;<m c=31>bool</m>`</t>;
+    <t>`\<v>x</v>:<a s=41>idx</a>. <a s=270>ring_add</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) ((f:<a s=41>idx</a>-&gt;A) <v>x</v>)
+               (<a s=234>ring_mul</a> (<a s=206>beal_cone_pm_ring</a> L)
+                  (<a s=263>ring_neg</a> (<a s=206>beal_cone_pm_ring</a> L) (<a s=264>ring_1</a> (<a s=206>beal_cone_pm_ring</a> L)))
+                  ((g:<a s=41>idx</a>-&gt;A) <v>x</v>))`</t>] <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=271>RING_RULE</a>
+   <t>`<m c=4>!</m><v>r</v> <v>a</v> <v>b</v>:A. <v>a</v> <m c=21>IN</m> <a s=210>ring_carrier</a> <v>r</v> <m c=5>/\</m> <v>b</v> <m c=21>IN</m> <a s=210>ring_carrier</a> <v>r</v>
+              <m c=7>==&gt;</m> <a s=205>ring_sub</a> <v>r</v> <v>a</v> <v>b</v> =
+                  <a s=270>ring_add</a> <v>r</v> <v>a</v> (<a s=234>ring_mul</a> <v>r</v> (<a s=263>ring_neg</a> <v>r</v> (<a s=264>ring_1</a> <v>r</v>)) <v>b</v>)`</t>]);;
+
+<c>(* One inclusion of BEAL_DEG_PENALTY_LATCH, for any integral w               *)</c>
+<k>let</k> <d s=272>BEAL_DEG_PENALTY_LATCH_LE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>w</v> <v>y</v> <v>E</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>w</v> <v>x</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>y</v> <v>x</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        <a s=218>beal_cone_leg</a> <v>L</v> <v>X</v> <v>E</v> <m c=5>/\</m> <a s=219>beal_cone_leg_closed</a> <v>L</v> <v>X</v> <v>E</v> <m c=5>/\</m> <v>y</v> <m c=21>IN</m> <v>E</v>
+        <m c=7>==&gt;</m> <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v>
+              (<a s=204>beal_cone_leg_power</a> <v>L</v> <v>X</v> (\<v>x</v>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> (<v>L</v>:<a s=12>beal_pm</a>)) (<v>y</v> <v>x</v>) (<v>w</v> <v>x</v>))) <v>E</v> <m c=58>SUBSET</m>
+            <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v> (<a s=204>beal_cone_leg_power</a> <v>L</v> <v>X</v> <v>w</v>) <v>E</v>`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=220>BEAL_CONE_LEG_POWER</a>; <a s=221>BEAL_CONE_LEG_CLOSED_POWER</a>; <a s=223>BEAL_CONE_LEG_ADD</a>;
+    <a s=273>BEAL_CONE_LEG_CLOSED_ADD</a>; <a s=274>BEAL_CONE_LEG_LE_ADD_LEFT</a>; <a s=275>BEAL_CONE_LEG_LE_ADD_RIGHT</a>;
+    <a s=276>BEAL_CONE_LEG_CLOSED_ADD_LE</a>; <a s=277>BEAL_CONE_LEG_CLOSED_POWER_LE</a>; <a s=262>BEAL_DEG_PENALTY_LEG_SUB_MEM</a>;
+    <a s=245>BEAL_CONE_LEG_MEM_POWER</a>]);;
+
+<c>(* With y latched, powers of z are equivalent to powers of y - z             *)</c>
+<k>let</k> <d s=278>BEAL_DEG_PENALTY_LATCH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>z</v> <v>y</v> <v>E</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>z</v> <v>x</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>y</v> <v>x</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        <a s=218>beal_cone_leg</a> <v>L</v> <v>X</v> <v>E</v> <m c=5>/\</m> <a s=219>beal_cone_leg_closed</a> <v>L</v> <v>X</v> <v>E</v> <m c=5>/\</m> <v>y</v> <m c=21>IN</m> <v>E</v>
+        <m c=7>==&gt;</m> <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v>
+              (<a s=204>beal_cone_leg_power</a> <v>L</v> <v>X</v>
+                 (\<v>x</v>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> <v>L</v>) (<v>y</v> <v>x</v>) (<v>z</v> <v>x</v>))) <v>E</v> =
+            <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v> (<a s=204>beal_cone_leg_power</a> <v>L</v> <v>X</v> <v>z</v>) <v>E</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m> <m c=12>MATCH_MP_TAC</m> <m c=72>SUBSET_ANTISYM</m> <m c=10>THEN</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=12>MATCH_MP_TAC</m> <a s=272>BEAL_DEG_PENALTY_LATCH_LE</a> <m c=10>THEN</m> <m c=65>ASM_REWRITE_TAC</m>[];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=45>ISPECL</m>
+   [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`X:<a s=41>idx</a>-&gt;<m c=31>bool</m>`</t>;
+    <t>`\<v>x</v>:<a s=41>idx</a>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) ((y:<a s=41>idx</a>-&gt;A) <v>x</v>) ((z:<a s=41>idx</a>-&gt;A) <v>x</v>)`</t>; <t>`y:<a s=41>idx</a>-&gt;A`</t>;
+    <t>`E:(<a s=41>idx</a>-&gt;A)-&gt;<m c=31>bool</m>`</t>] <a s=272>BEAL_DEG_PENALTY_LATCH_LE</a>) <m c=10>THEN</m>
+  <m c=65>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=54>ANTS_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=246>IN_SUBRING_SUB</a>; <a s=247>BEAL_CONE_PM_INT_SUBRING</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>MATCH_MP_TAC</m> <m c=73>EQ_IMP</m> <m c=10>THEN</m> <m c=74>AP_THM_TAC</m> <m c=10>THEN</m> <m c=75>AP_TERM_TAC</m> <m c=10>THEN</m>
+  <m c=74>AP_THM_TAC</m> <m c=10>THEN</m> <m c=75>AP_TERM_TAC</m> <m c=10>THEN</m>
+  <m c=12>MATCH_MP_TAC</m> <a s=287>BEAL_CONE_LEG_POWER_CONGR</a> <m c=10>THEN</m>
+  <m c=59>RULE_ASSUM_TAC</m>(<m c=60>REWRITE_RULE</m>[<a s=215>beal_cone_pm_int</a>; <m c=61>IN_ELIM_THM</m>]) <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=271>RING_RULE</a>
+   <t>`<m c=4>!</m><v>r</v> <v>a</v> <v>b</v>:A. <v>a</v> <m c=21>IN</m> <a s=210>ring_carrier</a> <v>r</v> <m c=5>/\</m> <v>b</v> <m c=21>IN</m> <a s=210>ring_carrier</a> <v>r</v>
+              <m c=7>==&gt;</m> <a s=205>ring_sub</a> <v>r</v> <v>a</v> (<a s=205>ring_sub</a> <v>r</v> <v>a</v> <v>b</v>) = <v>b</v>`</t>]);;
+
+<c>(* Lemmas for BEAL_DEG_PENALTY_TRANSFER. Associativity, commutativity and    *)</c>
+<c>(* left commutativity of the sum of bodies as conditional rewrite rules,     *)</c>
+<c>(* and the tactic that normalizes sums of bodies with them                   *)</c>
+<k>let</k> <d s=288>BEAL_DEG_PENALTY_BODY_AC</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v>
+        <m c=7>==&gt;</m> (<m c=4>!</m><v>a</v> <v>b</v> <v>c</v>. <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>a</v> <m c=5>/\</m> <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=5>/\</m>
+                     <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>c</v>
+                     <m c=7>==&gt;</m> <a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>a</v> <v>b</v>) <v>c</v> =
+                         <a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>a</v> (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> <v>c</v>)) <m c=5>/\</m>
+            (<m c=4>!</m><v>a</v> <v>b</v>. <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>a</v> <m c=5>/\</m> <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v>
+                   <m c=7>==&gt;</m> <a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>a</v> <v>b</v> = <a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> <v>a</v>) <m c=5>/\</m>
+            (<m c=4>!</m><v>a</v> <v>b</v> <v>c</v>. <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>a</v> <m c=5>/\</m> <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=5>/\</m>
+                     <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>c</v>
+                     <m c=7>==&gt;</m> <a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>a</v> (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> <v>c</v>) =
+                         <a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>a</v> <v>c</v>))`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=289>BEAL_CONE_BODY_ADD_ASSOC</a>; <a s=290>BEAL_CONE_BODY_ADD_SYM</a>]);;
+
+<k>let</k> <d s=291>BEAL_DEG_PENALTY_AC_TAC</d> =
+  <m c=71>FIRST_ASSUM</m>(<k>fun</k> th -&gt;
+    <m c=32>ASM_SIMP_TAC</m>[<a s=52>BEAL_CONE_BODY_ADD</a>; <m c=42>MATCH_MP</m> <a s=288>BEAL_DEG_PENALTY_BODY_AC</a> <a href="#L434">th</a>]);;
+
+<c>(* A ring identity                                                           *)</c>
+<k>let</k> <d s=292>BEAL_DEG_PENALTY_SUB_ADD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=293>ring</a>) <v>a</v> <v>b</v> <v>c</v>.
+        <v>a</v> <m c=21>IN</m> <a s=210>ring_carrier</a> <v>r</v> <m c=5>/\</m> <v>b</v> <m c=21>IN</m> <a s=210>ring_carrier</a> <v>r</v> <m c=5>/\</m> <v>c</v> <m c=21>IN</m> <a s=210>ring_carrier</a> <v>r</v>
+        <m c=7>==&gt;</m> <a s=205>ring_sub</a> <v>r</v> <v>a</v> <v>b</v> = <a s=270>ring_add</a> <v>r</v> (<a s=205>ring_sub</a> <v>r</v> (<a s=205>ring_sub</a> <v>r</v> <v>a</v> <v>b</v>) <v>c</v>) <v>c</v>`</t>,
+  <a s=294>RING_TAC</a>);;
+
+<c>(* The permutation (x,v) |-&gt; (x, sg (z x) v) is an isomorphism of the        *)</c>
+<c>(* product environment                                                       *)</c>
+<k>let</k> <d s=295>BEAL_DEG_PENALTY_TRANSFER_ISO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>Y</v> <v>A</v> <v>S</v> (<v>z</v>:<a s=41>idx</a>-&gt;A) (<v>sg</v>:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>).
+        <a s=66>beal_cone_env_carrier</a> <v>A</v> = <v>X</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>z</v> <v>x</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (<v>L</v>:<a s=12>beal_pm</a>))) <m c=5>/\</m>
+        <a s=296>beal_cone_env_typed</a> <v>A</v> <v>S</v> <v>z</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>t</v>. <v>t</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (<v>L</v>:<a s=12>beal_pm</a>)) <m c=7>==&gt;</m> <m c=76>BIJ</m> (<v>sg</v> <v>t</v>) <v>Y</v> <v>Y</v>)
+        <m c=7>==&gt;</m> <a s=299>beal_cone_env_is_iso</a> (<a s=80>beal_cone_env_prod</a> (<v>A</v>:<a s=132>beal_env</a>) (<a s=300>beal_cone_env_atom</a> <v>S</v>
+            (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>))) (<a s=80>beal_cone_env_prod</a> (<v>A</v>:<a s=132>beal_env</a>) (<a s=300>beal_cone_env_atom</a> <v>S</v> (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)))
+            (\<v>u</v>:<a s=41>idx</a>. <a s=301>ixpair</a> (<a s=21>ixfst</a> <v>u</v>) ((<v>sg</v>:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) ((<v>z</v>:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>)))`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>x</v> <v>v</v> <v>v'</v>. <v>x</v> <m c=21>IN</m> X <m c=5>/\</m> <v>v</v> <m c=21>IN</m> Y <m c=5>/\</m> <v>v'</v> <m c=21>IN</m> Y
+             <m c=7>==&gt;</m> (sg:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) ((z:<a s=41>idx</a>-&gt;A) <v>x</v>) <v>v</v> <m c=21>IN</m> Y <m c=5>/\</m>
+                 (sg (z <v>x</v>) <v>v</v> = sg (z <v>x</v>) <v>v'</v> &lt;=&gt; <v>v</v> = <v>v'</v>) <m c=5>/\</m>
+                 <m c=77>?</m><v>w</v>. <v>w</v> <m c=21>IN</m> Y <m c=5>/\</m> sg (z <v>x</v>) <v>w</v> = <v>v</v>`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<m c=78>BIJ</m>; <m c=79>INJ</m>; <m c=80>SURJ</m>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=65>ASM_REWRITE_TAC</m>[<a s=310>beal_cone_env_is_iso</a>; <a s=136>BEAL_CONE_ENV_PROD</a>; <a s=311>BEAL_CONE_ENV_ATOM</a>] <m c=10>THEN</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=11>REWRITE_TAC</m>[<m c=78>BIJ</m>; <m c=79>INJ</m>; <m c=80>SURJ</m>; <a s=312>TR_BASIC_FORALL_IN_IXPROD</a>; <m c=68>IMP_CONJ</m>; <m c=81>RIGHT_FORALL_IMP_THM</m>] <m c=10>THEN</m>
+    <m c=11>REWRITE_TAC</m>[<a s=315>TR_BASIC_IXPAIR</a>; <a s=316>TR_BASIC_IXPAIR_IN_IXPROD</a>] <m c=10>THEN</m>
+    <m c=8>REPEAT</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=82>ASM_MESON_TAC</m>[];
+      <m c=17>ASM_SMT_TAC</m>[];
+      <m c=82>ASM_MESON_TAC</m>[];
+      <m c=8>REPEAT</m> <m c=25>GEN_TAC</m> <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m>
+      <m c=64>MAP_EVERY</m> <m c=63>X_GEN_TAC</m> [<t>`v:<a s=41>idx</a>`</t>] <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m>
+      <m c=38>FIRST_X_ASSUM</m>(<m c=39>MP_TAC</m> <m c=40>o</m> <m c=83>SPECL</m> [<t>`x:<a s=41>idx</a>`</t>; <t>`v:<a s=41>idx</a>`</t>; <t>`v:<a s=41>idx</a>`</t>]) <m c=10>THEN</m>
+      <m c=65>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+      <m c=26>DISCH_THEN</m>(<m c=84>X_CHOOSE_THEN</m> <t>`w:<a s=41>idx</a>`</t> <m c=35>STRIP_ASSUME_TAC</m> <m c=40>o</m> <m c=85>last</m> <m c=40>o</m> <m c=86>CONJUNCTS</m>) <m c=10>THEN</m>
+      <m c=14>EXISTS_TAC</m> <t>`<a s=301>ixpair</a> x (w:<a s=41>idx</a>)`</t> <m c=10>THEN</m>
+      <m c=65>ASM_REWRITE_TAC</m>[<a s=315>TR_BASIC_IXPAIR</a>; <a s=316>TR_BASIC_IXPAIR_IN_IXPROD</a>]];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=63>X_GEN_TAC</m> <t>`si:<a s=139>beal_sector</a>`</t> <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=312>TR_BASIC_FORALL_IN_IXPROD</a>; <m c=68>IMP_CONJ</m>; <m c=81>RIGHT_FORALL_IMP_THM</m>] <m c=10>THEN</m>
+  <m c=63>X_GEN_TAC</m> <t>`x:<a s=41>idx</a>`</t> <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m> <m c=63>X_GEN_TAC</m> <t>`v:<a s=41>idx</a>`</t> <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=63>X_GEN_TAC</m> <t>`x':<a s=41>idx</a>`</t> <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m> <m c=63>X_GEN_TAC</m> <t>`v':<a s=41>idx</a>`</t> <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=315>TR_BASIC_IXPAIR</a>; <a s=136>BEAL_CONE_ENV_PROD</a>; <a s=311>BEAL_CONE_ENV_ATOM</a>] <m c=10>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<a s=327>BEAL_CONE_ENV_TYPED_MONO</a>; <a s=328>beal_cone_env_typed</a>]);;
+
+<c>(* The frame inequality over legs M1 .. M5 and bodies t1, t2, t3, t of any   *)</c>
+<c>(* index set: from the error wire (t with M5 at the site is framed by t), by *)</c>
+<c>(* the sandwich and the monoid laws of bodies                                *)</c>
+<k>let</k> <d s=329>BEAL_DEG_PENALTY_FRAME_LEGS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>M1</v> <v>M2</v> <v>M3</v> <v>M4</v> <v>M5</v> <v>t1</v> <v>t2</v> <v>t3</v> <v>t</v> <v>p</v> <v>e</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m>
+        <a s=218>beal_cone_leg</a> <v>L</v> <v>X</v> <v>M1</v> <m c=5>/\</m> <a s=218>beal_cone_leg</a> <v>L</v> <v>X</v> <v>M2</v> <m c=5>/\</m> <a s=218>beal_cone_leg</a> <v>L</v> <v>X</v> <v>M3</v> <m c=5>/\</m>
+        <a s=218>beal_cone_leg</a> <v>L</v> <v>X</v> <v>M4</v> <m c=5>/\</m> <a s=218>beal_cone_leg</a> <v>L</v> <v>X</v> <v>M5</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>t1</v> <m c=5>/\</m> <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>t2</v> <m c=5>/\</m> <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>t3</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>t</v> <m c=5>/\</m>
+        <a s=330>beal_cone_body_frame_le</a> <v>L</v> <v>X</v>
+          (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>t</v> (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>X</v> <v>M5</v> <v>p</v>)) <v>t</v> <v>e</v> <m c=5>/\</m>
+        <v>t1</v> <m c=58>SUBSET</m> <v>t</v> <m c=5>/\</m> <a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>t2</v> <v>t3</v> = <v>t</v> <m c=5>/\</m>
+        <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v> <v>M1</v> <v>M2</v> <m c=58>SUBSET</m> <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v> <v>M3</v> <v>M1</v> <m c=5>/\</m>
+        <v>M1</v> <m c=58>SUBSET</m> <a s=203>beal_cone_leg_add</a> <v>L</v> <v>X</v> <v>M5</v> <v>M4</v>
+        <m c=7>==&gt;</m> <a s=330>beal_cone_body_frame_le</a> <v>L</v> <v>X</v>
+              (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>X</v> <v>M1</v> <v>p</v>)
+                 (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>t1</v> (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>X</v> <v>M2</v> <v>p</v>)))
+              (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>X</v> <v>M3</v> <v>p</v>)
+                 (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>t2</v>
+                    (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>t3</v> (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>X</v> <v>M4</v> <v>p</v>))))
+              <v>e</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<a s=18>beal_cone_body</a> (L:<a s=12>beal_pm</a>) X (<a s=331>beal_cone_leg_at_site</a> L X M1 p) <m c=5>/\</m>
+    <a s=18>beal_cone_body</a> L X (<a s=331>beal_cone_leg_at_site</a> L X M2 p) <m c=5>/\</m>
+    <a s=18>beal_cone_body</a> L X (<a s=331>beal_cone_leg_at_site</a> L X M3 p) <m c=5>/\</m>
+    <a s=18>beal_cone_body</a> L X (<a s=331>beal_cone_leg_at_site</a> L X M4 p) <m c=5>/\</m>
+    <a s=18>beal_cone_body</a> L X (<a s=331>beal_cone_leg_at_site</a> L X M5 p)`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m> [<m c=32>ASM_SIMP_TAC</m>[<a s=332>BEAL_CONE_LEG_AT_SITE</a>]; <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>MATCH_MP_TAC</m> <a s=333>BEAL_CONE_BODY_FRAME_LE_SANDWICH</a> <m c=10>THEN</m>
+  <m c=64>MAP_EVERY</m> <m c=14>EXISTS_TAC</m>
+   [<t>`<a s=25>beal_cone_body_add</a> (L:<a s=12>beal_pm</a>) X
+       (<a s=25>beal_cone_body_add</a> L X t (<a s=331>beal_cone_leg_at_site</a> L X M5 p))
+       (<a s=25>beal_cone_body_add</a> L X (<a s=331>beal_cone_leg_at_site</a> L X M3 p)
+          (<a s=331>beal_cone_leg_at_site</a> L X M4 p))`</t>;
+    <t>`<a s=25>beal_cone_body_add</a> (L:<a s=12>beal_pm</a>) X t
+       (<a s=25>beal_cone_body_add</a> L X (<a s=331>beal_cone_leg_at_site</a> L X M3 p)
+          (<a s=331>beal_cone_leg_at_site</a> L X M4 p))`</t>] <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=52>BEAL_CONE_BODY_ADD</a>; <a s=334>BEAL_CONE_BODY_FRAME_LE_ADD_RIGHT</a>] <m c=10>THEN</m>
+  <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=30>SUBGOAL_THEN</m>
+     <t>`<a s=25>beal_cone_body_add</a> (L:<a s=12>beal_pm</a>) X (<a s=331>beal_cone_leg_at_site</a> L X M1 p)
+        (<a s=25>beal_cone_body_add</a> L X t1 (<a s=331>beal_cone_leg_at_site</a> L X M2 p)) =
+      <a s=25>beal_cone_body_add</a> L X t1
+        (<a s=331>beal_cone_leg_at_site</a> L X (<a s=203>beal_cone_leg_add</a> L X M1 M2) p) <m c=5>/\</m>
+      <a s=25>beal_cone_body_add</a> L X
+        (<a s=25>beal_cone_body_add</a> L X t (<a s=331>beal_cone_leg_at_site</a> L X M5 p))
+        (<a s=25>beal_cone_body_add</a> L X (<a s=331>beal_cone_leg_at_site</a> L X M3 p)
+           (<a s=331>beal_cone_leg_at_site</a> L X M4 p)) =
+      <a s=25>beal_cone_body_add</a> L X t
+        (<a s=331>beal_cone_leg_at_site</a> L X
+           (<a s=203>beal_cone_leg_add</a> L X M3 (<a s=203>beal_cone_leg_add</a> L X M5 M4)) p)`</t>
+    (<m c=28>CONJUNCTS_THEN</m> <m c=55>SUBST1_TAC</m>) <m c=16>THENL</m>
+     [<m c=32>ASM_SIMP_TAC</m>[<a s=335>BEAL_CONE_LEG_AT_SITE_ADD</a>; <a s=223>BEAL_CONE_LEG_ADD</a>] <m c=10>THEN</m>
+      <m c=15>CONJ_TAC</m> <m c=10>THEN</m> <a s=291>BEAL_DEG_PENALTY_AC_TAC</a>;
+      <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=336>BEAL_CONE_SEPARATION_ADD_MONO2</a>; <a s=332>BEAL_CONE_LEG_AT_SITE</a>; <a s=223>BEAL_CONE_LEG_ADD</a>;
+      <a s=337>BEAL_CONE_LEG_AT_SITE_MONO</a>; <m c=87>SUBSET_TRANS</m>; <a s=258>BEAL_CONE_LEG_ADD_MONO</a>];
+    <m c=38>FIRST_X_ASSUM</m>(<m c=88>SUBST_ALL_TAC</m> <m c=40>o</m> <m c=89>SYM</m>) <m c=10>THEN</m>
+    <m c=12>MATCH_MP_TAC</m>(<m c=90>SET_RULE</m> <t>`(s:Z-&gt;<m c=31>bool</m>) = t <m c=7>==&gt;</m> s <m c=58>SUBSET</m> t`</t>) <m c=10>THEN</m>
+    <a s=291>BEAL_DEG_PENALTY_AC_TAC</a>]);;
+
+<c>(* The frame inequality of the proof of BEAL_DEG_PENALTY_TRANSFER, after     *)</c>
+<c>(* the common context is removed: BEAL_CONE_BODY_WIRE_POWER for the error,   *)</c>
+<c>(* sandwiched                                                                *)</c>
+<k>let</k> <d s=346>BEAL_DEG_PENALTY_TRANSFER_FRAME</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>Y</v> (<v>z</v>:<a s=41>idx</a>-&gt;A) <v>y</v> <v>pen</v> <v>b</v> (<v>sg</v>:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) <v>d</v> <v>h</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>Y</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>z</v> <v>x</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> <v>Y</v> <m c=7>==&gt;</m> <v>y</v> <v>v</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        <v>pen</v> 0 = <m c=50>&amp;</m>0 <m c=5>/\</m> (<m c=4>!</m>(<v>m</v>:<m c=57>num</m>) (<v>n</v>:<m c=57>num</m>). <v>m</v> <m c=22>&lt;=</m> <v>n</v> <m c=7>==&gt;</m> <v>pen</v> <v>m</v> <m c=22>&lt;=</m> <v>pen</v> <v>n</v>) <m c=5>/\</m>
+        <m c=50>&amp;</m>0 <m c=91>&lt;</m> <v>b</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>t</v>. <v>t</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (<v>L</v>:<a s=12>beal_pm</a>)) <m c=7>==&gt;</m> <m c=76>BIJ</m> (<v>sg</v> <v>t</v>) <v>Y</v> <v>Y</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v> <v>v</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=5>/\</m> <v>v</v> <m c=21>IN</m> <v>Y</v>
+               <m c=7>==&gt;</m> (<a s=353>beal_cone_pm_av</a> (<v>L</v>:<a s=12>beal_pm</a>)) (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> (<v>L</v>:<a s=12>beal_pm</a>))
+                   (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> (<v>L</v>:<a s=12>beal_pm</a>)) (<v>y</v> <v>v</v>) (<v>z</v> <v>x</v>)) (<v>y</v> (<v>sg</v> (<v>z</v> <v>x</v>) <v>v</v>)))
+                   <m c=22>&lt;=</m> <a s=354>exp</a>(<m c=92>--</m><v>b</v>))
+        <m c=7>==&gt;</m> <a s=330>beal_cone_body_frame_le</a> <v>L</v> (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>))
+              (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=331>beal_cone_leg_at_site</a>
+                  (<v>L</v>:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=204>beal_cone_leg_power</a> <v>L</v> (<a s=19>ixprod</a>
+                  (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (\<v>u</v>:<a s=41>idx</a>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> (<v>L</v>:<a s=12>beal_pm</a>))
+                  ((<v>y</v>:<a s=41>idx</a>-&gt;A) (<a s=27>ixsnd</a> <v>u</v>)) ((<v>z</v>:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>)))) (<a s=68>beal_cone_up</a> <v>h</v>))
+                  (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=67>beal_cone_body_tap</a>
+                  (<v>L</v>:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) <v>d</v> <a s=27>ixsnd</a>) (<a s=331>beal_cone_leg_at_site</a>
+                  (<v>L</v>:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=207>beal_cone_leg_series</a> <v>L</v> (<a s=19>ixprod</a>
+                  (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (\<v>u</v>:<a s=41>idx</a>. (<v>y</v>:<a s=41>idx</a>-&gt;A) (<a s=27>ixsnd</a> <v>u</v>)) <v>pen</v>) (<a s=68>beal_cone_up</a>
+                  <v>h</v>))))
+              (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=331>beal_cone_leg_at_site</a>
+                  (<v>L</v>:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=207>beal_cone_leg_series</a> <v>L</v> (<a s=19>ixprod</a>
+                  (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (\<v>u</v>:<a s=41>idx</a>. (<v>z</v>:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>)) <v>pen</v>) (<a s=68>beal_cone_up</a>
+                  <v>h</v>))
+                 (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=67>beal_cone_body_tap</a>
+                     (<v>L</v>:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) <v>d</v> (\<v>u</v>:<a s=41>idx</a>. (<v>z</v>:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a>
+                     <v>u</v>)))
+                    (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=67>beal_cone_body_tap</a>
+                        (<v>L</v>:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) <v>d</v> (\<v>u</v>:<a s=41>idx</a>.
+                        (<v>sg</v>:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) ((<v>z</v>:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>))) (<a s=331>beal_cone_leg_at_site</a>
+                        (<v>L</v>:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (<a s=204>beal_cone_leg_power</a> <v>L</v>
+                        (<a s=19>ixprod</a> (<v>X</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (<v>Y</v>:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) (\<v>u</v>:<a s=41>idx</a>. (<v>y</v>:<a s=41>idx</a>-&gt;A) ((<v>sg</v>:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>)
+                        ((<v>z</v>:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>)))) (<a s=68>beal_cone_up</a> <v>h</v>)))))
+              (<a s=358>beal_bose_cost</a> (<m c=93>dist</m>(<v>d</v>,(<a s=68>beal_cone_up</a> <v>h</v>))) <v>b</v>)`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m> <t>`<m c=6>FINITE</m> (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))`</t> <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=32>ASM_SIMP_TAC</m>[<a s=58>TR_BASIC_FINITE_IXPROD</a>]; <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>u</v>. <v>u</v> <m c=21>IN</m> (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))
+        <m c=7>==&gt;</m> <a s=21>ixfst</a> <v>u</v> <m c=21>IN</m> X <m c=5>/\</m> <a s=27>ixsnd</a> <v>u</v> <m c=21>IN</m> Y <m c=5>/\</m>
+            (z:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>) <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> L <m c=5>/\</m>
+            z (<a s=21>ixfst</a> <v>u</v>) <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) <m c=5>/\</m>
+            (y:<a s=41>idx</a>-&gt;A) (<a s=27>ixsnd</a> <v>u</v>) <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> L <m c=5>/\</m>
+            y (<a s=27>ixsnd</a> <v>u</v>) <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) <m c=5>/\</m>
+            (sg:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>) <m c=21>IN</m> Y <m c=5>/\</m>
+            y (sg (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>)) <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> L <m c=5>/\</m>
+            y (sg (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>)) <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>))`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=63>X_GEN_TAC</m> <t>`u:<a s=41>idx</a>`</t> <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m>
+    <m c=30>SUBGOAL_THEN</m>
+     <t>`<m c=4>!</m><v>a</v>:A. <v>a</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> L <m c=7>==&gt;</m> <v>a</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>))`</t>
+    <m c=29>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=94>SIMP_TAC</m>[<a s=215>beal_cone_pm_int</a>; <m c=61>IN_ELIM_THM</m>]; <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<m c=78>BIJ</m>; <m c=79>INJ</m>; <a s=57>TR_BASIC_IXPROD_FST_SND</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>u</v>. <v>u</v> <m c=21>IN</m> (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>))
+        <m c=7>==&gt;</m> <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>))
+              (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L) ((y:<a s=41>idx</a>-&gt;A) (<a s=27>ixsnd</a> <v>u</v>)) ((z:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>)))
+              (y ((sg:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>))) <m c=21>IN</m>
+            <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> L) <m c=5>/\</m>
+            <a s=353>beal_cone_pm_av</a> L
+              (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L)
+                 (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L) (y (<a s=27>ixsnd</a> <v>u</v>)) (z (<a s=21>ixfst</a> <v>u</v>)))
+                 (y (sg (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>)))) <m c=22>&lt;=</m> <a s=354>exp</a>(<m c=92>--</m>b) <m c=5>/\</m>
+            <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L)
+              (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L) (y (<a s=27>ixsnd</a> <v>u</v>)) (z (<a s=21>ixfst</a> <v>u</v>)))
+              (y (sg (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>))) <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> L`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=63>X_GEN_TAC</m> <t>`u:<a s=41>idx</a>`</t> <m c=10>THEN</m> <m c=44>DISCH_TAC</m> <m c=10>THEN</m>
+    <m c=12>MATCH_MP_TAC</m>(<m c=95>TAUT</m> <t>`b <m c=5>/\</m> (b <m c=7>==&gt;</m> a <m c=5>/\</m> c) <m c=7>==&gt;</m> a <m c=5>/\</m> b <m c=5>/\</m> c`</t>) <m c=10>THEN</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=32>ASM_SIMP_TAC</m>[]; <m c=44>DISCH_TAC</m>] <m c=10>THEN</m>
+    <m c=11>REWRITE_TAC</m>[<a s=215>beal_cone_pm_int</a>; <m c=61>IN_ELIM_THM</m>] <m c=10>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=368>RING_SUB</a>; <m c=96>REAL_LE_TRANS</m>; <a s=371>REAL_EXP_0</a>; <a s=372>REAL_EXP_MONO_LE</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>MATCH_MP_TAC</m> <a s=329>BEAL_DEG_PENALTY_FRAME_LEGS</a> <m c=10>THEN</m>
+  <m c=64>MAP_EVERY</m> <m c=14>EXISTS_TAC</m>
+   [<t>`<a s=204>beal_cone_leg_power</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> X Y)
+       (\<v>u</v>:<a s=41>idx</a>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L)
+                  (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L) ((y:<a s=41>idx</a>-&gt;A) (<a s=27>ixsnd</a> <v>u</v>)) ((z:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>)))
+                  (y ((sg:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>))))`</t>;
+    <t>`<a s=67>beal_cone_body_tap</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> X Y) d
+       (\<v>u</v>:<a s=41>idx</a>. (z:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>),(sg:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>))`</t>] <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=220>BEAL_CONE_LEG_POWER</a>; <a s=222>BEAL_CONE_LEG_SERIES</a>; <a s=129>BEAL_CONE_BODY_TAP</a>;
+               <a s=199>BEAL_DEG_PENALTY_TRANSLATE</a>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=373>BEAL_CONE_BODY_WIRE_POWER</a>; <m c=78>BIJ</m>; <m c=79>INJ</m>];
+    <m c=17>ASM_SMT_TAC</m>[<a s=374>BEAL_CONE_BODY_TAP_MONO</a>; <m c=78>BIJ</m>; <m c=79>INJ</m>];
+    <m c=32>ASM_SIMP_TAC</m>[<a s=375>BEAL_CONE_BODY_TAP_PAIR</a>];
+    <m c=97>W</m>(<m c=39>MP_TAC</m> <m c=40>o</m> <m c=98>PART_MATCH</m> (<m c=99>rand</m> <m c=40>o</m> <m c=99>rand</m>) <a s=382>BEAL_CONE_LEG_POWER_ADD_LE</a> <m c=40>o</m> <m c=99>rand</m> <m c=40>o</m> snd) <m c=10>THEN</m>
+    <m c=32>ASM_SIMP_TAC</m>[] <m c=10>THEN</m>
+    <m c=12>MATCH_MP_TAC</m>(<m c=90>SET_RULE</m> <t>`(s:Z-&gt;<m c=31>bool</m>) = s' <m c=7>==&gt;</m> s' <m c=58>SUBSET</m> t <m c=7>==&gt;</m> s <m c=58>SUBSET</m> t`</t>) <m c=10>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=287>BEAL_CONE_LEG_POWER_CONGR</a>; <a s=292>BEAL_DEG_PENALTY_SUB_ADD</a>]]);;
+
+<c>(* The cost part of the proof of BEAL_DEG_PENALTY_TRANSFER, for any bodies b,  *)</c>
+<c>(* c on the model side, b', c' on the target side, a mixed body r and an       *)</c>
+<c>(* isomorphism e of the product environment: BEAL_DEG_PENALTY_DECOUPLE, the    *)</c>
+<c>(* cost laws BEAL_CONE_COSTS_COST_PROD and _COST_ISO, and                      *)</c>
+<c>(* BEAL_CONE_BODY_FRAME_LE_COST                                                *)</c>
+<k>let</k> <d s=383>BEAL_DEG_PENALTY_TRANSFER_COST</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>Y</v> <v>A</v> <v>B</v> <v>b</v> <v>c</v> <v>b'</v> <v>c'</v> <v>r</v> <v>e</v> <v>k</v> <v>h</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>Y</v> <m c=5>/\</m>
+        <m c=20>~</m>(<v>X</v> = {}) <m c=5>/\</m> <m c=20>~</m>(<v>Y</v> = {}) <m c=5>/\</m>
+        <a s=66>beal_cone_env_carrier</a> <v>A</v> = <v>X</v> <m c=5>/\</m> <a s=66>beal_cone_env_carrier</a> <v>B</v> = <v>Y</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>b</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>Y</v> <v>c</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>Y</v> <v>c</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>b'</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>b'</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>Y</v> <v>c'</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>Y</v> <v>c'</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> <m c=5>/\</m>
+        <a s=20>beal_cone_body_encodes</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v> <a s=21>ixfst</a> <m c=5>/\</m>
+        <a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v>
+          (<a s=67>beal_cone_body_tap</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) (<a s=68>beal_cone_up</a> <v>h</v>) <a s=27>ixsnd</a>) =
+        <a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+          (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>X</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>b</v> <a s=21>ixfst</a>)
+          (<a s=67>beal_cone_body_tap</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) (<a s=68>beal_cone_up</a> <v>h</v>) <a s=27>ixsnd</a>) <m c=5>/\</m>
+        <a s=299>beal_cone_env_is_iso</a> (<a s=80>beal_cone_env_prod</a> <v>A</v> <v>B</v>) (<a s=80>beal_cone_env_prod</a> <v>A</v> <v>B</v>) <v>e</v> <m c=5>/\</m>
+        <a s=330>beal_cone_body_frame_le</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+          (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>r</v>
+             (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>Y</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c</v> <a s=27>ixsnd</a>))
+          (<a s=25>beal_cone_body_add</a> <v>L</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>)
+             (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>X</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>b'</v> (\<v>u</v>. <a s=21>ixfst</a> (<v>e</v> <v>u</v>)))
+             (<a s=26>beal_cone_body_comap</a> <v>L</v> <v>Y</v> (<a s=19>ixprod</a> <v>X</v> <v>Y</v>) <v>c'</v> (\<v>u</v>. <a s=27>ixsnd</a> (<v>e</v> <v>u</v>)))) <v>k</v>
+        <m c=7>==&gt;</m> <a s=78>beal_cone_body_cost</a> <v>L</v> <v>X</v> <v>b</v> <v>A</v> <m c=24>+</m> <a s=78>beal_cone_body_cost</a> <v>L</v> <v>Y</v> <v>c</v> <v>B</v> <m c=22>&lt;=</m>
+            <a s=78>beal_cone_body_cost</a> <v>L</v> <v>X</v> <v>b'</v> <v>A</v> <m c=24>+</m> <a s=78>beal_cone_body_cost</a> <v>L</v> <v>Y</v> <v>c'</v> <v>B</v> <m c=24>+</m> <v>k</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=71>FIRST_ASSUM</m>(<m c=39>MP_TAC</m> <m c=40>o</m> <m c=100>CONJUNCT1</m> <m c=40>o</m> <m c=69>GEN_REWRITE_RULE</m> <m c=70>I</m> [<a s=310>beal_cone_env_is_iso</a>]) <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<m c=78>BIJ</m>; <m c=79>INJ</m>; <a s=136>BEAL_CONE_ENV_PROD</a>] <m c=10>THEN</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=49>ABBREV_TAC</m>
+   <t>`q = <a s=25>beal_cone_body_add</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> X Y)
+          (<a s=26>beal_cone_body_comap</a> L X (<a s=19>ixprod</a> X Y) b' <a s=21>ixfst</a>)
+          (<a s=26>beal_cone_body_comap</a> L Y (<a s=19>ixprod</a> X Y) c' <a s=27>ixsnd</a>)`</t> <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<a s=26>beal_cone_body_comap</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> X Y) (<a s=19>ixprod</a> X Y) q e =
+    <a s=25>beal_cone_body_add</a> L (<a s=19>ixprod</a> X Y)
+      (<a s=26>beal_cone_body_comap</a> L X (<a s=19>ixprod</a> X Y) b' (\<v>u</v>. <a s=21>ixfst</a> (e <v>u</v>)))
+      (<a s=26>beal_cone_body_comap</a> L Y (<a s=19>ixprod</a> X Y) c' (\<v>u</v>. <a s=27>ixsnd</a> (e <v>u</v>)))`</t>
+  (<m c=88>SUBST_ALL_TAC</m> <m c=40>o</m> <m c=89>SYM</m>) <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=386>BEAL_CONE_BODY_COMAP_ADD</a>; <a s=387>BEAL_CONE_BODY_COMAP_COMAP</a>; <a s=56>BEAL_CONE_BODY_COMAP</a>;
+     <a s=57>TR_BASIC_IXPROD_FST_SND</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=48>SPEC_ALL</m> <a s=131>BEAL_DEG_PENALTY_DECOUPLE</a>) <m c=10>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<a s=124>BEAL_CONE_COSTS_COST_PROD</a>; <a s=388>BEAL_CONE_COSTS_COST_ISO</a>; <a s=389>BEAL_CONE_BODY_FRAME_LE_COST</a>;
+    <a s=52>BEAL_CONE_BODY_ADD</a>; <a s=56>BEAL_CONE_BODY_COMAP</a>; <a s=7>BEAL_DEG_PENALTY_SEP</a>; <a s=390>BEAL_CONE_BODY_SEP_COMAP</a>;
+      <a s=123>BEAL_CONE_BODY_SEP_PROD</a>; <a s=58>TR_BASIC_FINITE_IXPROD</a>; <a s=135>TR_BASIC_IXPROD_EQ_EMPTY</a>; <a s=136>BEAL_CONE_ENV_PROD</a>;
+        <a s=57>TR_BASIC_IXPROD_FST_SND</a>]);;
+
+<c>(* Transfer from the model y to the target z. The translate y - z must be    *)</c>
+<c>(* realized up to high precision by a permutation of y (depending on z).     *)</c>
+<c>(* The model penalty-price drop covers the target price drop, up to an       *)</c>
+<c>(* error wire                                                                *)</c>
+<k>let</k> <d s=391>BEAL_DEG_PENALTY_TRANSFER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_pm</a>) <v>X</v> <v>Y</v> <v>A</v> <v>S</v> <v>c</v> <v>z</v> <v>y</v> <v>pen</v> <v>b</v> <v>sg</v> <v>d</v> <v>h</v>.
+        <a s=13>beal_cone_price_model</a> <v>L</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>X</v> <m c=5>/\</m> <m c=6>FINITE</m> <v>Y</v> <m c=5>/\</m>
+        <m c=20>~</m>(<v>X</v> = {}) <m c=5>/\</m> <m c=20>~</m>(<v>Y</v> = {}) <m c=5>/\</m>
+        <a s=66>beal_cone_env_carrier</a> <v>A</v> = <v>X</v> <m c=5>/\</m>
+        <a s=18>beal_cone_body</a> <v>L</v> <v>X</v> <v>c</v> <m c=5>/\</m> <a s=22>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>c</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=7>==&gt;</m> <v>z</v> <v>x</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        <a s=296>beal_cone_env_typed</a> <v>A</v> <v>S</v> <v>z</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> <v>Y</v> <m c=7>==&gt;</m> <v>y</v> <v>v</v> <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> <v>L</v>) <m c=5>/\</m>
+        <v>pen</v> 0 = <m c=50>&amp;</m>0 <m c=5>/\</m> (<m c=4>!</m>(<v>m</v>:<m c=57>num</m>) (<v>n</v>:<m c=57>num</m>). <v>m</v> <m c=22>&lt;=</m> <v>n</v> <m c=7>==&gt;</m> <v>pen</v> <v>m</v> <m c=22>&lt;=</m> <v>pen</v> <v>n</v>) <m c=5>/\</m>
+        <m c=50>&amp;</m>0 <m c=91>&lt;</m> <v>b</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>t</v>. <v>t</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> <v>L</v>) <m c=7>==&gt;</m> <m c=76>BIJ</m> (<v>sg</v> <v>t</v>) <v>Y</v> <v>Y</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v> <v>v</v>. <v>x</v> <m c=21>IN</m> <v>X</v> <m c=5>/\</m> <v>v</v> <m c=21>IN</m> <v>Y</v>
+               <m c=7>==&gt;</m> <a s=353>beal_cone_pm_av</a> <v>L</v>
+                     (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> <v>L</v>)
+                        (<a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> <v>L</v>) (<v>y</v> <v>v</v>) (<v>z</v> <v>x</v>))
+                        (<v>y</v> (<v>sg</v> (<v>z</v> <v>x</v>) <v>v</v>))) <m c=22>&lt;=</m> <a s=354>exp</a>(<m c=92>--</m><v>b</v>))
+        <m c=7>==&gt;</m> <a s=78>beal_cone_body_cost</a> <v>L</v> <v>X</v>
+              (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>c</v>
+                 (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>X</v>
+                    (<a s=207>beal_cone_leg_series</a> <v>L</v> <v>X</v> <v>z</v> (\<v>n</v>. <m c=50>&amp;</m>0)) (<a s=68>beal_cone_up</a> <v>h</v>))) <v>A</v> <m c=24>+</m>
+            <a s=78>beal_cone_body_cost</a> <v>L</v> <v>Y</v>
+              (<a s=25>beal_cone_body_add</a> <v>L</v> <v>Y</v>
+                 (<a s=67>beal_cone_body_tap</a> <v>L</v> <v>Y</v> <v>d</v> (\<v>x</v>:<a s=41>idx</a>. <v>x</v>))
+                 (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>Y</v>
+                    (<a s=207>beal_cone_leg_series</a> <v>L</v> <v>Y</v> <v>y</v> <v>pen</v>) (<a s=68>beal_cone_up</a> <v>h</v>)))
+              (<a s=300>beal_cone_env_atom</a> <v>S</v> <v>Y</v>) <m c=22>&lt;=</m>
+            <a s=78>beal_cone_body_cost</a> <v>L</v> <v>X</v>
+              (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v>
+                 (<a s=25>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>c</v>
+                    (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>X</v>
+                       (<a s=207>beal_cone_leg_series</a> <v>L</v> <v>X</v> <v>z</v> <v>pen</v>) (<a s=68>beal_cone_up</a> <v>h</v>)))
+                 (<a s=67>beal_cone_body_tap</a> <v>L</v> <v>X</v> <v>d</v> <v>z</v>)) <v>A</v> <m c=24>+</m>
+            <a s=78>beal_cone_body_cost</a> <v>L</v> <v>Y</v>
+              (<a s=25>beal_cone_body_add</a> <v>L</v> <v>Y</v>
+                 (<a s=67>beal_cone_body_tap</a> <v>L</v> <v>Y</v> <v>d</v> (\<v>x</v>:<a s=41>idx</a>. <v>x</v>))
+                 (<a s=331>beal_cone_leg_at_site</a> <v>L</v> <v>Y</v>
+                    (<a s=204>beal_cone_leg_power</a> <v>L</v> <v>Y</v> <v>y</v>) (<a s=68>beal_cone_up</a> <v>h</v>)))
+              (<a s=300>beal_cone_env_atom</a> <v>S</v> <v>Y</v>) <m c=24>+</m>
+            <a s=358>beal_bose_cost</a> (<m c=93>dist</m>(<v>d</v>,<a s=68>beal_cone_up</a> <v>h</v>)) <v>b</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=392>BEAL_CONE_LEG_SERIES_ZERO_PEN</a>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<m c=6>FINITE</m> (<a s=19>ixprod</a> (X:<a s=41>idx</a>-&gt;<m c=31>bool</m>) (Y:<a s=41>idx</a>-&gt;<m c=31>bool</m>)) <m c=5>/\</m>
+    (<m c=4>!</m><v>x</v>. <v>x</v> <m c=21>IN</m> X <m c=7>==&gt;</m> (z:<a s=41>idx</a>-&gt;A) <v>x</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>))) <m c=5>/\</m>
+    (<m c=4>!</m><v>v</v>. <v>v</v> <m c=21>IN</m> Y <m c=7>==&gt;</m> (y:<a s=41>idx</a>-&gt;A) <v>v</v> <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> L)) <m c=5>/\</m>
+    (<m c=4>!</m><v>u</v>. <v>u</v> <m c=21>IN</m> <a s=19>ixprod</a> X Y <m c=7>==&gt;</m> <a s=21>ixfst</a> <v>u</v> <m c=21>IN</m> X <m c=5>/\</m> <a s=27>ixsnd</a> <v>u</v> <m c=21>IN</m> Y)`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=59>RULE_ASSUM_TAC</m>(<m c=60>REWRITE_RULE</m>[<a s=215>beal_cone_pm_int</a>; <m c=61>IN_ELIM_THM</m>]) <m c=10>THEN</m>
+    <m c=32>ASM_SIMP_TAC</m>[<a s=58>TR_BASIC_FINITE_IXPROD</a>] <m c=10>THEN</m> <m c=19>MESON_TAC</m>[<a s=57>TR_BASIC_IXPROD_FST_SND</a>];
+    <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>u</v>. <v>u</v> <m c=21>IN</m> <a s=19>ixprod</a> X Y
+        <m c=7>==&gt;</m> (z:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>) <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> L <m c=5>/\</m>
+            z (<a s=21>ixfst</a> <v>u</v>) <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> (L:<a s=12>beal_pm</a>)) <m c=5>/\</m>
+            (y:<a s=41>idx</a>-&gt;A) (<a s=27>ixsnd</a> <v>u</v>) <m c=21>IN</m> <a s=200>beal_cone_pm_int</a> L <m c=5>/\</m>
+            y (<a s=27>ixsnd</a> <v>u</v>) <m c=21>IN</m> <a s=210>ring_carrier</a> (<a s=206>beal_cone_pm_ring</a> L) <m c=5>/\</m>
+            (sg:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) (z (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>) <m c=21>IN</m> Y`</t>
+  <m c=29>ASSUME_TAC</m> <m c=16>THENL</m> [<m c=17>ASM_SMT_TAC</m>[<m c=78>BIJ</m>; <m c=79>INJ</m>]; <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=30>SUBGOAL_THEN</m>
+   <t>`<a s=218>beal_cone_leg</a> (L:<a s=12>beal_pm</a>) X (<a s=207>beal_cone_leg_series</a> L X (z:<a s=41>idx</a>-&gt;A) pen) <m c=5>/\</m>
+    <a s=218>beal_cone_leg</a> L Y (<a s=207>beal_cone_leg_series</a> L Y (y:<a s=41>idx</a>-&gt;A) pen) <m c=5>/\</m>
+    <a s=218>beal_cone_leg</a> L (<a s=19>ixprod</a> X Y) (<a s=207>beal_cone_leg_series</a> L (<a s=19>ixprod</a> X Y) (\<v>u</v>. z (<a s=21>ixfst</a> <v>u</v>)) pen) <m c=5>/\</m>
+    <a s=218>beal_cone_leg</a> L (<a s=19>ixprod</a> X Y) (<a s=207>beal_cone_leg_series</a> L (<a s=19>ixprod</a> X Y) (\<v>u</v>. y (<a s=27>ixsnd</a> <v>u</v>)) pen) <m c=5>/\</m>
+    (<m c=4>!</m><v>f</v>:<a s=41>idx</a>-&gt;A. <a s=218>beal_cone_leg</a> L (<a s=19>ixprod</a> X Y) (<a s=204>beal_cone_leg_power</a> L (<a s=19>ixprod</a> X Y) <v>f</v>))`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=32>ASM_SIMP_TAC</m>[<a s=222>BEAL_CONE_LEG_SERIES</a>; <a s=220>BEAL_CONE_LEG_POWER</a>]; <m c=33>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=12>MATCH_MP_TAC</m> <a s=383>BEAL_DEG_PENALTY_TRANSFER_COST</a> <m c=10>THEN</m>
+  <m c=64>MAP_EVERY</m> <m c=14>EXISTS_TAC</m>
+   [<t>`<a s=25>beal_cone_body_add</a> (L:<a s=12>beal_pm</a>) (<a s=19>ixprod</a> X Y)
+       (<a s=26>beal_cone_body_comap</a> L X (<a s=19>ixprod</a> X Y) c <a s=21>ixfst</a>)
+       (<a s=331>beal_cone_leg_at_site</a> L (<a s=19>ixprod</a> X Y)
+          (<a s=204>beal_cone_leg_power</a> L (<a s=19>ixprod</a> X Y)
+             (\<v>u</v>:<a s=41>idx</a>. <a s=205>ring_sub</a> (<a s=206>beal_cone_pm_ring</a> L) ((y:<a s=41>idx</a>-&gt;A) (<a s=27>ixsnd</a> <v>u</v>)) ((z:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>))))
+          (<a s=68>beal_cone_up</a> h))`</t>;
+    <t>`\<v>u</v>:<a s=41>idx</a>. <a s=301>ixpair</a> (<a s=21>ixfst</a> <v>u</v>) ((sg:A-&gt;<a s=41>idx</a>-&gt;<a s=41>idx</a>) ((z:<a s=41>idx</a>-&gt;A) (<a s=21>ixfst</a> <v>u</v>)) (<a s=27>ixsnd</a> <v>u</v>))`</t>;
+    <t>`h:<m c=46>real</m>`</t>] <m c=10>THEN</m>
+  <m c=32>ASM_SIMP_TAC</m>[<a s=311>BEAL_CONE_ENV_ATOM</a>; <a s=52>BEAL_CONE_BODY_ADD</a>; <a s=332>BEAL_CONE_LEG_AT_SITE</a>; <a s=220>BEAL_CONE_LEG_POWER</a>;
+               <a s=129>BEAL_CONE_BODY_TAP</a>; <a s=393>BEAL_CONE_BODY_SEP_ADD_RIGHT</a>; <a s=394>BEAL_CONE_BODY_SEP_TAP</a>;
+               <a s=56>BEAL_CONE_BODY_COMAP</a>; <a s=53>BEAL_CONE_BODY_ENCODES_ADD_RIGHT</a>;
+               <a s=55>BEAL_CONE_BODY_SEP_ENCODES_COMAP</a>; <a s=315>TR_BASIC_IXPAIR</a>; <m c=43>ETA_AX</m>] <m c=10>THEN</m>
+  <m c=8>REPEAT</m> <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=32>ASM_SIMP_TAC</m>[<a s=386>BEAL_CONE_BODY_COMAP_ADD</a>; <a s=395>BEAL_CONE_LEG_COMAP_AT_SITE</a>; <a s=396>BEAL_CONE_LEG_COMAP_POWER</a>;
+                 <a s=332>BEAL_CONE_LEG_AT_SITE</a>; <a s=220>BEAL_CONE_LEG_POWER</a>; <m c=56>GSYM</m> <a s=397>BEAL_CONE_LEG_TAP_AT_SITE</a>;
+                 <a s=289>BEAL_CONE_BODY_ADD_ASSOC</a>; <a s=56>BEAL_CONE_BODY_COMAP</a>; <a s=398>BEAL_CONE_LEG_TAP</a>;
+                 <m c=56>GSYM</m> <a s=335>BEAL_CONE_LEG_AT_SITE_ADD</a>; <a s=278>BEAL_DEG_PENALTY_LATCH</a>; <a s=399>BEAL_CONE_LEG_CLOSED_TAP</a>;
+                 <a s=400>BEAL_CONE_LEG_MEM_TAP</a>];
+    <m c=12>MATCH_MP_TAC</m> <a s=295>BEAL_DEG_PENALTY_TRANSFER_ISO</a> <m c=10>THEN</m>
+    <m c=64>MAP_EVERY</m> <m c=14>EXISTS_TAC</m> [<t>`L:<a s=12>beal_pm</a>`</t>; <t>`X:<a s=41>idx</a>-&gt;<m c=31>bool</m>`</t>] <m c=10>THEN</m> <m c=65>ASM_REWRITE_TAC</m>[];
+    <m c=32>ASM_SIMP_TAC</m>[<a s=386>BEAL_CONE_BODY_COMAP_ADD</a>; <a s=401>BEAL_CONE_BODY_COMAP_TAP</a>; <a s=395>BEAL_CONE_LEG_COMAP_AT_SITE</a>;
+                 <a s=396>BEAL_CONE_LEG_COMAP_POWER</a>; <a s=402>BEAL_CONE_LEG_COMAP_SERIES</a>; <a s=52>BEAL_CONE_BODY_ADD</a>;
+                 <a s=332>BEAL_CONE_LEG_AT_SITE</a>; <a s=220>BEAL_CONE_LEG_POWER</a>; <a s=129>BEAL_CONE_BODY_TAP</a>;
+                 <a s=56>BEAL_CONE_BODY_COMAP</a>; <m c=43>ETA_AX</m>; <a s=289>BEAL_CONE_BODY_ADD_ASSOC</a>] <m c=10>THEN</m>
+    <m c=12>MATCH_MP_TAC</m> <a s=403>BEAL_CONE_BODY_FRAME_LE_ADD_LEFT</a> <m c=10>THEN</m>
+    <m c=32>ASM_SIMP_TAC</m>[<a s=52>BEAL_CONE_BODY_ADD</a>; <a s=332>BEAL_CONE_LEG_AT_SITE</a>; <a s=129>BEAL_CONE_BODY_TAP</a>;
+                 <a s=56>BEAL_CONE_BODY_COMAP</a>] <m c=10>THEN</m>
+    <m c=15>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=17>ASM_SMT_TAC</m>[<a s=52>BEAL_CONE_BODY_ADD</a>; <a s=332>BEAL_CONE_LEG_AT_SITE</a>; <a s=129>BEAL_CONE_BODY_TAP</a>];
+      <m c=12>MATCH_MP_TAC</m> <a s=346>BEAL_DEG_PENALTY_TRANSFER_FRAME</a> <m c=10>THEN</m> <m c=65>ASM_REWRITE_TAC</m>[]]]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[461,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[385,"beal_cone_price_model.ml.html"],[2911,"../../hol-light/sets.ml.html"],[367,"beal_cone_body.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[389,"beal_cone_separation.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2896,"../../hol-light/meson.ml.html"],[375,"beal_cone_environment.ml.html"],[394,"beal_cone_tap.ml.html"],[388,"beal_cone_sector.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[384,"beal_cone_price.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[363,"beal_cone.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2868,"../../hol-light/class.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2900,"../../hol-light/nums.ml.html"],[380,"beal_cone_leg.ml.html"],[449,"beal_degree_power.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[450,"beal_degree_power_a.ml.html"],[443,"beal_degree_gain.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[364,"beal_cone_at_site.ml.html"],[451,"beal_degree_power_body.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[289,"beal_bose_cost.ml.html"],[381,"beal_cone_limit.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,89,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,40,21],[7,61,18],[0,4771,6041],[6,98,68],[0,47602,6205],[8,134,696],[9,103,81],[10,106,113],[11,60,29],[10,100,111],[11,68,30],[0,4832,6042],[6,159,69],[9,123,84],[9,144,87],[10,103,112],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,7614,820],[12,666,55],[11,67,1],[0,6384,705],[5,582,73],[0,1510,282],[13,559,60],[10,80,129],[11,76,2],[0,6276,696],[5,474,64],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[11,163,10],[0,27784,2842],[14,1875,62],[9,453,36],[11,145,8],[11,155,9],[11,254,16],[9,664,57],[10,123,13],[10,149,18],[0,27875,2859],[15,73,16],[0,11269,1108],[16,981,71],[4,112,1],[0,5102,6047],[6,429,74],[17,149,81],[18,170,40],[19,185,50],[0,47507,6189],[8,39,680],[19,114,47],[19,188,51],[20,75,564],[21,274,273],[0,29920,6079],[0,44686,6161],[22,44818,2800],[23,208,48],[18,174,41],[17,581,89],[20,122,571],[21,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[24,2662,1254],[9,160,89],[20,105,570],[21,49,270],[0,29695,6076],[0,44716,6167],[24,2659,1253],[25,52,34],[23,166,45],[0,6320,697],[5,518,65],[0,6441,711],[5,639,79],[0,6020,657],[5,218,25],[0,6431,708],[5,629,76],[0,6051,664],[5,249,32],[0,6507,724],[5,705,92],[0,1065,6264],[13,114,75],[0,7686,841],[12,738,76],[9,159,10],[9,772,65],[0,5979,646],[5,177,14],[18,474,29],[19,243,34],[18,530,36],[19,234,32],[0,48937,5126],[8,1469,255],[9,907,77],[11,304,22],[26,199,8],[26,150,3],[11,204,12],[11,87,3],[9,898,76],[18,198,8],[11,279,19],[4,179,2],[17,145,95],[0,6473,717],[5,671,85],[10,138,16],[17,617,47],[0,6275,695],[5,473,63],[19,74,60],[0,4922,576],[6,249,31],[17,701,56],[0,6500,723],[5,698,91],[0,6248,690],[5,446,58],[0,98,109],[27,28,7],[0,4959,580],[6,286,35],[0,5702,629],[28,501,17],[17,718,58],[0,8933,934],[29,16,0],[0,6234,689],[5,432,57],[0,4967,581],[6,294,36],[9,83,90],[26,279,13],[3,1694,266],[0,39778,6278],[0,4975,582],[6,302,37],[0,4950,579],[6,277,34],[0,7696,844],[12,748,79],[20,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,7714,845],[12,766,80],[0,41286,3925],[0,43711,4287],[30,566,41],[31,101,13],[3,1783,261],[0,39867,6154],[32,76,378],[24,87,1241],[24,80,1240],[26,306,14],[0,6564,732],[5,762,100],[23,304,23],[0,6206,685],[5,404,53],[19,259,37],[24,236,49],[24,194,28],[9,892,75],[26,169,5],[24,212,37],[0,4637,541],[33,373,43],[4,266,3],[7,70,19],[0,29258,6269],[34,62,38],[35,133,64],[36,271,23],[37,69,2857],[7,46,15],[36,141,22],[0,47585,6201],[8,117,692],[37,45,2851],[0,6078,671],[5,276,39],[0,7592,811],[12,644,46],[7,69,4],[0,47531,4875],[8,63,4],[35,111,62],[38,464,46],[36,278,9],[36,341,16],[36,168,4],[35,490,36],[39,119,29],[39,252,8],[0,47689,4909],[8,221,38],[39,118,0],[0,6274,694],[5,472,62],[35,417,29],[0,5994,651],[5,192,19],[37,65,2856],[38,50,44],[37,718,2862],[0,7623,824],[12,675,59],[36,221,6],[35,727,48],[0,47646,4901],[8,178,30],[37,1934,191],[37,721,107],[36,317,14],[37,3435,369],[7,137,13],[0,7596,813],[12,648,48],[40,91,14],[0,7819,860],[35,733,49],[37,1852,2864],[0,7588,809],[12,640,44],[0,90,105],[27,20,3],[35,654,43],[35,606,40],[35,569,39],[38,463,19],[4,346,4],[37,57,2854],[37,53,2853],[35,423,30],[37,3401,362],[0,6075,670],[5,273,38],[35,361,25],[37,61,2855],[37,9977,950],[4,372,5],[38,524,27],[38,477,21],[38,484,22],[38,532,28],[36,372,17],[4,387,6],[0,47874,4936],[8,406,65],[40,129,21],[0,7857,867],[0,6198,683],[5,396,51],[0,6194,682],[5,392,50],[36,286,10],[4,418,7],[9,483,39],[9,505,40],[4,433,8],[4,438,9],[37,37,2976],[37,10204,951],[4,446,10],[17,666,91],[0,47626,6210],[8,158,701],[17,675,93],[17,560,88],[10,97,110],[0,4999,6044],[6,326,71],[0,47625,4897],[8,157,26],[0,47615,4895],[8,147,24],[0,47620,4896],[8,152,25],[17,674,52],[17,565,44],[10,128,14],[40,329,53],[0,8057,899],[10,108,10],[10,119,12],[0,11267,1107],[16,979,70],[0,4936,577],[6,263,32],[0,6444,712],[5,642,80],[0,125,115],[27,55,13],[0,4825,561],[6,152,16],[17,712,57],[17,665,50],[4,489,11],[23,231,49],[41,230,20],[41,236,8],[42,261,4],[23,265,20],[41,303,13],[11,102,5],[41,250,10],[0,47866,4934],[8,398,63],[0,6209,686],[5,407,54],[0,4330,505],[33,66,7],[0,47818,4926],[8,350,55],[4,552,12],[20,78,565],[21,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[7,50,16],[43,451,777],[20,95,569],[0,44706,6166],[24,2656,1252],[44,39,16],[3,55,239],[0,38139,6132],[24,416,1244],[0,7680,838],[12,732,73],[0,9088,953],[0,9288,986],[29,171,19],[29,371,52],[37,109,14],[3,1723,215],[0,39807,3813],[43,473,56],[43,573,70],[42,142,1],[18,434,24],[18,450,26],[0,96,108],[27,26,6],[0,5648,627],[28,447,15],[0,1361,263],[13,410,41],[36,387,18],[4,652,13],[0,4797,558],[6,124,13],[9,711,61],[9,736,63],[26,188,7],[45,271,8],[11,262,17],[4,703,14],[36,292,11],[11,238,14],[11,364,26],[41,360,14],[36,330,15],[41,444,19],[35,889,58],[38,757,43],[35,818,56],[18,496,32],[36,254,7],[23,254,19]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[14,15],[16,17],[23,24],[28,29],[30,31],[32,33],[34,35],[37,38],[39,40],[43,44],[45,46],[47,48],[50,51],[59,60],[61,62],[64,65],[69,70],[73,74,75,76,77],[81,82,83,84,85,86,87],[89,90,91,92,93,94],[96,97],[98,99],[100,101],[102,103],[104,105],[106,107],[108,109],[110,111],[114,115],[120,121],[133,134],[137,138],[140,141],[143,144],[145,146],[147,148],[149,150],[151,152],[154,155],[156,157],[158,159],[162,163],[164,165],[166,167],[168,169],[170,171,172,173],[174,175],[176,177,178,179],[180,181,182],[186,187],[189,190],[197,198],[201,202],[208,209],[211,212],[213,214],[216,217],[226,227],[229,230],[232,233],[237,238],[241,242],[248,249],[250,251],[254,255],[256,257],[267,268],[279,280],[281,282],[283,284],[285,286],[297,298],[302,303],[304,305],[306,307],[308,309],[313,314],[317,318],[319,320],[321,322],[323,324],[325,326],[338,339],[340,341],[342,343],[344,345],[347,348,349,350,351,352],[355,356,357],[359,360,361],[362,363],[364,365,366,367],[369,370],[376,377],[378,379],[380,381],[384,385]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

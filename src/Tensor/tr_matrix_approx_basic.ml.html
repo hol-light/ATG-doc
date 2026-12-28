@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tensor/tr_matrix_approx_basic.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Tensor/tr_matrix_approx_basic.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Tensor/tr_matrix_approx_basic.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (14)</summary><ul class="outline"><li class="k-theorem"><a href="#L46" title="TR_MATRIX_APPROX_BASIC_LOW_RANK_EQ">TR_MATRIX_APPROX_BASIC_LOW_RANK_EQ</a></li>
+<li class="k-theorem"><a href="#L53" title="TR_MATRIX_APPROX_BASIC_LOW_RANK_CARRIER">TR_MATRIX_APPROX_BASIC_LOW_RANK_CARRIER</a></li>
+<li class="k-theorem"><a href="#L65" title="TR_MATRIX_APPROX_BASIC_RMATRIX_MUL_EQ">TR_MATRIX_APPROX_BASIC_RMATRIX_MUL_EQ</a></li>
+<li class="k-theorem"><a href="#L74" title="TR_MATRIX_APPROX_BASIC_LOW_RANK_FACTOR">TR_MATRIX_APPROX_BASIC_LOW_RANK_FACTOR</a></li>
+<li class="k-theorem"><a href="#L107" title="TR_MATRIX_APPROX_LOW_RANK_MONO">TR_MATRIX_APPROX_LOW_RANK_MONO</a></li>
+<li class="k-theorem"><a href="#L113" title="TR_MATRIX_APPROX_LOW_RANK_ZERO">TR_MATRIX_APPROX_LOW_RANK_ZERO</a></li>
+<li class="k-theorem"><a href="#L124" title="TR_MATRIX_APPROX_LOW_RANK_WIDTH">TR_MATRIX_APPROX_LOW_RANK_WIDTH</a></li>
+<li class="k-theorem"><a href="#L131" title="TR_MATRIX_APPROX_LOW_RANK_HEIGHT">TR_MATRIX_APPROX_LOW_RANK_HEIGHT</a></li>
+<li class="k-theorem"><a href="#L138" title="TR_MATRIX_APPROX_LOW_RANK_ADD">TR_MATRIX_APPROX_LOW_RANK_ADD</a></li>
+<li class="k-theorem"><a href="#L167" title="TR_MATRIX_APPROX_LOW_RANK_MUL_RIGHT">TR_MATRIX_APPROX_LOW_RANK_MUL_RIGHT</a></li>
+<li class="k-theorem"><a href="#L189" title="TR_MATRIX_APPROX_LOW_RANK_MUL_LEFT">TR_MATRIX_APPROX_LOW_RANK_MUL_LEFT</a></li>
+<li class="k-theorem"><a href="#L211" title="TR_MATRIX_APPROX_LOW_RANK_SUBMATRIX">TR_MATRIX_APPROX_LOW_RANK_SUBMATRIX</a></li>
+<li class="k-theorem"><a href="#L233" title="TR_MATRIX_APPROX_LOW_RANK_FINSET_SUM">TR_MATRIX_APPROX_LOW_RANK_FINSET_SUM</a></li>
+<li class="k-theorem"><a href="#L260" title="TR_MATRIX_APPROX_LOW_RANK_OF_COLS">TR_MATRIX_APPROX_LOW_RANK_OF_COLS</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="../Library/rmatrix_idempotent.ml.html">Library/rmatrix_idempotent.ml</a></li><li><a href="../../hol-light/ANT/dedekind_absolute.ml.html">ANT/dedekind_absolute.ml</a></li><li><a href="lib_real_log.ml.html">Tensor/lib_real_log.ml</a></li><li><a href="tr_matrix_approx_defs.ml.html">Tensor/tr_matrix_approx_defs.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="../ABC/abc_cost_tail_cuts.ml.html">ABC/abc_cost_tail_cuts.ml</a></li><li><a href="tr_matrix_approx_factor.ml.html">Tensor/tr_matrix_approx_factor.ml</a></li><li><a href="tr_matrix_approx_tensor.ml.html">Tensor/tr_matrix_approx_tensor.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="289"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Elementary matrix-approximation lemmas: the calculus of                   *)</c>
+<c>(* tr_matrix_approx_low_rank (rank bounds: monotone, zero, width, height,    *)</c>
+<c>(* sums, products, submatrices, columns).                                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (see Tensor/tr_matrix_approx_defs.ml).                           *)</c>
+<c>(* - Matrices are those of Library/rmatrix.ml over index sets s:K-&gt;bool and  *)</c>
+<c>(*   t:L-&gt;bool, with its operations: sum and product are rmatrix_add and     *)</c>
+<c>(*   rmatrix_mul; the submatrix of a along f and g is                        *)</c>
+<c>(*   rmatrix_reindex f g p q a, with f mapping p into s and g mapping q into *)</c>
+<c>(*   t; the zero matrix is rmatrix_0; a finite sum is rmatrix_sum r s t k a  *)</c>
+<c>(*   of Library/rmatrix_idempotent.ml, k the index set (finite) and          *)</c>
+<c>(*   a:I-&gt;K-&gt;L-&gt;A the family.                                                *)</c>
+<c>(* - That the entries of a matrix lie in the carrier is a hypothesis         *)</c>
+<c>(*   a IN rmatrix r s t where the proof needs it. The predicate only looks   *)</c>
+<c>(*   at the entries indexed by s and t (TR_MATRIX_APPROX_BASIC_LOW_RANK_EQ), *)</c>
+<c>(*   so a matrix given by a lambda can be replaced by its restriction        *)</c>
+<c>(*   RESTRICTION s (\i. RESTRICTION t (\j. a i j)).                          *)</c>
+<c>(* - That an index set is finite is FINITE t where the proof needs it, and   *)</c>
+<c>(*   the number of its elements is CARD t.                                   *)</c>
+<c>(* - tr_matrix_approx_low_rank is the factorization of                       *)</c>
+<c>(*   Tensor/tr_matrix_approx_defs.ml, which makes sense over any ring: the   *)</c>
+<c>(*   lemmas need no field hypothesis.                                        *)</c>
+<c>(* - Reindexing by a bijection is the submatrix by the inverse bijections:   *)</c>
+<c>(*   it is covered by TR_MATRIX_APPROX_LOW_RANK_SUBMATRIX. Sums over a whole *)</c>
+<c>(*   index set are covered by TR_MATRIX_APPROX_LOW_RANK_FINSET_SUM with k    *)</c>
+<c>(*   the whole index set.                                                    *)</c>
+<c>(* - The matrices are named a, b, c and the rank bounds rk, rk'.             *)</c>
+<c>(* Priority: prioritize_real, mostly real bounds.                            *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 14 of the 69 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../Library/rmatrix_idempotent.ml.html"><g>"Library/rmatrix_idempotent.ml"</g></a>;;
+<a s=2>needs</a> <a href="../../hol-light/ANT/dedekind_absolute.ml.html"><g>"ANT/dedekind_absolute.ml"</g></a>;;
+<a s=2>needs</a> <a href="lib_real_log.ml.html"><g>"Tensor/lib_real_log.ml"</g></a>;;
+<a s=2>needs</a> <a href="tr_matrix_approx_defs.ml.html"><g>"Tensor/tr_matrix_approx_defs.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The predicate only depends on the entries indexed by s and t.             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>TR_MATRIX_APPROX_BASIC_LOW_RANK_EQ</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>rk</v> (<v>a</v>:K-&gt;L-&gt;A) <v>b</v>.
+        (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=6>IN</m> <v>s</v> <m c=7>/\</m> <v>j</v> <m c=6>IN</m> <v>t</v> <m c=8>==&gt;</m> <v>a</v> <v>i</v> <v>j</v> = <v>b</v> <v>i</v> <v>j</v>)
+        <m c=8>==&gt;</m> (<a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>a</v> &lt;=&gt;
+             <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>b</v>)`</t>,
+  <m c=9>ASM_SIMP_TAC</m>[<a s=24>tr_matrix_approx_low_rank</a>]);;
+
+<k>let</k> <d s=25>TR_MATRIX_APPROX_BASIC_LOW_RANK_CARRIER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>rk</v> (<v>a</v>:K-&gt;L-&gt;A) <v>i</v> <v>j</v>.
+        <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>a</v> <m c=7>/\</m> <v>i</v> <m c=6>IN</m> <v>s</v> <m c=7>/\</m> <v>j</v> <m c=6>IN</m> <v>t</v>
+        <m c=8>==&gt;</m> <v>a</v> <v>i</v> <v>j</v> <m c=6>IN</m> <a s=26>ring_carrier</a> <v>r</v>`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<a s=24>tr_matrix_approx_low_rank</a>; <a s=29>RMATRIX_MUL_COMPONENT</a>; <a s=30>RING_SUM</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Rank bounds (tr_matrix_approx_low_rank).                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* Helpers: congruence of products, factorization through any finite set.    *)</c>
+
+<k>let</k> <d s=31>TR_MATRIX_APPROX_BASIC_RMATRIX_MUL_EQ</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) (<v>u</v>:M-&gt;<m c=5>bool</m>) (<v>a</v>:K-&gt;L-&gt;A) <v>a'</v>
+    (<v>b</v>:L-&gt;M-&gt;A) <v>b'</v>.
+        (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=6>IN</m> <v>s</v> <m c=7>/\</m> <v>j</v> <m c=6>IN</m> <v>t</v> <m c=8>==&gt;</m> <v>a</v> <v>i</v> <v>j</v> = <v>a'</v> <v>i</v> <v>j</v>) <m c=7>/\</m>
+        (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=6>IN</m> <v>t</v> <m c=7>/\</m> <v>j</v> <m c=6>IN</m> <v>u</v> <m c=8>==&gt;</m> <v>b</v> <v>i</v> <v>j</v> = <v>b'</v> <v>i</v> <v>j</v>)
+        <m c=8>==&gt;</m> <a s=32>rmatrix_mul</a> <v>r</v> <v>s</v> <v>t</v> <v>u</v> <v>a</v> <v>b</v> = <a s=32>rmatrix_mul</a> <v>r</v> <v>s</v> <v>t</v> <v>u</v> <v>a'</v> <v>b'</v>`</t>,
+  <m c=11>REWRITE_TAC</m>[<a s=35>rmatrix_mul</a>; <a s=36>RMATRIX_RESTRICTION_EQ</a>] <m c=12>THEN</m>
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m> <m c=15>MATCH_MP_TAC</m> <a s=45>RING_SUM_EQ</a> <m c=12>THEN</m> <m c=9>ASM_SIMP_TAC</m>[]);;
+
+<k>let</k> <d s=46>TR_MATRIX_APPROX_BASIC_LOW_RANK_FACTOR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) (<v>w</v>:M-&gt;<m c=5>bool</m>) <v>rk</v> (<v>a</v>:K-&gt;L-&gt;A) <v>b</v> <v>c</v>.
+        <m c=16>FINITE</m> <v>w</v> <m c=7>/\</m> <m c=17>&amp;</m>(<m c=18>CARD</m> <v>w</v>) <m c=19>&lt;=</m> <v>rk</v> <m c=7>/\</m>
+        <v>b</v> <m c=6>IN</m> <a s=60>rmatrix</a> <v>r</v> <v>s</v> <v>w</v> <m c=7>/\</m> <v>c</v> <m c=6>IN</m> <a s=60>rmatrix</a> <v>r</v> <v>w</v> <v>t</v> <m c=7>/\</m>
+        (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=6>IN</m> <v>s</v> <m c=7>/\</m> <v>j</v> <m c=6>IN</m> <v>t</v> <m c=8>==&gt;</m> <v>a</v> <v>i</v> <v>j</v> = <a s=32>rmatrix_mul</a> <v>r</v> <v>s</v> <v>w</v> <v>t</v> <v>b</v> <v>c</v> <v>i</v> <v>j</v>)
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>a</v>`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=21>ISPECL</m> [<t>`w:M-&gt;<m c=5>bool</m>`</t>; <t>`<m c=18>CARD</m>(w:M-&gt;<m c=5>bool</m>)`</t>] <m c=22>HAS_SIZE_INDEX</m>) <m c=12>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[<m c=24>HAS_SIZE</m>; <m c=25>EXISTS_UNIQUE_THM</m>] <m c=12>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=27>X_CHOOSE_THEN</m> <t>`f:<m c=28>num</m>-&gt;M`</t> <m c=29>STRIP_ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=24>tr_matrix_approx_low_rank</a>] <m c=12>THEN</m>
+  <m c=30>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+   [<t>`<m c=18>CARD</m>(w:M-&gt;<m c=5>bool</m>)`</t>;
+    <t>`<m c=32>RESTRICTION</m> s (\<v>i</v>. <m c=32>RESTRICTION</m> {k | k <m c=33>&lt;</m> <m c=18>CARD</m>(w:M-&gt;<m c=5>bool</m>)}
+       (\<v>k</v>. (b:K-&gt;M-&gt;A) <v>i</v> (f <v>k</v>)))`</t>;
+    <t>`<m c=32>RESTRICTION</m> {k | k <m c=33>&lt;</m> <m c=18>CARD</m>(w:M-&gt;<m c=5>bool</m>)}
+       (\<v>k</v>. <m c=32>RESTRICTION</m> t (\<v>j</v>. (c:M-&gt;L-&gt;A) (f <v>k</v>) <v>j</v>))`</t>] <m c=12>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[<a s=93>RMATRIX_RESTRICTION</a>; <m c=34>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <a s=96>RMATRIX_ENTRIES_TAC</a> <m c=12>THEN</m> <m c=9>ASM_SIMP_TAC</m>[] <m c=12>THEN</m>
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<a s=29>RMATRIX_MUL_COMPONENT</a>] <m c=12>THEN</m>
+  <m c=36>TRANS_TAC</m> <m c=37>EQ_TRANS</m>
+   <t>`<a s=103>ring_sum</a> r (<m c=38>IMAGE</m> (f:<m c=28>num</m>-&gt;M) {k | k <m c=33>&lt;</m> <m c=18>CARD</m>(w:M-&gt;<m c=5>bool</m>)})
+      (\<v>l</v>. <a s=106>ring_mul</a> r ((b:K-&gt;M-&gt;A) i <v>l</v>) ((c:M-&gt;L-&gt;A) <v>l</v> j))`</t> <m c=12>THEN</m>
+  <m c=39>CONJ_TAC</m> <m c=40>THENL</m>
+   [<m c=41>AP_THM_TAC</m> <m c=12>THEN</m> <m c=42>AP_TERM_TAC</m> <m c=12>THEN</m>
+    <m c=10>ASM_SMT_TAC</m>[<m c=43>IN_IMAGE</m>];
+    <m c=44>W</m>(<m c=20>MP_TAC</m> <m c=45>o</m> <m c=46>PART_MATCH</m> (<m c=47>lhand</m> <m c=45>o</m> <m c=48>rand</m>) <a s=127>RING_SUM_IMAGE</a> <m c=45>o</m> <m c=47>lhand</m> <m c=45>o</m> snd) <m c=12>THEN</m>
+    <m c=49>ANTS_TAC</m> <m c=40>THENL</m> [<m c=10>ASM_SMT_TAC</m>[];
+                    <m c=26>DISCH_THEN</m> <m c=50>SUBST1_TAC</m>] <m c=12>THEN</m>
+    <m c=15>MATCH_MP_TAC</m> <a s=45>RING_SUM_EQ</a> <m c=12>THEN</m>
+    <m c=9>ASM_SIMP_TAC</m>[<m c=51>RESTRICTION</m>; <m c=52>o_THM</m>]]);;
+
+<k>let</k> <d s=136>TR_MATRIX_APPROX_LOW_RANK_MONO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>rk</v> <v>rk'</v> (<v>a</v>:K-&gt;L-&gt;A).
+        <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>a</v> <m c=7>/\</m> <v>rk</v> <m c=19>&lt;=</m> <v>rk'</v>
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk'</v> <v>a</v>`</t>,
+  <m c=11>REWRITE_TAC</m>[<a s=24>tr_matrix_approx_low_rank</a>] <m c=12>THEN</m> <m c=53>SMT_TAC</m>[]);;
+
+<k>let</k> <d s=139>TR_MATRIX_APPROX_LOW_RANK_ZERO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>).
+        <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> (<m c=17>&amp;</m>0) (<a s=140>rmatrix_0</a> <v>r</v> <v>s</v> <v>t</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=15>MATCH_MP_TAC</m>(<m c=54>INST_TYPE</m> [<t>`:<m c=28>num</m>`</t>,<t>`:M`</t>] <a s=46>TR_MATRIX_APPROX_BASIC_LOW_RANK_FACTOR</a>) <m c=12>THEN</m>
+  <m c=30>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+   [<t>`{}:<m c=28>num</m>-&gt;<m c=5>bool</m>`</t>; <t>`<a s=140>rmatrix_0</a> (r:A <a s=12>ring</a>) (s:K-&gt;<m c=5>bool</m>) ({}:<m c=28>num</m>-&gt;<m c=5>bool</m>)`</t>;
+    <t>`<a s=140>rmatrix_0</a> (r:A <a s=12>ring</a>) ({}:<m c=28>num</m>-&gt;<m c=5>bool</m>) (t:L-&gt;<m c=5>bool</m>)`</t>] <m c=12>THEN</m>
+  <m c=55>SIMP_TAC</m>[<m c=56>FINITE_EMPTY</m>; <m c=57>CARD_CLAUSES</m>; <m c=58>REAL_LE_REFL</m>; <a s=151>RMATRIX_0</a>; <a s=152>RMATRIX_0_COMPONENT</a>;
+    <a s=29>RMATRIX_MUL_COMPONENT</a>; <a s=153>RING_SUM_CLAUSES</a>]);;
+
+<k>let</k> <d s=154>TR_MATRIX_APPROX_LOW_RANK_WIDTH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) (<v>a</v>:K-&gt;L-&gt;A).
+        <m c=16>FINITE</m> <v>t</v> <m c=7>/\</m> <v>a</v> <m c=6>IN</m> <a s=60>rmatrix</a> <v>r</v> <v>s</v> <v>t</v>
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> (<m c=17>&amp;</m>(<m c=18>CARD</m> <v>t</v>)) <v>a</v>`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<a s=46>TR_MATRIX_APPROX_BASIC_LOW_RANK_FACTOR</a>; <a s=155>RMATRIX_1</a>;
+    <a s=156>RMATRIX_MUL_RID</a>]);;
+
+<k>let</k> <d s=157>TR_MATRIX_APPROX_LOW_RANK_HEIGHT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) (<v>a</v>:K-&gt;L-&gt;A).
+        <m c=16>FINITE</m> <v>s</v> <m c=7>/\</m> <v>a</v> <m c=6>IN</m> <a s=60>rmatrix</a> <v>r</v> <v>s</v> <v>t</v>
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> (<m c=17>&amp;</m>(<m c=18>CARD</m> <v>s</v>)) <v>a</v>`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<a s=46>TR_MATRIX_APPROX_BASIC_LOW_RANK_FACTOR</a>; <a s=155>RMATRIX_1</a>;
+    <a s=158>RMATRIX_MUL_LID</a>]);;
+
+<k>let</k> <d s=159>TR_MATRIX_APPROX_LOW_RANK_ADD</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>rk</v> <v>rk'</v> (<v>a</v>:K-&gt;L-&gt;A) <v>b</v>.
+        <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>a</v> <m c=7>/\</m>
+        <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk'</v> <v>b</v>
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> (<v>rk</v> <m c=59>+</m> <v>rk'</v>) (<a s=166>rmatrix_add</a> <v>r</v> <v>s</v> <v>t</v> <v>a</v> <v>b</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=24>tr_matrix_approx_low_rank</a>] <m c=12>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=60>CONJUNCTS_THEN2</m>
+   (<m c=27>X_CHOOSE_THEN</m> <t>`d1:<m c=28>num</m>`</t> (<m c=27>X_CHOOSE_THEN</m> <t>`b1:K-&gt;<m c=28>num</m>-&gt;A`</t>
+     (<m c=27>X_CHOOSE_THEN</m> <t>`c1:<m c=28>num</m>-&gt;L-&gt;A`</t> <m c=29>STRIP_ASSUME_TAC</m>)))
+   (<m c=27>X_CHOOSE_THEN</m> <t>`d2:<m c=28>num</m>`</t> (<m c=27>X_CHOOSE_THEN</m> <t>`b2:K-&gt;<m c=28>num</m>-&gt;A`</t>
+     (<m c=27>X_CHOOSE_THEN</m> <t>`c2:<m c=28>num</m>-&gt;L-&gt;A`</t> <m c=29>STRIP_ASSUME_TAC</m>)))) <m c=12>THEN</m>
+  <m c=30>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+   [<t>`d1 <m c=59>+</m> d2:<m c=28>num</m>`</t>;
+    <t>`<m c=32>RESTRICTION</m> s (\<v>i</v>. <m c=32>RESTRICTION</m> {k | k <m c=33>&lt;</m> d1 <m c=59>+</m> d2}
+       (\<v>k</v>. if <v>k</v> <m c=33>&lt;</m> d1 then (b1:K-&gt;<m c=28>num</m>-&gt;A) <v>i</v> <v>k</v> else (b2:K-&gt;<m c=28>num</m>-&gt;A) <v>i</v> (<v>k</v> <m c=61>-</m> d1)))`</t>;
+    <t>`<m c=32>RESTRICTION</m> {k | k <m c=33>&lt;</m> d1 <m c=59>+</m> d2} (\<v>k</v>. <m c=32>RESTRICTION</m> t
+       (\<v>j</v>. if <v>k</v> <m c=33>&lt;</m> d1 then (c1:<m c=28>num</m>-&gt;L-&gt;A) <v>k</v> <v>j</v> else (c2:<m c=28>num</m>-&gt;L-&gt;A) (<v>k</v> <m c=61>-</m> d1) <v>j</v>))`</t>] <m c=12>THEN</m>
+  <a s=96>RMATRIX_ENTRIES_TAC</a> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<a s=93>RMATRIX_RESTRICTION</a>; <m c=34>IN_ELIM_THM</m>; <m c=62>GSYM</m> <m c=63>REAL_OF_NUM_ADD</m>;
+               <m c=64>REAL_LE_ADD2</m>] <m c=12>THEN</m>
+  <m c=13>REPEAT</m> <m c=39>CONJ_TAC</m> <m c=40>THENL</m> [<m c=10>ASM_SMT_TAC</m>[]; <m c=10>ASM_SMT_TAC</m>[]; <m c=65>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<a s=184>RMATRIX_ADD_COMPONENT</a>; <a s=29>RMATRIX_MUL_COMPONENT</a>;
+               <a s=185>RING_SUM_NUMSEG_LT_ADD</a>] <m c=12>THEN</m>
+  <m c=66>BINOP_TAC</m> <m c=12>THEN</m> <m c=15>MATCH_MP_TAC</m> <a s=45>RING_SUM_EQ</a> <m c=12>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=34>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<m c=51>RESTRICTION</m>; <m c=34>IN_ELIM_THM</m>; <m c=67>ARITH_RULE</m> <t>`(k:<m c=28>num</m>) <m c=33>&lt;</m> d1 <m c=8>==&gt;</m> k <m c=33>&lt;</m> d1 <m c=59>+</m> d2`</t>;
+               <m c=68>LT_ADD_LCANCEL</m>; <m c=67>ARITH_RULE</m> <t>`<m c=69>~</m>(d1 <m c=59>+</m> k <m c=33>&lt;</m> d1:<m c=28>num</m>)`</t>; <m c=70>ADD_SUB2</m>]);;
+
+<k>let</k> <d s=196>TR_MATRIX_APPROX_LOW_RANK_MUL_RIGHT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) (<v>u</v>:M-&gt;<m c=5>bool</m>) <v>rk</v>
+    (<v>a</v>:K-&gt;L-&gt;A) (<v>b</v>:L-&gt;M-&gt;A).
+        <m c=16>FINITE</m> <v>t</v> <m c=7>/\</m> <v>b</v> <m c=6>IN</m> <a s=60>rmatrix</a> <v>r</v> <v>t</v> <v>u</v> <m c=7>/\</m>
+        <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>a</v>
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>u</v> <v>rk</v> (<a s=32>rmatrix_mul</a> <v>r</v> <v>s</v> <v>t</v> <v>u</v> <v>a</v> <v>b</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=24>tr_matrix_approx_low_rank</a>] <m c=12>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=60>CONJUNCTS_THEN2</m> <m c=71>ASSUME_TAC</m> (<m c=60>CONJUNCTS_THEN2</m> <m c=71>ASSUME_TAC</m>
+   (<m c=27>X_CHOOSE_THEN</m> <t>`d:<m c=28>num</m>`</t> (<m c=27>X_CHOOSE_THEN</m> <t>`x:K-&gt;<m c=28>num</m>-&gt;A`</t>
+     (<m c=27>X_CHOOSE_THEN</m> <t>`y:<m c=28>num</m>-&gt;L-&gt;A`</t> <m c=29>STRIP_ASSUME_TAC</m>))))) <m c=12>THEN</m>
+  <m c=30>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+   [<t>`d:<m c=28>num</m>`</t>; <t>`x:K-&gt;<m c=28>num</m>-&gt;A`</t>;
+    <t>`<a s=32>rmatrix_mul</a> r {k | k <m c=33>&lt;</m> d} t u (y:<m c=28>num</m>-&gt;L-&gt;A) (b:L-&gt;M-&gt;A)`</t>] <m c=12>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[<a s=199>RMATRIX_MUL</a>] <m c=12>THEN</m>
+  <m c=72>SUBGOAL_THEN</m>
+   <t>`<a s=32>rmatrix_mul</a> r s t u (a:K-&gt;L-&gt;A) (b:L-&gt;M-&gt;A) =
+    <a s=32>rmatrix_mul</a> r s t u (<a s=32>rmatrix_mul</a> r s {k | k <m c=33>&lt;</m> d:<m c=28>num</m>} t
+                          (x:K-&gt;<m c=28>num</m>-&gt;A) (y:<m c=28>num</m>-&gt;L-&gt;A)) b`</t>
+   <m c=50>SUBST1_TAC</m> <m c=40>THENL</m>
+   [<m c=15>MATCH_MP_TAC</m> <a s=31>TR_MATRIX_APPROX_BASIC_RMATRIX_MUL_EQ</a> <m c=12>THEN</m> <m c=9>ASM_SIMP_TAC</m>[];
+    <m c=9>ASM_SIMP_TAC</m>[<m c=62>GSYM</m> <a s=202>RMATRIX_MUL_ASSOC</a>; <m c=73>FINITE_NUMSEG_LT</m>]]);;
+
+<k>let</k> <d s=205>TR_MATRIX_APPROX_LOW_RANK_MUL_LEFT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>p</v>:P-&gt;<m c=5>bool</m>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>rk</v>
+    (<v>b</v>:P-&gt;K-&gt;A) (<v>a</v>:K-&gt;L-&gt;A).
+        <m c=16>FINITE</m> <v>s</v> <m c=7>/\</m> <v>b</v> <m c=6>IN</m> <a s=60>rmatrix</a> <v>r</v> <v>p</v> <v>s</v> <m c=7>/\</m>
+        <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>a</v>
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>p</v> <v>t</v> <v>rk</v> (<a s=32>rmatrix_mul</a> <v>r</v> <v>p</v> <v>s</v> <v>t</v> <v>b</v> <v>a</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=24>tr_matrix_approx_low_rank</a>] <m c=12>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=60>CONJUNCTS_THEN2</m> <m c=71>ASSUME_TAC</m> (<m c=60>CONJUNCTS_THEN2</m> <m c=71>ASSUME_TAC</m>
+   (<m c=27>X_CHOOSE_THEN</m> <t>`d:<m c=28>num</m>`</t> (<m c=27>X_CHOOSE_THEN</m> <t>`x:K-&gt;<m c=28>num</m>-&gt;A`</t>
+     (<m c=27>X_CHOOSE_THEN</m> <t>`y:<m c=28>num</m>-&gt;L-&gt;A`</t> <m c=29>STRIP_ASSUME_TAC</m>))))) <m c=12>THEN</m>
+  <m c=30>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+   [<t>`d:<m c=28>num</m>`</t>; <t>`<a s=32>rmatrix_mul</a> r p s {k | k <m c=33>&lt;</m> d} (b:P-&gt;K-&gt;A) (x:K-&gt;<m c=28>num</m>-&gt;A)`</t>;
+    <t>`y:<m c=28>num</m>-&gt;L-&gt;A`</t>] <m c=12>THEN</m>
+  <m c=23>ASM_REWRITE_TAC</m>[<a s=199>RMATRIX_MUL</a>] <m c=12>THEN</m>
+  <m c=72>SUBGOAL_THEN</m>
+   <t>`<a s=32>rmatrix_mul</a> r p s t (b:P-&gt;K-&gt;A) (a:K-&gt;L-&gt;A) =
+    <a s=32>rmatrix_mul</a> r p s t b (<a s=32>rmatrix_mul</a> r s {k | k <m c=33>&lt;</m> d:<m c=28>num</m>} t
+                          (x:K-&gt;<m c=28>num</m>-&gt;A) (y:<m c=28>num</m>-&gt;L-&gt;A))`</t>
+   <m c=50>SUBST1_TAC</m> <m c=40>THENL</m>
+   [<m c=15>MATCH_MP_TAC</m> <a s=31>TR_MATRIX_APPROX_BASIC_RMATRIX_MUL_EQ</a> <m c=12>THEN</m> <m c=9>ASM_SIMP_TAC</m>[];
+    <m c=9>ASM_SIMP_TAC</m>[<a s=202>RMATRIX_MUL_ASSOC</a>; <m c=73>FINITE_NUMSEG_LT</m>]]);;
+
+<k>let</k> <d s=206>TR_MATRIX_APPROX_LOW_RANK_SUBMATRIX</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) (<v>p</v>:P-&gt;<m c=5>bool</m>) (<v>q</v>:Q-&gt;<m c=5>bool</m>) <v>rk</v>
+    (<v>a</v>:K-&gt;L-&gt;A) (<v>f</v>:P-&gt;K) (<v>g</v>:Q-&gt;L).
+        <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> <v>rk</v> <v>a</v> <m c=7>/\</m>
+        (<m c=4>!</m><v>i</v>. <v>i</v> <m c=6>IN</m> <v>p</v> <m c=8>==&gt;</m> <v>f</v> <v>i</v> <m c=6>IN</m> <v>s</v>) <m c=7>/\</m> (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> <v>q</v> <m c=8>==&gt;</m> <v>g</v> <v>j</v> <m c=6>IN</m> <v>t</v>)
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>p</v> <v>q</v> <v>rk</v> (<a s=207>rmatrix_reindex</a> <v>f</v> <v>g</v> <v>p</v> <v>q</v> <v>a</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=24>tr_matrix_approx_low_rank</a>] <m c=12>THEN</m>
+  <m c=26>DISCH_THEN</m>(<m c=60>CONJUNCTS_THEN2</m>
+   (<m c=27>X_CHOOSE_THEN</m> <t>`d:<m c=28>num</m>`</t> (<m c=27>X_CHOOSE_THEN</m> <t>`x:K-&gt;<m c=28>num</m>-&gt;A`</t>
+     (<m c=27>X_CHOOSE_THEN</m> <t>`y:<m c=28>num</m>-&gt;L-&gt;A`</t> <m c=29>STRIP_ASSUME_TAC</m>))) <m c=29>STRIP_ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=30>MAP_EVERY</m> <m c=31>EXISTS_TAC</m>
+   [<t>`d:<m c=28>num</m>`</t>;
+    <t>`<m c=32>RESTRICTION</m> p (\<v>i</v>. <m c=32>RESTRICTION</m> {k | k <m c=33>&lt;</m> d}
+       (\<v>k</v>. (x:K-&gt;<m c=28>num</m>-&gt;A) ((f:P-&gt;K) <v>i</v>) <v>k</v>))`</t>;
+    <t>`<m c=32>RESTRICTION</m> {k | k <m c=33>&lt;</m> d} (\<v>k</v>. <m c=32>RESTRICTION</m> q
+       (\<v>j</v>. (y:<m c=28>num</m>-&gt;L-&gt;A) <v>k</v> ((g:Q-&gt;L) <v>j</v>)))`</t>] <m c=12>THEN</m>
+  <a s=96>RMATRIX_ENTRIES_TAC</a> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<a s=93>RMATRIX_RESTRICTION</a>; <a s=208>RMATRIX_REINDEX_COMPONENT</a>;
+               <a s=29>RMATRIX_MUL_COMPONENT</a>] <m c=12>THEN</m>
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m> <m c=15>MATCH_MP_TAC</m> <a s=45>RING_SUM_EQ</a> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<m c=51>RESTRICTION</m>]);;
+
+<k>let</k> <d s=209>TR_MATRIX_APPROX_LOW_RANK_FINSET_SUM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) (<v>k</v>:I-&gt;<m c=5>bool</m>) (<v>rk</v>:I-&gt;<m c=74>real</m>)
+    (<v>a</v>:I-&gt;K-&gt;L-&gt;A).
+        <m c=16>FINITE</m> <v>k</v> <m c=7>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=6>IN</m> <v>k</v> <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> (<v>rk</v> <v>x</v>) (<v>a</v> <v>x</v>))
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> (<m c=75>sum</m> <v>k</v> <v>rk</v>) (<a s=214>rmatrix_sum</a> <v>r</v> <v>s</v> <v>t</v> <v>k</v> <v>a</v>)`</t>,
+  <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=76>IMP_CONJ</m>; <m c=77>RIGHT_FORALL_IMP_THM</m>] <m c=12>THEN</m>
+  <m c=15>MATCH_MP_TAC</m> <m c=78>FINITE_INDUCT_STRONG</m> <m c=12>THEN</m> <m c=39>CONJ_TAC</m> <m c=40>THENL</m>
+   [<m c=11>REWRITE_TAC</m>[<m c=79>SUM_CLAUSES</m>; <a s=223>RMATRIX_SUM_EMPTY</a>;
+                <a s=139>TR_MATRIX_APPROX_LOW_RANK_ZERO</a>];
+    <m c=65>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=80>FORALL_IN_INSERT</m>] <m c=12>THEN</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<m c=79>SUM_CLAUSES</m>] <m c=12>THEN</m>
+  <m c=72>SUBGOAL_THEN</m>
+   <t>`<a s=21>tr_matrix_approx_low_rank</a> r s t (rk(x:I) <m c=59>+</m> <m c=75>sum</m> k rk)
+      (<a s=166>rmatrix_add</a> r s t ((a:I-&gt;K-&gt;L-&gt;A) x) (<a s=214>rmatrix_sum</a> r s t k a))`</t>
+   <m c=20>MP_TAC</m> <m c=40>THENL</m>
+   [<m c=15>MATCH_MP_TAC</m> <a s=159>TR_MATRIX_APPROX_LOW_RANK_ADD</a> <m c=12>THEN</m> <m c=9>ASM_SIMP_TAC</m>[];
+    <m c=65>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=15>MATCH_MP_TAC</m>(<m c=81>TAUT</m> <t>`(p &lt;=&gt; q) <m c=8>==&gt;</m> p <m c=8>==&gt;</m> q`</t>) <m c=12>THEN</m>
+  <m c=10>ASM_SMT_TAC</m>[<a s=7>TR_MATRIX_APPROX_BASIC_LOW_RANK_EQ</a>;
+    <a s=25>TR_MATRIX_APPROX_BASIC_LOW_RANK_CARRIER</a>; <a s=184>RMATRIX_ADD_COMPONENT</a>;
+    <a s=230>RMATRIX_SUM_COMPONENT</a>; <a s=153>RING_SUM_CLAUSES</a>]);;
+
+<k>let</k> <d s=231>TR_MATRIX_APPROX_LOW_RANK_OF_COLS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) (<v>pp</v>:L-&gt;<m c=5>bool</m>) (<v>a</v>:K-&gt;L-&gt;A).
+        <m c=16>FINITE</m> <v>t</v> <m c=7>/\</m> <v>a</v> <m c=6>IN</m> <a s=60>rmatrix</a> <v>r</v> <v>s</v> <v>t</v> <m c=7>/\</m>
+        (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=6>IN</m> <v>s</v> <m c=7>/\</m> <v>j</v> <m c=6>IN</m> <v>t</v> <m c=7>/\</m> <m c=69>~</m><v>pp</v> <v>j</v> <m c=8>==&gt;</m> <v>a</v> <v>i</v> <v>j</v> = <a s=232>ring_0</a> <v>r</v>)
+        <m c=8>==&gt;</m> <a s=21>tr_matrix_approx_low_rank</a> <v>r</v> <v>s</v> <v>t</v> (<m c=17>&amp;</m>(<m c=18>CARD</m> {j | j <m c=6>IN</m> <v>t</v> <m c=7>/\</m> <v>pp</v> j})) <v>a</v>`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m> <a s=96>RMATRIX_ENTRIES_TAC</a> <m c=12>THEN</m>
+  <m c=15>MATCH_MP_TAC</m>(<m c=54>INST_TYPE</m> [<t>`:L`</t>,<t>`:M`</t>] <a s=46>TR_MATRIX_APPROX_BASIC_LOW_RANK_FACTOR</a>) <m c=12>THEN</m>
+  <m c=31>EXISTS_TAC</m> <t>`{j | j <m c=6>IN</m> t <m c=7>/\</m> (pp:L-&gt;<m c=5>bool</m>) j}`</t> <m c=12>THEN</m>
+  <m c=31>EXISTS_TAC</m> <t>`<m c=32>RESTRICTION</m> s (\<v>i</v>. <m c=32>RESTRICTION</m> {j | j <m c=6>IN</m> t <m c=7>/\</m> (pp:L-&gt;<m c=5>bool</m>) j}
+                (\<v>j</v>. (a:K-&gt;L-&gt;A) <v>i</v> <v>j</v>))`</t> <m c=12>THEN</m>
+  <m c=31>EXISTS_TAC</m> <t>`<m c=32>RESTRICTION</m> {j | j <m c=6>IN</m> t <m c=7>/\</m> (pp:L-&gt;<m c=5>bool</m>) j}
+                (\<v>j</v>. <m c=32>RESTRICTION</m> t (\<v>k</v>. if <v>j</v> = <v>k</v> then <a s=233>ring_1</a> r
+                                        else <a s=232>ring_0</a> (r:A <a s=12>ring</a>)))`</t> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<m c=82>FINITE_RESTRICT</m>; <m c=58>REAL_LE_REFL</m>; <a s=93>RMATRIX_RESTRICTION</a>;
+               <m c=34>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <m c=39>CONJ_TAC</m> <m c=40>THENL</m>
+   [<m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m> <m c=83>COND_CASES_TAC</m> <m c=12>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=238>RING_0</a>; <a s=239>RING_1</a>];
+    <m c=65>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>REPEAT</m> <m c=35>GEN_TAC</m> <m c=12>THEN</m> <m c=14>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=9>ASM_SIMP_TAC</m>[<a s=29>RMATRIX_MUL_COMPONENT</a>] <m c=12>THEN</m>
+  <m c=36>TRANS_TAC</m> <m c=37>EQ_TRANS</m>
+   <t>`<a s=103>ring_sum</a> r {j | j <m c=6>IN</m> t <m c=7>/\</m> (pp:L-&gt;<m c=5>bool</m>) j}
+      (\<v>l</v>. if <v>l</v> = j then (a:K-&gt;L-&gt;A) i j else <a s=232>ring_0</a> r)`</t> <m c=12>THEN</m>
+  <m c=39>CONJ_TAC</m> <m c=40>THENL</m>
+   [<m c=11>REWRITE_TAC</m>[<a s=240>RING_SUM_DELTA</a>; <m c=34>IN_ELIM_THM</m>] <m c=12>THEN</m>
+    <m c=84>ASM_CASES_TAC</m> <t>`(pp:L-&gt;<m c=5>bool</m>) j`</t> <m c=12>THEN</m> <m c=9>ASM_SIMP_TAC</m>[];
+    <m c=15>MATCH_MP_TAC</m> <a s=45>RING_SUM_EQ</a> <m c=12>THEN</m>
+    <m c=14>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=9>ASM_SIMP_TAC</m>[<m c=51>RESTRICTION</m>; <m c=34>IN_ELIM_THM</m>] <m c=12>THEN</m>
+    <m c=83>COND_CASES_TAC</m> <m c=12>THEN</m> <m c=9>ASM_SIMP_TAC</m>[<a s=243>RING_MUL_RID</a>; <a s=244>RING_MUL_RZERO</a>]]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2384,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2385,"tr_matrix_approx_defs.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[1502,"../Library/rmatrix.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"tr_shared_mv_polynomial_sum.ml.html"],[2906,"../../hol-light/real.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[1505,"../Library/rmatrix_idempotent.ml.html"],[2868,"../../hol-light/class.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,46,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[0,1065,6264],[8,114,75],[0,47507,6189],[9,39,680],[0,4771,6041],[6,98,68],[0,4832,6042],[6,159,69],[10,38,3],[0,7686,841],[11,738,76],[10,37,0],[4,53,1],[7,45,2851],[0,27784,2842],[12,1875,62],[13,220,27],[7,889,126],[4,65,2],[13,93,153],[0,7614,820],[11,666,55],[13,92,7],[13,152,17],[0,5936,640],[5,134,8],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,6384,705],[5,582,73],[7,1148,149],[4,74,3],[0,47602,6205],[9,134,696],[14,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,49485,6215],[9,2017,706],[14,75,564],[15,274,273],[0,29920,6079],[0,44686,6161],[16,44818,2800],[13,64,146],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[0,51192,5364],[9,3724,493],[0,7623,824],[11,675,59],[0,49586,5190],[9,2118,319],[17,181,27],[0,7909,873],[0,6441,711],[5,639,79],[0,6444,712],[5,642,80],[0,29258,6269],[18,62,38],[0,6473,717],[5,671,85],[0,5994,651],[5,192,19],[0,6276,696],[5,474,64],[0,50444,6220],[9,2976,711],[14,78,565],[15,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[13,139,15],[0,47531,4875],[9,63,4],[13,326,44],[0,6320,697],[5,518,65],[0,6405,706],[5,603,74],[17,33,4],[0,7761,850],[7,859,2863],[0,47613,6207],[9,145,698],[7,65,2856],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[0,6198,683],[5,396,51],[0,6194,682],[5,392,50],[0,47693,4910],[9,225,39],[0,96,108],[19,26,6],[0,98,109],[19,28,7],[0,5648,627],[20,447,15],[0,4286,498],[21,22,0],[0,1361,263],[8,410,41],[7,1309,160],[0,6564,732],[5,762,100],[0,6206,685],[5,404,53],[0,50443,5281],[9,2975,410],[0,9444,1002],[22,24,2],[4,107,4],[0,27782,2841],[12,1873,61],[4,113,5],[13,68,147],[0,1510,282],[8,559,60],[0,7680,838],[11,732,73],[0,48882,5119],[9,1414,248],[0,49487,5179],[9,2019,308],[3,1723,213],[0,39807,3811],[13,252,32],[13,185,21],[7,923,130],[4,124,6],[13,256,33],[13,480,61],[4,131,7],[13,466,60],[4,138,8],[14,105,570],[15,49,270],[0,29695,6076],[0,44716,6167],[23,2659,1253],[24,52,34],[13,81,150],[0,6422,707],[5,620,75],[14,122,571],[15,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[23,2662,1254],[0,4637,541],[21,373,43],[3,1726,223],[0,39810,3821],[0,41392,3951],[25,207,39],[0,5979,646],[5,177,14],[13,202,24],[7,1405,165],[0,6202,684],[5,400,52],[14,2159,492],[0,46770,4800],[15,534,88],[0,30180,3111],[0,5102,6047],[6,429,74],[15,865,136],[0,30511,3159],[4,167,9],[0,6051,664],[5,249,32],[13,284,38],[0,6507,724],[5,705,92],[13,449,59],[0,51064,5352],[9,3596,481],[4,189,10],[4,211,11],[13,1207,169],[13,1210,141],[4,233,12],[3,1694,266],[0,39778,6278],[0,54918,6250],[26,2070,351],[27,27,9],[17,91,14],[0,7819,860],[17,329,53],[0,8057,899],[0,48742,5101],[9,1274,230],[0,54934,5763],[26,2086,212],[27,41,4],[0,47701,4912],[9,233,41],[0,9088,953],[0,9288,986],[28,171,19],[28,371,52],[27,35,3],[4,260,13],[7,49,2852],[7,53,2853],[0,48905,5121],[9,1437,250],[0,9322,990],[28,405,56],[7,92,10],[7,96,11],[7,1159,150],[0,9082,952],[28,165,18],[7,174,25],[7,315,47]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[15,16],[17,18],[19,20],[22,23],[27,28],[33,34],[37,38],[39,40],[41,42],[43,44],[47,48],[49,50,51,52],[53,54],[55,56,57,58,59],[61,62],[63,64],[65,66],[67,68],[69,70],[71,72],[73,74],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[87,88,89,90,91,92],[94,95],[97,98],[99,100],[101,102],[104,105],[107,108],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[123,124],[125,126],[128,129],[130,131],[132,133],[134,135],[137,138],[141,142],[143,144],[145,146],[147,148],[149,150],[160,161,162,163,164,165],[167,168],[169,170,171,172,173,174,175],[176,177],[178,179],[180,181],[182,183],[186,187],[188,189],[190,191],[192,193],[194,195],[197,198],[200,201],[203,204],[210,211],[212,213],[215,216],[217,218],[219,220],[221,222],[224,225],[226,227,228,229],[234,235],[236,237],[241,242]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

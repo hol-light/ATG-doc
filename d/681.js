@@ -1,0 +1,1 @@
+HOLDOC.defs(681,[["value","beal_num_interval","","Beal/beal_numerics.ml:134"],["value","beal_num_precisions","","Beal/beal_numerics.ml:140"],["value","BEAL_NUM_RULE","","Beal/beal_numerics.ml:142"],["value","BEAL_NUM_TAC","BEAL_NUM_TAC : tactic","Beal/beal_numerics.ml:202"],["value","BEAL_NUM_FACTS_TAC","","Beal/beal_numerics.ml:205"]]);

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_cost_final_select.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_cost_final_select.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_cost_final_select.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (1)</summary><ul class="outline"><li class="k-theorem"><a href="#L37" title="ABC_COST_DATA_SELECT_RESIDUE">ABC_COST_DATA_SELECT_RESIDUE</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="abc_cost_upper_defs.ml.html">ABC/abc_cost_upper_defs.ml</a></li><li><a href="abc_cost_data.ml.html">ABC/abc_cost_data.ml</a></li><li><a href="abc_cost_tail.ml.html">ABC/abc_cost_tail.ml</a></li><li><a href="abc_cost_data_basic.ml.html">ABC/abc_cost_data_basic.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="abc_cost_final_assembly.ml.html">ABC/abc_cost_final_assembly.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="130"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Picking a residue for activation. All dimensions depending on the prime   *)</c>
+<c>(* are polynomially bounded, so for a fixed integral tensor (the focus of    *)</c>
+<c>(* the activation) and a width budget one prime gives at once decoding (a    *)</c>
+<c>(* residue), price recovery on that tensor with a wire of dimension          *)</c>
+<c>(* (#B)^n, and the size bound needed for the midpoint rule on the error      *)</c>
+<c>(* tensor (ABC_COST_DATA_SELECT_RESIDUE).                                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (conventions of ABC/abc_cost_data.ml, ABC/abc_cost_tail.ml and   *)</c>
+<c>(* ABC/abc_cost_upper_defs.ml).                                              *)</c>
+<c>(* - The number field is k:A ring (field k, number_field k), the scale is    *)</c>
+<c>(*   sc:real#num (abc_scale sc), the data d satisfy abc_cost_data k sc on    *)</c>
+<c>(*   the labels i &lt; abc_scale_big_n sc and abc_cost_data_decodable k sc d;   *)</c>
+<c>(*   the cold price H with recovery is                                       *)</c>
+<c>(*   rh_cold_price k H /\ abc_cost_recovery k H; the tensor is FF, integral  *)</c>
+<c>(*   on the format of L (F is a HOL constant); the width budget is w.        *)</c>
+<c>(* - The conclusion is ?p res cheap b with abc_cost_data_residue k sc d p    *)</c>
+<c>(*   res (which includes prime p) and abc_cost_upper_price                   *)</c>
+<c>(*   (integer_mod_ring p) cheap; the recovery is                             *)</c>
+<c>(*   abc_cost_upper_price_recovers (integer_mod_ring p) cheap w b k H        *)</c>
+<c>(*   (abc_cost_data_residue_red res) L FF; the size bounds are               *)</c>
+<c>(*   CARD (tr_tensor_layout_fmt L) * CARD (ixpow B n) EXP 2 &lt;= b and         *)</c>
+<c>(*   CARD (abc_cost_tail_idx n (ixnums N) D B V) &lt;= b, with                  *)</c>
+<c>(*   n = abc_scale_n sc, N = abc_scale_big_n sc, D of d and B, V of res.     *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="abc_cost_upper_defs.ml.html"><g>"ABC/abc_cost_upper_defs.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_cost_data.ml.html"><g>"ABC/abc_cost_data.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_cost_tail.ml.html"><g>"ABC/abc_cost_tail.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_cost_data_basic.ml.html"><g>"ABC/abc_cost_data_basic.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>ABC_COST_DATA_SELECT_RESIDUE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(k:A <a s=12>ring</a>) (sc:<m c=5>real</m>#<m c=6>num</m>) (d:(A,<m c=6>num</m>)<a s=17>abc_cost_data</a>)
+    (H:<a s=18>plane_price</a>) (w:<m c=5>real</m>)
+    (L:(<m c=5>real</m>^2)<a s=19>layout</a>) (FF:<a s=20>idx</a>-&gt;A).
+        <a s=21>field</a> k <m c=7>/\</m> <a s=24>number_field</a> k <m c=7>/\</m> <a s=25>abc_scale</a> sc <m c=7>/\</m>
+        <a s=26>abc_cost_data</a> k sc {i | i <m c=8>&lt;</m> <a s=33>abc_scale_big_n</a> sc} d <m c=7>/\</m>
+        <a s=34>abc_cost_data_decodable</a> k sc d <m c=7>/\</m>
+        <a s=35>rh_cold_price</a> k H <m c=7>/\</m> <a s=36>abc_cost_recovery</a> k H <m c=7>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=9>IN</m> <a s=39>tr_tensor_layout_fmt</a> L
+             <m c=10>==&gt;</m> FF <v>x</v> <m c=9>IN</m> <a s=42>ring_carrier</a> (<a s=43>ring_of_integers</a> k))
+        <m c=10>==&gt;</m> <m c=11>?</m><v>p</v> <v>res</v> <v>cheap</v> <v>b</v>.
+              <a s=46>abc_cost_data_residue</a> k sc d <v>p</v> <v>res</v> <m c=7>/\</m>
+              <a s=47>abc_cost_upper_price</a> (<a s=48>integer_mod_ring</a> <v>p</v>) <v>cheap</v> <m c=7>/\</m>
+              <a s=49>abc_cost_upper_price_recovers</a> (<a s=48>integer_mod_ring</a> <v>p</v>) <v>cheap</v> w <v>b</v> k H
+                (<a s=50>abc_cost_data_residue_red</a> <v>res</v>) L FF <m c=7>/\</m>
+              <m c=12>CARD</m> (<a s=39>tr_tensor_layout_fmt</a> L) <m c=13>*</m>
+              <m c=12>CARD</m> (<a s=59>ixpow</a> (<a s=60>abc_cost_data_residue_b</a> <v>res</v>) (<a s=61>abc_scale_n</a> sc))
+              <m c=14>EXP</m> 2 <m c=15>&lt;=</m> <v>b</v> <m c=7>/\</m>
+              <m c=12>CARD</m> (<a s=69>abc_cost_tail_idx</a> (<a s=61>abc_scale_n</a> sc)
+                      (<a s=70>ixnums</a> (<a s=33>abc_scale_big_n</a> sc)) (<a s=71>abc_cost_data_d</a> d)
+                      (<a s=60>abc_cost_data_residue_b</a> <v>res</v>)
+                      (<a s=72>abc_cost_data_residue_v</a> <v>res</v>)) <m c=15>&lt;=</m> <v>b</v>`</t>,
+  <m c=16>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=18>THEN</m>
+  <m c=19>FIRST_X_ASSUM</m>(<m c=20>X_CHOOSE_TAC</m> <t>`e:<m c=6>num</m>`</t> <m c=21>o</m>
+    <m c=22>GEN_REWRITE_RULE</m> <m c=23>I</m> [<a s=89>abc_cost_data_decodable</a>]) <m c=18>THEN</m>
+  <m c=19>FIRST_X_ASSUM</m>(<m c=24>MP_TAC</m> <m c=21>o</m> <m c=25>SPECL</m> [<t>`L:(<m c=5>real</m>^2)<a s=19>layout</a>`</t>; <t>`FF:<a s=20>idx</a>-&gt;A`</t>; <t>`w:<m c=5>real</m>`</t>;
+                                <t>`1 <m c=26>+</m> 2 <m c=13>*</m> (e <m c=13>*</m> <a s=61>abc_scale_n</a> sc)`</t>] <m c=21>o</m>
+    <m c=22>GEN_REWRITE_RULE</m> <m c=23>I</m> [<a s=100>abc_cost_recovery</a>]) <m c=18>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m> <m c=28>DISCH_THEN</m>(<m c=20>X_CHOOSE_TAC</m> <t>`N1:<m c=6>num</m>`</t>) <m c=18>THEN</m>
+  <m c=19>FIRST_X_ASSUM</m>(<m c=24>MP_TAC</m> <m c=21>o</m> <m c=29>SPEC</m>
+   <t>`N1 <m c=26>+</m> <m c=12>CARD</m>(<a s=39>tr_tensor_layout_fmt</a> (L:(<m c=5>real</m>^2)<a s=19>layout</a>)) <m c=26>+</m>
+    <a s=33>abc_scale_big_n</a> sc <m c=13>*</m>
+    (<m c=12>CARD</m>(<a s=71>abc_cost_data_d</a> (d:(A,<m c=6>num</m>)<a s=17>abc_cost_data</a>)) <m c=14>EXP</m> <a s=61>abc_scale_n</a> sc) <m c=14>EXP</m> 2`</t> <m c=21>o</m>
+    <m c=30>check</m> (<k>fun</k> th -&gt; <m c=31>is_forall</m>(<m c=32>concl</m> <a href="#L70">th</a>) &amp;&amp;
+                     <m c=33>is_exists</m>(snd(<m c=34>dest_forall</m>(<m c=32>concl</m> <a href="#L70">th</a>))))) <m c=18>THEN</m>
+  <m c=28>DISCH_THEN</m>(<m c=35>X_CHOOSE_THEN</m> <t>`p:<m c=6>num</m>`</t> (<m c=36>CONJUNCTS_THEN2</m> <m c=37>ASSUME_TAC</m>
+    (<m c=35>X_CHOOSE_THEN</m> <t>`res:(A)<a s=123>abc_cost_data_residue</a>`</t> <m c=38>STRIP_ASSUME_TAC</m>))) <m c=18>THEN</m>
+  <m c=39>SUBGOAL_THEN</m>
+   <t>`<m c=40>prime</m> p <m c=7>/\</m>
+    <a s=130>ring_homomorphism</a> (<a s=43>ring_of_integers</a> k,<a s=48>integer_mod_ring</a> p)
+      (<a s=50>abc_cost_data_residue_red</a> (res:(A)<a s=123>abc_cost_data_residue</a>)) <m c=7>/\</m>
+    <m c=41>FINITE</m> (<a s=72>abc_cost_data_residue_v</a> res) <m c=7>/\</m>
+    <m c=41>FINITE</m> (<a s=60>abc_cost_data_residue_b</a> res)`</t>
+  <m c=38>STRIP_ASSUME_TAC</m> <m c=42>THENL</m> [<m c=43>ASM_SMT_TAC</m>[<a s=137>abc_cost_data_residue</a>]; <m c=44>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=19>FIRST_X_ASSUM</m>(<m c=24>MP_TAC</m> <m c=21>o</m> <m c=29>SPEC</m> <t>`p:<m c=6>num</m>`</t>) <m c=18>THEN</m>
+  <m c=45>ANTS_TAC</m> <m c=42>THENL</m>
+   [<m c=27>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m> <m c=46>ASM_ARITH_TAC</m>;
+    <m c=28>DISCH_THEN</m>(<m c=24>MP_TAC</m> <m c=21>o</m> <m c=29>SPEC</m>
+      <t>`<a s=50>abc_cost_data_residue_red</a> (res:(A)<a s=123>abc_cost_data_residue</a>)`</t>) <m c=18>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m>
+    <m c=28>DISCH_THEN</m>(<m c=35>X_CHOOSE_THEN</m> <t>`cheap:(<m c=5>real</m>^2)<a s=19>layout</a>-&gt;(<a s=20>idx</a>-&gt;<m c=47>int</m>)-&gt;<m c=5>real</m>-&gt;<m c=48>bool</m>`</t>
+      <m c=38>STRIP_ASSUME_TAC</m>)] <m c=18>THEN</m>
+  <m c=49>MAP_EVERY</m> <m c=50>EXISTS_TAC</m>
+   [<t>`p:<m c=6>num</m>`</t>; <t>`res:(A)<a s=123>abc_cost_data_residue</a>`</t>;
+    <t>`cheap:(<m c=5>real</m>^2)<a s=19>layout</a>-&gt;(<a s=20>idx</a>-&gt;<m c=47>int</m>)-&gt;<m c=5>real</m>-&gt;<m c=48>bool</m>`</t>;
+    <t>`p <m c=14>EXP</m> (1 <m c=26>+</m> 2 <m c=13>*</m> e <m c=13>*</m> <a s=61>abc_scale_n</a> sc)`</t>] <m c=18>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=18>THEN</m>
+  <m c=39>SUBGOAL_THEN</m>
+   <t>`p <m c=14>EXP</m> (1 <m c=26>+</m> 2 <m c=13>*</m> e <m c=13>*</m> <a s=61>abc_scale_n</a> sc) =
+    p <m c=13>*</m> ((p <m c=14>EXP</m> e) <m c=14>EXP</m> (<a s=61>abc_scale_n</a> sc)) <m c=14>EXP</m> 2`</t>
+  <m c=51>SUBST1_TAC</m> <m c=42>THENL</m> [<m c=43>ASM_SMT_TAC</m>[<m c=52>EXP_ADD</m>; <m c=53>EXP_MULT</m>]; <m c=44>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=39>SUBGOAL_THEN</m>
+   <t>`<m c=12>CARD</m> (<a s=60>abc_cost_data_residue_b</a> (res:(A)<a s=123>abc_cost_data_residue</a>)) <m c=15>&lt;=</m> p <m c=14>EXP</m> e`</t>
+  <m c=37>ASSUME_TAC</m> <m c=42>THENL</m> [<m c=43>ASM_SMT_TAC</m>[<a s=158>ABC_COST_DATA_RESIDUE_CARD_B_LE</a>]; <m c=44>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=39>SUBGOAL_THEN</m> <t>`<m c=41>FINITE</m> (<a s=71>abc_cost_data_d</a> (d:(A,<m c=6>num</m>)<a s=17>abc_cost_data</a>))`</t>
+  <m c=37>ASSUME_TAC</m> <m c=42>THENL</m> [<m c=43>ASM_SMT_TAC</m>[<a s=159>abc_cost_data</a>]; <m c=44>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=39>SUBGOAL_THEN</m>
+   <t>`<m c=41>FINITE</m> (<a s=59>ixpow</a> (<a s=60>abc_cost_data_residue_b</a> (res:(A)<a s=123>abc_cost_data_residue</a>))
+                  (<a s=61>abc_scale_n</a> sc)) <m c=7>/\</m>
+    <m c=41>FINITE</m> (<a s=59>ixpow</a> (<a s=71>abc_cost_data_d</a> (d:(A,<m c=6>num</m>)<a s=17>abc_cost_data</a>)) (<a s=61>abc_scale_n</a> sc)) <m c=7>/\</m>
+    <m c=41>FINITE</m> (<a s=59>ixpow</a> (<a s=72>abc_cost_data_residue_v</a> res) (<a s=61>abc_scale_n</a> sc)) <m c=7>/\</m>
+    <m c=41>FINITE</m> (<a s=70>ixnums</a> (<a s=33>abc_scale_big_n</a> sc))`</t>
+  <m c=38>STRIP_ASSUME_TAC</m> <m c=42>THENL</m>
+   [<m c=54>ASM_SIMP_TAC</m>[<a s=162>TR_BASIC_FINITE_IXPOW</a>; <a s=163>TR_BASIC_FINITE_IXNUMS</a>]; <m c=44>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=39>SUBGOAL_THEN</m>
+   <t>`<m c=41>FINITE</m> (<a s=164>ixprod</a> (<a s=70>ixnums</a> (<a s=33>abc_scale_big_n</a> sc))
+              (<a s=59>ixpow</a> (<a s=71>abc_cost_data_d</a> (d:(A,<m c=6>num</m>)<a s=17>abc_cost_data</a>))
+                     (<a s=61>abc_scale_n</a> sc)))`</t>
+  <m c=37>ASSUME_TAC</m> <m c=42>THENL</m> [<m c=54>ASM_SIMP_TAC</m>[<a s=165>TR_BASIC_FINITE_IXPROD</a>]; <m c=44>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=54>ASM_SIMP_TAC</m>[<a s=166>abc_cost_tail_idx</a>; <a s=167>TR_BASIC_CARD_IXPROD</a>; <a s=165>TR_BASIC_FINITE_IXPROD</a>;
+    <a s=168>TR_BASIC_CARD_IXPOW</a>; <a s=169>TR_BASIC_CARD_IXNUMS</a>] <m c=18>THEN</m>
+  <m c=55>CONJ_TAC</m> <m c=42>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <m c=57>LE_MULT2</m> <m c=18>THEN</m> <m c=55>CONJ_TAC</m> <m c=42>THENL</m>
+     [<m c=46>ASM_ARITH_TAC</m>; <m c=27>ASM_REWRITE_TAC</m>[<m c=58>EXP_MONO_LE</m>]];
+    <m c=44>ALL_TAC</m>] <m c=18>THEN</m>
+  <m c=59>W</m>(<k>fun</k> (_,w) -&gt; <m c=39>SUBGOAL_THEN</m> (<m c=60>mk_eq</m>(<m c=61>lhand</m> <a href="#L122">w</a>,
+   <t>`(<a s=33>abc_scale_big_n</a> sc <m c=13>*</m>
+     (<m c=12>CARD</m> (<a s=71>abc_cost_data_d</a> (d:(A,<m c=6>num</m>)<a s=17>abc_cost_data</a>)) <m c=14>EXP</m> <a s=61>abc_scale_n</a> sc)
+     <m c=14>EXP</m> 2) <m c=13>*</m>
+    (<m c=12>CARD</m> (<a s=60>abc_cost_data_residue_b</a> (res:(A)<a s=123>abc_cost_data_residue</a>)) <m c=14>EXP</m>
+     <a s=61>abc_scale_n</a> sc <m c=13>*</m>
+     <m c=12>CARD</m> (<a s=72>abc_cost_data_residue_v</a> res) <m c=14>EXP</m> <a s=61>abc_scale_n</a> sc)`</t>))
+   <m c=51>SUBST1_TAC</m> <m c=42>THENL</m> [<m c=62>CONV_TAC</m> <m c=63>NUM_RING</m>; <m c=44>ALL_TAC</m>]) <m c=18>THEN</m>
+  <m c=43>ASM_SMT_TAC</m>[<m c=57>LE_MULT2</m>; <m c=64>EXP_2</m>; <m c=58>EXP_MONO_LE</m>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[25,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2900,"../../hol-light/nums.ml.html"],[21,"abc_cost_data.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2540,"../Tensor/tr_tensor_layout.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[177,"abc_scale.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[61,"abc_cost_upper_defs.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[52,"abc_cost_tail.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2913,"../../hol-light/smt.ml.html"],[22,"abc_cost_data_basic.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2875,"../../hol-light/grobner.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,37,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[3,1694,266],[0,39778,6278],[0,29258,6269],[8,62,38],[9,101,38],[10,380,90],[11,87,87],[12,80,129],[7,5587,2882],[0,4771,6041],[6,98,68],[13,96,67],[14,43,20],[9,149,28],[15,78,565],[16,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[14,76,27],[9,287,36],[10,394,88],[17,152,17],[0,47507,6189],[18,39,680],[11,91,63],[0,4832,6042],[6,159,69],[7,45,2851],[13,100,68],[0,4999,6044],[6,326,71],[9,222,35],[17,78,14],[7,23052,2932],[17,130,16],[9,186,29],[0,49485,6215],[18,2017,706],[15,130,572],[16,146,271],[0,29792,6077],[0,44741,6169],[19,68,376],[20,447,126],[12,276,117],[9,198,31],[14,40,19],[16,219,272],[0,29865,6078],[15,75,564],[16,274,273],[0,29920,6079],[0,44686,6161],[21,44818,2800],[22,58,9],[12,378,126],[9,113,22],[9,192,30],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6500,723],[5,698,91],[0,6275,695],[5,473,63],[0,98,109],[23,28,7],[0,7588,809],[24,640,44],[0,90,105],[23,20,3],[9,286,19],[0,6248,690],[5,446,58],[0,4936,577],[6,263,32],[15,105,570],[16,49,270],[0,29695,6076],[0,44716,6167],[25,2659,1253],[26,52,34],[17,151,3],[0,7623,824],[24,675,59],[0,6441,711],[5,639,79],[0,4922,576],[6,249,31],[0,165,122],[23,95,20],[0,1979,339],[27,330,42],[0,1443,274],[28,492,52],[0,1983,342],[27,334,45],[0,1980,340],[27,331,43],[0,6444,712],[5,642,80],[0,6422,707],[5,620,75],[0,6051,664],[5,249,32],[9,180,39],[0,6473,717],[5,671,85],[0,6507,724],[5,705,92],[15,2621,590],[0,47232,6187],[7,6357,2883],[0,47602,6205],[18,134,696],[0,5936,641],[5,134,9],[0,27784,2842],[29,1875,62],[9,221,18],[0,5979,646],[5,177,14],[0,6564,732],[5,762,100],[15,2192,494],[0,46803,4802],[15,31,592],[0,44642,6279],[0,1065,6264],[28,114,75],[0,5994,651],[5,192,19],[0,6276,696],[5,474,64],[0,6206,685],[5,404,53],[16,236,38],[0,29882,3061],[16,257,43],[0,29903,3066],[30,44,0],[9,148,9],[0,7686,841],[24,738,76],[12,278,42],[12,395,69],[12,106,113],[12,149,18],[22,57,1],[12,153,19],[12,282,43],[12,399,70],[0,6340,699],[5,538,67],[0,6384,705],[5,582,73],[16,575,95],[0,30221,3118],[16,1041,159],[0,30687,3182],[0,96,108],[23,26,6],[0,1608,294],[28,657,72],[0,4286,498],[31,22,0],[0,6152,678],[5,350,46],[0,34858,3375],[32,694,4],[16,249,41],[0,29895,3064]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[15,16],[22,23],[27,28,29,30,31,32],[37,38],[40,41],[44,45],[51,52],[53,54,55,56,57,58],[62,63],[64,65,66,67,68],[73,74],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[87,88],[90,91],[92,93],[94,95,96,97,98,99],[101,102],[103,104],[105,106],[107,108],[109,110],[111,112],[113,114],[115,116],[117,118],[119,120],[121,122],[124,125],[126,127],[128,129],[131,132],[133,134],[135,136],[138,139],[140,141],[142,143],[144,145],[146,147],[148,149],[150,151],[152,153],[154,155],[156,157],[160,161],[170,171],[172,173],[174,175],[176,177],[178,179],[180,181],[182,183],[184,185],[186,187],[188,189]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

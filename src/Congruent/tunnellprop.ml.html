@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Congruent/tunnellprop.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Congruent/tunnellprop.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Congruent/tunnellprop.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (21)</summary><ul class="outline"><li class="k-theorem"><a href="#L98" title="TPR_DIV_DIV">TPR_DIV_DIV</a></li>
+<li class="k-theorem"><a href="#L104" title="TPR_MUL_DIV_MUL">TPR_MUL_DIV_MUL</a></li>
+<li class="k-theorem"><a href="#L115" title="TPR_CEXP_CLASS">TPR_CEXP_CLASS</a></li>
+<li class="k-theorem"><a href="#L128" title="TPR_SERIES_NOME">TPR_SERIES_NOME</a></li>
+<li class="k-theorem"><a href="#L158" title="TPR_QUOTIENT_LIMIT">TPR_QUOTIENT_LIMIT</a></li>
+<li class="k-theorem"><a href="#L195" title="TPR_SERIES_UNIQUE">TPR_SERIES_UNIQUE</a></li>
+<li class="k-theorem"><a href="#L221" title="TPR_SERIES_COEFFICIENTS">TPR_SERIES_COEFFICIENTS</a></li>
+<li class="k-theorem"><a href="#L249" title="TPR_SERIES_SHIFT">TPR_SERIES_SHIFT</a></li>
+<li class="k-theorem"><a href="#L290" title="TPR_QUOTIENT_SHIFT">TPR_QUOTIENT_SHIFT</a></li>
+<li class="k-theorem"><a href="#L320" title="TPR_IM_NEG_INV">TPR_IM_NEG_INV</a></li>
+<li class="k-theorem"><a href="#L324" title="TPR_QUOTIENT_CONSTANT">TPR_QUOTIENT_CONSTANT</a></li>
+<li class="k-theorem"><a href="#L448" title="TPR_TWISTED_SUM_1">TPR_TWISTED_SUM_1</a></li>
+<li class="k-theorem"><a href="#L453" title="TPR_SERIES_BASE">TPR_SERIES_BASE</a></li>
+<li class="k-theorem"><a href="#L460" title="TPR_VECTORS_1_LEMMA_1">TPR_VECTORS_1_LEMMA_1</a></li>
+<li class="k-theorem"><a href="#L464" title="TPR_VECTORS_1">TPR_VECTORS_1</a></li>
+<li class="k-theorem"><a href="#L470" title="TPR_BASE_COEFFICIENTS">TPR_BASE_COEFFICIENTS</a></li>
+<li class="k-theorem"><a href="#L484" title="TPR_WEIGHT_NONZERO">TPR_WEIGHT_NONZERO</a></li>
+<li class="k-theorem"><a href="#L496" title="TPR_SERIES_PROPORTIONAL">TPR_SERIES_PROPORTIONAL</a></li>
+<li class="k-theorem"><a href="#L532" title="TPR_COUNT_SERIES_ZERO">TPR_COUNT_SERIES_ZERO</a></li>
+<li class="k-theorem"><a href="#L565" title="TUNNELL_TWISTED_SUM">TUNNELL_TWISTED_SUM</a></li>
+<li class="k-theorem"><a href="#L584" title="TUNNELL_TWISTED_COUNT">TUNNELL_TWISTED_COUNT</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="tunnellcusps.ml.html">Congruent/tunnellcusps.ml</a></li><li><a href="tunnellconst.ml.html">Congruent/tunnellconst.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="tunnellparity.ml.html">Congruent/tunnellparity.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="599"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The twisted theta series of Tunnell's ternary form are proportional to    *)</c>
+<c>(* the untwisted one: the sums of signs twisted by a cone character are      *)</c>
+<c>(* multiples of the untwisted sums, and the twisted counts vanish.           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Q0(x,y,z) = 2 x^2 + y^2 + 8 z^2 is the form tunnell_q0 of                 *)</c>
+<c>(* Congruent/tunnell.ml. Let d be squarefree, d = 1 (mod 8), and let w be a  *)</c>
+<c>(* base vector that is a cone vector at every prime of d. For a natural      *)</c>
+<c>(* number m, with sums over the integer vectors v = (x,y,z) such that        *)</c>
+<c>(* Q0(v) = d m, and with the sign s(v) = tunnell_sign v = (-1)^z, put        *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   T_d(m) = tunnell_twisted_sum d w m   = sum cone_character d v w * s(v), *)</c>
+<c>(*   N_d(m) = tunnell_twisted_count d w m = sum cone_character d v w,        *)</c>
+<c>(*   A(m)   = tunnell_sum m               = sum s(v) over Q0(v) = m.         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Then T_1(m) = A(m), and for every m = 1 (mod 8), squarefree or not and    *)</c>
+<c>(* prime to d or not:                                                        *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   TUNNELL_TWISTED_SUM:    2 T_d(m) = T_d(1) A(m);                         *)</c>
+<c>(*   TUNNELL_TWISTED_COUNT:  N_d(m) = 0 if d &gt; 1.                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* These are the equalities of the coefficients in                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   TPR_SERIES_PROPORTIONAL, TPR_COUNT_SERIES_ZERO: on the upper half-plane *)</c>
+<c>(*     2 F_d = T_d(1) F_1,  and  G_d = 0 if d &gt; 1,                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* where F_d = tunnell_series d w and G_d = tunnell_count_series d w         *)</c>
+<c>(* (Congruent/tunnelltheta.ml) are the sums over the m = 1 (mod 8) of        *)</c>
+<c>(* T_d(m) exp(2 pi i m z / 8) and of N_d(m) exp(2 pi i m z / 8).             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Proof. Call a series sum_k a(k) exp(2 pi i (m k + n) z / N), k &gt;= 0, a    *)</c>
+<c>(* series in the exponent class (m k + n)/N. It is exp(2 pi i n z / N) times *)</c>
+<c>(* a power series in the nome exp(2 pi i m z / N) (TPR_SERIES_NOME). Hence   *)</c>
+<c>(* its coefficients are determined by its sum on the upper half-plane        *)</c>
+<c>(* (TPR_SERIES_UNIQUE, TPR_SERIES_COEFFICIENTS); the quotient of two series  *)</c>
+<c>(* in one class tends to the quotient of their coefficients a(0) as          *)</c>
+<c>(* Im z -&gt; +oo, if the second of these is not 0 (TPR_QUOTIENT_LIMIT); and    *)</c>
+<c>(* that quotient is invariant under z -&gt; z + t for a natural number t with   *)</c>
+<c>(* N | t m, because both sums are multiplied by exp(2 pi i t n / N)          *)</c>
+<c>(* (TPR_SERIES_SHIFT, TPR_QUOTIENT_SHIFT).                                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* TPR_QUOTIENT_CONSTANT: let f and g be holomorphic on the upper            *)</c>
+<c>(* half-plane, g without zeros there, and let j2 and j3 be functions without *)</c>
+<c>(* zeros there. Suppose that the three pairs of functions                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   f(z), g(z);   f(-1/z) / j2(z), g(-1/z) / j2(z);                         *)</c>
+<c>(*   f(-1/z + 1/2) / j3(z), g(-1/z + 1/2) / j3(z)                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* are sums of series in the exponent classes (m1 k + n1)/N1,                *)</c>
+<c>(* (m2 k + n2)/N2 and (m3 k + n3)/N3, one class for each pair, with N1 | m1  *)</c>
+<c>(* and N2 | 4 m2, and that the coefficients a'(0), b'(0), c'(0) of the three *)</c>
+<c>(* series for g are not 0. Then f/g is constant on the upper half-plane:     *)</c>
+<c>(* a'(0) f = a(0) g, b'(0) f = b(0) g and c'(0) f = c(0) g. Indeed r = f/g   *)</c>
+<c>(* is holomorphic, r(z + 1) = r(z), r(-1/z) has the period 4, and r(z),      *)</c>
+<c>(* r(-1/z), r(-1/z + 1/2) have limits at +i oo. So r is invariant under      *)</c>
+<c>(* Gamma_0(4) and bounded at the three cusps +i oo, 0 and 1/2 of that group, *)</c>
+<c>(* hence constant (GAMMA0_4_INVARIANT_CONSTANT of Congruent/tunnellconst.ml) *)</c>
+<c>(* and the constant is each of the three limits.                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* This is applied to f = F_d, g = F_1 and to f = G_d, g = G_1, with         *)</c>
+<c>(* j2(z) = j3(z) = sqrt(-i z)^3 (weight 3/2). The series F_1 and G_1 do not  *)</c>
+<c>(* depend on w (TPR_SERIES_BASE) and have no zeros (TUNNELL_SERIES_NONZERO   *)</c>
+<c>(* of Congruent/tunnellconst.ml). The expansions at +i oo are in the class   *)</c>
+<c>(* (8 k + 1)/8 (TUNNELL_SERIES_SUMS of Congruent/tunnelltheta.ml), with the  *)</c>
+<c>(* lowest coefficients T_1(1) = N_1(1) = 2 for d = 1, since the vectors with *)</c>
+<c>(* Q0(v) = 1 are (0,1,0) and (0,-1,0) (TPR_VECTORS_1,                        *)</c>
+<c>(* TPR_BASE_COEFFICIENTS). The expansions of the transforms are those of     *)</c>
+<c>(* Congruent/tunnellcusps.ml: for F_d in the classes (4 k + 1)/16 and        *)</c>
+<c>(* (8 k + 3)/32 (TUNNELL_SERIES_S, TUNNELL_SERIES_HALF_S), for G_d in the    *)</c>
+<c>(* classes k/4 and (8 k + 5)/32 (TUNNELL_COUNT_SERIES_S,                     *)</c>
+<c>(* TUNNELL_COUNT_SERIES_HALF_S), with lowest coefficients that are not 0 for *)</c>
+<c>(* d = 1 (TUNNELL_BASE_LEADING), and with the constant term b(0) = 0 at the  *)</c>
+<c>(* cusp 0 for G_d, d &gt; 1. So 2 F_d = T_d(1) F_1 by the first relation, and   *)</c>
+<c>(* b'(0) G_d = 0 for d &gt; 1 by the second.                                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Sources: J. B. Tunnell, "A classical Diophantine problem and modular      *)</c>
+<c>(* forms of weight 3/2", Invent. Math. 72 (1983) (the form                   *)</c>
+<c>(* 2 x^2 + y^2 + 8 z^2 and its theta series); N. Koblitz, "Introduction to   *)</c>
+<c>(* Elliptic Curves and Modular Forms" (chapter III: the group Gamma_0(4),    *)</c>
+<c>(* its cusps, and the constancy of the modular functions without poles;      *)</c>
+<c>(* chapter IV: forms of half-integral weight for Gamma_0(4)); G. Shimura,    *)</c>
+<c>(* "On modular forms of half integral weight", Ann. of Math. 97 (1973),      *)</c>
+<c>(* section 2 (theta series with a periodic weight and their transforms).     *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 21 of the 22 theorems of this file are kept.  *)</c>
+
+<a s=0>needs</a> <a href="tunnellcusps.ml.html"><g>"Congruent/tunnellcusps.ml"</g></a>;;
+<a s=0>needs</a> <a href="tunnellconst.ml.html"><g>"Congruent/tunnellconst.ml"</g></a>;;
+
+<m c=0>prioritize_num</m>();;
+<m c=1>prioritize_real</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Two cancellation rules for quotients of complex numbers (they hold for    *)</c>
+<c>(* y = 0 as well, by the convention x / 0 = 0).                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=5>TPR_DIV_DIV</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>x</v> <v>y</v> <v>j</v>. <m c=4>~</m>(<v>j</v> = <a s=12>Cx</a>(<m c=5>&amp;</m>0)) <m c=6>==&gt;</m> (<v>x</v> <m c=7>/</m> <v>j</v>) <m c=7>/</m> (<v>y</v> <m c=7>/</m> <v>j</v>) = <v>x</v> <m c=7>/</m> <v>y</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>GEN_TAC</m> <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=30>complex_div</a>; <a s=31>COMPLEX_INV_MUL</a>; <a s=32>COMPLEX_INV_INV</a>] <m c=10>THEN</m>
+  <m c=12>CONV_TAC</m> <a s=35>COMPLEX_FIELD</a>);;
+
+<k>let</k> <d s=36>TPR_MUL_DIV_MUL</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>x</v> <v>y</v> <v>c</v>. <m c=4>~</m>(<v>c</v> = <a s=12>Cx</a>(<m c=5>&amp;</m>0)) <m c=6>==&gt;</m> (<v>c</v> <m c=13>*</m> <v>x</v>) <m c=7>/</m> (<v>c</v> <m c=13>*</m> <v>y</v>) = <v>x</v> <m c=7>/</m> <v>y</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>GEN_TAC</m> <m c=10>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=30>complex_div</a>; <a s=31>COMPLEX_INV_MUL</a>] <m c=10>THEN</m>
+  <m c=12>CONV_TAC</m> <a s=35>COMPLEX_FIELD</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Series in an exponent class (m k + n)/N. The k-th exponential is          *)</c>
+<c>(* exp(2 pi i n z / N) times the k-th power of the nome of period N/m, so    *)</c>
+<c>(* the series divided by exp(2 pi i n z / N) is a q-series in that nome.     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=43>TPR_CEXP_CLASS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>m</v> <v>n</v> <v>N</v> <v>k</v> <v>z</v>.
+        <m c=4>~</m>(<v>m</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>N</v> = 0)
+        <m c=6>==&gt;</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>) =
+            <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m><v>n</v> <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>) <m c=13>*</m>
+            <a s=55>nome</a> (<m c=5>&amp;</m><v>N</v> <m c=7>/</m> <m c=5>&amp;</m><v>m</v>) <v>z</v> <m c=16>pow</m> <v>k</v>`</t>,
+  <m c=8>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=64>NOME_POW</a>; <a s=65>nome</a>; <m c=18>GSYM</m> <a s=68>CEXP_ADD</a>] <m c=10>THEN</m>
+  <m c=19>AP_TERM_TAC</m> <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=18>GSYM</m> <m c=20>REAL_OF_NUM_ADD</m>; <m c=18>GSYM</m> <m c=21>REAL_OF_NUM_MUL</m>; <a s=75>CX_ADD</a>; <a s=76>CX_MUL</a>;
+              <a s=77>CX_DIV</a>] <m c=10>THEN</m>
+  <m c=22>SUBGOAL_THEN</m> <t>`<m c=4>~</m>(<a s=12>Cx</a>(<m c=5>&amp;</m>m) = <a s=12>Cx</a>(<m c=5>&amp;</m>0)) <m c=14>/\</m> <m c=4>~</m>(<a s=12>Cx</a>(<m c=5>&amp;</m>N) = <a s=12>Cx</a>(<m c=5>&amp;</m>0))`</t> <m c=23>MP_TAC</m> <m c=24>THENL</m>
+   [<m c=25>ASM_REWRITE_TAC</m>[<a s=86>CX_INJ</a>; <m c=26>REAL_OF_NUM_EQ</m>]; <m c=12>CONV_TAC</m> <a s=35>COMPLEX_FIELD</a>]);;
+
+<k>let</k> <d s=89>TPR_SERIES_NOME</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>a</v> <v>f</v> <v>m</v> <v>n</v> <v>N</v>.
+        <m c=4>~</m>(<v>m</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>N</v> = 0) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v> <v>z</v>) (<a s=98>from</a> 0))
+        <m c=6>==&gt;</m> <m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+                <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=13>*</m> <a s=55>nome</a> (<m c=5>&amp;</m><v>N</v> <m c=7>/</m> <m c=5>&amp;</m><v>m</v>) <v>z</v> <m c=16>pow</m> <v>k</v>) <a s=97>sums</a>
+                     <v>f</v> <v>z</v> <m c=7>/</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m><v>n</v> <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                    (<a s=98>from</a> 0)`</t>,
+  <m c=8>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=28>FIRST_X_ASSUM</m>(<m c=23>MP_TAC</m> <m c=29>o</m> <m c=30>SPEC</m> <t>`z:<a s=105>complex</a>`</t>) <m c=10>THEN</m> <m c=25>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=23>MP_TAC</m> <m c=29>o</m>
+    <m c=30>SPEC</m> <t>`<a s=108>inv</a>(<a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>n <m c=7>/</m> <m c=5>&amp;</m>N) <m c=13>*</m> z))`</t> <m c=29>o</m>
+    <m c=32>MATCH_MP</m> <a s=111>SERIES_COMPLEX_LMUL</a>) <m c=10>THEN</m>
+  <m c=33>MATCH_MP_TAC</m> <m c=34>EQ_IMP</m> <m c=10>THEN</m> <m c=35>AP_THM_TAC</m> <m c=10>THEN</m> <m c=36>BINOP_TAC</m> <m c=24>THENL</m>
+   [<m c=11>REWRITE_TAC</m>[<m c=37>FUN_EQ_THM</m>] <m c=10>THEN</m> <m c=38>X_GEN_TAC</m> <t>`k:<m c=39>num</m>`</t> <m c=10>THEN</m>
+    <m c=40>ASM_SIMP_TAC</m>[<a s=43>TPR_CEXP_CLASS</a>] <m c=10>THEN</m>
+    <m c=23>MP_TAC</m>(<m c=30>SPEC</m> <t>`<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>n <m c=7>/</m> <m c=5>&amp;</m>N) <m c=13>*</m> z`</t> <a s=128>CEXP_NZ</a>) <m c=10>THEN</m>
+    <m c=12>CONV_TAC</m> <a s=35>COMPLEX_FIELD</a>;
+    <m c=11>REWRITE_TAC</m>[<a s=30>complex_div</a>; <a s=129>COMPLEX_MUL_SYM</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The quotient of two series in one exponent class tends, as Im z -&gt; +oo,   *)</c>
+<c>(* to the quotient of their lowest coefficients, if the lowest coefficient   *)</c>
+<c>(* of the denominator is not 0 (the q-series tend to their constant terms:   *)</c>
+<c>(* QSERIES_LIMIT of Multivariate/periodic_holomorphic.ml).                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=130>TPR_QUOTIENT_LIMIT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>a</v> <v>b</v> <v>f</v> <v>g</v> <v>m</v> <v>n</v> <v>N</v>.
+        <m c=4>~</m>(<v>m</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>N</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>b</v> 0 = <a s=12>Cx</a>(<m c=5>&amp;</m>0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>b</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>g</v> <v>z</v>) (<a s=98>from</a> 0))
+        <m c=6>==&gt;</m> ((\<v>z</v>. <v>f</v> <v>z</v> <m c=7>/</m> <v>g</v> <v>z</v>) <a s=131>--&gt;</a> <v>a</v> 0 <m c=7>/</m> <v>b</v> 0) <a s=132>at_im_posinfinity</a>`</t>,
+  <m c=8>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=41>SPEC_ALL</m> <a s=89>TPR_SERIES_NOME</a>) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`g:<a s=105>complex</a>-&gt;<a s=105>complex</a>`</t>; <t>`m:<m c=39>num</m>`</t>; <t>`n:<m c=39>num</m>`</t>; <t>`N:<m c=39>num</m>`</t>]
+   <a s=89>TPR_SERIES_NOME</a>) <m c=10>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=8>REPEAT</m> <m c=43>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`<a s=132>at_im_posinfinity</a>`</t>;
+    <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>) <v>z</v> <m c=7>/</m>
+         <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>n <m c=7>/</m> <m c=5>&amp;</m>N) <m c=13>*</m> <v>z</v>)`</t>;
+    <t>`\<v>z</v>. (g:<a s=105>complex</a>-&gt;<a s=105>complex</a>) <v>z</v> <m c=7>/</m>
+         <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>n <m c=7>/</m> <m c=5>&amp;</m>N) <m c=13>*</m> <v>z</v>)`</t>;
+    <t>`(a:<m c=39>num</m>-&gt;<a s=105>complex</a>) 0`</t>; <t>`(b:<m c=39>num</m>-&gt;<a s=105>complex</a>) 0`</t>] <a s=139>LIM_COMPLEX_DIV</a>) <m c=10>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=44>ANTS_TAC</m> <m c=24>THENL</m>
+   [<m c=45>ASM_SMT_TAC</m>[<a s=144>QSERIES_LIMIT</a>; <m c=46>REAL_LT_DIV</m>];
+    <m c=40>ASM_SIMP_TAC</m>[<a s=5>TPR_DIV_DIV</a>; <a s=128>CEXP_NZ</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The coefficients of a series in an exponent class are determined by its   *)</c>
+<c>(* sum on the upper half-plane (uniqueness of the coefficients of a          *)</c>
+<c>(* q-series: QSERIES_UNIQUE of Multivariate/periodic_holomorphic.ml); so a   *)</c>
+<c>(* linear relation c1 f = c2 g between the sums of two series in one class   *)</c>
+<c>(* holds for their coefficients.                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=147>TPR_SERIES_UNIQUE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>a</v> <v>b</v> <v>f</v> <v>m</v> <v>n</v> <v>N</v>.
+        <m c=4>~</m>(<v>m</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>N</v> = 0) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>b</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v> <v>z</v>) (<a s=98>from</a> 0))
+        <m c=6>==&gt;</m> <v>a</v> = <v>b</v>`</t>,
+  <m c=8>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=41>SPEC_ALL</m> <a s=89>TPR_SERIES_NOME</a>) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`f:<a s=105>complex</a>-&gt;<a s=105>complex</a>`</t>; <t>`m:<m c=39>num</m>`</t>; <t>`n:<m c=39>num</m>`</t>; <t>`N:<m c=39>num</m>`</t>]
+   <a s=89>TPR_SERIES_NOME</a>) <m c=10>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=8>REPEAT</m> <m c=43>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=33>MATCH_MP_TAC</m> <a s=148>QSERIES_UNIQUE</a> <m c=10>THEN</m>
+  <m c=47>MAP_EVERY</m> <m c=48>EXISTS_TAC</m>
+   [<t>`<m c=5>&amp;</m>N <m c=7>/</m> <m c=5>&amp;</m>m`</t>;
+    <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>) <v>z</v> <m c=7>/</m>
+         <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>n <m c=7>/</m> <m c=5>&amp;</m>N) <m c=13>*</m> <v>z</v>)`</t>;
+    <t>`<m c=5>&amp;</m>0`</t>; <t>`<m c=5>&amp;</m>0`</t>] <m c=10>THEN</m>
+  <m c=40>ASM_SIMP_TAC</m>[<m c=46>REAL_LT_DIV</m>; <m c=49>REAL_OF_NUM_LT</m>; <m c=50>LT_NZ</m>]);;
+
+<k>let</k> <d s=157>TPR_SERIES_COEFFICIENTS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>a</v> <v>b</v> <v>f</v> <v>g</v> <v>c1</v> <v>c2</v> <v>m</v> <v>n</v> <v>N</v>.
+        <m c=4>~</m>(<v>m</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>N</v> = 0) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>b</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>g</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v> <m c=6>==&gt;</m> <v>c1</v> <m c=13>*</m> <v>f</v> <v>z</v> = <v>c2</v> <m c=13>*</m> <v>g</v> <v>z</v>)
+        <m c=6>==&gt;</m> <m c=3>!</m><v>k</v>. <v>c1</v> <m c=13>*</m> <v>a</v> <v>k</v> = <v>c2</v> <m c=13>*</m> <v>b</v> <v>k</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>GEN_TAC</m> <m c=10>THEN</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`\<v>k</v>. c1 <m c=13>*</m> (a:<m c=39>num</m>-&gt;<a s=105>complex</a>) <v>k</v>`</t>; <t>`\<v>k</v>. c2 <m c=13>*</m> (b:<m c=39>num</m>-&gt;<a s=105>complex</a>) <v>k</v>`</t>;
+    <t>`\<v>z</v>. c1 <m c=13>*</m> (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>) <v>z</v>`</t>; <t>`m:<m c=39>num</m>`</t>; <t>`n:<m c=39>num</m>`</t>; <t>`N:<m c=39>num</m>`</t>]
+   <a s=147>TPR_SERIES_UNIQUE</a>) <m c=10>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[<m c=18>GSYM</m> <a s=158>COMPLEX_MUL_ASSOC</a>] <m c=10>THEN</m> <m c=44>ANTS_TAC</m> <m c=24>THENL</m>
+   [<m c=40>ASM_SIMP_TAC</m>[<a s=111>SERIES_COMPLEX_LMUL</a>]; <m c=51>SIMP_TAC</m>[<m c=37>FUN_EQ_THM</m>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Translation by a natural number t with N | t m multiplies the sum of a    *)</c>
+<c>(* series in the exponent class (m k + n)/N by exp(2 pi i t n / N): the      *)</c>
+<c>(* factor exp(2 pi i t (m k + n) / N) of the k-th term does not depend on k. *)</c>
+<c>(* So the quotient of two series in one class has the period t.              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=161>TPR_SERIES_SHIFT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>a</v> <v>f</v> <v>m</v> <v>n</v> <v>N</v> <v>t</v>.
+        <m c=4>~</m>(<v>N</v> = 0) <m c=14>/\</m> <v>N</v> <m c=52>divides</m> <v>t</v> <m c=13>*</m> <v>m</v> <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v> <v>z</v>) (<a s=98>from</a> 0))
+        <m c=6>==&gt;</m> <m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+                <m c=6>==&gt;</m> <v>f</v>(<v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m><v>t</v>)) =
+                    <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>t</v> <m c=13>*</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>)) <m c=13>*</m> <v>f</v> <v>z</v>`</t>,
+  <m c=8>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m> <m c=33>MATCH_MP_TAC</m> <a s=166>SERIES_UNIQUE</a> <m c=10>THEN</m>
+  <m c=47>MAP_EVERY</m> <m c=48>EXISTS_TAC</m>
+   [<t>`\<v>k</v>. (a:<m c=39>num</m>-&gt;<a s=105>complex</a>) <v>k</v> <m c=13>*</m>
+         <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>(m <m c=13>*</m> <v>k</v> <m c=15>+</m> n) <m c=7>/</m> <m c=5>&amp;</m>N) <m c=13>*</m> (z <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>t)))`</t>;
+    <t>`<a s=98>from</a> 0`</t>] <m c=10>THEN</m>
+  <m c=53>CONJ_TAC</m> <m c=24>THENL</m>
+   [<m c=40>ASM_SIMP_TAC</m>[<a s=169>IM_ADD</a>; <a s=170>IM_CX</a>; <m c=54>REAL_ADD_RID</m>];
+    <m c=55>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=28>FIRST_X_ASSUM</m>(<m c=23>MP_TAC</m> <m c=29>o</m> <m c=30>SPEC</m> <t>`z:<a s=105>complex</a>`</t>) <m c=10>THEN</m> <m c=25>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=23>MP_TAC</m> <m c=29>o</m>
+    <m c=30>SPEC</m> <t>`<a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>(t <m c=13>*</m> n) <m c=7>/</m> <m c=5>&amp;</m>N))`</t> <m c=29>o</m>
+    <m c=32>MATCH_MP</m> <a s=111>SERIES_COMPLEX_LMUL</a>) <m c=10>THEN</m>
+  <m c=33>MATCH_MP_TAC</m> <m c=34>EQ_IMP</m> <m c=10>THEN</m> <m c=35>AP_THM_TAC</m> <m c=10>THEN</m> <m c=35>AP_THM_TAC</m> <m c=10>THEN</m> <m c=19>AP_TERM_TAC</m> <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=37>FUN_EQ_THM</m>] <m c=10>THEN</m> <m c=38>X_GEN_TAC</m> <t>`k:<m c=39>num</m>`</t> <m c=10>THEN</m>
+  <m c=22>SUBGOAL_THEN</m>
+   <t>`<a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>(m <m c=13>*</m> k <m c=15>+</m> n) <m c=7>/</m> <m c=5>&amp;</m>N) <m c=13>*</m> (z <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>t))) =
+    <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>((t <m c=13>*</m> m) <m c=13>*</m> k) <m c=7>/</m> <m c=5>&amp;</m>N)) <m c=13>*</m>
+    <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>(t <m c=13>*</m> n) <m c=7>/</m> <m c=5>&amp;</m>N)) <m c=13>*</m>
+    <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>(m <m c=13>*</m> k <m c=15>+</m> n) <m c=7>/</m> <m c=5>&amp;</m>N) <m c=13>*</m> z)`</t>
+  <m c=56>SUBST1_TAC</m> <m c=24>THENL</m>
+   [<m c=11>REWRITE_TAC</m>[<m c=18>GSYM</m> <a s=68>CEXP_ADD</a>] <m c=10>THEN</m> <m c=19>AP_TERM_TAC</m> <m c=10>THEN</m>
+    <m c=11>REWRITE_TAC</m>[<m c=18>GSYM</m> <m c=20>REAL_OF_NUM_ADD</m>; <m c=18>GSYM</m> <m c=21>REAL_OF_NUM_MUL</m>; <a s=75>CX_ADD</a>; <a s=76>CX_MUL</a>;
+                <a s=77>CX_DIV</a>; <a s=30>complex_div</a>] <m c=10>THEN</m>
+    <m c=12>CONV_TAC</m> <a s=177>COMPLEX_RING</a>;
+    <m c=55>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=22>SUBGOAL_THEN</m>
+   <t>`<a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m> <a s=12>Cx</a>(<m c=5>&amp;</m>((t <m c=13>*</m> m) <m c=13>*</m> k) <m c=7>/</m> <m c=5>&amp;</m>N)) = <a s=12>Cx</a>(<m c=5>&amp;</m>1)`</t>
+  <m c=56>SUBST1_TAC</m> <m c=24>THENL</m>
+   [<m c=40>ASM_SIMP_TAC</m>[<a s=178>COMPLEX_ROOT_UNITY_EQ_1</a>; <a s=179>DIVIDES_RMUL</a>];
+    <m c=12>CONV_TAC</m> <a s=177>COMPLEX_RING</a>]);;
+
+<k>let</k> <d s=180>TPR_QUOTIENT_SHIFT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>a</v> <v>b</v> <v>f</v> <v>g</v> <v>m</v> <v>n</v> <v>N</v> <v>t</v>.
+        <m c=4>~</m>(<v>N</v> = 0) <m c=14>/\</m> <v>N</v> <m c=52>divides</m> <v>t</v> <m c=13>*</m> <v>m</v> <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>b</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>g</v> <v>z</v>) (<a s=98>from</a> 0))
+        <m c=6>==&gt;</m> <m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v> <m c=6>==&gt;</m> <v>f</v>(<v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m><v>t</v>)) <m c=7>/</m> <v>g</v>(<v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m><v>t</v>)) = <v>f</v> <v>z</v> <m c=7>/</m> <v>g</v> <v>z</v>`</t>,
+  <m c=8>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=41>SPEC_ALL</m> <a s=161>TPR_SERIES_SHIFT</a>) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`g:<a s=105>complex</a>-&gt;<a s=105>complex</a>`</t>; <t>`m:<m c=39>num</m>`</t>; <t>`n:<m c=39>num</m>`</t>; <t>`N:<m c=39>num</m>`</t>;
+    <t>`t:<m c=39>num</m>`</t>] <a s=161>TPR_SERIES_SHIFT</a>) <m c=10>THEN</m>
+  <m c=45>ASM_SMT_TAC</m>[<a s=36>TPR_MUL_DIV_MUL</a>; <a s=128>CEXP_NZ</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The constancy of a quotient. Let f, g be holomorphic on the upper         *)</c>
+<c>(* half-plane, g without zeros, such that f(z) and g(z), f(-1/z) / j2(z) and *)</c>
+<c>(* g(-1/z) / j2(z), f(-1/z + 1/2) / j3(z) and g(-1/z + 1/2) / j3(z) are sums *)</c>
+<c>(* of series in one exponent class for each pair, the first class with       *)</c>
+<c>(* N1 | m1 and the second with N2 | 4 m2, and the lowest coefficients of the *)</c>
+<c>(* three series for g are not 0. Then r = f/g has the period 1, r(-1/z) has  *)</c>
+<c>(* the period 4, and r(z), r(-1/z), r(-1/z + 1/2) have limits at +i oo; so r *)</c>
+<c>(* is constant, equal to each of the three limits.                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=181>TPR_IM_NEG_INV</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a>(<m c=57>--</m><a s=108>inv</a> <v>z</v>) &lt;=&gt; <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>`</t>,
+  <m c=11>REWRITE_TAC</m>[<a s=185>IM_NEG</a>; <m c=58>REAL_NEG_GT0</m>; <a s=188>IM_COMPLEX_INV_LT_0</a>]);;
+
+<k>let</k> <d s=189>TPR_QUOTIENT_CONSTANT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>g</v> <v>j2</v> <v>j3</v> <v>a</v> <v>a'</v> <v>b</v> <v>b'</v> <v>c</v> <v>c'</v> <v>m1</v> <v>n1</v> <v>N1</v> <v>m2</v> <v>n2</v> <v>N2</v> <v>m3</v> <v>n3</v> <v>N3</v>.
+        <v>f</v> <a s=190>holomorphic_on</a> <a s=191>upper_halfplane</a> <m c=14>/\</m>
+        <v>g</v> <a s=190>holomorphic_on</a> <a s=191>upper_halfplane</a> <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v> <m c=6>==&gt;</m> <m c=4>~</m>(<v>g</v> <v>z</v> = <a s=12>Cx</a>(<m c=5>&amp;</m>0))) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v> <m c=6>==&gt;</m> <m c=4>~</m>(<v>j2</v> <v>z</v> = <a s=12>Cx</a>(<m c=5>&amp;</m>0))) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v> <m c=6>==&gt;</m> <m c=4>~</m>(<v>j3</v> <v>z</v> = <a s=12>Cx</a>(<m c=5>&amp;</m>0))) <m c=14>/\</m>
+        <m c=4>~</m>(<v>m1</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>N1</v> = 0) <m c=14>/\</m> <v>N1</v> <m c=52>divides</m> <v>m1</v> <m c=14>/\</m>
+        <m c=4>~</m>(<v>m2</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>N2</v> = 0) <m c=14>/\</m> <v>N2</v> <m c=52>divides</m> 4 <m c=13>*</m> <v>m2</v> <m c=14>/\</m>
+        <m c=4>~</m>(<v>m3</v> = 0) <m c=14>/\</m> <m c=4>~</m>(<v>N3</v> = 0) <m c=14>/\</m>
+        <m c=4>~</m>(<v>a'</v> 0 = <a s=12>Cx</a>(<m c=5>&amp;</m>0)) <m c=14>/\</m> <m c=4>~</m>(<v>b'</v> 0 = <a s=12>Cx</a>(<m c=5>&amp;</m>0)) <m c=14>/\</m> <m c=4>~</m>(<v>c'</v> 0 = <a s=12>Cx</a>(<m c=5>&amp;</m>0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m1</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n1</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N1</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>a'</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                   <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m1</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n1</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N1</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>g</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>b</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m2</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n2</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N2</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v>(<m c=57>--</m><a s=108>inv</a> <v>z</v>) <m c=7>/</m> <v>j2</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>b'</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                   <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m2</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n2</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N2</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>g</v>(<m c=57>--</m><a s=108>inv</a> <v>z</v>) <m c=7>/</m> <v>j2</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>c</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                  <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m3</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n3</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N3</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>f</v>(<m c=57>--</m><a s=108>inv</a> <v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>1 <m c=7>/</m> <m c=5>&amp;</m>2)) <m c=7>/</m> <v>j3</v> <v>z</v>) (<a s=98>from</a> 0)) <m c=14>/\</m>
+        (<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+             <m c=6>==&gt;</m> ((\<v>k</v>. <v>c'</v> <v>k</v> <m c=13>*</m> <a s=46>cexp</a>(<a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=12>Cx</a> <a s=47>pi</a> <m c=13>*</m> <a s=48>ii</a> <m c=13>*</m>
+                                   <a s=12>Cx</a>(<m c=5>&amp;</m>(<v>m3</v> <m c=13>*</m> <v>k</v> <m c=15>+</m> <v>n3</v>) <m c=7>/</m> <m c=5>&amp;</m><v>N3</v>) <m c=13>*</m> <v>z</v>))
+                  <a s=97>sums</a> <v>g</v>(<m c=57>--</m><a s=108>inv</a> <v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>1 <m c=7>/</m> <m c=5>&amp;</m>2)) <m c=7>/</m> <v>j3</v> <v>z</v>) (<a s=98>from</a> 0))
+        <m c=6>==&gt;</m> <m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+                <m c=6>==&gt;</m> <v>a'</v> 0 <m c=13>*</m> <v>f</v> <v>z</v> = <v>a</v> 0 <m c=13>*</m> <v>g</v> <v>z</v> <m c=14>/\</m>
+                    <v>b'</v> 0 <m c=13>*</m> <v>f</v> <v>z</v> = <v>b</v> 0 <m c=13>*</m> <v>g</v> <v>z</v> <m c=14>/\</m>
+                    <v>c'</v> 0 <m c=13>*</m> <v>f</v> <v>z</v> = <v>c</v> 0 <m c=13>*</m> <v>g</v> <v>z</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>GEN_TAC</m> <m c=10>THEN</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=22>SUBGOAL_THEN</m>
+   <t>`((\<v>z</v>. f <v>z</v> <m c=7>/</m> g <v>z</v>) <a s=131>--&gt;</a> a 0 <m c=7>/</m> a' 0) <a s=132>at_im_posinfinity</a> <m c=14>/\</m>
+    ((\<v>z</v>. f(<m c=57>--</m><a s=108>inv</a> <v>z</v>) <m c=7>/</m> g(<m c=57>--</m><a s=108>inv</a> <v>z</v>)) <a s=131>--&gt;</a> b 0 <m c=7>/</m> b' 0) <a s=132>at_im_posinfinity</a> <m c=14>/\</m>
+    ((\<v>z</v>. f(<m c=57>--</m><a s=108>inv</a> <v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>1 <m c=7>/</m> <m c=5>&amp;</m>2)) <m c=7>/</m> g(<m c=57>--</m><a s=108>inv</a> <v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>1 <m c=7>/</m> <m c=5>&amp;</m>2))) <a s=131>--&gt;</a>
+     c 0 <m c=7>/</m> c' 0) <a s=132>at_im_posinfinity</a>`</t>
+  <m c=59>STRIP_ASSUME_TAC</m> <m c=24>THENL</m>
+   [<m c=8>REPEAT</m> <m c=53>CONJ_TAC</m> <m c=24>THENL</m>
+     [<m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+       [<t>`a:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`a':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`f:<a s=105>complex</a>-&gt;<a s=105>complex</a>`</t>;
+        <t>`g:<a s=105>complex</a>-&gt;<a s=105>complex</a>`</t>; <t>`m1:<m c=39>num</m>`</t>; <t>`n1:<m c=39>num</m>`</t>; <t>`N1:<m c=39>num</m>`</t>]
+       <a s=130>TPR_QUOTIENT_LIMIT</a>) <m c=10>THEN</m>
+      <m c=25>ASM_REWRITE_TAC</m>[];
+      <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+       [<t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`b':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>;
+        <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>)(<m c=57>--</m><a s=108>inv</a> <v>z</v>) <m c=7>/</m> j2 <v>z</v>`</t>;
+        <t>`\<v>z</v>. (g:<a s=105>complex</a>-&gt;<a s=105>complex</a>)(<m c=57>--</m><a s=108>inv</a> <v>z</v>) <m c=7>/</m> j2 <v>z</v>`</t>;
+        <t>`m2:<m c=39>num</m>`</t>; <t>`n2:<m c=39>num</m>`</t>; <t>`N2:<m c=39>num</m>`</t>] <a s=130>TPR_QUOTIENT_LIMIT</a>);
+      <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+       [<t>`c:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`c':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>;
+        <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>)(<m c=57>--</m><a s=108>inv</a> <v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>1 <m c=7>/</m> <m c=5>&amp;</m>2)) <m c=7>/</m> j3 <v>z</v>`</t>;
+        <t>`\<v>z</v>. (g:<a s=105>complex</a>-&gt;<a s=105>complex</a>)(<m c=57>--</m><a s=108>inv</a> <v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>1 <m c=7>/</m> <m c=5>&amp;</m>2)) <m c=7>/</m> j3 <v>z</v>`</t>;
+        <t>`m3:<m c=39>num</m>`</t>; <t>`n3:<m c=39>num</m>`</t>; <t>`N3:<m c=39>num</m>`</t>] <a s=130>TPR_QUOTIENT_LIMIT</a>)] <m c=10>THEN</m>
+    <m c=25>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+    <m c=33>MATCH_MP_TAC</m>(<m c=60>REWRITE_RULE</m>[<m c=61>IMP_CONJ</m>] <a s=198>LIM_TRANSFORM_EVENTUALLY</a>) <m c=10>THEN</m>
+    <m c=45>ASM_SMT_TAC</m>[<a s=199>EVENTUALLY_AT_IM_POSINFINITY_LT</a>; <a s=5>TPR_DIV_DIV</a>];
+    <m c=55>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=30>SPEC</m> <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>) <v>z</v> <m c=7>/</m> g <v>z</v>`</t>
+    <a s=200>GAMMA0_4_INVARIANT_CONSTANT</a>) <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[] <m c=10>THEN</m> <m c=44>ANTS_TAC</m> <m c=24>THENL</m>
+   [<m c=8>REPEAT</m> <m c=53>CONJ_TAC</m> <m c=24>THENL</m>
+     [<m c=40>ASM_SIMP_TAC</m>[<a s=201>HOLOMORPHIC_ON_DIV</a>; <a s=202>IN_UPPER_HALFPLANE</a>];
+      <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+       [<t>`a:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`a':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`f:<a s=105>complex</a>-&gt;<a s=105>complex</a>`</t>;
+        <t>`g:<a s=105>complex</a>-&gt;<a s=105>complex</a>`</t>; <t>`m1:<m c=39>num</m>`</t>; <t>`n1:<m c=39>num</m>`</t>; <t>`N1:<m c=39>num</m>`</t>; <t>`1`</t>]
+       <a s=180>TPR_QUOTIENT_SHIFT</a>) <m c=10>THEN</m>
+      <m c=25>ASM_REWRITE_TAC</m>[<m c=62>MULT_CLAUSES</m>];
+      <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+       [<t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`b':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>;
+        <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>)(<m c=57>--</m><a s=108>inv</a> <v>z</v>) <m c=7>/</m> j2 <v>z</v>`</t>;
+        <t>`\<v>z</v>. (g:<a s=105>complex</a>-&gt;<a s=105>complex</a>)(<m c=57>--</m><a s=108>inv</a> <v>z</v>) <m c=7>/</m> j2 <v>z</v>`</t>;
+        <t>`m2:<m c=39>num</m>`</t>; <t>`n2:<m c=39>num</m>`</t>; <t>`N2:<m c=39>num</m>`</t>; <t>`4`</t>] <a s=180>TPR_QUOTIENT_SHIFT</a>) <m c=10>THEN</m>
+      <m c=45>ASM_SMT_TAC</m>[<a s=169>IM_ADD</a>; <a s=170>IM_CX</a>; <a s=181>TPR_IM_NEG_INV</a>; <a s=5>TPR_DIV_DIV</a>;
+        <a s=205>COMPLEX_INV_NEG</a>; <a s=206>COMPLEX_NEG_NEG</a>; <a s=32>COMPLEX_INV_INV</a>];
+      <m c=40>ASM_SIMP_TAC</m>[<a s=207>LIM_IMP_EVENTUALLY_BOUNDED</a>];
+      <m c=40>ASM_SIMP_TAC</m>[<a s=207>LIM_IMP_EVENTUALLY_BOUNDED</a>];
+      <m c=40>ASM_SIMP_TAC</m>[<a s=207>LIM_IMP_EVENTUALLY_BOUNDED</a>]];
+    <m c=55>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=63>X_CHOOSE_TAC</m> <t>`l:<a s=105>complex</a>`</t>) <m c=10>THEN</m>
+  <m c=22>SUBGOAL_THEN</m>
+   <t>`(a:<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 <m c=7>/</m> a' 0 = l <m c=14>/\</m> (b:<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 <m c=7>/</m> b' 0 = l <m c=14>/\</m>
+    (c:<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 <m c=7>/</m> c' 0 = l`</t>
+  <m c=59>STRIP_ASSUME_TAC</m> <m c=24>THENL</m>
+   [<m c=8>REPEAT</m> <m c=53>CONJ_TAC</m> <m c=10>THEN</m>
+    <m c=33>MATCH_MP_TAC</m>(<m c=64>ISPEC</m> <t>`<a s=132>at_im_posinfinity</a>`</t> <a s=212>LIM_UNIQUE</a>) <m c=24>THENL</m>
+     [<m c=48>EXISTS_TAC</m> <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>) <v>z</v> <m c=7>/</m> g <v>z</v>`</t>;
+      <m c=48>EXISTS_TAC</m> <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>)(<m c=57>--</m><a s=108>inv</a> <v>z</v>) <m c=7>/</m> g(<m c=57>--</m><a s=108>inv</a> <v>z</v>)`</t>;
+      <m c=48>EXISTS_TAC</m>
+       <t>`\<v>z</v>. (f:<a s=105>complex</a>-&gt;<a s=105>complex</a>)(<m c=57>--</m><a s=108>inv</a> <v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>1 <m c=7>/</m> <m c=5>&amp;</m>2)) <m c=7>/</m>
+            g(<m c=57>--</m><a s=108>inv</a> <v>z</v> <m c=15>+</m> <a s=12>Cx</a>(<m c=5>&amp;</m>1 <m c=7>/</m> <m c=5>&amp;</m>2))`</t>] <m c=10>THEN</m>
+    <m c=25>ASM_REWRITE_TAC</m>[<a s=213>TRIVIAL_LIMIT_AT_IM_POSINFINITY</a>] <m c=10>THEN</m>
+    <m c=33>MATCH_MP_TAC</m> <a s=214>LIM_EVENTUALLY</a> <m c=10>THEN</m>
+    <m c=11>REWRITE_TAC</m>[<a s=199>EVENTUALLY_AT_IM_POSINFINITY_LT</a>] <m c=10>THEN</m> <m c=48>EXISTS_TAC</m> <t>`<m c=5>&amp;</m>0`</t> <m c=10>THEN</m>
+    <m c=45>ASM_SMT_TAC</m>[<a s=169>IM_ADD</a>; <a s=170>IM_CX</a>; <a s=181>TPR_IM_NEG_INV</a>];
+    <m c=55>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`z:<a s=105>complex</a>`</t> <m c=10>THEN</m> <m c=43>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=22>SUBGOAL_THEN</m> <t>`(f:<a s=105>complex</a>-&gt;<a s=105>complex</a>) z <m c=7>/</m> g z = l`</t> <m c=23>MP_TAC</m> <m c=24>THENL</m>
+   [<m c=40>ASM_SIMP_TAC</m>[]; <m c=55>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=22>SUBGOAL_THEN</m> <t>`<m c=4>~</m>((g:<a s=105>complex</a>-&gt;<a s=105>complex</a>) z = <a s=12>Cx</a>(<m c=5>&amp;</m>0))`</t> <m c=23>MP_TAC</m> <m c=24>THENL</m>
+   [<m c=40>ASM_SIMP_TAC</m>[]; <m c=55>ALL_TAC</m>] <m c=10>THEN</m>
+  <m c=47>MAP_EVERY</m> <m c=65>UNDISCH_TAC</m>
+   [<t>`(a:<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 <m c=7>/</m> a' 0 = l`</t>; <t>`(b:<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 <m c=7>/</m> b' 0 = l`</t>;
+    <t>`(c:<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 <m c=7>/</m> c' 0 = l`</t>;
+    <t>`<m c=4>~</m>((a':<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 = <a s=12>Cx</a>(<m c=5>&amp;</m>0))`</t>; <t>`<m c=4>~</m>((b':<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 = <a s=12>Cx</a>(<m c=5>&amp;</m>0))`</t>;
+    <t>`<m c=4>~</m>((c':<m c=39>num</m>-&gt;<a s=105>complex</a>) 0 = <a s=12>Cx</a>(<m c=5>&amp;</m>0))`</t>] <m c=10>THEN</m>
+  <m c=12>CONV_TAC</m> <a s=35>COMPLEX_FIELD</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The untwisted series. The cone character of 1 is the empty product, so    *)</c>
+<c>(* tunnell_twisted_sum 1 w m is tunnell_sum m and the two series for d = 1   *)</c>
+<c>(* do not depend on the base vector. The vectors with Q0(v) = 1 are (0,1,0)  *)</c>
+<c>(* and (0,-1,0), both with the sign +1, so the lowest coefficients of the    *)</c>
+<c>(* two series are 2.                                                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=217>TPR_TWISTED_SUM_1</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>w</v> <v>m</v>. <a s=218>tunnell_twisted_sum</a> 1 <v>w</v> <v>m</v> = <a s=219>tunnell_sum</a> <v>m</v>`</t>,
+  <m c=11>REWRITE_TAC</m>[<a s=220>tunnell_twisted_sum</a>; <a s=221>tunnell_sum</a>; <a s=222>TTH_CONE_CHARACTER_1</a>;
+              <m c=62>MULT_CLAUSES</m>; <m c=66>INT_MUL_LID</m>; <m c=67>ETA_AX</m>]);;
+
+<k>let</k> <d s=227>TPR_SERIES_BASE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>w</v>. <a s=228>tunnell_series</a> 1 <v>w</v> = <a s=228>tunnell_series</a> 1 (<m c=5>&amp;</m>0,<m c=5>&amp;</m>1,<m c=5>&amp;</m>0) <m c=14>/\</m>
+       <a s=229>tunnell_count_series</a> 1 <v>w</v> = <a s=229>tunnell_count_series</a> 1 (<m c=5>&amp;</m>0,<m c=5>&amp;</m>1,<m c=5>&amp;</m>0)`</t>,
+  <m c=11>REWRITE_TAC</m>[<m c=37>FUN_EQ_THM</m>; <a s=230>tunnell_series</a>; <a s=231>tunnell_count_series</a>;
+              <a s=220>tunnell_twisted_sum</a>; <a s=232>tunnell_twisted_count</a>;
+              <a s=222>TTH_CONE_CHARACTER_1</a>]);;
+
+<k>let</k> <d s=233>TPR_VECTORS_1_LEMMA_1</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>x</v>:<m c=68>int</m>. <m c=69>abs</m> <v>x</v> <m c=70>&lt;=</m> <v>x</v> <m c=16>pow</m> 2`</t>,
+  <m c=71>MATCH_ACCEPT_TAC</m> <a s=247>INT_ABS_LE_POW_2</a>);;
+
+<k>let</k> <d s=248>TPR_VECTORS_1</d> = <m c=2>prove</m>
+ (<t>`{v | <a s=249>tunnell_q0</a> v = <m c=5>&amp;</m>1} = {(<m c=5>&amp;</m>0,<m c=5>&amp;</m>1,<m c=5>&amp;</m>0), (<m c=5>&amp;</m>0,<m c=57>--</m> <m c=5>&amp;</m>1,<m c=5>&amp;</m>0)}`</t>,
+  <m c=11>REWRITE_TAC</m>[<m c=72>EXTENSION</m>; <m c=73>FORALL_PAIR_THM</m>; <m c=74>IN_ELIM_THM</m>; <m c=75>IN_INSERT</m>;
+              <m c=76>NOT_IN_EMPTY</m>; <m c=77>PAIR_EQ</m>; <a s=262>tunnell_q0</a>] <m c=10>THEN</m>
+  <m c=45>ASM_SMT_TAC</m>[<a s=233>TPR_VECTORS_1_LEMMA_1</a>]);;
+
+<k>let</k> <d s=263>TPR_BASE_COEFFICIENTS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>w</v>. <a s=218>tunnell_twisted_sum</a> 1 <v>w</v> 1 = <m c=5>&amp;</m>2 <m c=14>/\</m> <a s=264>tunnell_twisted_count</a> 1 <v>w</v> 1 = <m c=5>&amp;</m>2`</t>,
+  <m c=51>SIMP_TAC</m>[<a s=220>tunnell_twisted_sum</a>; <a s=232>tunnell_twisted_count</a>; <a s=222>TTH_CONE_CHARACTER_1</a>;
+    <m c=62>MULT_CLAUSES</m>; <m c=66>INT_MUL_LID</m>; <a s=248>TPR_VECTORS_1</a>; <m c=78>ISUM_CLAUSES</m>; <m c=79>FINITE_INSERT</m>;
+    <m c=80>FINITE_EMPTY</m>; <m c=75>IN_INSERT</m>; <m c=76>NOT_IN_EMPTY</m>; <m c=77>PAIR_EQ</m>] <m c=10>THEN</m>
+  <m c=12>CONV_TAC</m> <m c=81>INT_REDUCE_CONV</m> <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=273>tunnell_sign</a>; <m c=82>INT_ABS_NUM</m>; <m c=83>NUM_OF_INT_OF_NUM</m>] <m c=10>THEN</m>
+  <m c=12>CONV_TAC</m> <m c=81>INT_REDUCE_CONV</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The factor sqrt(-i z)^3 of weight 3/2 has no zero in the upper            *)</c>
+<c>(* half-plane.                                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=278>TPR_WEIGHT_NONZERO</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v> <m c=6>==&gt;</m> <m c=4>~</m>(<a s=279>csqrt</a>(<m c=57>--</m><a s=48>ii</a> <m c=13>*</m> <v>z</v>) <m c=16>pow</m> 3 = <a s=12>Cx</a>(<m c=5>&amp;</m>0))`</t>,
+  <m c=45>ASM_SMT_TAC</m>[<a s=280>COMPLEX_POW_EQ_0</a>; <a s=281>CSQRT_EQ_0</a>; <a s=282>COMPLEX_ENTIRE</a>;
+    <a s=283>COMPLEX_NEG_EQ_0</a>; <a s=284>II_NZ</a>; <a s=170>IM_CX</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The proportionality of the series with signs: f = tunnell_series d w and  *)</c>
+<c>(* g = tunnell_series 1 w have expansions in the classes (8 k + 1)/8 at      *)</c>
+<c>(* +i oo, (4 k + 1)/16 at the cusp 0 and (8 k + 3)/32 at the cusp 1/2, and   *)</c>
+<c>(* the lowest coefficient of g at +i oo is 2.                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=285>TPR_SERIES_PROPORTIONAL</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>d</v> <v>w</v>. <a s=286>squarefree</a> <v>d</v> <m c=14>/\</m> (<v>d</v> <m c=84>==</m> 1) (<m c=85>mod</m> 8) <m c=14>/\</m>
+         (<m c=3>!</m><v>p</v>. <m c=86>prime</m> <v>p</v> <m c=14>/\</m> <v>p</v> <m c=52>divides</m> <v>d</v> <m c=6>==&gt;</m> <a s=295>cone_vector</a> <v>p</v> <v>w</v>)
+         <m c=6>==&gt;</m> <m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v>
+                 <m c=6>==&gt;</m> <a s=12>Cx</a>(<m c=5>&amp;</m>2) <m c=13>*</m> <a s=228>tunnell_series</a> <v>d</v> <v>w</v> <v>z</v> =
+                     <a s=12>Cx</a>(real_of_int(<a s=218>tunnell_twisted_sum</a> <v>d</v> <v>w</v> 1)) <m c=13>*</m>
+                     <a s=228>tunnell_series</a> 1 <v>w</v> <v>z</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>GEN_TAC</m> <m c=10>THEN</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m> <m c=87>ONCE_REWRITE_TAC</m>[<a s=227>TPR_SERIES_BASE</a>] <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=41>SPEC_ALL</m> <a s=298>TUNNELL_SERIES_HALF_S</a>) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=41>SPEC_ALL</m> <a s=299>TUNNELL_SERIES_S</a>) <m c=10>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=63>X_CHOOSE_TAC</m> <t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>) <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=63>X_CHOOSE_TAC</m> <t>`c:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m> <a s=300>TUNNELL_BASE_LEADING</a> <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=88>CONJUNCTS_THEN2</m>
+   (<m c=89>X_CHOOSE_THEN</m> <t>`b':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t> <m c=59>STRIP_ASSUME_TAC</m>)
+   (<m c=88>CONJUNCTS_THEN2</m>
+     (<m c=89>X_CHOOSE_THEN</m> <t>`c':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t> <m c=59>STRIP_ASSUME_TAC</m>) (<m c=90>K</m> <m c=55>ALL_TAC</m>))) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`<a s=228>tunnell_series</a> d w`</t>; <t>`<a s=228>tunnell_series</a> 1 (<m c=5>&amp;</m>0,<m c=5>&amp;</m>1,<m c=5>&amp;</m>0)`</t>;
+    <t>`\<v>z</v>. <a s=279>csqrt</a>(<m c=57>--</m><a s=48>ii</a> <m c=13>*</m> <v>z</v>) <m c=16>pow</m> 3`</t>; <t>`\<v>z</v>. <a s=279>csqrt</a>(<m c=57>--</m><a s=48>ii</a> <m c=13>*</m> <v>z</v>) <m c=16>pow</m> 3`</t>;
+    <t>`\<v>k</v>. <a s=12>Cx</a>(real_of_int(<a s=218>tunnell_twisted_sum</a> d w (8 <m c=13>*</m> <v>k</v> <m c=15>+</m> 1)))`</t>;
+    <t>`\<v>k</v>. <a s=12>Cx</a>(real_of_int(<a s=218>tunnell_twisted_sum</a> 1 (<m c=5>&amp;</m>0,<m c=5>&amp;</m>1,<m c=5>&amp;</m>0) (8 <m c=13>*</m> <v>k</v> <m c=15>+</m> 1)))`</t>;
+    <t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`b':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`c:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>;
+    <t>`c':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`8`</t>; <t>`1`</t>; <t>`8`</t>; <t>`4`</t>; <t>`1`</t>; <t>`16`</t>; <t>`8`</t>; <t>`3`</t>; <t>`32`</t>]
+   <a s=189>TPR_QUOTIENT_CONSTANT</a>) <m c=10>THEN</m>
+  <m c=45>ASM_SMT_TAC</m>[<a s=307>DIVIDES_REFL</a>; <a s=308>TUNNELL_SERIES_HOLOMORPHIC</a>; <a s=309>TUNNELL_SERIES_NONZERO</a>;
+    <a s=278>TPR_WEIGHT_NONZERO</a>; <a s=310>TUNNELL_SERIES_SUMS</a>; <a s=263>TPR_BASE_COEFFICIENTS</a>;
+    <a s=86>CX_INJ</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The vanishing of the series without signs for d &gt; 1: the classes are      *)</c>
+<c>(* (8 k + 1)/8, k/4 and (8 k + 5)/32, and the constant term of the expansion *)</c>
+<c>(* of f = tunnell_count_series d w at the cusp 0 is 0.                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=311>TPR_COUNT_SERIES_ZERO</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>d</v> <v>w</v>. <a s=286>squarefree</a> <v>d</v> <m c=14>/\</m> (<v>d</v> <m c=84>==</m> 1) (<m c=85>mod</m> 8) <m c=14>/\</m> 1 <m c=27>&lt;</m> <v>d</v> <m c=14>/\</m>
+         (<m c=3>!</m><v>p</v>. <m c=86>prime</m> <v>p</v> <m c=14>/\</m> <v>p</v> <m c=52>divides</m> <v>d</v> <m c=6>==&gt;</m> <a s=295>cone_vector</a> <v>p</v> <v>w</v>)
+         <m c=6>==&gt;</m> <m c=3>!</m><v>z</v>. <m c=5>&amp;</m>0 <m c=27>&lt;</m> <a s=96>Im</a> <v>z</v> <m c=6>==&gt;</m> <a s=229>tunnell_count_series</a> <v>d</v> <v>w</v> <v>z</v> = <a s=12>Cx</a>(<m c=5>&amp;</m>0)`</t>,
+  <m c=8>REPEAT</m> <m c=9>GEN_TAC</m> <m c=10>THEN</m> <m c=17>STRIP_TAC</m> <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=41>SPEC_ALL</m> <a s=312>TUNNELL_COUNT_SERIES_HALF_S</a>) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=41>SPEC_ALL</m> <a s=313>TUNNELL_COUNT_SERIES_S</a>) <m c=10>THEN</m>
+  <m c=25>ASM_REWRITE_TAC</m>[] <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=89>X_CHOOSE_THEN</m> <t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t> <m c=59>STRIP_ASSUME_TAC</m>) <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=63>X_CHOOSE_TAC</m> <t>`c:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m> <a s=300>TUNNELL_BASE_LEADING</a> <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=23>MP_TAC</m> <m c=29>o</m> <m c=91>CONJUNCT2</m> <m c=29>o</m> <m c=91>CONJUNCT2</m>) <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=88>CONJUNCTS_THEN2</m>
+   (<m c=89>X_CHOOSE_THEN</m> <t>`b':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t> <m c=59>STRIP_ASSUME_TAC</m>)
+   (<m c=89>X_CHOOSE_THEN</m> <t>`c':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t> <m c=59>STRIP_ASSUME_TAC</m>)) <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`<a s=229>tunnell_count_series</a> d w`</t>; <t>`<a s=229>tunnell_count_series</a> 1 (<m c=5>&amp;</m>0,<m c=5>&amp;</m>1,<m c=5>&amp;</m>0)`</t>;
+    <t>`\<v>z</v>. <a s=279>csqrt</a>(<m c=57>--</m><a s=48>ii</a> <m c=13>*</m> <v>z</v>) <m c=16>pow</m> 3`</t>; <t>`\<v>z</v>. <a s=279>csqrt</a>(<m c=57>--</m><a s=48>ii</a> <m c=13>*</m> <v>z</v>) <m c=16>pow</m> 3`</t>;
+    <t>`\<v>k</v>. <a s=12>Cx</a>(real_of_int(<a s=264>tunnell_twisted_count</a> d w (8 <m c=13>*</m> <v>k</v> <m c=15>+</m> 1)))`</t>;
+    <t>`\<v>k</v>. <a s=12>Cx</a>(real_of_int(<a s=264>tunnell_twisted_count</a> 1 (<m c=5>&amp;</m>0,<m c=5>&amp;</m>1,<m c=5>&amp;</m>0) (8 <m c=13>*</m> <v>k</v> <m c=15>+</m> 1)))`</t>;
+    <t>`b:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`b':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`c:<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>;
+    <t>`c':<m c=39>num</m>-&gt;<a s=105>complex</a>`</t>; <t>`8`</t>; <t>`1`</t>; <t>`8`</t>; <t>`1`</t>; <t>`0`</t>; <t>`4`</t>; <t>`8`</t>; <t>`5`</t>; <t>`32`</t>]
+   <a s=189>TPR_QUOTIENT_CONSTANT</a>) <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=62>MULT_CLAUSES</m>; <m c=92>ADD_CLAUSES</m>] <m c=10>THEN</m> <m c=45>ASM_SMT_TAC</m>[<a s=307>DIVIDES_REFL</a>;
+    <a s=308>TUNNELL_SERIES_HOLOMORPHIC</a>; <a s=309>TUNNELL_SERIES_NONZERO</a>; <a s=278>TPR_WEIGHT_NONZERO</a>;
+    <a s=310>TUNNELL_SERIES_SUMS</a>; <a s=263>TPR_BASE_COEFFICIENTS</a>; <a s=86>CX_INJ</a>;
+    <a s=282>COMPLEX_ENTIRE</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The theorems: the coefficients of the two series at the numbers           *)</c>
+<c>(* m = 8 k + 1.                                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=318>TUNNELL_TWISTED_SUM</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>d</v> <v>w</v> <v>m</v>. <a s=286>squarefree</a> <v>d</v> <m c=14>/\</m> (<v>d</v> <m c=84>==</m> 1) (<m c=85>mod</m> 8) <m c=14>/\</m> (<v>m</v> <m c=84>==</m> 1) (<m c=85>mod</m> 8) <m c=14>/\</m>
+           (<m c=3>!</m><v>p</v>. <m c=86>prime</m> <v>p</v> <m c=14>/\</m> <v>p</v> <m c=52>divides</m> <v>d</v> <m c=6>==&gt;</m> <a s=295>cone_vector</a> <v>p</v> <v>w</v>)
+           <m c=6>==&gt;</m> <m c=5>&amp;</m>2 <m c=13>*</m> <a s=218>tunnell_twisted_sum</a> <v>d</v> <v>w</v> <v>m</v> =
+               <a s=218>tunnell_twisted_sum</a> <v>d</v> <v>w</v> 1 <m c=13>*</m> <a s=219>tunnell_sum</a> <v>m</v>`</t>,
+  <m c=8>REPEAT</m> <m c=9>GEN_TAC</m> <m c=10>THEN</m>
+  <m c=8>REPEAT</m>(<m c=31>DISCH_THEN</m>(<m c=88>CONJUNCTS_THEN2</m> <m c=93>ASSUME_TAC</m> <m c=23>MP_TAC</m>)) <m c=10>THEN</m> <m c=43>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=65>UNDISCH_TAC</m> <t>`(m <m c=84>==</m> 1) (<m c=85>mod</m> 8)`</t> <m c=10>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=321>CONG_TO_1</a>; <m c=94>ARITH_EQ</m>] <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=89>X_CHOOSE_THEN</m> <t>`k:<m c=39>num</m>`</t> <m c=56>SUBST1_TAC</m>) <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=95>ARITH_RULE</m> <t>`1 <m c=15>+</m> k <m c=13>*</m> 8 = 8 <m c=13>*</m> k <m c=15>+</m> 1`</t>] <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`\<v>k</v>. <a s=12>Cx</a>(real_of_int(<a s=218>tunnell_twisted_sum</a> d w (8 <m c=13>*</m> <v>k</v> <m c=15>+</m> 1)))`</t>;
+    <t>`\<v>k</v>. <a s=12>Cx</a>(real_of_int(<a s=218>tunnell_twisted_sum</a> 1 w (8 <m c=13>*</m> <v>k</v> <m c=15>+</m> 1)))`</t>;
+    <t>`<a s=228>tunnell_series</a> d w`</t>; <t>`<a s=228>tunnell_series</a> 1 w`</t>; <t>`<a s=12>Cx</a>(<m c=5>&amp;</m>2)`</t>;
+    <t>`<a s=12>Cx</a>(real_of_int(<a s=218>tunnell_twisted_sum</a> d w 1))`</t>; <t>`8`</t>; <t>`1`</t>; <t>`8`</t>]
+   <a s=157>TPR_SERIES_COEFFICIENTS</a>) <m c=10>THEN</m>
+  <m c=45>ASM_SMT_TAC</m>[<a s=310>TUNNELL_SERIES_SUMS</a>; <a s=285>TPR_SERIES_PROPORTIONAL</a>;
+    <a s=217>TPR_TWISTED_SUM_1</a>; <a s=76>CX_MUL</a>; <a s=86>CX_INJ</a>]);;
+
+<k>let</k> <d s=326>TUNNELL_TWISTED_COUNT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>d</v> <v>w</v> <v>m</v>. <a s=286>squarefree</a> <v>d</v> <m c=14>/\</m> (<v>d</v> <m c=84>==</m> 1) (<m c=85>mod</m> 8) <m c=14>/\</m> 1 <m c=27>&lt;</m> <v>d</v> <m c=14>/\</m> (<v>m</v> <m c=84>==</m> 1) (<m c=85>mod</m> 8) <m c=14>/\</m>
+           (<m c=3>!</m><v>p</v>. <m c=86>prime</m> <v>p</v> <m c=14>/\</m> <v>p</v> <m c=52>divides</m> <v>d</v> <m c=6>==&gt;</m> <a s=295>cone_vector</a> <v>p</v> <v>w</v>)
+           <m c=6>==&gt;</m> <a s=264>tunnell_twisted_count</a> <v>d</v> <v>w</v> <v>m</v> = <m c=5>&amp;</m>0`</t>,
+  <m c=8>REPEAT</m> <m c=9>GEN_TAC</m> <m c=10>THEN</m>
+  <m c=8>REPEAT</m>(<m c=31>DISCH_THEN</m>(<m c=88>CONJUNCTS_THEN2</m> <m c=93>ASSUME_TAC</m> <m c=23>MP_TAC</m>)) <m c=10>THEN</m> <m c=43>DISCH_TAC</m> <m c=10>THEN</m>
+  <m c=65>UNDISCH_TAC</m> <t>`(m <m c=84>==</m> 1) (<m c=85>mod</m> 8)`</t> <m c=10>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=321>CONG_TO_1</a>; <m c=94>ARITH_EQ</m>] <m c=10>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=89>X_CHOOSE_THEN</m> <t>`k:<m c=39>num</m>`</t> <m c=56>SUBST1_TAC</m>) <m c=10>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=95>ARITH_RULE</m> <t>`1 <m c=15>+</m> k <m c=13>*</m> 8 = 8 <m c=13>*</m> k <m c=15>+</m> 1`</t>] <m c=10>THEN</m>
+  <m c=23>MP_TAC</m>(<m c=42>ISPECL</m>
+   [<t>`\<v>k</v>. <a s=12>Cx</a>(real_of_int(<a s=264>tunnell_twisted_count</a> d w (8 <m c=13>*</m> <v>k</v> <m c=15>+</m> 1)))`</t>;
+    <t>`\<v>k</v>. <a s=12>Cx</a>(real_of_int(<a s=264>tunnell_twisted_count</a> d w (8 <m c=13>*</m> <v>k</v> <m c=15>+</m> 1)))`</t>;
+    <t>`<a s=229>tunnell_count_series</a> d w`</t>; <t>`<a s=229>tunnell_count_series</a> d w`</t>; <t>`<a s=12>Cx</a>(<m c=5>&amp;</m>1)`</t>;
+    <t>`<a s=12>Cx</a>(<m c=5>&amp;</m>0)`</t>; <t>`8`</t>; <t>`1`</t>; <t>`8`</t>] <a s=157>TPR_SERIES_COEFFICIENTS</a>) <m c=10>THEN</m>
+  <m c=45>ASM_SMT_TAC</m>[<a s=327>COMPLEX_MUL_LZERO</a>; <a s=328>COMPLEX_MUL_LID</a>;
+    <a s=310>TUNNELL_SERIES_SUMS</a>; <a s=311>TPR_COUNT_SERIES_ZERO</a>; <a s=86>CX_INJ</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[1103,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2888,"../../hol-light/int.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2811,"../../hol-light/Multivariate/periodic_holomorphic.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2786,"../../hol-light/Multivariate/canal.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2868,"../../hol-light/class.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2906,"../../hol-light/real.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[1553,"../Modular/modular_group.ml.html"],[1098,"tunnellconst.ml.html"],[1097,"tunnell.ml.html"],[1104,"tunnelltheta.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2766,"../../hol-light/Library/integer.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2774,"../../hol-light/Library/pocklington.ml.html"],[1099,"tunnellcusps.ml.html"],[2864,"../../hol-light/calc_num.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,38132,3598],[1,1757,225],[2,39841,3823],[3,98,0],[2,6709,747],[4,907,115],[2,4917,6043],[5,244,70],[2,5102,6047],[5,429,74],[6,58,374],[7,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[2,4832,6042],[5,159,69],[1,1783,261],[2,39867,6154],[6,76,378],[2,5985,648],[4,183,16],[2,6320,697],[4,518,65],[2,5936,640],[4,134,8],[2,7614,820],[8,666,55],[6,75,8],[6,804,150],[6,818,152],[2,6152,678],[4,350,46],[6,867,160],[3,104,1],[7,130,572],[9,146,271],[2,29792,6077],[2,44741,6169],[6,68,376],[10,447,126],[3,115,2],[2,4771,6041],[5,98,68],[11,17,774],[11,1182,781],[6,61,375],[7,105,570],[9,49,270],[2,29695,6076],[2,44716,6167],[12,2659,1253],[13,52,34],[14,186,115],[7,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[6,79,379],[15,1149,233],[2,6490,721],[4,688,89],[14,216,14],[14,185,7],[2,4637,541],[16,373,43],[11,227,17],[2,6194,682],[4,392,50],[1,1726,223],[2,39810,3821],[1,1726,224],[2,39810,3822],[6,489,99],[6,504,102],[6,514,104],[2,6507,724],[4,705,92],[2,6248,690],[4,446,58],[2,5936,641],[4,134,9],[2,7623,824],[8,675,59],[6,481,97],[1,1726,221],[2,39810,3819],[3,128,3],[7,78,565],[9,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[6,48,372],[17,21779,2551],[18,846,200],[2,6500,723],[4,698,91],[2,98,109],[19,28,7],[2,4922,576],[5,249,31],[6,12,385],[2,6441,711],[4,639,79],[6,72,377],[2,5702,629],[20,501,17],[21,591,62],[2,6384,705],[4,582,73],[22,129,21],[2,7857,867],[2,6198,683],[4,396,51],[2,6202,684],[4,400,52],[2,8952,937],[23,35,3],[2,6274,694],[4,472,62],[2,29258,6269],[24,62,38],[2,7686,841],[8,738,76],[11,238,19],[6,176,28],[3,158,4],[17,3216,2535],[14,140,114],[2,4950,579],[5,277,34],[2,4967,581],[5,294,36],[2,6234,689],[4,432,57],[21,329,38],[2,6564,732],[4,762,100],[2,27784,2842],[25,1875,62],[14,754,51],[2,42345,4135],[26,1160,223],[3,195,5],[14,654,45],[2,5994,651],[4,192,19],[2,6276,696],[4,474,64],[2,41202,3912],[26,17,0],[9,459,78],[2,30105,3101],[3,221,6],[6,180,29],[2,7680,838],[8,732,73],[3,249,7],[7,1184,580],[7,2121,585],[2,45795,6177],[2,46732,6182],[17,21808,1827],[2,6340,699],[4,538,67],[6,560,114],[6,552,112],[2,40167,3853],[27,116,16],[2,5979,646],[4,177,14],[2,6206,685],[4,404,53],[6,758,146],[11,5924,647],[28,55,10],[3,290,8],[3,320,9],[7,95,569],[2,44706,6166],[12,2656,1252],[6,556,113],[2,41352,3941],[26,167,29],[6,1266,223],[3,324,10],[21,971,385],[29,182,82],[2,6473,717],[4,671,85],[2,7592,811],[8,644,46],[22,91,14],[2,7819,860],[17,4208,518],[14,160,4],[30,121,2],[21,1666,210],[29,184,17],[9,157,23],[2,29803,3046],[6,942,166],[6,236,42],[17,36113,2507],[2,6275,695],[4,473,63],[2,4959,580],[5,286,35],[17,4010,506],[14,168,5],[17,3388,445],[2,6260,692],[4,458,60],[3,448,11],[31,111,62],[31,85,58],[31,110,8],[31,84,4],[32,496,22],[7,485,206],[2,45096,4514],[2,8933,934],[23,16,0],[3,453,12],[32,73,29],[32,79,30],[32,72,0],[32,78,1],[31,115,9],[3,460,13],[7,31,592],[2,44642,6279],[7,142,573],[1,1776,259],[2,39860,6152],[2,44753,6170],[7,75,564],[9,274,273],[2,29920,6079],[2,44686,6161],[33,44818,2800],[2,6376,704],[4,574,72],[34,1257,220],[3,464,14],[31,71,54],[2,47513,4872],[35,45,1],[2,28152,2876],[36,350,33],[2,47531,4875],[35,63,4],[2,47670,4907],[35,202,36],[2,47642,4900],[35,174,29],[2,27875,2859],[36,73,16],[31,70,0],[3,470,15],[31,116,63],[2,54153,5662],[37,1305,111],[2,48929,5125],[35,1461,254],[2,48882,5119],[35,1414,248],[7,1828,452],[2,46439,4760],[31,77,2],[7,335,56],[2,44946,4364],[7,2080,479],[2,46691,4787],[3,484,16],[6,1316,381],[6,467,95],[6,1427,242],[6,400,82],[6,300,58],[6,392,80],[3,496,17],[38,874,237],[7,1165,578],[2,45776,6175],[7,1201,581],[7,2124,586],[2,45812,6178],[2,46735,6183],[7,2621,590],[2,47232,6187],[31,93,59],[2,7618,822],[8,670,57],[39,825,28],[39,412,11],[39,1200,49],[2,6422,707],[4,620,75],[2,6444,712],[4,642,80],[2,92,106],[19,22,4],[28,23,3],[32,311,13],[30,180,4],[32,260,11],[3,532,18],[39,845,29],[39,436,13],[2,4809,559],[5,136,14],[9,60,4],[2,29706,3027],[3,565,19],[2,6051,664],[4,249,32],[38,384,57],[2,32160,3337],[40,161,15],[7,2159,492],[2,46770,4800],[3,584,20],[6,232,41],[6,184,30]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7],[8,9],[10,11],[13,14,15,16],[17,18],[19,20,21],[22,23],[24,25],[26,27],[28,29],[33,34],[37,38,39,40,41,42],[44,45],[49,50,51,52,53,54],[56,57,58,59,60,61],[62,63],[66,67],[69,70],[71,72],[73,74],[78,79],[80,81],[82,83],[84,85],[87,88],[90,91,92,93,94,95],[99,100],[101,102],[103,104],[106,107],[109,110],[112,113],[114,115],[116,117],[118,119],[120,121],[122,123],[124,125],[126,127],[133,134],[135,136],[137,138],[140,141],[142,143],[145,146],[149,150],[151,152],[153,154],[155,156],[159,160],[162,163,164,165],[167,168],[171,172],[173,174],[175,176],[182,183,184],[186,187],[192,193],[194,195],[196,197],[203,204],[208,209],[210,211],[215,216],[223,224],[225,226],[234,235],[236,237,238,239],[240,241,242,243,244],[245,246],[250,251],[252,253],[254,255],[256,257],[258,259],[260,261],[265,266],[267,268],[269,270],[271,272],[274,275],[276,277],[287,288],[289,290,291,292],[293,294],[296,297],[301,302],[303,304],[305,306],[314,315],[316,317],[319,320],[322,323],[324,325]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

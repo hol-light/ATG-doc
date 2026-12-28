@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_window_protocol_transmit.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_window_protocol_transmit.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_window_protocol_transmit.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (4)</summary><ul class="outline"><li class="k-theorem"><a href="#L87" title="BEAL_WP_MUX_EVENTUALLY_PAYABLE">BEAL_WP_MUX_EVENTUALLY_PAYABLE</a></li>
+<li class="k-theorem"><a href="#L137" title="BEAL_WP_MUX_PASSAGE_EPS">BEAL_WP_MUX_PASSAGE_EPS</a></li>
+<li class="k-theorem"><a href="#L149" title="BEAL_WP_MUX_PASSAGE">BEAL_WP_MUX_PASSAGE</a></li>
+<li class="k-theorem"><a href="#L277" title="BEAL_WP_MUX_TRANSMIT">BEAL_WP_MUX_TRANSMIT</a></li></ul></details>
+<details open><summary>Loads (8)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_window_protocol_balance.ml.html">Beal/beal_window_protocol_balance.ml</a></li><li><a href="beal_window_protocol_quote.ml.html">Beal/beal_window_protocol_quote.ml</a></li><li><a href="beal_window_protocol_near.ml.html">Beal/beal_window_protocol_near.ml</a></li><li><a href="beal_power_price_loss.ml.html">Beal/beal_power_price_loss.ml</a></li><li><a href="beal_degree_penalty.ml.html">Beal/beal_degree_penalty.ml</a></li><li><a href="beal_cone.ml.html">Beal/beal_cone.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_window_protocol_main.ml.html">Beal/beal_window_protocol_main.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="333"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The transmission inequality of a protocol along a zoom: if the gap        *)</c>
+<c>(* between the frozen and the warm quotes is near g v z + dues at every      *)</c>
+<c>(* place of V, and the effect of the discount and of the correction beta on  *)</c>
+<c>(* the frozen quote tracks a - offset, then the weighted means of g are at   *)</c>
+<c>(* most a + kappa * fee.                                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   BEAL_WP_MUX_EVENTUALLY_PAYABLE  the penalties of the rigs of P are      *)</c>
+<c>(*                                   payable for all sufficiently large tt   *)</c>
+<c>(*   BEAL_WP_MUX_PASSAGE             the inequality with the mean of a over  *)</c>
+<c>(*                                   the embeddings and the rate             *)</c>
+<c>(*                                   beal_pp_rate alpha in place of the fee  *)</c>
+<c>(*   BEAL_WP_MUX_TRANSMIT            the transmission inequality             *)</c>
+<c>(*   BEAL_WP_MUX_PASSAGE_EPS         the passage eps -&gt; 0                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_window_protocol_quote.ml,                     *)</c>
+<c>(* Beal/beal_window_protocol_balance.ml and of                               *)</c>
+<c>(* Beal/beal_power_price_zoom.ml).                                           *)</c>
+<c>(* - The system and the zoom are S:beal_gsys, Q:beal_gzoom; that the system  *)</c>
+<c>(*   is valid is beal_gauss_system_valid k ka e S; g is                      *)</c>
+<c>(*   g:(K-&gt;bool)-&gt;ZT-&gt;real, used at z IN beal_gauss_zoom_z Q v kappa; that   *)</c>
+<c>(*   g v is bounded is beal_mean_bdd (beal_gauss_zoom_z Q v kappa) (g v);    *)</c>
+<c>(*   the mean is beal_gauss_zoom_mean Q v kappa; V is a finite set of finite *)</c>
+<c>(*   places; the weight of the place v is tr_arith_place_weight k (INR v).   *)</c>
+<c>(* - Near and tracks are beal_asym_near and beal_asym_tracks of              *)</c>
+<c>(*   Beal/beal_window_protocol_near.ml along beal_gauss_zoom_u Q; for all    *)</c>
+<c>(*   sufficiently large tt is eventually .. at_posinfinity; the differences  *)</c>
+<c>(*   of quotes are written pointwise (\j. x j - y j), and functions of tt    *)</c>
+<c>(*   as \tt j. ...                                                           *)</c>
+<c>(* - The quotes are those at h = &amp;1, with the zero families \s. &amp;0 and       *)</c>
+<c>(*   \s n. &amp;0, and live = T; the quantifier over the embeddings is over      *)</c>
+<c>(*   sg IN complex_embeddings k (the form of BEAL_PP_PF); a is a function    *)</c>
+<c>(*   a:(K-&gt;complex)-&gt;real in BEAL_WP_MUX_PASSAGE and a real in               *)</c>
+<c>(*   BEAL_WP_MUX_TRANSMIT.                                                   *)</c>
+<c>(* - Payability is beal_pp_payable, with the sequence of rigs                *)</c>
+<c>(*   \n. beal_wp_mux_rig .. (&amp;n) and the masses beal_wp_mux_weight P.        *)</c>
+<c>(* - The penalty bound and the cost laws: the file needs                     *)</c>
+<c>(*   Beal/beal_degree_penalty.ml and Beal/beal_cone.ml.                      *)</c>
+<c>(*   BEAL_WP_MUX_EVENTUALLY_PAYABLE rests on the penalty bound through       *)</c>
+<c>(*   BEAL_PP_PAYABLE; BEAL_WP_MUX_PASSAGE and BEAL_WP_MUX_TRANSMIT also on   *)</c>
+<c>(*   the cost laws through BEAL_PP_PF.                                       *)</c>
+<c>(* - Typing hypotheses are explicit (as in the files below). The argument v0 *)</c>
+<c>(*   of BEAL_WP_MUX_PASSAGE and BEAL_WP_MUX_TRANSMIT is a place,             *)</c>
+<c>(*   v0 IN tr_arith_fin_place k, used only to apply                          *)</c>
+<c>(*   BEAL_WP_MUX_EVENTUALLY_PAYABLE.                                         *)</c>
+<c>(* Inputs: Beal/beal_window_protocol_balance.ml (BEAL_WP_MUX_PAYABLE,        *)</c>
+<c>(* BEAL_WP_MUX_SHIFT, beal_wp_mux_dues, beal_wp_mux_offset,                  *)</c>
+<c>(* beal_wp_mux_beta), Beal/beal_window_protocol_quote.ml                     *)</c>
+<c>(* (beal_wp_mux_frozen, beal_wp_mux_warm, BEAL_WP_MUX_RIG_SEQ),              *)</c>
+<c>(* Beal/beal_window_protocol_near.ml, Beal/beal_power_price_loss.ml          *)</c>
+<c>(* (BEAL_PP_PAYABLE; with Beal/beal_power_price_zoom.ml: BEAL_PP_PF),        *)</c>
+<c>(* Beal/beal_window_protocol_rms.ml (BEAL_WP_MUX_RMS_RIG),                   *)</c>
+<c>(* Beal/beal_sensor_power_sensors.ml (BEAL_WP_MUX_RIG_TYPED,                 *)</c>
+<c>(* _TENDS_LOG_CARD, _HEIGHT_POS, _FLOOR_SCORE_POS,                           *)</c>
+<c>(* _EVENTUALLY_FLOOR_SCORE_LT), Beal/beal_window_protocol_fee.ml             *)</c>
+<c>(* (BEAL_WP_MUX_WEIGHT_POS); Beal/beal_degree_penalty.ml (the penalty        *)</c>
+<c>(* bound) and Beal/beal_cone.ml (the cost laws).                             *)</c>
+<c>(* Proofs. BEAL_WP_MUX_EVENTUALLY_PAYABLE from BEAL_PP_PAYABLE;              *)</c>
+<c>(* BEAL_WP_MUX_TRANSMIT from BEAL_WP_MUX_PASSAGE and BEAL_WP_MUX_PAYABLE.    *)</c>
+<c>(* BEAL_WP_MUX_PASSAGE: for eps &gt; 0 one tt serves the eventual facts         *)</c>
+<c>(* (payable, the hypotheses on g over the finite V and on a over the         *)</c>
+<c>(* finitely many embeddings: RH_PRICE_LIMIT_FORALL of                        *)</c>
+<c>(* Tensor/rh_price_limit.ml), and                                            *)</c>
+<c>(* BEAL_PP_PF is applied to g v z - eps and a sg + eps                       *)</c>
+<c>(* (BEAL_ASYM_NEAR_LOWER, BEAL_ASYM_NEAR_UPPER, BEAL_WP_MUX_SHIFT, _RMS_RIG, *)</c>
+<c>(* _RIG_SEQ, _TENDS_LOG_CARD along n |-&gt; &amp;n); the passage eps -&gt; 0 is the    *)</c>
+<c>(* lemma BEAL_WP_MUX_PASSAGE_EPS (no limit, and no sign condition on the     *)</c>
+<c>(* weights of the places).                                                   *)</c>
+<c>(* Arithmetic priority: real. Every index binder is annotated.               *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_protocol_balance.ml.html"><g>"Beal/beal_window_protocol_balance.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_protocol_quote.ml.html"><g>"Beal/beal_window_protocol_quote.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_window_protocol_near.ml.html"><g>"Beal/beal_window_protocol_near.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_power_price_loss.ml.html"><g>"Beal/beal_power_price_loss.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_degree_penalty.ml.html"><g>"Beal/beal_degree_penalty.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone.ml.html"><g>"Beal/beal_cone.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* The penalties of the rigs of a protocol are payable for all sufficiently  *)</c>
+<c>(* large tt (uses the penalty bound)                                         *)</c>
+<k>let</k> <d s=7>BEAL_WP_MUX_EVENTUALLY_PAYABLE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) (<v>ka</v>:A <a s=12>ring</a>) <v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=5>num</m>) <v>P</v> <v>e</v> (<v>S</v>:<a s=15>beal_gsys</a>) (<v>Q</v>:<a s=16>beal_gzoom</a>) <v>v</v>.
+        <a s=17>beal_wp_mux</a> <v>k</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> (<a s=22>beal_cone_env_carrier</a> <v>A</v>) <m c=6>/\</m> <m c=8>~</m>(<a s=22>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>D</v> <m c=6>/\</m>
+        <a s=25>algebraically_closed_field</a> <v>ka</v> <m c=6>/\</m> ring_char <v>ka</v> = 0 <m c=6>/\</m>
+        <a s=26>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>e</v> <v>S</v> <m c=6>/\</m> <a s=27>beal_gauss_zoom</a> <v>k</v> <v>S</v> <v>Q</v> <m c=6>/\</m>
+        <a s=28>beal_gauss_system_valid</a> <v>k</v> <v>ka</v> <v>e</v> <v>S</v> <m c=6>/\</m> <v>v</v> <m c=9>IN</m> <a s=31>tr_arith_fin_place</a> <v>k</v>
+        <m c=10>==&gt;</m> <a s=34>eventually</a>
+              (\<v>tt</v>. <a s=35>beal_pp_payable</a> <v>ka</v> <v>D</v> (<a s=36>beal_wp_mux_term</a> <v>N</v> <v>P</v>) <v>S</v> <v>Q</v>
+                      (\<v>n</v>:<m c=5>num</m>. <a s=37>beal_wp_mux_rig</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <v>e</v> (<m c=11>&amp;</m>1) <v>tt</v> <m c=12>T</m> (<m c=11>&amp;</m><v>n</v>))
+                      (<a s=44>beal_wp_mux_score</a> <v>P</v> (<m c=11>&amp;</m>1) <v>tt</v> (\<v>s</v>. <m c=11>&amp;</m>0) (\<v>s</v> (<v>n</v>:<m c=5>num</m>). <m c=11>&amp;</m>0))
+                      (<a s=45>beal_wp_mux_weight</a> <v>P</v>))
+              <a s=46>at_posinfinity</a>`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=16>FIRST_ASSUM</m>(<m c=17>STRIP_ASSUME_TAC</m> <m c=18>o</m> <m c=19>MATCH_MP</m> <a s=61>BEAL_GAUSS_SYSTEM_BASE</a>) <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=21>ISPECL</m>
+   [<t>`D:<a s=66>idx</a>-&gt;<m c=22>bool</m>`</t>; <t>`N:<m c=5>num</m>`</t>; <t>`P:<a s=69>beal_wp_mux</a>`</t>; <t>`<m c=11>&amp;</m>1`</t>; <t>`(\<v>s</v>. <m c=11>&amp;</m>0):<a s=66>idx</a>-&gt;<m c=23>real</m>`</t>;
+    <t>`(\<v>s</v> <v>n</v>. <m c=11>&amp;</m>0):<a s=66>idx</a>-&gt;<m c=5>num</m>-&gt;<m c=23>real</m>`</t>] <a s=72>BEAL_WP_MUX_EVENTUALLY_FLOOR_SCORE_LT</a>) <m c=15>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<m c=25>REAL_LT_01</m>] <m c=15>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<a s=34>eventually</a> (\<v>tt</v>. <m c=11>&amp;</m>0 <m c=27>&lt;</m> <v>tt</v>) <a s=46>at_posinfinity</a>`</t> <m c=20>MP_TAC</m> <m c=28>THENL</m>
+   [<m c=29>REWRITE_TAC</m>[<a s=89>EVENTUALLY_AT_POSINFINITY</a>] <m c=15>THEN</m> <m c=30>EXISTS_TAC</m> <t>`<m c=11>&amp;</m>1`</t> <m c=15>THEN</m>
+    <m c=31>REAL_ARITH_TAC</m>;
+    <m c=32>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<m c=33>IMP_IMP</m>; <m c=34>GSYM</m> <a s=102>EVENTUALLY_AND</a>] <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m>(<m c=36>REWRITE_RULE</m>[<m c=37>IMP_CONJ</m>] <a s=109>EVENTUALLY_MONO</a>) <m c=15>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`tt:<m c=23>real</m>`</t> <m c=15>THEN</m> <m c=29>REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=39>INST</m> [<t>`<m c=11>&amp;</m>1`</t>,<t>`h:<m c=23>real</m>`</t>; <t>`<m c=12>T</m>`</t>,<t>`live:<m c=22>bool</m>`</t>]
+    (<m c=40>SPEC_ALL</m> <a s=116>BEAL_WP_MUX_RIG_SEQ</a>)) <m c=15>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=117>BEAL_PP_PAYABLE</a> <m c=15>THEN</m> <m c=41>MAP_EVERY</m> <m c=30>EXISTS_TAC</m> [<t>`k:K <a s=12>ring</a>`</t>; <t>`e:K-&gt;A`</t>;
+    <t>`\<v>n</v>:<m c=5>num</m>. <a s=120>beal_wp_mux_assign</a> A J D N (P:<a s=69>beal_wp_mux</a>) (<m c=11>&amp;</m><v>n</v>)`</t>; <t>`v:K-&gt;<m c=22>bool</m>`</t>;
+    <t>`<a s=121>beal_wp_mux_sector</a> (P:<a s=69>beal_wp_mux</a>)`</t>; <t>`\<v>s</v>:<a s=66>idx</a>. <a s=122>beal_wp_mux_height</a> (<m c=11>&amp;</m>1) tt`</t>;
+    <t>`\<v>s</v>:<a s=66>idx</a>. <a s=123>beal_wp_mux_floor_score</a> (P:<a s=69>beal_wp_mux</a>) (<m c=11>&amp;</m>1) tt <v>s</v>`</t>] <m c=15>THEN</m>
+  <m c=42>ASM_SIMP_TAC</m>[<a s=126>BEAL_WP_MUX_RIG_CLAUSES</a>; <a s=127>BEAL_WP_MUX_WEIGHT_POS</a>;
+    <a s=128>BEAL_WP_MUX_HEIGHT_POS</a>; <a s=129>BEAL_WP_MUX_FLOOR_SCORE_POS</a>; <m c=25>REAL_LT_01</m>] <m c=15>THEN</m>
+  <m c=43>CONJ_TAC</m> <m c=28>THENL</m>
+   [<m c=44>GEN_TAC</m> <m c=15>THEN</m> <m c=35>MATCH_MP_TAC</m> <a s=134>BEAL_WP_MUX_RIG_TYPED</a> <m c=15>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[];
+    <m c=32>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`s:<a s=66>idx</a>`</t> <m c=15>THEN</m> <m c=45>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=137>beal_wp_mux_floor_score</a>; <a s=138>beal_wp_mux_weight</a>;
+              <a s=139>beal_wp_mux_sector</a>] <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=46>SPECL</m> [<t>`<m c=11>&amp;</m>1`</t>; <t>`tt:<m c=23>real</m>`</t>] <a s=128>BEAL_WP_MUX_HEIGHT_POS</a>) <m c=15>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<m c=25>REAL_LT_01</m>] <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=47>SPEC</m> <t>`<a s=144>beal_wp_mux_base</a> (P:<a s=69>beal_wp_mux</a>) s`</t> <a s=145>BEAL_BAND_POS</a>) <m c=15>THEN</m>
+  <m c=48>CONV_TAC</m> <m c=49>REAL_FIELD</m>);;
+
+<c>(* Support for BEAL_WP_MUX_PASSAGE: the passage eps -&gt; 0 without a limit;   *)</c>
+<c>(* w is the sum of the weights of the places of V, and nothing is asked of  *)</c>
+<c>(* its sign                                                                 *)</c>
+<k>let</k> <d s=150>BEAL_WP_MUX_PASSAGE_EPS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>x</v> <v>y</v> <v>w</v>. (<m c=4>!</m><v>eps</v>. <m c=11>&amp;</m>0 <m c=27>&lt;</m> <v>eps</v> <m c=10>==&gt;</m> <v>x</v> <m c=50>-</m> <v>eps</v> <m c=51>*</m> <v>w</v> <m c=52>&lt;=</m> <v>y</v> <m c=53>+</m> <v>eps</v>) <m c=10>==&gt;</m> <v>x</v> <m c=52>&lt;=</m> <v>y</v>`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m> <m c=35>MATCH_MP_TAC</m> <a s=175>LIB_PF_LE_EPS_MUL</a> <m c=15>THEN</m>
+  <m c=30>EXISTS_TAC</m> <t>`<m c=54>abs</m> w <m c=53>+</m> <m c=11>&amp;</m>1`</t> <m c=15>THEN</m>
+  <m c=43>CONJ_TAC</m> <m c=28>THENL</m> [<m c=31>REAL_ARITH_TAC</m>; <m c=32>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`e:<m c=23>real</m>`</t> <m c=15>THEN</m> <m c=45>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=55>FIRST_X_ASSUM</m>(<m c=20>MP_TAC</m> <m c=18>o</m> <m c=47>SPEC</m> <t>`e:<m c=23>real</m>`</t>) <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=46>SPECL</m> [<t>`e:<m c=23>real</m>`</t>; <t>`w:<m c=23>real</m>`</t>; <t>`<m c=54>abs</m> w`</t>] <m c=56>REAL_LE_LMUL</m>) <m c=15>THEN</m>
+  <m c=57>ASM_REAL_ARITH_TAC</m>);;
+
+<c>(* The inequality with the mean of a over the embeddings and the rate        *)</c>
+<c>(* beal_pp_rate alpha (uses the penalty bound and the cost laws)             *)</c>
+<k>let</k> <d s=186>BEAL_WP_MUX_PASSAGE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) (<v>ka</v>:A <a s=12>ring</a>) <v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=5>num</m>) <v>P</v> <v>e</v> (<v>S</v>:<a s=15>beal_gsys</a>) (<v>Q</v>:<a s=16>beal_gzoom</a>)
+    <v>v0</v> <v>V</v> <v>kappa</v> <v>alpha</v> (<v>g</v>:(K-&gt;<m c=22>bool</m>)-&gt;ZT-&gt;<m c=23>real</m>) <v>a</v>.
+        <a s=17>beal_wp_mux</a> <v>k</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> (<a s=22>beal_cone_env_carrier</a> <v>A</v>) <m c=6>/\</m> <m c=8>~</m>(<a s=22>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>D</v> <m c=6>/\</m>
+        <a s=25>algebraically_closed_field</a> <v>ka</v> <m c=6>/\</m> ring_char <v>ka</v> = 0 <m c=6>/\</m>
+        <a s=26>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>e</v> <v>S</v> <m c=6>/\</m> <a s=27>beal_gauss_zoom</a> <v>k</v> <v>S</v> <v>Q</v> <m c=6>/\</m>
+        <a s=28>beal_gauss_system_valid</a> <v>k</v> <v>ka</v> <v>e</v> <v>S</v> <m c=6>/\</m> <v>v0</v> <m c=9>IN</m> <a s=31>tr_arith_fin_place</a> <v>k</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>V</v> <m c=6>/\</m> <v>V</v> <m c=58>SUBSET</m> <a s=31>tr_arith_fin_place</a> <v>k</v> <m c=6>/\</m> <m c=11>&amp;</m>0 <m c=27>&lt;</m> <v>kappa</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <v>V</v> <m c=10>==&gt;</m> <a s=189>beal_mean_bdd</a> (<a s=190>beal_gauss_zoom_z</a> <v>Q</v> <v>v</v> <v>kappa</v>) (<v>g</v> <v>v</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>v</v> <v>eps</v>.
+            <v>v</v> <m c=9>IN</m> <v>V</v> <m c=6>/\</m> <m c=11>&amp;</m>0 <m c=27>&lt;</m> <v>eps</v>
+            <m c=10>==&gt;</m> <a s=34>eventually</a>
+                  (\<v>tt</v>. <m c=4>!</m><v>z</v>. <v>z</v> <m c=9>IN</m> <a s=190>beal_gauss_zoom_z</a> <v>Q</v> <v>v</v> <v>kappa</v>
+                            <m c=10>==&gt;</m> <a s=191>beal_asym_near</a> (<a s=192>beal_gauss_zoom_u</a> <v>Q</v>)
+                                  (\<v>j</v>. <a s=193>beal_wp_mux_frozen</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> (<m c=11>&amp;</m>1)
+                                         (\<v>s</v>. <m c=11>&amp;</m>0) (\<v>s</v> (<v>n</v>:<m c=5>num</m>). <m c=11>&amp;</m>0) <m c=12>T</m> <v>e</v> <v>S</v> <v>Q</v> <v>tt</v> <v>j</v> <m c=50>-</m>
+                                       <a s=194>beal_wp_mux_warm</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> (<m c=11>&amp;</m>1)
+                                         (\<v>s</v>. <m c=11>&amp;</m>0) (\<v>s</v> (<v>n</v>:<m c=5>num</m>). <m c=11>&amp;</m>0) <m c=12>T</m> <v>e</v> <v>S</v> <v>Q</v>
+                                         <v>v</v> <v>kappa</v> <v>z</v> <v>tt</v> <v>j</v>)
+                                  (<v>g</v> <v>v</v> <v>z</v>) <v>eps</v>)
+                  <a s=46>at_posinfinity</a>) <m c=6>/\</m>
+        (<m c=4>!</m><v>sg</v>. <v>sg</v> <m c=9>IN</m> <a s=195>complex_embeddings</a> <v>k</v>
+              <m c=10>==&gt;</m> <a s=196>beal_asym_tracks</a> (<a s=192>beal_gauss_zoom_u</a> <v>Q</v>)
+                    (\<v>tt</v> <v>j</v>. <a s=193>beal_wp_mux_frozen</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> (<m c=11>&amp;</m>1)
+                              (<a s=197>beal_wp_mux_discount</a> <v>P</v> <v>kappa</v>)
+                              (<a s=198>beal_wp_mux_beta</a> <v>k</v> <v>A</v> <v>N</v> <v>P</v> <v>kappa</v> <v>alpha</v> <v>sg</v>)
+                              <m c=12>T</m> <v>e</v> <v>S</v> <v>Q</v> <v>tt</v> <v>j</v> <m c=50>-</m>
+                            <a s=193>beal_wp_mux_frozen</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> (<m c=11>&amp;</m>1)
+                              (\<v>s</v>. <m c=11>&amp;</m>0) (\<v>s</v> (<v>n</v>:<m c=5>num</m>). <m c=11>&amp;</m>0) <m c=12>T</m> <v>e</v> <v>S</v> <v>Q</v> <v>tt</v> <v>j</v>)
+                    (<v>a</v> <v>sg</v>))
+        <m c=10>==&gt;</m> <m c=59>sum</m> <v>V</v> (\<v>v</v>. <a s=201>tr_arith_place_weight</a> <v>k</v> (INR <v>v</v>) <m c=51>*</m>
+                       <a s=202>beal_gauss_zoom_mean</a> <v>Q</v> <v>v</v> <v>kappa</v> (<v>g</v> <v>v</v>)) <m c=52>&lt;=</m>
+            <m c=59>sum</m> (<a s=195>complex_embeddings</a> <v>k</v>) (\<v>sg</v>. <v>a</v> <v>sg</v>) <m c=60>/</m>
+            <m c=11>&amp;</m>(<m c=61>CARD</m> (<a s=195>complex_embeddings</a> <v>k</v>)) <m c=53>+</m>
+            <v>kappa</v> <m c=51>*</m> <m c=59>sum</m> <v>D</v> (\<v>i</v>. <a s=45>beal_wp_mux_weight</a> <v>P</v> <v>i</v> <m c=51>*</m> <a s=208>beal_pp_rate</a> <v>alpha</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=44>GEN_TAC</m> <m c=15>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=209>beal_asym_tracks</a>; <m c=62>RIGHT_IMP_FORALL_THM</m>; <m c=33>IMP_IMP</m>; <m c=63>CONJ_ASSOC</m>] <m c=15>THEN</m>
+  <m c=64>DISCH_THEN</m>(<m c=65>CONJUNCTS_THEN2</m>
+   (<m c=65>CONJUNCTS_THEN2</m> <m c=17>STRIP_ASSUME_TAC</m> (<m c=66>LABEL_TAC</m> <g>"h2"</g>)) (<m c=66>LABEL_TAC</m> <g>"h3"</g>)) <m c=15>THEN</m>
+  <m c=16>FIRST_ASSUM</m>(<m c=17>STRIP_ASSUME_TAC</m> <m c=18>o</m> <m c=19>MATCH_MP</m> <a s=61>BEAL_GAUSS_SYSTEM_BASE</a>) <m c=15>THEN</m>
+  <m c=16>FIRST_ASSUM</m>(<m c=67>ASSUME_TAC</m> <m c=18>o</m> <m c=19>MATCH_MP</m> <a s=222>BEAL_GAUSS_SYSTEM_NUMBER_FIELD</a>) <m c=15>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=7>FINITE</m> (<a s=195>complex_embeddings</a> (k:K <a s=12>ring</a>)) <m c=6>/\</m>
+    <m c=8>~</m>(<a s=195>complex_embeddings</a> k = {})`</t>
+  <m c=17>STRIP_ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=42>ASM_SIMP_TAC</m>[<a s=223>FINITE_COMPLEX_EMBEDDINGS</a>; <a s=224>COMPLEX_EMBEDDINGS_NONEMPTY</a>];
+    <m c=32>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<m c=68>ETA_AX</m>] <m c=15>THEN</m>
+  <m c=69>ABBREV_TAC</m>
+   <t>`rr = <m c=59>sum</m> D (\<v>i</v>. <a s=45>beal_wp_mux_weight</a> (P:<a s=69>beal_wp_mux</a>) <v>i</v> <m c=51>*</m>
+                    <a s=208>beal_pp_rate</a> alpha)`</t> <m c=15>THEN</m>
+  <m c=69>ABBREV_TAC</m>
+   <t>`y0 = <m c=59>sum</m> (<a s=195>complex_embeddings</a> (k:K <a s=12>ring</a>)) (a:(K-&gt;<a s=229>complex</a>)-&gt;<m c=23>real</m>)`</t> <m c=15>THEN</m>
+  <m c=69>ABBREV_TAC</m>
+   <t>`x0 = <m c=59>sum</m> V (\<v>v</v>. <a s=201>tr_arith_place_weight</a> (k:K <a s=12>ring</a>) (INR <v>v</v>) <m c=51>*</m>
+                    <a s=202>beal_gauss_zoom_mean</a> (Q:<a s=16>beal_gzoom</a>) <v>v</v> kappa
+                      ((g:(K-&gt;<m c=22>bool</m>)-&gt;ZT-&gt;<m c=23>real</m>) <v>v</v>))`</t> <m c=15>THEN</m>
+  <m c=69>ABBREV_TAC</m>
+   <t>`w0 = <m c=59>sum</m> V (\<v>v</v>:K-&gt;<m c=22>bool</m>. <a s=201>tr_arith_place_weight</a> (k:K <a s=12>ring</a>) (INR <v>v</v>))`</t> <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=150>BEAL_WP_MUX_PASSAGE_EPS</a> <m c=15>THEN</m> <m c=30>EXISTS_TAC</m> <t>`w0:<m c=23>real</m>`</t> <m c=15>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`eps:<m c=23>real</m>`</t> <m c=15>THEN</m> <m c=45>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=39>INST</m> [<t>`v0:K-&gt;<m c=22>bool</m>`</t>,<t>`v:K-&gt;<m c=22>bool</m>`</t>]
+    (<m c=40>SPEC_ALL</m> <a s=7>BEAL_WP_MUX_EVENTUALLY_PAYABLE</a>)) <m c=15>THEN</m>
+  <m c=41>MAP_EVERY</m> (<k>fun</k> l -&gt; <m c=70>USE_THEN</m> <a href="#L214">l</a> (<m c=20>MP_TAC</m> <m c=18>o</m>
+      <m c=19>MATCH_MP</m> (<m c=71>ONCE_REWRITE_RULE</m>[<m c=72>IMP_CONJ_ALT</m>] <a s=236>RH_PRICE_LIMIT_FORALL</a>) <m c=18>o</m>
+      <m c=36>REWRITE_RULE</m>[<m c=73>ASSUME</m> <t>`<m c=11>&amp;</m>0 <m c=27>&lt;</m> eps`</t>] <m c=18>o</m> <m c=47>SPEC</m> <t>`eps:<m c=23>real</m>`</t> <m c=18>o</m>
+      <m c=71>ONCE_REWRITE_RULE</m>[<m c=74>SWAP_FORALL_THM</m>])) [<g>"h2"</g>; <g>"h3"</g>] <m c=15>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<m c=33>IMP_IMP</m>; <m c=34>GSYM</m> <a s=102>EVENTUALLY_AND</a>] <m c=15>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=89>EVENTUALLY_AT_POSINFINITY</a>] <m c=15>THEN</m>
+  <m c=64>DISCH_THEN</m>(<m c=75>X_CHOOSE_THEN</m> <t>`tt:<m c=23>real</m>`</t> (<m c=20>MP_TAC</m> <m c=18>o</m> <m c=47>SPEC</m> <t>`tt:<m c=23>real</m>`</t>)) <m c=15>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<m c=76>real_ge</m>; <m c=77>REAL_LE_REFL</m>] <m c=15>THEN</m>
+  <m c=64>DISCH_THEN</m>(<m c=65>CONJUNCTS_THEN2</m>
+   (<m c=65>CONJUNCTS_THEN2</m> (<m c=66>LABEL_TAC</m> <g>"e3"</g>) (<m c=66>LABEL_TAC</m> <g>"e2"</g>)) (<m c=66>LABEL_TAC</m> <g>"e1"</g>)) <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=39>INST</m> [<t>`<m c=11>&amp;</m>1`</t>,<t>`h:<m c=23>real</m>`</t>; <t>`<m c=12>T</m>`</t>,<t>`live:<m c=22>bool</m>`</t>]
+    (<m c=40>SPEC_ALL</m> <a s=116>BEAL_WP_MUX_RIG_SEQ</a>)) <m c=15>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=21>ISPECL</m>
+   [<t>`k:K <a s=12>ring</a>`</t>; <t>`ka:A <a s=12>ring</a>`</t>; <t>`e:K-&gt;A`</t>; <t>`S:<a s=15>beal_gsys</a>`</t>; <t>`Q:<a s=16>beal_gzoom</a>`</t>;
+    <t>`\<v>n</v>:<m c=5>num</m>. <a s=120>beal_wp_mux_assign</a> A J D N (P:<a s=69>beal_wp_mux</a>) (<m c=11>&amp;</m><v>n</v>)`</t>;
+    <t>`D:<a s=66>idx</a>-&gt;<m c=22>bool</m>`</t>; <t>`<a s=36>beal_wp_mux_term</a> N (P:<a s=69>beal_wp_mux</a>)`</t>;
+    <t>`\<v>n</v>:<m c=5>num</m>. <a s=37>beal_wp_mux_rig</a> (k:K <a s=12>ring</a>) (ka:A <a s=12>ring</a>) A J D N P e (<m c=11>&amp;</m>1) tt <m c=12>T</m>
+                            (<m c=11>&amp;</m><v>n</v>)`</t>;
+    <t>`<a s=44>beal_wp_mux_score</a> (P:<a s=69>beal_wp_mux</a>) (<m c=11>&amp;</m>1) tt (\<v>s</v>. <m c=11>&amp;</m>0) (\<v>s</v> (<v>n</v>:<m c=5>num</m>). <m c=11>&amp;</m>0)`</t>;
+    <t>`<a s=45>beal_wp_mux_weight</a> (P:<a s=69>beal_wp_mux</a>)`</t>;
+    <t>`<a s=247>beal_wp_mux_radius</a> (k:K <a s=12>ring</a>) A N P`</t>;
+    <t>`V:(K-&gt;<m c=22>bool</m>)-&gt;<m c=22>bool</m>`</t>; <t>`kappa:<m c=23>real</m>`</t>; <t>`alpha:<m c=23>real</m>`</t>;
+    <t>`\(<v>v</v>:K-&gt;<m c=22>bool</m>) (<v>z</v>:ZT). (g:(K-&gt;<m c=22>bool</m>)-&gt;ZT-&gt;<m c=23>real</m>) <v>v</v> <v>z</v> <m c=50>-</m> eps`</t>;
+    <t>`\<v>sg</v>:K-&gt;<a s=229>complex</a>. (a:(K-&gt;<a s=229>complex</a>)-&gt;<m c=23>real</m>) <v>sg</v> <m c=53>+</m> eps`</t>]
+   <a s=248>BEAL_PP_PF</a>) <m c=15>THEN</m>
+  <m c=24>ASM_REWRITE_TAC</m>[<a s=127>BEAL_WP_MUX_WEIGHT_POS</a>; <a s=249>BEAL_WP_MUX_SHIFT</a>] <m c=15>THEN</m>
+  <m c=78>ANTS_TAC</m> <m c=28>THENL</m>
+   [<m c=13>REPEAT</m> <m c=43>CONJ_TAC</m> <m c=28>THENL</m>
+     [<m c=42>ASM_SIMP_TAC</m>[<a s=252>BEAL_WP_MUX_TENDS_LOG_CARD</a>; <a s=253>REALLIM_POSINFINITY_SEQUENTIALLY</a>];
+      <m c=44>GEN_TAC</m> <m c=15>THEN</m> <m c=35>MATCH_MP_TAC</m> <a s=254>BEAL_WP_MUX_RMS_RIG</a> <m c=15>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[];
+      <m c=42>ASM_SIMP_TAC</m>[<a s=255>BEAL_MEAN_BDD_SUB</a>; <a s=256>BEAL_MEAN_BDD_CONST</a>; <m c=68>ETA_AX</m>];
+      <m c=13>REPEAT</m> <m c=44>GEN_TAC</m> <m c=15>THEN</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+      <m c=79>REMOVE_THEN</m> <g>"e2"</g> (<m c=20>MP_TAC</m> <m c=18>o</m> <m c=47>SPEC</m> <t>`v:K-&gt;<m c=22>bool</m>`</t>) <m c=15>THEN</m>
+      <m c=42>ASM_SIMP_TAC</m>[<a s=259>BEAL_ASYM_NEAR_LOWER</a>; <a s=260>beal_wp_mux_frozen</a>; <a s=261>beal_wp_mux_warm</a>];
+      <m c=38>X_GEN_TAC</m> <t>`sg:K-&gt;<a s=229>complex</a>`</t> <m c=15>THEN</m> <m c=45>DISCH_TAC</m> <m c=15>THEN</m>
+      <m c=79>REMOVE_THEN</m> <g>"e3"</g> (<m c=20>MP_TAC</m> <m c=18>o</m> <m c=47>SPEC</m> <t>`sg:K-&gt;<a s=229>complex</a>`</t>) <m c=15>THEN</m>
+      <m c=42>ASM_SIMP_TAC</m>[<a s=262>BEAL_ASYM_NEAR_UPPER</a>; <a s=260>beal_wp_mux_frozen</a>]];
+    <m c=32>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=59>sum</m> V (\<v>v</v>. <a s=201>tr_arith_place_weight</a> (k:K <a s=12>ring</a>) (INR <v>v</v>) <m c=51>*</m>
+               <a s=202>beal_gauss_zoom_mean</a> (Q:<a s=16>beal_gzoom</a>) <v>v</v> kappa
+                 (\<v>z</v>:ZT. (g:(K-&gt;<m c=22>bool</m>)-&gt;ZT-&gt;<m c=23>real</m>) <v>v</v> <v>z</v> <m c=50>-</m> eps)) =
+    x0 <m c=50>-</m> eps <m c=51>*</m> w0`</t>
+  <m c=80>SUBST1_TAC</m> <m c=28>THENL</m>
+   [<m c=81>TRANS_TAC</m> <m c=82>EQ_TRANS</m>
+     <t>`<m c=59>sum</m> V (\<v>v</v>. <a s=201>tr_arith_place_weight</a> (k:K <a s=12>ring</a>) (INR <v>v</v>) <m c=51>*</m>
+                 <a s=202>beal_gauss_zoom_mean</a> (Q:<a s=16>beal_gzoom</a>) <v>v</v> kappa
+                   ((g:(K-&gt;<m c=22>bool</m>)-&gt;ZT-&gt;<m c=23>real</m>) <v>v</v>) <m c=50>-</m>
+                 eps <m c=51>*</m> <a s=201>tr_arith_place_weight</a> k (INR <v>v</v>))`</t> <m c=15>THEN</m>
+    <m c=43>CONJ_TAC</m> <m c=28>THENL</m>
+     [<m c=35>MATCH_MP_TAC</m> <m c=83>SUM_EQ</m> <m c=15>THEN</m> <m c=38>X_GEN_TAC</m> <t>`v:K-&gt;<m c=22>bool</m>`</t> <m c=15>THEN</m> <m c=45>DISCH_TAC</m> <m c=15>THEN</m>
+      <m c=29>REWRITE_TAC</m>[] <m c=15>THEN</m>
+      <m c=20>MP_TAC</m>(<m c=40>SPEC_ALL</m> <a s=271>BEAL_GAUSS_ZOOM_MEAN</a>) <m c=15>THEN</m> <m c=78>ANTS_TAC</m> <m c=28>THENL</m>
+       [<m c=24>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=84>ASM</m> <m c=85>SET_TAC</m>[];
+        <m c=86>SIMP_TAC</m>[<a s=278>BEAL_MEAN_SUB</a>; <a s=279>BEAL_MEAN_CONST</a>; <m c=68>ETA_AX</m>] <m c=15>THEN</m> <m c=31>REAL_ARITH_TAC</m>];
+      <m c=42>ASM_SIMP_TAC</m>[<m c=87>SUM_SUB</m>; <m c=88>SUM_LMUL</m>]];
+    <m c=32>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=42>ASM_SIMP_TAC</m>[<m c=89>SUM_ADD</m>; <m c=90>SUM_CONST</m>; <m c=91>REAL_OF_NUM_EQ</m>; <m c=92>CARD_EQ_0</m>;
+    <m c=49>REAL_FIELD</m> <t>`<m c=8>~</m>(c = <m c=11>&amp;</m>0) <m c=10>==&gt;</m> (y <m c=53>+</m> c <m c=51>*</m> e) <m c=60>/</m> c = y <m c=60>/</m> c <m c=53>+</m> e`</t>] <m c=15>THEN</m>
+  <m c=31>REAL_ARITH_TAC</m>);;
+
+<c>(* The transmission inequality (uses the penalty bound and the cost laws) *)</c>
+<k>let</k> <d s=292>BEAL_WP_MUX_TRANSMIT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=12>ring</a>) (<v>ka</v>:A <a s=12>ring</a>) <v>A</v> <v>J</v> <v>D</v> (<v>N</v>:<m c=5>num</m>) <v>P</v> <v>e</v> (<v>S</v>:<a s=15>beal_gsys</a>) (<v>Q</v>:<a s=16>beal_gzoom</a>)
+    <v>v0</v> <v>V</v> <v>kappa</v> (<v>g</v>:(K-&gt;<m c=22>bool</m>)-&gt;ZT-&gt;<m c=23>real</m>) <v>a</v>.
+        <a s=17>beal_wp_mux</a> <v>k</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> (<a s=22>beal_cone_env_carrier</a> <v>A</v>) <m c=6>/\</m> <m c=8>~</m>(<a s=22>beal_cone_env_carrier</a> <v>A</v> = {}) <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>J</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>D</v> <m c=6>/\</m>
+        <a s=25>algebraically_closed_field</a> <v>ka</v> <m c=6>/\</m> ring_char <v>ka</v> = 0 <m c=6>/\</m>
+        <a s=26>beal_gauss_system</a> <v>k</v> <v>ka</v> <v>e</v> <v>S</v> <m c=6>/\</m> <a s=27>beal_gauss_zoom</a> <v>k</v> <v>S</v> <v>Q</v> <m c=6>/\</m>
+        <a s=28>beal_gauss_system_valid</a> <v>k</v> <v>ka</v> <v>e</v> <v>S</v> <m c=6>/\</m> <v>v0</v> <m c=9>IN</m> <a s=31>tr_arith_fin_place</a> <v>k</v> <m c=6>/\</m>
+        <m c=7>FINITE</m> <v>V</v> <m c=6>/\</m> <v>V</v> <m c=58>SUBSET</m> <a s=31>tr_arith_fin_place</a> <v>k</v> <m c=6>/\</m>
+        <a s=293>beal_wp_mux_covered</a> <v>k</v> <v>D</v> <v>P</v> <v>V</v> <m c=6>/\</m> <m c=11>&amp;</m>0 <m c=27>&lt;</m> <v>kappa</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>v</v>. <v>v</v> <m c=9>IN</m> <v>V</v> <m c=10>==&gt;</m> <a s=189>beal_mean_bdd</a> (<a s=190>beal_gauss_zoom_z</a> <v>Q</v> <v>v</v> <v>kappa</v>) (<v>g</v> <v>v</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>v</v> <v>eps</v>.
+            <v>v</v> <m c=9>IN</m> <v>V</v> <m c=6>/\</m> <m c=11>&amp;</m>0 <m c=27>&lt;</m> <v>eps</v>
+            <m c=10>==&gt;</m> <a s=34>eventually</a>
+                  (\<v>tt</v>. <m c=4>!</m><v>z</v>. <v>z</v> <m c=9>IN</m> <a s=190>beal_gauss_zoom_z</a> <v>Q</v> <v>v</v> <v>kappa</v>
+                            <m c=10>==&gt;</m> <a s=191>beal_asym_near</a> (<a s=192>beal_gauss_zoom_u</a> <v>Q</v>)
+                                  (\<v>j</v>. <a s=193>beal_wp_mux_frozen</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> (<m c=11>&amp;</m>1)
+                                         (\<v>s</v>. <m c=11>&amp;</m>0) (\<v>s</v> (<v>n</v>:<m c=5>num</m>). <m c=11>&amp;</m>0) <m c=12>T</m> <v>e</v> <v>S</v> <v>Q</v> <v>tt</v> <v>j</v> <m c=50>-</m>
+                                       <a s=194>beal_wp_mux_warm</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> (<m c=11>&amp;</m>1)
+                                         (\<v>s</v>. <m c=11>&amp;</m>0) (\<v>s</v> (<v>n</v>:<m c=5>num</m>). <m c=11>&amp;</m>0) <m c=12>T</m> <v>e</v> <v>S</v> <v>Q</v>
+                                         <v>v</v> <v>kappa</v> <v>z</v> <v>tt</v> <v>j</v>)
+                                  (<v>g</v> <v>v</v> <v>z</v> <m c=53>+</m> <a s=294>beal_wp_mux_dues</a> <v>k</v> <v>D</v> <v>P</v> <v>kappa</v> <v>v</v>) <v>eps</v>)
+                  <a s=46>at_posinfinity</a>) <m c=6>/\</m>
+        (<m c=4>!</m><v>alpha</v> <v>sg</v>.
+            <v>sg</v> <m c=9>IN</m> <a s=195>complex_embeddings</a> <v>k</v>
+            <m c=10>==&gt;</m> <a s=196>beal_asym_tracks</a> (<a s=192>beal_gauss_zoom_u</a> <v>Q</v>)
+                  (\<v>tt</v> <v>j</v>. <a s=193>beal_wp_mux_frozen</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> (<m c=11>&amp;</m>1)
+                            (<a s=197>beal_wp_mux_discount</a> <v>P</v> <v>kappa</v>)
+                            (<a s=198>beal_wp_mux_beta</a> <v>k</v> <v>A</v> <v>N</v> <v>P</v> <v>kappa</v> <v>alpha</v> <v>sg</v>)
+                            <m c=12>T</m> <v>e</v> <v>S</v> <v>Q</v> <v>tt</v> <v>j</v> <m c=50>-</m>
+                          <a s=193>beal_wp_mux_frozen</a> <v>k</v> <v>ka</v> <v>A</v> <v>J</v> <v>D</v> <v>N</v> <v>P</v> (<m c=11>&amp;</m>1)
+                            (\<v>s</v>. <m c=11>&amp;</m>0) (\<v>s</v> (<v>n</v>:<m c=5>num</m>). <m c=11>&amp;</m>0) <m c=12>T</m> <v>e</v> <v>S</v> <v>Q</v> <v>tt</v> <v>j</v>)
+                  (<v>a</v> <m c=50>-</m> <a s=295>beal_wp_mux_offset</a> <v>k</v> <v>A</v> <v>D</v> <v>N</v> <v>P</v> <v>kappa</v> <v>alpha</v> <v>sg</v>))
+        <m c=10>==&gt;</m> <m c=59>sum</m> <v>V</v> (\<v>v</v>. <a s=201>tr_arith_place_weight</a> <v>k</v> (INR <v>v</v>) <m c=51>*</m>
+                       <a s=202>beal_gauss_zoom_mean</a> <v>Q</v> <v>v</v> <v>kappa</v> (<v>g</v> <v>v</v>)) <m c=52>&lt;=</m>
+            <v>a</v> <m c=53>+</m> <v>kappa</v> <m c=51>*</m> <a s=296>beal_wp_mux_fee</a> <v>k</v> <v>A</v> <v>D</v> <v>P</v>`</t>,
+  <m c=13>REPEAT</m> <m c=14>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=16>FIRST_ASSUM</m>(<m c=67>ASSUME_TAC</m> <m c=18>o</m> <m c=19>MATCH_MP</m> <a s=222>BEAL_GAUSS_SYSTEM_NUMBER_FIELD</a>) <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=297>BEAL_WP_MUX_PAYABLE</a> <m c=15>THEN</m>
+  <m c=41>MAP_EVERY</m> <m c=30>EXISTS_TAC</m> [<t>`J:<a s=66>idx</a>-&gt;<m c=22>bool</m>`</t>; <t>`N:<m c=5>num</m>`</t>] <m c=15>THEN</m> <m c=24>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+  <m c=38>X_GEN_TAC</m> <t>`alpha:<m c=23>real</m>`</t> <m c=15>THEN</m>
+  <m c=20>MP_TAC</m>(<m c=39>INST</m>
+   [<t>`\(<v>v</v>:K-&gt;<m c=22>bool</m>) (<v>z</v>:ZT). (g:(K-&gt;<m c=22>bool</m>)-&gt;ZT-&gt;<m c=23>real</m>) <v>v</v> <v>z</v> <m c=53>+</m>
+                          <a s=294>beal_wp_mux_dues</a> (k:K <a s=12>ring</a>) D P kappa <v>v</v>`</t>,
+    <t>`g:(K-&gt;<m c=22>bool</m>)-&gt;ZT-&gt;<m c=23>real</m>`</t>;
+    <t>`\<v>sg</v>:K-&gt;<a s=229>complex</a>. a <m c=50>-</m> <a s=295>beal_wp_mux_offset</a> (k:K <a s=12>ring</a>) A D N P kappa alpha <v>sg</v>`</t>,
+    <t>`a:(K-&gt;<a s=229>complex</a>)-&gt;<m c=23>real</m>`</t>] (<m c=40>SPEC_ALL</m> <a s=186>BEAL_WP_MUX_PASSAGE</a>)) <m c=15>THEN</m>
+  <m c=42>ASM_SIMP_TAC</m>[] <m c=15>THEN</m>
+  <m c=78>ANTS_TAC</m> <m c=28>THENL</m>
+   [<m c=42>ASM_SIMP_TAC</m>[<a s=298>BEAL_MEAN_BDD_ADD</a>; <a s=256>BEAL_MEAN_BDD_CONST</a>; <m c=68>ETA_AX</m>];
+    <m c=32>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <m c=93>EQ_IMP</m> <m c=15>THEN</m> <m c=94>AP_THM_TAC</m> <m c=15>THEN</m> <m c=95>AP_TERM_TAC</m> <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <m c=83>SUM_EQ</m> <m c=15>THEN</m> <m c=38>X_GEN_TAC</m> <t>`v:K-&gt;<m c=22>bool</m>`</t> <m c=15>THEN</m> <m c=45>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=96>ASM_SMT_TAC</m>[<a s=271>BEAL_GAUSS_ZOOM_MEAN</a>; <a s=307>BEAL_MEAN_ADD</a>; <a s=279>BEAL_MEAN_CONST</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1004,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2900,"../../hol-light/nums.ml.html"],[510,"beal_gauss_system.ml.html"],[904,"beal_sensor_multiplexing.ml.html"],[2911,"../../hol-light/sets.ml.html"],[375,"beal_cone_environment.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[513,"beal_gauss_valid.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[729,"beal_power_price_zoom.ml.html"],[912,"beal_sensor_power_sensors.ml.html"],[2888,"../../hol-light/int.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2906,"../../hol-light/real.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2872,"../../hol-light/equal.ml.html"],[1002,"beal_window_protocol_quote.ml.html"],[724,"beal_power_price_loss.ml.html"],[998,"beal_window_protocol_fee.ml.html"],[283,"beal_band.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2291,"../Tensor/lib_positive_functional.ml.html"],[636,"beal_mean_basic.ml.html"],[1000,"beal_window_protocol_near.ml.html"],[2594,"../../hol-light/ANT/complex_embeddings.ml.html"],[997,"beal_window_protocol_balance.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2868,"../../hol-light/class.ml.html"],[2329,"../Tensor/rh_price_limit.ml.html"],[1003,"beal_window_protocol_rms.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2913,"../../hol-light/smt.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,87,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[0,29258,6269],[8,62,38],[9,230,78],[9,360,79],[10,410,75],[0,4771,6041],[6,98,68],[0,47602,6205],[11,134,696],[12,149,81],[0,5102,6047],[6,429,74],[13,8934,729],[9,255,68],[9,387,76],[14,144,20],[0,47507,6189],[11,39,680],[15,103,56],[0,4832,6042],[6,159,69],[16,10833,2714],[17,279,19],[18,251,68],[18,618,80],[19,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,4750,6040],[6,77,67],[18,416,75],[10,467,77],[20,2894,2532],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6075,670],[5,273,38],[0,6473,717],[5,671,85],[0,98,109],[21,28,7],[0,5702,629],[22,501,17],[9,291,28],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[23,80,129],[0,1065,6264],[24,114,75],[10,368,82],[3,1694,266],[0,39778,6278],[18,911,63],[0,7623,824],[25,675,59],[0,41376,3947],[26,191,35],[0,6507,724],[5,705,92],[19,78,565],[27,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,5936,641],[5,134,9],[0,7614,820],[25,666,55],[20,3041,399],[0,6276,696],[5,474,64],[0,41286,3925],[0,43711,4287],[28,566,41],[26,101,13],[0,5979,646],[5,177,14],[29,95,15],[0,7823,861],[0,4637,541],[30,373,43],[16,10879,927],[0,6384,705],[5,582,73],[0,7592,811],[25,644,46],[29,91,14],[0,7819,860],[16,10873,926],[0,6274,694],[5,472,62],[0,1514,283],[24,563,61],[0,4950,579],[6,277,34],[31,194,4],[32,363,9],[0,5994,651],[5,192,19],[18,311,70],[18,163,64],[18,396,72],[18,401,73],[0,7686,841],[25,738,76],[18,629,46],[33,63,3],[18,885,60],[18,889,61],[0,6340,699],[5,538,67],[0,6320,697],[5,518,65],[18,697,50],[0,6234,689],[5,432,57],[18,400,28],[10,466,46],[18,162,0],[0,4936,577],[6,263,32],[0,4922,576],[6,249,31],[10,382,71],[34,64,5],[0,6152,678],[5,350,46],[0,43790,4293],[28,645,47],[4,137,1],[19,122,571],[27,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[35,2662,1254],[19,130,572],[27,146,271],[0,29792,6077],[0,44741,6169],[36,68,376],[37,447,126],[19,75,564],[27,274,273],[0,29920,6079],[0,44686,6161],[16,44818,2800],[19,105,570],[27,49,270],[0,29695,6076],[0,44716,6167],[35,2659,1253],[38,52,34],[39,99,8],[19,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[0,6500,723],[5,698,91],[0,41824,4048],[26,639,136],[0,43762,4289],[28,617,43],[4,149,2],[0,47585,6201],[11,117,692],[40,73,29],[9,378,73],[41,45,12],[9,366,69],[31,174,10],[31,183,11],[42,102,22],[41,94,13],[33,53,5],[43,138,12],[0,54918,6250],[44,2070,351],[15,320,69],[9,384,75],[3,1783,261],[0,39867,6154],[36,76,378],[0,49485,6215],[11,2017,706],[17,270,17],[41,93,6],[29,325,52],[0,8053,898],[29,59,8],[0,7787,854],[0,6441,711],[5,639,79],[0,6422,707],[5,620,75],[0,6046,663],[5,244,31],[0,6051,664],[5,249,32],[9,285,27],[42,357,10],[42,323,8],[0,8933,934],[45,16,0],[0,7696,844],[25,748,79],[36,12,385],[0,6087,672],[5,285,40],[0,7596,813],[25,648,48],[29,97,16],[0,7825,862],[46,108,6],[0,1492,279],[24,541,57],[29,233,34],[0,7961,880],[0,6444,712],[5,642,80],[3,1769,228],[0,39853,3826],[3,1723,213],[0,39807,3811],[47,100,18],[17,370,14],[43,144,2],[0,6564,732],[5,762,100],[18,853,59],[48,7186,680],[47,437,16],[40,133,11],[40,104,6],[0,6093,673],[5,291,41],[41,57,2],[31,173,2],[31,182,3],[41,63,3],[0,6206,685],[5,404,53],[0,6405,706],[5,603,74],[29,33,4],[0,7761,850],[0,55052,5781],[44,2204,230],[9,516,52],[0,6121,675],[5,319,43],[0,47802,4925],[11,334,54],[0,7680,838],[25,732,73],[40,222,23],[40,149,13],[0,55008,5775],[44,2160,224],[0,54985,5772],[44,2137,221],[0,54965,5768],[44,2117,217],[0,55069,5784],[44,2221,233],[3,1726,221],[0,39810,3819],[0,49543,5184],[11,2075,313],[4,277,3],[33,57,6],[43,186,13],[43,257,15],[33,46,4],[43,349,11],[40,121,9],[29,129,21],[0,7857,867],[0,6198,683],[5,396,51],[0,6194,682],[5,392,50],[0,27784,2842],[49,1875,62],[40,218,22]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[18,19],[20,21],[23,24],[29,30],[32,33],[38,39,40,41],[42,43],[47,48],[49,50],[51,52],[53,54],[55,56],[57,58],[59,60],[62,63],[64,65],[67,68],[70,71],[73,74],[75,76],[77,78],[79,80,81,82,83,84],[85,86],[87,88],[90,91],[92,93,94,95],[96,97],[98,99],[100,101],[103,104],[105,106],[107,108],[110,111],[112,113],[114,115],[118,119],[124,125],[130,131],[132,133],[135,136],[140,141],[142,143],[146,147],[148,149],[151,152,153,154,155,156,157],[158,159,160,161,162,163],[164,165,166,167,168],[169,170,171,172,173,174],[176,177,178,179],[180,181],[182,183],[184,185],[187,188],[199,200],[203,204,205],[206,207],[210,211],[212,213],[214,215],[216,217],[218,219],[220,221],[225,226],[227,228],[230,231],[232,233],[234,235],[237,238],[239,240],[241,242],[243,244],[245,246],[250,251],[257,258],[263,264],[265,266],[267,268],[269,270],[272,273],[274,275],[276,277],[280,281],[282,283],[284,285],[286,287],[288,289],[290,291],[299,300],[301,302],[303,304],[305,306]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

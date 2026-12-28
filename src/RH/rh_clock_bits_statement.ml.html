@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_clock_bits_statement.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_clock_bits_statement.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_clock_bits_statement.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (23)</summary><ul class="outline"><li class="k-definition"><a href="#L66" title="rh_clock_bits_ix">rh_clock_bits_ix</a></li>
+<li class="k-constant"><a href="#L67" title="rh_clock_bits_ix">rh_clock_bits_ix</a></li>
+<li class="k-definition"><a href="#L70" title="rh_clock_bits_idx">rh_clock_bits_idx</a></li>
+<li class="k-constant"><a href="#L71" title="rh_clock_bits_idx">rh_clock_bits_idx</a></li>
+<li class="k-value"><a href="#L80" title="rh_clock_bits_INDUCT">rh_clock_bits_INDUCT</a></li>
+<li class="k-value"><a href="#L80" title="rh_clock_bits_RECURSION">rh_clock_bits_RECURSION</a></li>
+<li class="k-type"><a href="#L81" title="rh_clock_bits">rh_clock_bits</a></li>
+<li class="k-definition"><a href="#L86" title="rh_clock_bits_fresh">rh_clock_bits_fresh</a></li>
+<li class="k-constant"><a href="#L87" title="rh_clock_bits_fresh">rh_clock_bits_fresh</a></li>
+<li class="k-definition"><a href="#L89" title="rh_clock_bits_fresh_plus">rh_clock_bits_fresh_plus</a></li>
+<li class="k-constant"><a href="#L90" title="rh_clock_bits_fresh_plus">rh_clock_bits_fresh_plus</a></li>
+<li class="k-definition"><a href="#L92" title="rh_clock_bits_big_bit">rh_clock_bits_big_bit</a></li>
+<li class="k-constant"><a href="#L93" title="rh_clock_bits_big_bit">rh_clock_bits_big_bit</a></li>
+<li class="k-definition"><a href="#L95" title="rh_clock_bits_bit">rh_clock_bits_bit</a></li>
+<li class="k-constant"><a href="#L96" title="rh_clock_bits_bit">rh_clock_bits_bit</a></li>
+<li class="k-definition"><a href="#L98" title="rh_clock_bits_c">rh_clock_bits_c</a></li>
+<li class="k-constant"><a href="#L99" title="rh_clock_bits_c">rh_clock_bits_c</a></li>
+<li class="k-definition"><a href="#L101" title="rh_clock_bits_pad">rh_clock_bits_pad</a></li>
+<li class="k-constant"><a href="#L102" title="rh_clock_bits_pad">rh_clock_bits_pad</a></li>
+<li class="k-definition"><a href="#L104" title="rh_clock_bits_low">rh_clock_bits_low</a></li>
+<li class="k-constant"><a href="#L105" title="rh_clock_bits_low">rh_clock_bits_low</a></li>
+<li class="k-definition"><a href="#L111" title="rh_clock_bits">rh_clock_bits</a></li>
+<li class="k-constant"><a href="#L112" title="rh_clock_bits">rh_clock_bits</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="rh_clock_params.ml.html">RH/rh_clock_params.ml</a></li><li><a href="rh_comparison_low_signal.ml.html">RH/rh_comparison_low_signal.ml</a></li><li><a href="../Tensor/rh_price_view_cost.ml.html">Tensor/rh_price_view_cost.ml</a></li></ul></details>
+<details><summary>Loaded by (4)</summary><ul><li><a href="erh_clock_bits_statement.ml.html">RH/erh_clock_bits_statement.ml</a></li><li><a href="rh_clock_bits_result.ml.html">RH/rh_clock_bits_result.ml</a></li><li><a href="rh_clock_upgrade_finish.ml.html">RH/rh_clock_upgrade_finish.ml</a></li><li><a href="rh_clock_upgrade_packet.ml.html">RH/rh_clock_upgrade_packet.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="183"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The interface for bit and pad preparation. Given localized entries x on   *)</c>
+<c>(* cells U, decompose them into bits, tensor in a fresh factor of            *)</c>
+<c>(* independent labels (pads, raw or enhanced by the low reads) and prepare   *)</c>
+<c>(* the low signals beta^r bit + pad, with their budget, cover property and   *)</c>
+<c>(* birth pricing.                                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (K = Q; RH/rh_comparison_low_signal.ml,                          *)</c>
+<c>(* Tensor/rh_price_view_cost.ml, RH/rh_clock_params.ml,                      *)</c>
+<c>(* RH/rh_primes_digit_defs.ml).                                              *)</c>
+<c>(*  - A digit prime is a prime q (its elements beta and its cost are         *)</c>
+<c>(*    rh_digit_prime_beta q, rh_digit_prime_c q); the parameters are p with  *)</c>
+<c>(*    rh_clock_params p.                                                     *)</c>
+<c>(*  - Label types are sets of idx: the labels of V:(real^2)view are its      *)</c>
+<c>(*    carrier; the entries are indexed by a finite set Xs:idx-&gt;bool; the     *)</c>
+<c>(*    entries and their cells are x:idx-&gt;num-&gt;idx-&gt;int and                   *)</c>
+<c>(*    U:idx-&gt;real^2-&gt;bool, used on Xs, lanes j &lt; n and labels in the         *)</c>
+<c>(*    carrier.                                                               *)</c>
+<c>(*  - The index set of the low signals (entries, lanes, bits and chunks) is  *)</c>
+<c>(*    the set rh_clock_bits_idx Xs n Bs p of idx codes (ixprod and ixnums    *)</c>
+<c>(*    of Tensor/tr_basic.ml, as the low index sets J:idx-&gt;bool of            *)</c>
+<c>(*    RH/rh_comparison_digit_circuit.ml); the code of the tuple              *)</c>
+<c>(*    (a, j, b, i) is rh_clock_bits_ix a j b i and the entry of a code k is  *)</c>
+<c>(*    ixfst k.                                                               *)</c>
+<c>(*  - The data of a bit preparation form the record type rh_clock_bits       *)</c>
+<c>(*    (constructor rh_clock_bits_mk; components rh_clock_bits_fresh,         *)</c>
+<c>(*    _fresh_plus, _big_bit, _bit, _c, _pad, _low). The label sets are sets  *)</c>
+<c>(*    of idx: the fresh labels are the carrier of the view                   *)</c>
+<c>(*    rh_clock_bits_fresh bs (rh_clock_bits_fresh_plus bs has the same       *)</c>
+<c>(*    carrier), the set of the bits is rh_clock_bits_big_bit bs (a finite    *)</c>
+<c>(*    set; rh_clock_bits_bit bs is the bit function). The labels of the      *)</c>
+<c>(*    product are the pair codes of ixprod (carrier V) (fresh labels)        *)</c>
+<c>(*    (Tensor/tr_basic.ml), the product view is rh_view_prod V W, and the    *)</c>
+<c>(*    first component of a label e is ixfst e. Signals on bits, lanes,       *)</c>
+<c>(*    chunks and labels are HOL functions used there; rh_clock_bits_low bs   *)</c>
+<c>(*    maps the index set to records rh_low.                                  *)</c>
+<c>(*  - The conditions and the typing (a finite nonempty set of fresh labels,  *)</c>
+<c>(*    a finite set of bits, valid lows on the product labels) form the       *)</c>
+<c>(*    predicate rh_clock_bits q p C u V n Xs x U bs (:H) (:L). The           *)</c>
+<c>(*    condition on the prices is asked, as in                                *)</c>
+<c>(*    RH/rh_resonance_birth_defs.ml, for all cold prices over fields on      *)</c>
+<c>(*    the two PHANTOM types H and L. Sums over the bits are isum, the        *)</c>
+<c>(*    interior is euclideanreal interior_of, the axis is rh_axis.            *)</c>
+<c>(*  - No constant names the statement that bit preparations exist: it is     *)</c>
+<c>(*    the theorem RH_CLOCK_BITS_THM of RH/rh_clock_bits_result.ml, for all   *)</c>
+<c>(*    phantom types H and L: for every digit prime q, for all parameters p   *)</c>
+<c>(*    with rh_clock_params_big_b p large enough. That the carrier of V is    *)</c>
+<c>(*    finite is a hypothesis; the typing of U (cells) and of the sets t of   *)</c>
+<c>(*    the overlap condition are explicit.                                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Priority: prioritize_real (widths, prices); integers are typed.           *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_clock_params.ml.html"><g>"RH/rh_clock_params.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_comparison_low_signal.ml.html"><g>"RH/rh_comparison_low_signal.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/rh_price_view_cost.ml.html"><g>"Tensor/rh_price_view_cost.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Indexing of pads: entry, lane, bit and chunk.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>rh_clock_bits_ix</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>rh_clock_bits_ix</d> (a:<a s=13>idx</a>) (j:<m c=4>num</m>) (b:<a s=13>idx</a>) (i:<m c=4>num</m>) =
+    <a s=16>ixpair</a> a (<a s=16>ixpair</a> (Ixn j) (<a s=16>ixpair</a> b (Ixn i)))`</t>;;
+
+<k>let</k> <d s=17>rh_clock_bits_idx</d> = <m c=3>new_definition</m>
+ <t>`<d s=18>rh_clock_bits_idx</d> (Xs:<a s=13>idx</a>-&gt;<m c=5>bool</m>) (n:<m c=4>num</m>) (Bs:<a s=13>idx</a>-&gt;<m c=5>bool</m>)
+                    (p:<a s=21>rh_clock_params</a>) =
+    <a s=22>ixprod</a> Xs (<a s=22>ixprod</a> (<a s=23>ixnums</a> n)
+                      (<a s=22>ixprod</a> Bs (<a s=23>ixnums</a> (<a s=24>rh_clock_params_big_b</a> p))))`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The data of a bit preparation.                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=25>rh_clock_bits_INDUCT</d>,<d s=26>rh_clock_bits_RECURSION</d> = <m c=6>define_type</m>
+ <g>"<d s=29>rh_clock_bits</d> =
+    rh_clock_bits_mk ((real^2)view) ((real^2)view) (idx-&gt;bool)
+      (idx-&gt;num-&gt;idx-&gt;idx-&gt;int) (idx-&gt;int) (idx-&gt;num-&gt;idx-&gt;num-&gt;idx-&gt;int)
+      (idx-&gt;rh_low)"</g>;;
+
+<k>let</k> <d s=30>rh_clock_bits_fresh</d> = <m c=7>define</m>
+ <t>`<d s=33>rh_clock_bits_fresh</d> (rh_clock_bits_mk fr frp bs bit c pad low) = fr`</t>;;
+
+<k>let</k> <d s=34>rh_clock_bits_fresh_plus</d> = <m c=7>define</m>
+ <t>`<d s=35>rh_clock_bits_fresh_plus</d> (rh_clock_bits_mk fr frp bs bit c pad low) = frp`</t>;;
+
+<k>let</k> <d s=36>rh_clock_bits_big_bit</d> = <m c=7>define</m>
+ <t>`<d s=37>rh_clock_bits_big_bit</d> (rh_clock_bits_mk fr frp bs bit c pad low) = bs`</t>;;
+
+<k>let</k> <d s=38>rh_clock_bits_bit</d> = <m c=7>define</m>
+ <t>`<d s=39>rh_clock_bits_bit</d> (rh_clock_bits_mk fr frp bs bit c pad low) = bit`</t>;;
+
+<k>let</k> <d s=40>rh_clock_bits_c</d> = <m c=7>define</m>
+ <t>`<d s=41>rh_clock_bits_c</d> (rh_clock_bits_mk fr frp bs bit c pad low) = c`</t>;;
+
+<k>let</k> <d s=42>rh_clock_bits_pad</d> = <m c=7>define</m>
+ <t>`<d s=43>rh_clock_bits_pad</d> (rh_clock_bits_mk fr frp bs bit c pad low) = pad`</t>;;
+
+<k>let</k> <d s=44>rh_clock_bits_low</d> = <m c=7>define</m>
+ <t>`<d s=45>rh_clock_bits_low</d> (rh_clock_bits_mk fr frp bs bit c pad low) = low`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Bit preparations: the typing and the conditions.                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=46>rh_clock_bits</d> = <m c=3>new_definition</m>
+ <t>`<d s=47>rh_clock_bits</d> (q:<m c=4>num</m>) (p:<a s=21>rh_clock_params</a>) (C:<m c=4>num</m>) (u:<m c=4>num</m>)
+                (V:(<m c=8>real</m>^2)<a s=50>view</a>) (n:<m c=4>num</m>) (Xs:<a s=13>idx</a>-&gt;<m c=5>bool</m>)
+                (x:<a s=13>idx</a>-&gt;<m c=4>num</m>-&gt;<a s=13>idx</a>-&gt;<m c=9>int</m>) (U:<a s=13>idx</a>-&gt;<m c=8>real</m>^2-&gt;<m c=5>bool</m>)
+                (bs:<a s=29>rh_clock_bits</a>) (hty:H-&gt;<m c=5>bool</m>) (lty:L-&gt;<m c=5>bool</m>) &lt;=&gt;
+    let E = <a s=53>rh_view_carrier</a> V
+    and Fr = <a s=53>rh_view_carrier</a> (<a s=33>rh_clock_bits_fresh</a> bs)
+    and Bs = <a s=37>rh_clock_bits_big_bit</a> bs
+    and bit = <a s=39>rh_clock_bits_bit</a> bs
+    and c = <a s=41>rh_clock_bits_c</a> bs
+    and pad = <a s=43>rh_clock_bits_pad</a> bs
+    and low = <a s=45>rh_clock_bits_low</a> bs
+    and B = <a s=24>rh_clock_params_big_b</a> p in
+    <m c=10>FINITE</m> Fr <m c=11>/\</m> <m c=12>~</m>(Fr = {}) <m c=11>/\</m>
+    <a s=53>rh_view_carrier</a> (<a s=35>rh_clock_bits_fresh_plus</a> bs) = Fr <m c=11>/\</m>
+    <m c=10>FINITE</m> Bs <m c=11>/\</m>
+    <m c=13>CARD</m> Bs <m c=14>&lt;=</m> B <m c=15>EXP</m> 3 <m c=11>/\</m>
+    (<m c=16>!</m><v>a</v> <v>j</v> <v>e</v>. <v>a</v> <m c=17>IN</m> Xs <m c=11>/\</m> <v>j</v> <m c=18>&lt;</m> n <m c=11>/\</m> <v>e</v> <m c=17>IN</m> <a s=22>ixprod</a> E Fr
+             <m c=19>==&gt;</m> <m c=20>isum</m> Bs (\<v>b</v>. c <v>b</v> <m c=21>*</m> bit <v>a</v> <v>j</v> <v>b</v> <v>e</v>) = x <v>a</v> <v>j</v> (<a s=89>ixfst</a> <v>e</v>)) <m c=11>/\</m>
+    (<m c=16>!</m><v>b</v>. <v>b</v> <m c=17>IN</m> Bs <m c=19>==&gt;</m> <a s=90>rh_width_le</a> (c <v>b</v>) (<m c=22>&amp;</m>B <m c=23>pow</m> 2)) <m c=11>/\</m>
+    (<m c=16>!</m><v>a</v> <v>j</v> <v>b</v> <v>e</v>. <v>a</v> <m c=17>IN</m> Xs <m c=11>/\</m> <v>j</v> <m c=18>&lt;</m> n <m c=11>/\</m> <v>b</v> <m c=17>IN</m> Bs <m c=11>/\</m> <v>e</v> <m c=17>IN</m> <a s=22>ixprod</a> E Fr
+               <m c=19>==&gt;</m> bit <v>a</v> <v>j</v> <v>b</v> <v>e</v> = <m c=22>&amp;</m>0 <m c=24>\/</m> bit <v>a</v> <v>j</v> <v>b</v> <v>e</v> = <m c=22>&amp;</m>1) <m c=11>/\</m>
+    (<m c=16>!</m><v>a</v> <v>j</v> <v>b</v>. <v>a</v> <m c=17>IN</m> Xs <m c=11>/\</m> <v>j</v> <m c=18>&lt;</m> n <m c=11>/\</m> <v>b</v> <m c=17>IN</m> Bs
+             <m c=19>==&gt;</m> <a s=103>rh_view_holds_on</a>
+                   (<a s=104>rh_view_center</a> (<a s=105>rh_view_prod</a> V (<a s=33>rh_clock_bits_fresh</a> bs)))
+                   (U <v>a</v>) (bit <v>a</v> <v>j</v> <v>b</v>)) <m c=11>/\</m>
+    (<m c=16>!</m><v>a</v> <v>j</v> <v>b</v> <v>i</v> <v>e</v>. <v>a</v> <m c=17>IN</m> Xs <m c=11>/\</m> <v>j</v> <m c=18>&lt;</m> n <m c=11>/\</m> <v>b</v> <m c=17>IN</m> Bs <m c=11>/\</m> <v>i</v> <m c=18>&lt;</m> B <m c=11>/\</m> <v>e</v> <m c=17>IN</m> <a s=22>ixprod</a> E Fr
+                 <m c=19>==&gt;</m> <a s=90>rh_width_le</a> (pad <v>a</v> <v>j</v> <v>b</v> <v>i</v> <v>e</v>) (<m c=22>&amp;</m>B <m c=23>pow</m> 2)) <m c=11>/\</m>
+    (<m c=16>!</m><v>a</v> <v>j</v> <v>b</v> <v>i</v>. <v>a</v> <m c=17>IN</m> Xs <m c=11>/\</m> <v>j</v> <m c=18>&lt;</m> n <m c=11>/\</m> <v>b</v> <m c=17>IN</m> Bs <m c=11>/\</m> <v>i</v> <m c=18>&lt;</m> B
+               <m c=19>==&gt;</m> <a s=103>rh_view_holds_on</a>
+                     (<a s=104>rh_view_center</a> (<a s=105>rh_view_prod</a> V (<a s=33>rh_clock_bits_fresh</a> bs)))
+                     (U <v>a</v>) (pad <v>a</v> <v>j</v> <v>b</v> <v>i</v>)) <m c=11>/\</m>
+    (<m c=16>!</m><v>a</v> <v>j</v> <v>b</v> <v>i</v>. <v>a</v> <m c=17>IN</m> Xs <m c=11>/\</m> <v>j</v> <m c=18>&lt;</m> n <m c=11>/\</m> <v>b</v> <m c=17>IN</m> Bs <m c=11>/\</m> <v>i</v> <m c=18>&lt;</m> B
+               <m c=19>==&gt;</m> <a s=106>rh_view_has</a>
+                     (<a s=104>rh_view_center</a>
+                        (<a s=105>rh_view_prod</a> V (<a s=35>rh_clock_bits_fresh_plus</a> bs)))
+                     (<a s=107>rh_clock_params_v</a> p <a s=108>%</a> <a s=109>rh_axis</a>) (pad <v>a</v> <v>j</v> <v>b</v> <v>i</v>)) <m c=11>/\</m>
+    (<m c=16>!</m><v>k</v>. <v>k</v> <m c=17>IN</m> <a s=18>rh_clock_bits_idx</a> Xs n Bs p <m c=19>==&gt;</m> <a s=110>rh_low</a> q (<a s=22>ixprod</a> E Fr) (low <v>k</v>)) <m c=11>/\</m>
+    <a s=111>rh_low_ok</a> (<a s=105>rh_view_prod</a> V (<a s=33>rh_clock_bits_fresh</a> bs)) n
+      (<a s=18>rh_clock_bits_idx</a> Xs n Bs p) low
+      (<m c=22>&amp;</m>(<a s=112>rh_clock_params_m</a> p) <m c=21>*</m> <m c=22>&amp;</m>u <m c=23>pow</m> 10)
+      (<m c=22>&amp;</m>(<a s=112>rh_clock_params_m</a> p) <m c=23>pow</m> (100 <m c=21>*</m> (C <m c=25>+</m> 1))) <m c=11>/\</m>
+    (<m c=16>!</m><v>a</v> <v>j</v> <v>b</v> <v>i</v> <v>e</v>. <v>a</v> <m c=17>IN</m> Xs <m c=11>/\</m> <v>j</v> <m c=18>&lt;</m> n <m c=11>/\</m> <v>b</v> <m c=17>IN</m> Bs <m c=11>/\</m> <v>i</v> <m c=18>&lt;</m> B <m c=11>/\</m> <v>e</v> <m c=17>IN</m> <a s=22>ixprod</a> E Fr
+                 <m c=19>==&gt;</m> <a s=119>rh_low_x</a> (low (<a s=12>rh_clock_bits_ix</a> <v>a</v> <v>j</v> <v>b</v> <v>i</v>)) <v>e</v> =
+                     <a s=120>rh_digit_prime_beta</a> q (<a s=121>rh_clock_params_r</a> p) <m c=21>*</m> bit <v>a</v> <v>j</v> <v>b</v> <v>e</v> <m c=25>+</m>
+                     pad <v>a</v> <v>j</v> <v>b</v> <v>i</v> <v>e</v>) <m c=11>/\</m>
+    (<m c=16>!</m><v>k</v> <v>e</v>. <v>k</v> <m c=17>IN</m> <a s=18>rh_clock_bits_idx</a> Xs n Bs p <m c=11>/\</m> <v>e</v> <m c=17>IN</m> <a s=22>ixprod</a> E Fr
+           <m c=19>==&gt;</m> <a s=90>rh_width_le</a> (<a s=119>rh_low_x</a> (low <v>k</v>) <v>e</v>)
+                 (<m c=22>&amp;</m>B <m c=23>pow</m> 2 <m c=25>+</m> <m c=22>&amp;</m>(<a s=121>rh_clock_params_r</a> p) <m c=21>*</m> <a s=122>rh_digit_prime_c</a> q)) <m c=11>/\</m>
+    <m c=22>&amp;</m>(<a s=121>rh_clock_params_r</a> p) <m c=21>*</m> <a s=122>rh_digit_prime_c</a> q <m c=14>&lt;=</m> <m c=22>&amp;</m>B <m c=23>pow</m> 402 <m c=11>/\</m>
+    (<m c=16>!</m><v>k</v>. <v>k</v> <m c=17>IN</m> <a s=18>rh_clock_bits_idx</a> Xs n Bs p
+         <m c=19>==&gt;</m> <a s=123>rh_low_cell</a> (low <v>k</v>) = U (<a s=89>ixfst</a> <v>k</v>)) <m c=11>/\</m>
+    (<m c=16>!</m><v>k</v>. <v>k</v> <m c=17>IN</m> <a s=18>rh_clock_bits_idx</a> Xs n Bs p
+         <m c=19>==&gt;</m> <a s=124>rh_low_v</a> (low <v>k</v>) = <a s=107>rh_clock_params_v</a> p) <m c=11>/\</m>
+    (<m c=16>!</m><v>l</v>. <m c=22>&amp;</m>1 <m c=26>/</m> <m c=22>&amp;</m>u <m c=14>&lt;=</m> <v>l</v> <m c=11>/\</m> <v>l</v> <m c=14>&lt;=</m> <m c=22>&amp;</m>u
+         <m c=19>==&gt;</m> <m c=27>?</m><v>i</v>. <v>i</v> <m c=18>&lt;</m> B <m c=11>/\</m>
+                 <m c=16>!</m><v>s</v>. <a s=130>rh_clock_params_a</a> p <m c=26>/</m> <m c=22>&amp;</m>4 <m c=14>&lt;=</m> <v>s</v> <m c=11>/\</m>
+                     <v>s</v> <m c=14>&lt;=</m> <m c=22>&amp;</m>8 <m c=21>*</m> <a s=131>rh_clock_params_b</a> p
+                     <m c=19>==&gt;</m> (<m c=16>!</m><v>a</v> <v>j</v> <v>b</v>. <v>a</v> <m c=17>IN</m> Xs <m c=11>/\</m> <v>j</v> <m c=18>&lt;</m> n <m c=11>/\</m> <v>b</v> <m c=17>IN</m> Bs
+                                  <m c=19>==&gt;</m> <v>l</v> <m c=21>*</m> <v>s</v> <m c=17>IN</m>
+                                      <a s=132>euclideanreal</a> <a s=133>interior_of</a>
+                                      <a s=134>rh_primes_band_carrier</a>
+                                        (<a s=135>rh_low_big_s</a>
+                                           (low (<a s=12>rh_clock_bits_ix</a> <v>a</v> <v>j</v> <v>b</v> <v>i</v>)))) <m c=11>/\</m>
+                         <m c=22>&amp;</m>1 <m c=18>&lt;</m> <a s=107>rh_clock_params_v</a> p <m c=21>*</m> <v>s</v>) <m c=11>/\</m>
+    <a s=136>rh_view_with_lows</a> q (<a s=105>rh_view_prod</a> V (<a s=33>rh_clock_bits_fresh</a> bs))
+      (<a s=18>rh_clock_bits_idx</a> Xs n Bs p) low =
+    <a s=105>rh_view_prod</a> V (<a s=35>rh_clock_bits_fresh_plus</a> bs) <m c=11>/\</m>
+    (<m c=16>!</m>(<v>k</v>:H <a s=137>ring</a>) <v>PH</v> (<v>l</v>:L <a s=137>ring</a>) <v>PJ</v>.
+        <a s=138>rh_cold_price</a> <v>k</v> <v>PH</v> <m c=11>/\</m> <a s=138>rh_cold_price</a> <v>l</v> <v>PJ</v>
+        <m c=19>==&gt;</m> <a s=139>rh_price_center</a> <v>l</v> <v>PJ</v> (<a s=35>rh_clock_bits_fresh_plus</a> bs) =
+            <a s=139>rh_price_center</a> <v>k</v> <v>PH</v> (<a s=33>rh_clock_bits_fresh</a> bs) <m c=25>+</m>
+            <a s=140>rh_charge</a> q (<a s=18>rh_clock_bits_idx</a> Xs n Bs p) low)`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1855,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1880,"rh_clock_params.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2870,"../../hol-light/define.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2888,"../../hol-light/int.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2083,"rh_primes_digit_defs.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[1932,"rh_label_holds.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2065,"rh_price_geometry_axis.ml.html"],[1916,"rh_comparison_low_signal.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2077,"rh_primes_band.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2340,"../Tensor/rh_price_view_cost.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,66,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,67,12],[7,80,129],[0,29258,6269],[8,62,38],[7,97,110],[4,70,1],[4,71,13],[0,1065,6264],[9,114,75],[10,30,30],[7,106,113],[7,378,126],[10,42,20],[4,80,2],[4,80,3],[0,36814,3444],[11,1910,68],[4,81,22],[4,86,4],[0,57722,6038],[12,960,40],[4,87,14],[4,89,5],[4,90,15],[4,92,6],[4,93,16],[4,95,7],[4,96,17],[4,98,8],[4,99,18],[4,101,9],[4,102,19],[4,104,10],[4,105,20],[4,111,11],[4,112,21],[3,1694,266],[0,39778,6278],[13,62,76],[14,31,592],[0,44642,6279],[13,66,55],[0,47602,6205],[15,134,696],[0,4771,6041],[16,98,68],[0,5102,6047],[16,429,74],[0,49485,6215],[15,2017,706],[14,75,564],[17,274,273],[0,29920,6079],[0,44686,6161],[18,44818,2800],[17,219,272],[0,29865,6078],[0,4917,6043],[16,244,70],[0,47507,6189],[15,39,680],[14,78,565],[17,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,4832,6042],[16,159,69],[0,54142,6248],[19,1294,349],[14,130,572],[17,146,271],[0,29792,6077],[0,44741,6169],[20,68,376],[21,447,126],[7,100,111],[22,50,14],[14,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[14,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[20,79,379],[23,1149,233],[0,5046,6045],[16,373,72],[24,73,41],[13,308,68],[13,369,71],[13,161,59],[10,74,26],[25,80,1240],[26,22,5],[27,90,46],[27,142,54],[10,36,18],[14,105,570],[17,49,270],[0,29695,6076],[0,44716,6167],[25,2659,1253],[28,52,34],[27,72,40],[22,64,16],[10,82,28],[22,141,21],[27,78,42],[27,87,45],[3,1783,261],[0,39867,6154],[20,76,378],[0,4999,6044],[16,326,71],[10,66,24],[10,70,25],[18,17853,2748],[18,1435,2678],[29,51,16],[27,81,43],[27,131,52],[30,37,2976],[31,394,88],[32,35,3],[27,138,53]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[19,20],[27,28],[31,32],[48,49],[51,52],[54,55],[56,57],[58,59],[60,61],[62,63,64,65,66],[67,68],[69,70],[71,72],[73,74,75,76,77,78],[79,80],[81,82],[83,84,85,86,87,88],[91,92,93,94],[95,96,97,98,99,100],[101,102],[113,114,115,116,117,118],[125,126,127],[128,129]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

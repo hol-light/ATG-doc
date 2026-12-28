@@ -1,0 +1,1 @@
+HOLDOC.shard("pm",[["Pmap","Metis_prover.Pmap","module","hol-light/hol_lib_inlined.ml.html#L11805","HOL Light: hol_lib_inlined.ml"],["Pmap","Metis_prover.Pmap","module","hol-light/metis.ml.html#L225","HOL Light: metis.ml"]]);

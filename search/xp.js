@@ -1,0 +1,1 @@
+HOLDOC.shard("xp",[["XPELL_DEF","XPELL_DEF","value","src/Elliptic/mrdp.ml.html#L92","Elliptic/mrdp.ml"],["XPELL_DEF_TH_1","XPELL_DEF_TH_1","theorem","src/Elliptic/mrdp.ml.html#L82","Elliptic/mrdp.ml"],["XPOW_SCHWARTZ_SEQ","XPOW_SCHWARTZ_SEQ","theorem","hol-light/Autoformalization/fourier_transform.ml.html#L6751","HOL Light: Autoformalization/fourier_transform.ml"]]);

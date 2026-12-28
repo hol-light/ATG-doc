@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>holtrace/statement_digest.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">holtrace/statement_digest.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/holtrace/statement_digest.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (14)</summary><ul class="outline"><li class="k-value"><a href="#L41" title="ht_digest">ht_digest</a></li>
+<li class="k-value"><a href="#L78" title="ht_proc_kb">ht_proc_kb</a></li>
+<li class="k-value"><a href="#L99" title="ht_sha256">ht_sha256</a></li>
+<li class="k-value"><a href="#L167" title="ht_hex">ht_hex</a></li>
+<li class="k-value"><a href="#L200" title="ht_generated">ht_generated</a></li>
+<li class="k-value"><a href="#L209" title="ht_names">ht_names</a></li>
+<li class="k-value"><a href="#L214" title="ht_rename">ht_rename</a></li>
+<li class="k-value"><a href="#L224" title="ht_sha_type_in">ht_sha_type_in</a></li>
+<li class="k-value"><a href="#L247" title="ht_sha_term_in">ht_sha_term_in</a></li>
+<li class="k-value"><a href="#L278" title="ht_sha_term">ht_sha_term</a></li>
+<li class="k-value"><a href="#L289" title="ht_session_defs">ht_session_defs</a></li>
+<li class="k-value"><a href="#L334" title="ht_deep">ht_deep</a></li>
+<li class="k-value"><a href="#L429" title="ht_statement_line">ht_statement_line</a></li>
+<li class="k-value"><a href="#L438" title="ht_print_headline">ht_print_headline</a></li></ul></details>
+<details><summary>Loads (0)</summary><ul></ul></details>
+<details><summary>Loaded by (0)</summary><ul></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="444"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* statement_digest.ml: digests of statements and of the definitions under   *)</c>
+<c>(* them, for the comparison of the theorems of the traced session with the   *)</c>
+<c>(* theorems that the replay restores and with what the link check reads in   *)</c>
+<c>(* the last segment. The file is read by both sessions behind hol.ml, before *)</c>
+<c>(* anything else, so its functions are the same closures over HOL Light's    *)</c>
+<c>(* core in both. It uses the destructors of the kernel only (no pattern on a *)</c>
+<c>(* constructor), so it gives the same values in a tracing copy of HOL Light  *)</c>
+<c>(* whose kernel carries hashes (HT_HASHTT=1) as in one whose kernel does not.*)</c>
+<c>(*                                                                           *)</c>
+<c>(*   ht_digest th        MD5 of the statement written out with every name    *)</c>
+<c>(*                       and type (hypotheses and conclusion): the quick     *)</c>
+<c>(*                       comparison of ALL named theorems in a trial.        *)</c>
+<c>(*   ht_sha_term tm      the structural SHA-256 of a term, THE SAME FUNCTION *)</c>
+<c>(*                       as in seglink.py (its d_tyvar .. d_abs): names and  *)</c>
+<c>(*                       types at the leaves, bound variables by name; the   *)</c>
+<c>(*                       names that HOL Light generates (?n, _n) numbered in *)</c>
+<c>(*                       the order in which the term has them.               *)</c>
+<c>(*   ht_deep tm          the digest of a statement WITH ITS DEFINITIONS: the *)</c>
+<c>(*                       SHA-256 of the lines                                *)</c>
+<c>(*                         S &lt;digest of the statement&gt;                       *)</c>
+<c>(*                         C &lt;constant&gt; &lt;digest of the term c = t of its     *)</c>
+<c>(*                            definition, c a variable&gt;                      *)</c>
+<c>(*                         T &lt;type&gt; &lt;abs&gt; &lt;rep&gt; &lt;type variables&gt; &lt;digest of  *)</c>
+<c>(*                            the representing type&gt; &lt;digest of the          *)</c>
+<c>(*                            predicate&gt; (generated names numbered over the  *)</c>
+<c>(*                            three together)                                *)</c>
+<c>(*                         U &lt;constant without a definition&gt;                 *)</c>
+<c>(*                         V &lt;type without a definition&gt;                     *)</c>
+<c>(*                       for every constant and type that the statement      *)</c>
+<c>(*                       uses, and that the definitions of those use, and so *)</c>
+<c>(*                       on down to the primitives (=, @; bool, fun, ind);   *)</c>
+<c>(*                       the lines behind S in the order of their bytes. The *)</c>
+<c>(*                       definitions are the session's: definitions() of the *)</c>
+<c>(*                       kernel and the list of type definitions that        *)</c>
+<c>(*                       HOLTrace keeps (holtrace_typedef_thms).             *)</c>
+<c>(*   ht_statement_line   one line of the file of the headline theorems.      *)</c>
+<c>(*   ht_proc_kb          the peak memory of the process, for the logs.       *)</c>
+<c>(* ========================================================================= *)</c>
+
+<k>let</k> <d s=0>ht_digest</d> : thm -&gt; string =
+  <k>let</k> is_vartype = <m c=0>is_vartype</m> <k>and</k> dest_vartype = <m c=1>dest_vartype</m>
+  <k>and</k> dest_type = <m c=2>dest_type</m> <k>and</k> is_var = <m c=3>is_var</m> <k>and</k> dest_var = <m c=4>dest_var</m>
+  <k>and</k> is_const = <m c=5>is_const</m> <k>and</k> dest_const = <m c=6>dest_const</m> <k>and</k> is_comb = <m c=7>is_comb</m>
+  <k>and</k> dest_comb = <m c=8>dest_comb</m> <k>and</k> dest_abs = <m c=9>dest_abs</m> <k>and</k> hyp = <m c=10>hyp</m>
+  <k>and</k> concl = <m c=11>concl</m> <k>in</k>
+  <k>let</k> canon (tm:term) : string =
+    <k>let</k> b = Stdlib.Buffer.create 4096 <k>in</k>
+    <k>let</k> add_c = Stdlib.Buffer.add_char <a href="#L48">b</a>
+    <k>and</k> add_s = Stdlib.Buffer.add_string <a href="#L48">b</a> <k>in</k>
+    <k>let</k> <k>rec</k> ty t =
+      <k>if</k> <a href="#L42">is_vartype</a> <a href="#L51">t</a> <k>then</k> (<a href="#L49">add_c</a> '\''; <a href="#L50">add_s</a> (<a href="#L42">dest_vartype</a> <a href="#L51">t</a>); <a href="#L49">add_c</a> ' ')
+      <k>else</k> <k>begin</k>
+        <k>let</k> s,args = <a href="#L43">dest_type</a> <a href="#L51">t</a> <k>in</k>
+        <a href="#L49">add_c</a> '['; <a href="#L50">add_s</a> <a href="#L54">s</a>; <a href="#L49">add_c</a> ' '; Stdlib.List.iter <a href="#L51">ty</a> args; <a href="#L49">add_c</a> ']'
+      <k>end</k> <k>in</k>
+    <k>let</k> <k>rec</k> go t =
+      <k>if</k> <a href="#L43">is_var</a> <a href="#L57">t</a> <k>then</k>
+        (<k>let</k> s,t' = <a href="#L43">dest_var</a> <a href="#L57">t</a> <k>in</k> <a href="#L49">add_c</a> 'v'; <a href="#L50">add_s</a> <a href="#L59">s</a>; <a href="#L49">add_c</a> ':'; <a href="#L51">ty</a> t')
+      <k>else</k> <k>if</k> <a href="#L44">is_const</a> <a href="#L57">t</a> <k>then</k>
+        (<k>let</k> s,t' = <a href="#L44">dest_const</a> <a href="#L57">t</a> <k>in</k> <a href="#L49">add_c</a> 'c'; <a href="#L50">add_s</a> <a href="#L61">s</a>; <a href="#L49">add_c</a> ':'; <a href="#L51">ty</a> t')
+      <k>else</k> <k>if</k> <a href="#L44">is_comb</a> <a href="#L57">t</a> <k>then</k>
+        (<k>let</k> f,x = <a href="#L45">dest_comb</a> <a href="#L57">t</a> <k>in</k> <a href="#L49">add_c</a> '('; <a href="#L57">go</a> <a href="#L63">f</a>; <a href="#L57">go</a> x; <a href="#L49">add_c</a> ')')
+      <k>else</k>
+        (<k>let</k> v,bod = <a href="#L45">dest_abs</a> <a href="#L57">t</a> <k>in</k> <a href="#L49">add_c</a> '\\'; <a href="#L57">go</a> <a href="#L65">v</a>; <a href="#L57">go</a> bod) <k>in</k>
+    <a href="#L57">go</a> <a href="#L47">tm</a>; Stdlib.Buffer.contents <a href="#L48">b</a> <k>in</k>
+  <k>fun</k> th -&gt;
+    Stdlib.Digest.to_hex (Stdlib.Digest.string
+      (Stdlib.String.concat <g>"|"</g> (Stdlib.List.map <a href="#L47">canon</a> (<a href="#L45">hyp</a> <a href="#L67">th</a>)) ^
+       <g>"|-"</g> ^ <a href="#L47">canon</a> (<a href="#L46">concl</a> <a href="#L67">th</a>)));;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A number of kB from /proc/self/status (Linux; elsewhere 0): ht_proc_kb    *)</c>
+<c>(* "VmHWM:" is the peak resident size of the process, "VmRSS:" the present   *)</c>
+<c>(* one. The two sessions print them for the tables of the results.           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=25>ht_proc_kb</d> (field:string) : int =
+  <k>try</k>
+    <k>let</k> ic = Stdlib.open_in <g>"/proc/self/status"</g> <k>in</k>
+    <k>let</k> r = ref 0 <k>and</k> n = Stdlib.String.length <a href="#L78">field</a> <k>in</k>
+    (<k>try</k>
+       <k>while</k> !<a href="#L81">r</a> = 0 <k>do</k>
+         <k>let</k> l = Stdlib.input_line <a href="#L80">ic</a> <k>in</k>
+         <k>if</k> Stdlib.String.length <a href="#L84">l</a> &gt; <a href="#L81">n</a> &amp;&amp; Stdlib.String.sub <a href="#L84">l</a> 0 <a href="#L81">n</a> = <a href="#L78">field</a> <k>then</k>
+           <a href="#L81">r</a> := Stdlib.Scanf.sscanf
+                  (Stdlib.String.sub <a href="#L84">l</a> <a href="#L81">n</a> (Stdlib.String.length <a href="#L84">l</a> - <a href="#L81">n</a>))
+                  <g>" %d"</g> (<k>fun</k> x -&gt; <a href="#L88">x</a>)
+       <k>done</k>
+     <k>with</k> End_of_file -&gt; ());
+    Stdlib.close_in <a href="#L80">ic</a>; !<a href="#L81">r</a>
+  <k>with</k> _ -&gt; 0;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* SHA-256 (FIPS 180-4) of a string, as 32 bytes. OCaml's standard library   *)</c>
+<c>(* has no SHA-256; this one is checked against sha256sum by the run script.  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=26>ht_sha256</d> : string -&gt; string =
+  <k>let</k> k = [|
+    0x428a2f98; 0x71374491; 0xb5c0fbcf; 0xe9b5dba5; 0x3956c25b; 0x59f111f1;
+    0x923f82a4; 0xab1c5ed5; 0xd807aa98; 0x12835b01; 0x243185be; 0x550c7dc3;
+    0x72be5d74; 0x80deb1fe; 0x9bdc06a7; 0xc19bf174; 0xe49b69c1; 0xefbe4786;
+    0x0fc19dc6; 0x240ca1cc; 0x2de92c6f; 0x4a7484aa; 0x5cb0a9dc; 0x76f988da;
+    0x983e5152; 0xa831c66d; 0xb00327c8; 0xbf597fc7; 0xc6e00bf3; 0xd5a79147;
+    0x06ca6351; 0x14292967; 0x27b70a85; 0x2e1b2138; 0x4d2c6dfc; 0x53380d13;
+    0x650a7354; 0x766a0abb; 0x81c2c92e; 0x92722c85; 0xa2bfe8a1; 0xa81a664b;
+    0xc24b8b70; 0xc76c51a3; 0xd192e819; 0xd6990624; 0xf40e3585; 0x106aa070;
+    0x19a4c116; 0x1e376c08; 0x2748774c; 0x34b0bcb5; 0x391c0cb3; 0x4ed8aa4a;
+    0x5b9cca4f; 0x682e6ff3; 0x748f82ee; 0x78a5636f; 0x84c87814; 0x8cc70208;
+    0x90befffa; 0xa4506ceb; 0xbef9a3f7; 0xc67178f2 |] <k>in</k>
+  <k>let</k> m = 0xffffffff <k>in</k>
+  <k>let</k> rotr x n = ((<a href="#L113">x</a> <k>lsr</k> n) <k>lor</k> (<a href="#L113">x</a> <k>lsl</k> (32 - n))) <k>land</k> m <k>in</k>
+  <k>let</k> w = Stdlib.Array.make 64 0 <k>in</k>
+  <k>fun</k> msg -&gt;
+    <k>let</k> len = Stdlib.String.length <a href="#L115">msg</a> <k>in</k>
+    <k>let</k> total = ((<a href="#L116">len</a> + 8) / 64 + 1) * 64 <k>in</k>
+    <k>let</k> b = Stdlib.Bytes.make <a href="#L117">total</a> '\000' <k>in</k>
+    Stdlib.Bytes.blit_string <a href="#L115">msg</a> 0 <a href="#L118">b</a> 0 <a href="#L116">len</a>;
+    Stdlib.Bytes.set <a href="#L118">b</a> <a href="#L116">len</a> '\128';
+    <k>for</k> i = 0 <k>to</k> 7 <k>do</k>
+      Stdlib.Bytes.set <a href="#L118">b</a> (<a href="#L117">total</a> - 1 - <a href="#L121">i</a>)
+        (Stdlib.Char.chr (((8 * <a href="#L116">len</a>) <k>lsr</k> (8 * <a href="#L121">i</a>)) <k>land</k> 255))
+    <k>done</k>;
+    <k>let</k> h0 = ref 0x6a09e667 <k>and</k> h1 = ref 0xbb67ae85 <k>and</k> h2 = ref 0x3c6ef372
+    <k>and</k> h3 = ref 0xa54ff53a <k>and</k> h4 = ref 0x510e527f <k>and</k> h5 = ref 0x9b05688c
+    <k>and</k> h6 = ref 0x1f83d9ab <k>and</k> h7 = ref 0x5be0cd19 <k>in</k>
+    <k>for</k> blk = 0 <k>to</k> <a href="#L117">total</a> / 64 - 1 <k>do</k>
+      <k>for</k> t = 0 <k>to</k> 15 <k>do</k>
+        <k>let</k> p = 64 * <a href="#L128">blk</a> + 4 * <a href="#L129">t</a> <k>in</k>
+        <k>let</k> byte i = Stdlib.Char.code (Stdlib.Bytes.get <a href="#L118">b</a> (<a href="#L130">p</a> + <a href="#L131">i</a>)) <k>in</k>
+        w.(<a href="#L129">t</a>) &lt;- (<a href="#L131">byte</a> 0 <k>lsl</k> 24) <k>lor</k> (<a href="#L131">byte</a> 1 <k>lsl</k> 16) <k>lor</k> (<a href="#L131">byte</a> 2 <k>lsl</k> 8)
+                 <k>lor</k> <a href="#L131">byte</a> 3
+      <k>done</k>;
+      <k>for</k> t = 16 <k>to</k> 63 <k>do</k>
+        <k>let</k> x = w.(<a href="#L135">t</a> - 15) <k>and</k> y = w.(<a href="#L135">t</a> - 2) <k>in</k>
+        <k>let</k> s0 = (rotr <a href="#L136">x</a> 7) <k>lxor</k> (rotr <a href="#L136">x</a> 18) <k>lxor</k> (<a href="#L136">x</a> <k>lsr</k> 3)
+        <k>and</k> s1 = (rotr <a href="#L136">y</a> 17) <k>lxor</k> (rotr <a href="#L136">y</a> 19) <k>lxor</k> (<a href="#L136">y</a> <k>lsr</k> 10) <k>in</k>
+        w.(<a href="#L135">t</a>) &lt;- (w.(<a href="#L135">t</a> - 16) + <a href="#L137">s0</a> + w.(<a href="#L135">t</a> - 7) + <a href="#L138">s1</a>) <k>land</k> m
+      <k>done</k>;
+      <k>let</k> a = ref !<a href="#L125">h0</a> <k>and</k> bb = ref !<a href="#L125">h1</a> <k>and</k> c = ref !<a href="#L125">h2</a> <k>and</k> d = ref !<a href="#L126">h3</a>
+      <k>and</k> e = ref !<a href="#L126">h4</a> <k>and</k> f = ref !<a href="#L126">h5</a> <k>and</k> g = ref !<a href="#L127">h6</a> <k>and</k> h = ref !<a href="#L127">h7</a> <k>in</k>
+      <k>for</k> t = 0 <k>to</k> 63 <k>do</k>
+        <k>let</k> s1 = (rotr !<a href="#L142">e</a> 6) <k>lxor</k> (rotr !<a href="#L142">e</a> 11) <k>lxor</k> (rotr !<a href="#L142">e</a> 25) <k>in</k>
+        <k>let</k> ch = (!<a href="#L142">e</a> <k>land</k> !<a href="#L142">f</a>) <k>lxor</k> ((lnot !<a href="#L142">e</a>) <k>land</k> m <k>land</k> !<a href="#L142">g</a>) <k>in</k>
+        <k>let</k> t1 = (!<a href="#L142">h</a> + <a href="#L144">s1</a> + <a href="#L145">ch</a> + k.(<a href="#L143">t</a>) + w.(<a href="#L143">t</a>)) <k>land</k> m <k>in</k>
+        <k>let</k> s0 = (rotr !<a href="#L141">a</a> 2) <k>lxor</k> (rotr !<a href="#L141">a</a> 13) <k>lxor</k> (rotr !<a href="#L141">a</a> 22) <k>in</k>
+        <k>let</k> mj = (!<a href="#L141">a</a> <k>land</k> !<a href="#L141">bb</a>) <k>lxor</k> (!<a href="#L141">a</a> <k>land</k> !<a href="#L141">c</a>) <k>lxor</k> (!<a href="#L141">bb</a> <k>land</k> !<a href="#L141">c</a>) <k>in</k>
+        <k>let</k> t2 = (<a href="#L147">s0</a> + <a href="#L148">mj</a>) <k>land</k> m <k>in</k>
+        <a href="#L142">h</a> := !<a href="#L142">g</a>; <a href="#L142">g</a> := !<a href="#L142">f</a>; <a href="#L142">f</a> := !<a href="#L142">e</a>; <a href="#L142">e</a> := (!<a href="#L141">d</a> + <a href="#L146">t1</a>) <k>land</k> m;
+        <a href="#L141">d</a> := !<a href="#L141">c</a>; <a href="#L141">c</a> := !<a href="#L141">bb</a>; <a href="#L141">bb</a> := !<a href="#L141">a</a>; <a href="#L141">a</a> := (<a href="#L146">t1</a> + <a href="#L149">t2</a>) <k>land</k> m
+      <k>done</k>;
+      <a href="#L125">h0</a> := (!<a href="#L125">h0</a> + !<a href="#L141">a</a>) <k>land</k> m; <a href="#L125">h1</a> := (!<a href="#L125">h1</a> + !<a href="#L141">bb</a>) <k>land</k> m;
+      <a href="#L125">h2</a> := (!<a href="#L125">h2</a> + !<a href="#L141">c</a>) <k>land</k> m; <a href="#L126">h3</a> := (!<a href="#L126">h3</a> + !<a href="#L141">d</a>) <k>land</k> m;
+      <a href="#L126">h4</a> := (!<a href="#L126">h4</a> + !<a href="#L142">e</a>) <k>land</k> m; <a href="#L126">h5</a> := (!<a href="#L126">h5</a> + !<a href="#L142">f</a>) <k>land</k> m;
+      <a href="#L127">h6</a> := (!<a href="#L127">h6</a> + !<a href="#L142">g</a>) <k>land</k> m; <a href="#L127">h7</a> := (!<a href="#L127">h7</a> + !<a href="#L142">h</a>) <k>land</k> m
+    <k>done</k>;
+    <k>let</k> out = Stdlib.Bytes.create 32 <k>in</k>
+    Stdlib.List.iteri (<k>fun</k> i x -&gt;
+        <k>for</k> j = 0 <k>to</k> 3 <k>do</k>
+          Stdlib.Bytes.set <a href="#L158">out</a> (4 * <a href="#L159">i</a> + <a href="#L160">j</a>)
+            (Stdlib.Char.chr ((<a href="#L159">x</a> <k>lsr</k> (8 * (3 - <a href="#L160">j</a>))) <k>land</k> 255))
+        <k>done</k>)
+      [!<a href="#L125">h0</a>; !<a href="#L125">h1</a>; !<a href="#L125">h2</a>; !<a href="#L126">h3</a>; !<a href="#L126">h4</a>; !<a href="#L126">h5</a>; !<a href="#L127">h6</a>; !<a href="#L127">h7</a>];
+    Stdlib.Bytes.to_string <a href="#L158">out</a>;;
+
+<k>let</k> <d s=27>ht_hex</d> (s:string) : string =
+  <k>let</k> b = Stdlib.Buffer.create (2 * Stdlib.String.length <a href="#L167">s</a>) <k>in</k>
+  Stdlib.String.iter (<k>fun</k> c -&gt;
+      Stdlib.Buffer.add_string <a href="#L168">b</a>
+        (Stdlib.Printf.sprintf <g>"%02x"</g> (Stdlib.Char.code <a href="#L169">c</a>))) <a href="#L167">s</a>;
+  Stdlib.Buffer.contents <a href="#L168">b</a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The structural digest of a type and of a term (32 bytes), as seglink.py   *)</c>
+<c>(* computes it from the lines of a segment:                                  *)</c>
+<c>(*   type variable   H("a" name)          type   H("b" name 0 args..)        *)</c>
+<c>(*   constant        H("c" name 0 type)   variable   H("d" name 0 type)      *)</c>
+<c>(*   application     H("e" f x)           abstraction   H("f" v body)        *)</c>
+<c>(* (0 is the byte 0; args, type, f, x, v, body are digests).                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* NAMES THAT HOL LIGHT GENERATES ARE NUMBERED FIRST. The parser invents a   *)</c>
+<c>(* type variable ?n where a quotation leaves a type open, and genvar makes   *)</c>
+<c>(* variables _n; n counts what the session has done before, so one and the   *)</c>
+<c>(* same definition has another n in a session with another history (the      *)</c>
+<c>(* library of HOL Light has such definitions: ITER, ring_pow, permutes ..).  *)</c>
+<c>(* In the term that is digested (a statement, or one definition) a type      *)</c>
+<c>(* variable whose name is ? and digits becomes ?1, ?2, .. and a variable     *)</c>
+<c>(* whose name is _ and digits becomes _1, _2, .., in the order in which the  *)</c>
+<c>(* names are first met when the term is walked from the left: an application *)</c>
+<c>(* as its function, then its argument; an abstraction as its variable, then  *)</c>
+<c>(* its body; a variable or constant as its name, then its type; a type as    *)</c>
+<c>(* its arguments from the left. ALL names of these two forms are renamed and *)</c>
+<c>(* no others, so the renaming is one to one, and a term without such names   *)</c>
+<c>(* has the digest of its structure as it is.                                 *)</c>
+<c>(* A context (ht_names ()) holds the numbers given so far and the digests of *)</c>
+<c>(* the types met under them.                                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=28>ht_generated</d> (c:char) (s:string) : bool =
+  <k>let</k> n = Stdlib.String.length <a href="#L200">s</a> <k>in</k>
+  <a href="#L201">n</a> &gt; 1 &amp;&amp; Stdlib.String.get <a href="#L200">s</a> 0 = <a href="#L200">c</a> &amp;&amp;
+  (<k>let</k> <k>rec</k> digits i =
+     <a href="#L203">i</a> &gt;= <a href="#L201">n</a> ||
+     (<k>let</k> d = Stdlib.String.get <a href="#L200">s</a> <a href="#L203">i</a> <k>in</k>
+      <a href="#L205">d</a> &gt;= '0' &amp;&amp; <a href="#L205">d</a> &lt;= '9' &amp;&amp; <a href="#L203">digits</a> (<a href="#L203">i</a> + 1)) <k>in</k>
+   <a href="#L203">digits</a> 1);;
+
+<k>let</k> <d s=29>ht_names</d> () :
+    (string,string) Stdlib.Hashtbl.t * (string,string) Stdlib.Hashtbl.t *
+    (hol_type,string) Stdlib.Hashtbl.t =
+  Stdlib.Hashtbl.create 16,Stdlib.Hashtbl.create 16,Stdlib.Hashtbl.create 256;;
+
+<k>let</k> <d s=30>ht_rename</d> (c:char) (tbl:(string,string) Stdlib.Hashtbl.t) (s:string)
+    : string =
+  <k>if</k> not (<a s=28>ht_generated</a> <a href="#L214">c</a> <a href="#L214">s</a>) <k>then</k> <a href="#L214">s</a> <k>else</k>
+  <k>match</k> Stdlib.Hashtbl.find_opt <a href="#L214">tbl</a> <a href="#L214">s</a> <k>with</k>
+  | Some t -&gt; <a href="#L218">t</a>
+  | None -&gt;
+    <k>let</k> t = Stdlib.String.make 1 <a href="#L214">c</a> ^
+            Stdlib.string_of_int (Stdlib.Hashtbl.length <a href="#L214">tbl</a> + 1) <k>in</k>
+    Stdlib.Hashtbl.replace <a href="#L214">tbl</a> <a href="#L214">s</a> <a href="#L220">t</a>; <a href="#L220">t</a>;;
+
+<k>let</k> <d s=31>ht_sha_type_in</d> :
+    (string,string) Stdlib.Hashtbl.t * (string,string) Stdlib.Hashtbl.t *
+    (hol_type,string) Stdlib.Hashtbl.t -&gt; hol_type -&gt; string =
+  <k>let</k> is_vartype = <m c=0>is_vartype</m> <k>and</k> dest_vartype = <m c=1>dest_vartype</m>
+  <k>and</k> dest_type = <m c=2>dest_type</m> <k>in</k>
+  <k>fun</k> (tyv,_,memo) -&gt;
+    <k>let</k> <k>rec</k> go ty =
+      <k>match</k> Stdlib.Hashtbl.find_opt <a href="#L229">memo</a> <a href="#L230">ty</a> <k>with</k>
+      | Some d -&gt; <a href="#L232">d</a>
+      | None -&gt;
+        <k>let</k> d =
+          <k>if</k> <a href="#L227">is_vartype</a> <a href="#L230">ty</a> <k>then</k>
+            <a s=26>ht_sha256</a> (<g>"a"</g> ^ <a s=30>ht_rename</a> '?' <a href="#L229">tyv</a> (<a href="#L227">dest_vartype</a> <a href="#L230">ty</a>))
+          <k>else</k> <k>begin</k>
+            <k>let</k> s,args = <a href="#L228">dest_type</a> <a href="#L230">ty</a> <k>in</k>
+            <k>let</k> ds =                         <c>(* the arguments from the left *)</c>
+              Stdlib.List.fold_left (<k>fun</k> acc a -&gt; <a href="#L230">go</a> <a href="#L240">a</a> :: <a href="#L240">acc</a>) [] args <k>in</k>
+            <a s=26>ht_sha256</a> (<g>"b"</g> ^ <a href="#L238">s</a> ^ <g>"\000"</g> ^
+                       Stdlib.String.concat <g>""</g> (Stdlib.List.rev <a href="#L239">ds</a>))
+          <k>end</k> <k>in</k>
+        Stdlib.Hashtbl.replace <a href="#L229">memo</a> <a href="#L230">ty</a> <a href="#L234">d</a>; <a href="#L234">d</a> <k>in</k>
+    <a href="#L230">go</a>;;
+
+<k>let</k> <d s=32>ht_sha_term_in</d> :
+    (string,string) Stdlib.Hashtbl.t * (string,string) Stdlib.Hashtbl.t *
+    (hol_type,string) Stdlib.Hashtbl.t -&gt; term -&gt; string =
+  <k>let</k> is_var = <m c=3>is_var</m> <k>and</k> dest_var = <m c=4>dest_var</m> <k>and</k> is_const = <m c=5>is_const</m>
+  <k>and</k> dest_const = <m c=6>dest_const</m> <k>and</k> is_comb = <m c=7>is_comb</m> <k>and</k> dest_comb = <m c=8>dest_comb</m>
+  <k>and</k> dest_abs = <m c=9>dest_abs</m> <k>in</k>
+  <k>let</k> memo : (string,string) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 4096 <k>in</k>
+  <k>let</k> leaf key =
+    <k>match</k> Stdlib.Hashtbl.find_opt <a href="#L253">memo</a> <a href="#L254">key</a> <k>with</k>
+    | Some d -&gt; <a href="#L256">d</a>
+    | None -&gt; (<k>let</k> d = <a s=26>ht_sha256</a> <a href="#L254">key</a> <k>in</k> Stdlib.Hashtbl.replace <a href="#L253">memo</a> <a href="#L254">key</a> <a href="#L257">d</a>; <a href="#L257">d</a>) <k>in</k>
+  <k>fun</k> ctx -&gt;
+    <k>let</k> _,var,_ = <a href="#L258">ctx</a> <k>in</k>
+    <k>let</k> ty = <a s=31>ht_sha_type_in</a> <a href="#L258">ctx</a> <k>in</k>
+    <k>let</k> <k>rec</k> go t =
+      <k>if</k> <a href="#L250">is_var</a> <a href="#L261">t</a> <k>then</k>
+        (<k>let</k> s,y = <a href="#L250">dest_var</a> <a href="#L261">t</a> <k>in</k>
+         <k>let</k> s' = <a s=30>ht_rename</a> '_' var <a href="#L263">s</a> <k>in</k>     <c>(* the name, then the type *)</c>
+         <k>let</k> dy = <a href="#L260">ty</a> y <k>in</k> <a href="#L254">leaf</a> (<g>"d"</g> ^ <a href="#L264">s'</a> ^ <g>"\000"</g> ^ <a href="#L265">dy</a>))
+      <k>else</k> <k>if</k> <a href="#L250">is_const</a> <a href="#L261">t</a> <k>then</k>
+        (<k>let</k> s,y = <a href="#L251">dest_const</a> <a href="#L261">t</a> <k>in</k>
+         <k>let</k> dy = <a href="#L260">ty</a> y <k>in</k> <a href="#L254">leaf</a> (<g>"c"</g> ^ <a href="#L267">s</a> ^ <g>"\000"</g> ^ <a href="#L268">dy</a>))
+      <k>else</k> <k>if</k> <a href="#L251">is_comb</a> <a href="#L261">t</a> <k>then</k>
+        (<k>let</k> f,x = <a href="#L251">dest_comb</a> <a href="#L261">t</a> <k>in</k>
+         <k>let</k> df = <a href="#L261">go</a> <a href="#L270">f</a> <k>in</k> <k>let</k> dx = <a href="#L261">go</a> x <k>in</k> <a s=26>ht_sha256</a> (<g>"e"</g> ^ <a href="#L271">df</a> ^ <a href="#L271">dx</a>))
+      <k>else</k>
+        (<k>let</k> v,bod = <a href="#L252">dest_abs</a> <a href="#L261">t</a> <k>in</k>
+         <k>let</k> dv = <a href="#L261">go</a> <a href="#L273">v</a> <k>in</k> <k>let</k> db = <a href="#L261">go</a> bod <k>in</k> <a s=26>ht_sha256</a> (<g>"f"</g> ^ <a href="#L274">dv</a> ^ <a href="#L274">db</a>)) <k>in</k>
+    <a href="#L261">go</a>;;
+
+<c>(* the digest of a statement by itself *)</c>
+<k>let</k> <d s=33>ht_sha_term</d> (tm:term) : string = <a s=32>ht_sha_term_in</a> (<a s=29>ht_names</a> ()) <a href="#L278">tm</a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The definitions of the session, read when the function is called:         *)</c>
+<c>(* constant -&gt; (its type, the right side of its definition); type -&gt; (abs,   *)</c>
+<c>(* rep, type variables, representing type, predicate); abs or rep -&gt; type.   *)</c>
+<c>(* A type definition is read off its second theorem,                         *)</c>
+<c>(*   |- P r = (rep (abs r) = r).                                             *)</c>
+<c>(* The fourth table keeps the lines C and T that ht_deep has made.           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=34>ht_session_defs</d> :
+    unit -&gt; (string,hol_type * term) Stdlib.Hashtbl.t *
+            (string,string * string * string list * hol_type * term)
+              Stdlib.Hashtbl.t *
+            (string,string) Stdlib.Hashtbl.t *
+            (string,string) Stdlib.Hashtbl.t =
+  <k>let</k> dest_eq = <m c=12>dest_eq</m> <k>and</k> concl = <m c=11>concl</m> <k>and</k> dest_const = <m c=6>dest_const</m>
+  <k>and</k> is_var = <m c=3>is_var</m> <k>and</k> dest_comb = <m c=8>dest_comb</m> <k>and</k> type_of = <m c=13>type_of</m>
+  <k>and</k> dest_type = <m c=2>dest_type</m> <k>and</k> dest_vartype = <m c=1>dest_vartype</m>
+  <k>and</k> definitions = <m c=14>definitions</m>
+  <k>and</k> holtrace_typedef_thms = holtrace_typedef_thms <k>in</k>
+  <k>fun</k> () -&gt;
+    <k>let</k> consts = Stdlib.Hashtbl.create 8192
+    <k>and</k> types = Stdlib.Hashtbl.create 256
+    <k>and</k> absrep = Stdlib.Hashtbl.create 512 <k>in</k>
+    Stdlib.List.iter (<k>fun</k> th -&gt;
+        <k>let</k> c,r = <a href="#L295">dest_eq</a> (<a href="#L295">concl</a> <a href="#L304">th</a>) <k>in</k>
+        <k>let</k> s,ty = <a href="#L295">dest_const</a> <a href="#L305">c</a> <k>in</k>
+        Stdlib.Hashtbl.replace <a href="#L301">consts</a> <a href="#L306">s</a> (ty,<m c=15>r</m>))
+      (<a href="#L298">definitions</a> ());
+    Stdlib.List.iter (<k>fun</k> th -&gt;
+        <k>let</k> l,r = <a href="#L295">dest_eq</a> (<a href="#L295">concl</a> <a href="#L309">th</a>) <k>in</k>
+        <k>if</k> not (<a href="#L296">is_var</a> <m c=15>r</m>) <k>then</k> <k>begin</k>
+          <k>let</k> p,rv = <a href="#L296">dest_comb</a> <a href="#L310">l</a> <k>in</k>
+          <k>let</k> ra,_ = <a href="#L295">dest_eq</a> <m c=15>r</m> <k>in</k>
+          <k>let</k> rep,ar = <a href="#L296">dest_comb</a> <a href="#L313">ra</a> <k>in</k>
+          <k>let</k> abs,_ = <a href="#L296">dest_comb</a> ar <k>in</k>
+          <k>let</k> tyname,tyvars = <a href="#L297">dest_type</a> (<a href="#L296">type_of</a> ar) <k>in</k>
+          <k>let</k> absname = fst (<a href="#L295">dest_const</a> <a href="#L315">abs</a>)
+          <k>and</k> repname = fst (<a href="#L295">dest_const</a> <a href="#L314">rep</a>) <k>in</k>
+          Stdlib.Hashtbl.replace <a href="#L302">types</a> <a href="#L316">tyname</a>
+            (<a href="#L317">absname</a>,<a href="#L318">repname</a>,Stdlib.List.map <a href="#L297">dest_vartype</a> <m c=16>tyvars</m>,
+             <a href="#L296">type_of</a> rv,<a href="#L312">p</a>);
+          Stdlib.Hashtbl.replace <a href="#L303">absrep</a> <a href="#L317">absname</a> <a href="#L316">tyname</a>;
+          Stdlib.Hashtbl.replace <a href="#L303">absrep</a> <a href="#L318">repname</a> <a href="#L316">tyname</a>
+        <k>end</k>)
+      (<a href="#L299">holtrace_typedef_thms</a> ());
+    <a href="#L301">consts</a>,<a href="#L302">types</a>,<a href="#L303">absrep</a>,(Stdlib.Hashtbl.create 1024);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The digest of a statement with its definitions: (digest of the statement  *)</c>
+<c>(* in hex, deep digest in hex, number of constants with a definition, number *)</c>
+<c>(* of types with a definition, the names without a definition).              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=45>ht_deep</d> :
+    (string,hol_type * term) Stdlib.Hashtbl.t *
+    (string,string * string * string list * hol_type * term)
+      Stdlib.Hashtbl.t *
+    (string,string) Stdlib.Hashtbl.t * (string,string) Stdlib.Hashtbl.t -&gt;
+    term -&gt; string * string * int * int * string list =
+  <k>let</k> is_vartype = <m c=0>is_vartype</m> <k>and</k> dest_type = <m c=2>dest_type</m> <k>and</k> is_var = <m c=3>is_var</m>
+  <k>and</k> dest_var = <m c=4>dest_var</m> <k>and</k> is_const = <m c=5>is_const</m> <k>and</k> dest_const = <m c=6>dest_const</m>
+  <k>and</k> is_comb = <m c=7>is_comb</m> <k>and</k> dest_comb = <m c=8>dest_comb</m> <k>and</k> dest_abs = <m c=9>dest_abs</m>
+  <k>and</k> mk_var = <m c=17>mk_var</m> <k>and</k> mk_eq = <m c=18>mk_eq</m> <k>in</k>
+  <k>fun</k> (consts,types,absrep,made) tm -&gt;
+    <k>let</k> line key f =
+      <k>match</k> Stdlib.Hashtbl.find_opt <a href="#L344">made</a> <a href="#L345">key</a> <k>with</k>
+      | Some l -&gt; <a href="#L347">l</a>
+      | None -&gt; (<k>let</k> l = <a href="#L345">f</a> () <k>in</k> Stdlib.Hashtbl.replace <a href="#L344">made</a> <a href="#L345">key</a> <a href="#L348">l</a>; <a href="#L348">l</a>) <k>in</k>
+    <k>let</k> seen_c = Stdlib.Hashtbl.create 1024
+    <k>and</k> seen_t = Stdlib.Hashtbl.create 128
+    <k>and</k> seen_ty : (hol_type,unit) Stdlib.Hashtbl.t =
+      Stdlib.Hashtbl.create 1024 <k>in</k>
+    <k>let</k> lines = ref [] <k>and</k> nc = ref 0 <k>and</k> nt = ref 0 <k>and</k> undef = ref [] <k>in</k>
+    <k>let</k> <k>rec</k> do_type ty =
+      <k>if</k> not (Stdlib.Hashtbl.mem <a href="#L351">seen_ty</a> <a href="#L354">ty</a>) <k>then</k> <k>begin</k>
+        Stdlib.Hashtbl.replace <a href="#L351">seen_ty</a> <a href="#L354">ty</a> ();
+        <k>if</k> not (<a href="#L340">is_vartype</a> <a href="#L354">ty</a>) <k>then</k> <k>begin</k>
+          <k>let</k> s,args = <a href="#L340">dest_type</a> <a href="#L354">ty</a> <k>in</k>
+          tycon <a href="#L358">s</a>; Stdlib.List.iter <a href="#L354">do_type</a> args
+        <k>end</k>
+      <k>end</k>
+    <k>and</k> tycon s =
+      <k>if</k> not (Stdlib.Hashtbl.mem <a href="#L350">seen_t</a> <a href="#L362">s</a>) <k>then</k> <k>begin</k>
+        Stdlib.Hashtbl.replace <a href="#L350">seen_t</a> <a href="#L362">s</a> ();
+        <k>match</k> Stdlib.Hashtbl.find_opt <a href="#L344">types</a> <a href="#L362">s</a> <k>with</k>
+        | Some (absname,repname,tyvars,rty,p) -&gt;
+          incr <a href="#L353">nt</a>;
+          <a href="#L353">lines</a> := <a href="#L345">line</a> (<g>"T "</g> ^ <a href="#L362">s</a>) (<k>fun</k> () -&gt;
+              <c>(* one context: the type variables as listed, the representing
+                 type, the predicate *)</c>
+              <k>let</k> ctx = <a s=29>ht_names</a> () <k>in</k>
+              <k>let</k> tyv,_,_ = <a href="#L371">ctx</a> <k>in</k>
+              <k>let</k> vs =
+                Stdlib.List.fold_left
+                  (<k>fun</k> acc v -&gt; <a s=30>ht_rename</a> '?' <a href="#L372">tyv</a> <a href="#L375">v</a> :: <a href="#L375">acc</a>) [] <a href="#L366">tyvars</a> <k>in</k>
+              <k>let</k> drty = <a s=31>ht_sha_type_in</a> <a href="#L371">ctx</a> <a href="#L366">rty</a> <k>in</k>
+              <k>let</k> dp = <a s=32>ht_sha_term_in</a> <a href="#L371">ctx</a> <a href="#L366">p</a> <k>in</k>
+              <g>"T "</g> ^ <a href="#L362">s</a> ^ <g>" "</g> ^ <a href="#L366">absname</a> ^ <g>" "</g> ^ <a href="#L366">repname</a> ^ <g>" "</g> ^
+              Stdlib.String.concat <g>","</g> (Stdlib.List.rev <a href="#L373">vs</a>) ^ <g>" "</g> ^
+              <a s=27>ht_hex</a> <a href="#L376">drty</a> ^ <g>" "</g> ^ <a s=27>ht_hex</a> <a href="#L377">dp</a>) :: !<a href="#L353">lines</a>;
+          do_term <a href="#L366">p</a>; <a href="#L354">do_type</a> <a href="#L366">rty</a>
+        | None -&gt;
+          <k>if</k> not (Stdlib.List.mem <a href="#L362">s</a> [<g>"bool"</g>; <g>"fun"</g>; <g>"ind"</g>]) <k>then</k> <k>begin</k>
+            <a href="#L353">undef</a> := <a href="#L362">s</a> :: !<a href="#L353">undef</a>; <a href="#L353">lines</a> := (<g>"V "</g> ^ <a href="#L362">s</a>) :: !<a href="#L353">lines</a>
+          <k>end</k>
+      <k>end</k>
+    <k>and</k> const s =
+      <k>if</k> not (Stdlib.Hashtbl.mem <a href="#L349">seen_c</a> <a href="#L387">s</a>) <k>then</k> <k>begin</k>
+        Stdlib.Hashtbl.replace <a href="#L349">seen_c</a> <a href="#L387">s</a> ();
+        <k>match</k> Stdlib.Hashtbl.find_opt <a href="#L344">consts</a> <a href="#L387">s</a> <k>with</k>
+        | Some (ty,r) -&gt;
+          incr <a href="#L353">nc</a>;
+          <a href="#L353">lines</a> := <a href="#L345">line</a> (<g>"C "</g> ^ <a href="#L387">s</a>) (<k>fun</k> () -&gt;
+              <g>"C "</g> ^ <a href="#L387">s</a> ^ <g>" "</g> ^
+              <a s=27>ht_hex</a> (<a s=33>ht_sha_term</a> (<a href="#L343">mk_eq</a> (<a href="#L343">mk_var</a> (<a href="#L387">s</a>,<a href="#L391">ty</a>),<a href="#L391">r</a>)))) :: !<a href="#L353">lines</a>;
+          <a href="#L354">do_type</a> <a href="#L391">ty</a>; do_term <a href="#L391">r</a>
+        | None -&gt;
+          (<k>match</k> Stdlib.Hashtbl.find_opt <a href="#L344">absrep</a> <a href="#L387">s</a> <k>with</k>
+           | Some tyname -&gt; tycon <a href="#L399">tyname</a>
+           | None -&gt;
+             <k>if</k> <a href="#L387">s</a> &lt;&gt; <g>"="</g> &amp;&amp; <a href="#L387">s</a> &lt;&gt; <g>"@"</g> <k>then</k> <k>begin</k>
+               <a href="#L353">undef</a> := <a href="#L387">s</a> :: !<a href="#L353">undef</a>; <a href="#L353">lines</a> := (<g>"U "</g> ^ <a href="#L387">s</a>) :: !<a href="#L353">lines</a>
+             <k>end</k>)
+      <k>end</k>
+    <k>and</k> do_term t =
+      <k>if</k> <a href="#L340">is_var</a> <a href="#L405">t</a> <k>then</k> <a href="#L354">do_type</a> (snd (<a href="#L341">dest_var</a> <a href="#L405">t</a>))
+      <k>else</k> <k>if</k> <a href="#L341">is_const</a> <a href="#L405">t</a> <k>then</k>
+        (<k>let</k> s,ty = <a href="#L341">dest_const</a> <a href="#L405">t</a> <k>in</k> const <a href="#L408">s</a>; <a href="#L354">do_type</a> ty)
+      <k>else</k> <k>if</k> <a href="#L342">is_comb</a> <a href="#L405">t</a> <k>then</k>
+        (<k>let</k> f,x = <a href="#L342">dest_comb</a> <a href="#L405">t</a> <k>in</k> do_term <a href="#L410">f</a>; do_term x)
+      <k>else</k> (<k>let</k> v,bod = <a href="#L342">dest_abs</a> <a href="#L405">t</a> <k>in</k> do_term <a href="#L411">v</a>; do_term bod) <k>in</k>
+    <a href="#L405">do_term</a> <a href="#L344">tm</a>;
+    <k>let</k> d = <a s=27>ht_hex</a> (<a s=33>ht_sha_term</a> <a href="#L344">tm</a>) <k>in</k>
+    <k>let</k> text =
+      Stdlib.String.concat <g>""</g>
+        (Stdlib.List.map (<k>fun</k> l -&gt; <a href="#L416">l</a> ^ <g>"\n"</g>)
+           ((<g>"S "</g> ^ <a href="#L413">d</a>) :: Stdlib.List.sort Stdlib.compare !<a href="#L353">lines</a>)) <k>in</k>
+    <a href="#L413">d</a>,<a s=27>ht_hex</a> (<a s=26>ht_sha256</a> <a href="#L414">text</a>),!<a href="#L353">nc</a>,!<a href="#L353">nt</a>,
+    Stdlib.List.sort Stdlib.compare !<a href="#L353">undef</a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* One line of the file of the headline theorems: name, number of            *)</c>
+<c>(* hypotheses, digest of the conclusion, deep digest of the conclusion,      *)</c>
+<c>(* constants and types with a definition under it, names without one (or -). *)</c>
+<c>(* The traced session, the replay and the link check each write this file;   *)</c>
+<c>(* the three files must be the same, byte for byte.                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=50>ht_statement_line</d> =
+  <k>let</k> hyp = <m c=10>hyp</m> <k>and</k> concl = <m c=11>concl</m> <k>in</k>
+  <k>fun</k> defs (name:string) (th:thm) -&gt;
+    <k>let</k> d,deep,nc,nt,undef = <a s=45>ht_deep</a> <a href="#L431">defs</a> (<a href="#L430">concl</a> <a href="#L431">th</a>) <k>in</k>
+    Stdlib.Printf.sprintf <g>"%s\t%d\t%s\t%s\t%d\t%d\t%s"</g> <a href="#L431">name</a>
+      (Stdlib.List.length (<a href="#L430">hyp</a> <a href="#L431">th</a>)) <a href="#L432">d</a> deep nc nt
+      (<k>if</k> undef = [] <k>then</k> <g>"-"</g> <k>else</k> Stdlib.String.concat <g>","</g> undef);;
+
+<c>(* the line of a headline theorem in the log of a session *)</c>
+<k>let</k> <d s=51>ht_print_headline</d> (l:string) : unit =
+  <k>match</k> Stdlib.String.split_on_char '\t' <a href="#L438">l</a> <k>with</k>
+  | [n; h; d; deep; nc; nt; u] -&gt;
+    Stdlib.Printf.printf <g>"@@HEADLINE %s hypotheses=%s sha256=%s deep=%s"</g> <a href="#L440">n</a> <a href="#L440">h</a> <a href="#L440">d</a>
+      <a href="#L440">deep</a>;
+    Stdlib.Printf.printf <g>" constants=%s types=%s undefined=%s@@\n%!"</g> <a href="#L440">nc</a> <a href="#L440">nt</a> <a href="#L440">u</a>
+  | _ -&gt; ();;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2576,""],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2915,"../../hol-light/tactics.ml.html"]];window.HOLDOC_SYMBOLS=[[0,41,0],[1,1121,232],[2,170,10],[1,1110,230],[2,159,8],[1,1105,229],[2,154,7],[1,1196,242],[2,245,20],[1,1230,250],[2,279,28],[1,1198,243],[2,247,21],[1,1233,251],[2,282,29],[1,1202,245],[2,251,23],[1,1236,252],[2,285,30],[1,1239,253],[2,288,31],[1,1441,273],[2,490,51],[1,1443,274],[2,492,52],[0,78,1],[0,99,2],[0,167,3],[0,200,4],[0,209,5],[0,214,6],[0,224,7],[0,247,8],[0,278,9],[0,289,10],[1,1374,265],[2,423,43],[1,1185,241],[2,234,19],[1,1538,288],[2,587,66],[1,6738,752],[3,936,120],[1,1127,233],[2,176,11],[0,334,11],[1,1208,246],[2,257,24],[1,1608,294],[2,657,72],[0,429,12],[0,438,13]];window.HOLDOC_SETS=[[1,2],[3,4],[5,6],[7,8],[9,10],[11,12],[13,14],[15,16],[17,18],[19,20],[21,22],[23,24],[35,36],[37,38],[39,40],[41,42],[43,44],[46,47],[48,49]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

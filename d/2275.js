@@ -1,0 +1,1 @@
+HOLDOC.defs(2275,[["theorem","RH_TENSOR_RATE_W_EQ","|- !s:real^2->bool.\n        FINITE s /\\ ~(s = {})\n        ==> rh_tensor_rate_w s =\n            oai_linear_algebra_spectral_books_mean_width s","RH/rh_tensor_rate_mean_width.ml:28"],["theorem","RH_TENSOR_RATE_W_EMPTY","|- rh_tensor_rate_w ({}:real^N->bool) = &0","RH/rh_tensor_rate_mean_width.ml:50"]]);

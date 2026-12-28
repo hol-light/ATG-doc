@@ -1,0 +1,1 @@
+HOLDOC.shard("wc",[["WCS_DOUBLING","WCS_DOUBLING","theorem","hol-light/Sieve/gt_hypergraph.ml.html#L275","HOL Light: Sieve/gt_hypergraph.ml"],["WCS_MAJ","WCS_MAJ","theorem","hol-light/Sieve/gt_counting.ml.html#L205","HOL Light: Sieve/gt_counting.ml"]]);

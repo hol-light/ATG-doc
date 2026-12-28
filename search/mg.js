@@ -1,0 +1,1 @@
+HOLDOC.shard("mg",[["mg_theta2_saved_interface","mg_theta2_saved_interface","value","src/FLT/mg_theta2.ml.html#L47","FLT/mg_theta2.ml"],["mg_theta2_saved_tie","mg_theta2_saved_tie","value","src/FLT/mg_theta2.ml.html#L34","FLT/mg_theta2.ml"]]);

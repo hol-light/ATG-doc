@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elliptic/ecfrob.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Elliptic/ecfrob.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Elliptic/ecfrob.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (12)</summary><ul class="outline"><li class="k-value"><a href="#L24" title="ellport_ecfrob_iface">ellport_ecfrob_iface</a></li>
+<li class="k-value"><a href="#L25" title="ellport_ecfrob_tie">ellport_ecfrob_tie</a></li>
+<li class="k-type"><a href="#L35" title="ecL">ecL</a></li>
+<li class="k-definition"><a href="#L42" title="ec_trace">ec_trace</a></li>
+<li class="k-constant"><a href="#L43" title="ec_trace">ec_trace</a></li>
+<li class="k-theorem"><a href="#L51" title="EC_FROB_ODD">EC_FROB_ODD</a></li>
+<li class="k-theorem"><a href="#L67" title="EC_FROB_BASICS">EC_FROB_BASICS</a></li>
+<li class="k-theorem"><a href="#L88" title="EC_FSUBST_FROB">EC_FSUBST_FROB</a></li>
+<li class="k-theorem"><a href="#L103" title="EC_FCOMP_FROB">EC_FCOMP_FROB</a></li>
+<li class="k-theorem"><a href="#L136" title="EC_FENDO_FROB">EC_FENDO_FROB</a></li>
+<li class="k-theorem"><a href="#L148" title="EC_FDEG_FROB">EC_FDEG_FROB</a></li>
+<li class="k-theorem"><a href="#L176" title="ABELIAN_GROUP_ZPOW2_SUBST">ABELIAN_GROUP_ZPOW2_SUBST</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="elliptic_base.ml.html">Elliptic/elliptic_base.ml</a></li><li><a href="ecend.ml.html">Elliptic/ecend.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="gauss.ml.html">Elliptic/gauss.ml</a></li><li><a href="supersing.ml.html">Elliptic/supersing.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="191"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Frobenius on an elliptic curve over a finite field.                       *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Let E have Delta &lt;&gt; 0 over the finite field F with q elements, and put a  *)</c>
+<c>(* = q + 1 - #E(F) (ec_trace). The Frobenius map phi is an endomorphism of   *)</c>
+<c>(* degree q and trace a (EC_FENDO_FROB, EC_FDEG_FROB), so the general        *)</c>
+<c>(* characteristic equation in ecend.ml applies to it with d = q and t = a.   *)</c>
+<c>(* Composition with phi on either side applies the Frobenius map of the      *)</c>
+<c>(* function field to the coordinates of the other point (EC_FCOMP_FROB).     *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 8 of the 27 theorems of this file are kept.   *)</c>
+
+<c>(* The common needs lines of the files on elliptic curves, and the priority  *)</c>
+<c>(* wrapper below; see Elliptic/elliptic_base.ml.                             *)</c>
+<a s=0>needs</a> <a href="elliptic_base.ml.html"><g>"Elliptic/elliptic_base.ml"</g></a>;;
+
+<a s=0>needs</a> <a href="ecend.ml.html"><g>"Elliptic/ecend.ml"</g></a>;;
+
+<c>(* This file's body runs under prioritize_real() and type_invention_error := *)</c>
+<c>(* true, with the caller's interface and flag saved here and restored at the *)</c>
+<c>(* end of the file. prioritize_num() comes first, so that num has priority   *)</c>
+<c>(* under real: a symbol without a real instance (divides, coprime, gcd)      *)</c>
+<c>(* takes num whatever the caller's priority.                                 *)</c>
+<k>let</k> <d s=1>ellport_ecfrob_iface</d> = !<m c=0>the_interface</m>;;
+<k>let</k> <d s=4>ellport_ecfrob_tie</d> = !<m c=1>type_invention_error</m>;;
+<m c=2>prioritize_num</m>();;
+<m c=3>prioritize_real</m>();;
+<m c=1>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Type abbreviation for elements of the function field L, removed at the    *)</c>
+<c>(* end of the file.                                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<m c=4>new_type_abbrev</m>(<g>"<d s=13>ecL</d>"</g>,
+  <t>`:((((<m c=5>1</m>-&gt;<m c=6>num</m>)-&gt;A)#((<m c=5>1</m>-&gt;<m c=6>num</m>)-&gt;A))#(((<m c=5>1</m>-&gt;<m c=6>num</m>)-&gt;A)#((<m c=5>1</m>-&gt;<m c=6>num</m>)-&gt;A))-&gt;<m c=7>bool</m>)`</t>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The trace of Frobenius.                                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=20>ec_trace</d> = <m c=8>define</m>
+ <t>`<d s=23>ec_trace</d>(f:A <a s=24>ring</a>,a1:A,a2:A,a3:A,a4:A,a6:A) =
+        <m c=9>&amp;</m>(<m c=10>CARD</m>(<a s=31>ring_carrier</a> f)) <m c=11>+</m> <m c=9>&amp;</m>1 <m c=12>-</m>
+        <m c=9>&amp;</m>(<m c=10>CARD</m>(<a s=45>ec_curve</a>(f,a1,a2,a3,a4,a6))):<m c=13>int</m>`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Frobenius as an endomorphism.                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=48>EC_FROB_ODD</d> = <m c=14>prove</m>
+ (<t>`<m c=15>!</m><v>f</v> <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v>:A.
+        <a s=53>field</a> <v>f</v> <m c=16>/\</m> <m c=17>FINITE</m>(<a s=31>ring_carrier</a> <v>f</v>) <m c=16>/\</m>
+        <v>a1</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a2</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a3</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <v>a4</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a6</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <m c=19>~</m>(<a s=62>ec_disc</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) = <a s=63>ring_0</a> <v>f</v>)
+        <m c=20>==&gt;</m> <a s=66>ec_fodd</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)) <m c=16>/\</m>
+            <a s=66>ec_fodd</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+              (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                      (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) <m c=16>/\</m>
+            <a s=66>ec_fodd</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+              (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                        (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))))`</t>,
+  <m c=21>ASM_SMT_TAC</m>[<a s=72>EC_FODD_SUBGROUP</a>; <a s=73>EC_FODD_FROB</a>]);;
+
+<k>let</k> <d s=74>EC_FROB_BASICS</d> = <m c=14>prove</m>
+ (<t>`<m c=15>!</m><v>f</v> <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v>:A.
+        <a s=53>field</a> <v>f</v> <m c=16>/\</m> <m c=17>FINITE</m>(<a s=31>ring_carrier</a> <v>f</v>) <m c=16>/\</m>
+        <v>a1</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a2</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a3</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <v>a4</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a6</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <m c=19>~</m>(<a s=62>ec_disc</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) = <a s=63>ring_0</a> <v>f</v>)
+        <m c=20>==&gt;</m> <a s=75>abelian_group</a>(<a s=76>ec_group</a>(<a s=77>ec_fcurve</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) <m c=16>/\</m>
+            <a s=78>group_homomorphism</a>(<a s=76>ec_group</a>(<a s=77>ec_fcurve</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)),
+                               <a s=76>ec_group</a>(<a s=77>ec_fcurve</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)))
+                              (<a s=68>ec_map</a>(<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) <m c=16>/\</m>
+            <a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <m c=18>IN</m>
+            <a s=79>group_carrier</a>(<a s=76>ec_group</a>(<a s=77>ec_fcurve</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) <m c=16>/\</m>
+            <a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                   (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)) <m c=18>IN</m>
+            <a s=79>group_carrier</a>(<a s=76>ec_group</a>(<a s=77>ec_fcurve</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) <m c=16>/\</m>
+            <a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+              (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                      (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) <m c=18>IN</m>
+            <a s=79>group_carrier</a>(<a s=76>ec_group</a>(<a s=77>ec_fcurve</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)))`</t>,
+  <m c=21>ASM_SMT_TAC</m>[<a s=80>EC_FCURVE_GROUP</a>; <a s=81>EC_FCURVE_MAPS</a>; <a s=48>EC_FROB_ODD</a>; <a s=82>ec_fodd</a>]);;
+
+<k>let</k> <d s=83>EC_FSUBST_FROB</d> = <m c=14>prove</m>
+ (<t>`<m c=15>!</m><v>f</v> <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v>:A z.
+        <a s=53>field</a> <v>f</v> <m c=16>/\</m> <m c=17>FINITE</m>(<a s=31>ring_carrier</a> <v>f</v>) <m c=16>/\</m>
+        <v>a1</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a2</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a3</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <v>a4</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a6</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        z <m c=18>IN</m> <a s=31>ring_carrier</a>(<a s=84>ec_ffield</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+        <m c=20>==&gt;</m> <a s=85>ec_fsubst</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+              (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+                (<a s=86>ec_fembed</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (<a s=87>ec_X</a> <v>f</v>)),
+               <a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+                (<a s=86>ec_fembed</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) (<a s=88>ec_Y</a> <v>f</v>))) z =
+            <a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) z`</t>,
+  <m c=22>ASM_SIMP_TAC</m>[<a s=91>EC_FFROB</a>; <a s=92>ECFCOMPOSE_GENERIC</a>; <a s=93>ECFCOMPOSE_IMAGE</a>;
+    <a s=94>EC_FSUBST_GENERIC</a>]);;
+
+<k>let</k> <d s=95>EC_FCOMP_FROB</d> = <m c=14>prove</m>
+ (<t>`<m c=15>!</m><v>f</v> <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v>:A.
+        <a s=53>field</a> <v>f</v> <m c=16>/\</m> <m c=17>FINITE</m>(<a s=31>ring_carrier</a> <v>f</v>) <m c=16>/\</m>
+        <v>a1</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a2</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a3</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <v>a4</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a6</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <m c=19>~</m>(<a s=62>ec_disc</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) = <a s=63>ring_0</a> <v>f</v>)
+        <m c=20>==&gt;</m> (<m c=15>!</m><v>q</v>. <v>q</v> = NONE <m c=23>\/</m>
+                 <a s=66>ec_fodd</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>q</v> <m c=16>/\</m>
+                 <m c=19>~</m>(<a s=98>ec_fdeg</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>q</v> = 0)
+                 <m c=20>==&gt;</m> <a s=99>ec_fcomp</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+                       (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                               (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) <v>q</v> =
+                     <a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)) <v>q</v>) <m c=16>/\</m>
+            (<m c=15>!</m><v>p</v>. <v>p</v> <m c=18>IN</m> <a s=79>group_carrier</a>(<a s=76>ec_group</a>(<a s=77>ec_fcurve</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)))
+                 <m c=20>==&gt;</m> <a s=99>ec_fcomp</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) <v>p</v>
+                       (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                               (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) =
+                     <a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)) <v>p</v>)`</t>,
+  <m c=24>REPEAT</m> <m c=25>GEN_TAC</m> <m c=26>THEN</m> <m c=27>STRIP_TAC</m> <m c=26>THEN</m> <m c=28>CONJ_TAC</m> <m c=29>THENL</m>
+   [<m c=21>ASM_SMT_TAC</m>[<a s=112>ec_fcomp</a>; <a s=113>ec_map</a>; <a s=114>EC_HEIGHT_POS</a>; <a s=115>ec_fdeg</a>; <a s=74>EC_FROB_BASICS</a>;
+     <a s=116>EC_FODD_SUBST</a>];
+    <m c=30>X_GEN_TAC</m> <t>`p:(<m c=31>ecL</m>#<m c=31>ecL</m>)<m c=32>option</m>`</t> <m c=26>THEN</m> <m c=33>DISCH_TAC</m> <m c=26>THEN</m>
+    <m c=34>REWRITE_TAC</m>[<a s=132>ec_generic</a>; <a s=113>ec_map</a>; <a s=112>ec_fcomp</a>] <m c=26>THEN</m>
+    <m c=35>MATCH_MP_TAC</m> <a s=135>EC_MAP_EQ_CURVE</a> <m c=26>THEN</m>
+    <m c=36>MAP_EVERY</m> <m c=37>EXISTS_TAC</m>
+     [<t>`<a s=84>ec_ffield</a>(f:A <a s=24>ring</a>,a1,a2,a3,a4,a6)`</t>;
+      <t>`<a s=140>ec_fpoly</a>(f:A <a s=24>ring</a>,a1,a2,a3,a4,a6) (<a s=141>poly_const</a> f a1)`</t>;
+      <t>`<a s=140>ec_fpoly</a>(f:A <a s=24>ring</a>,a1,a2,a3,a4,a6) (<a s=141>poly_const</a> f a2)`</t>;
+      <t>`<a s=140>ec_fpoly</a>(f:A <a s=24>ring</a>,a1,a2,a3,a4,a6) (<a s=141>poly_const</a> f a3)`</t>;
+      <t>`<a s=140>ec_fpoly</a>(f:A <a s=24>ring</a>,a1,a2,a3,a4,a6) (<a s=141>poly_const</a> f a4)`</t>;
+      <t>`<a s=140>ec_fpoly</a>(f:A <a s=24>ring</a>,a1,a2,a3,a4,a6) (<a s=141>poly_const</a> f a6)`</t>] <m c=26>THEN</m>
+    <m c=21>ASM_SMT_TAC</m>[<a s=83>EC_FSUBST_FROB</a>; <a s=142>ec_fcurve</a>; <m c=38>IN</m>; <a s=80>EC_FCURVE_GROUP</a>]]);;
+
+<k>let</k> <d s=145>EC_FENDO_FROB</d> = <m c=14>prove</m>
+ (<t>`<m c=15>!</m><v>f</v> <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v>:A.
+        <a s=53>field</a> <v>f</v> <m c=16>/\</m> <m c=17>FINITE</m>(<a s=31>ring_carrier</a> <v>f</v>) <m c=16>/\</m>
+        <v>a1</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a2</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a3</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <v>a4</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a6</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <m c=19>~</m>(<a s=62>ec_disc</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) = <a s=63>ring_0</a> <v>f</v>)
+        <m c=20>==&gt;</m> <a s=146>ec_fendo</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+              (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                      (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)))`</t>,
+  <m c=21>ASM_SMT_TAC</m>[<a s=147>ec_fendo</a>; <a s=48>EC_FROB_ODD</a>; <a s=72>EC_FODD_SUBGROUP</a>; <a s=95>EC_FCOMP_FROB</a>;
+    <a s=74>EC_FROB_BASICS</a>; <a s=148>GROUP_HOMOMORPHISM_MUL</a>; <a s=82>ec_fodd</a>]);;
+
+<k>let</k> <d s=149>EC_FDEG_FROB</d> = <m c=14>prove</m>
+ (<t>`<m c=15>!</m><v>f</v> <v>a1</v> <v>a2</v> <v>a3</v> <v>a4</v> <v>a6</v>:A.
+        <a s=53>field</a> <v>f</v> <m c=16>/\</m> <m c=17>FINITE</m>(<a s=31>ring_carrier</a> <v>f</v>) <m c=16>/\</m>
+        <v>a1</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a2</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a3</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <v>a4</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m> <v>a6</v> <m c=18>IN</m> <a s=31>ring_carrier</a> <v>f</v> <m c=16>/\</m>
+        <m c=19>~</m>(<a s=62>ec_disc</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>) = <a s=63>ring_0</a> <v>f</v>)
+        <m c=20>==&gt;</m> <a s=98>ec_fdeg</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+              (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                      (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) =
+            <m c=10>CARD</m>(<a s=31>ring_carrier</a> <v>f</v>) <m c=16>/\</m>
+            <a s=150>ec_ftrace</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)
+              (<a s=68>ec_map</a> (<a s=69>ec_ffrob</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))
+                      (<a s=67>ec_generic</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>))) =
+            <a s=23>ec_trace</a>(<v>f</v>,<v>a1</v>,<v>a2</v>,<v>a3</v>,<v>a4</v>,<v>a6</v>)`</t>,
+  <m c=24>REPEAT</m> <m c=25>GEN_TAC</m> <m c=26>THEN</m> <m c=33>DISCH_TAC</m> <m c=26>THEN</m>
+  <m c=39>FIRST_ASSUM</m>(<m c=40>STRIP_ASSUME_TAC</m> <m c=41>o</m> <m c=42>MATCH_MP</m> <a s=74>EC_FROB_BASICS</a>) <m c=26>THEN</m>
+  <m c=43>POP_ASSUM_LIST</m>(<m c=44>MP_TAC</m> <m c=41>o</m> <m c=45>end_itlist</m> <m c=46>CONJ</m>) <m c=26>THEN</m> <m c=27>STRIP_TAC</m> <m c=26>THEN</m>
+  <m c=44>MP_TAC</m>(<m c=47>ISPECL</m> [<t>`f:A <a s=24>ring</a>`</t>; <t>`a1:A`</t>; <t>`a2:A`</t>; <t>`a3:A`</t>; <t>`a4:A`</t>; <t>`a6:A`</t>;
+                 <t>`<m c=9>&amp;</m>1:<m c=13>int</m>`</t>; <t>`<m c=9>&amp;</m>0:<m c=13>int</m>`</t>; <t>`<m c=9>&amp;</m>0:<m c=13>int</m>`</t>; <t>`<m c=9>&amp;</m>1:<m c=13>int</m>`</t>]
+    <a s=169>EC_FROB_COMB_PARALLELOGRAM</a>) <m c=26>THEN</m>
+  <m c=21>ASM_SMT_TAC</m>[<a s=170>EC_HASSE_LOCAL_COUNT</a>; <a s=171>EC_FROB_COMB_BASIS</a>; <a s=172>ec_frob_comb</a>;
+    <a s=173>GROUP_ZPOW_1</a>; <a s=174>GROUP_ZPOW_0</a>; <a s=175>GROUP_MUL_RID</a>; <a s=115>ec_fdeg</a>; <a s=176>ec_ftrace</a>;
+    <a s=20>ec_trace</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* In an abelian group, (x^a y^b)^m x^n = x^(a m + n) y^(b m).               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=177>ABELIAN_GROUP_ZPOW2_SUBST</d> = <m c=14>prove</m>
+ (<t>`<m c=15>!</m><v>G</v> (<v>x</v>:A) <v>y</v> <v>a</v> <v>b</v> <v>m</v> <v>n</v>.
+        <a s=75>abelian_group</a> <v>G</v> <m c=16>/\</m> <v>x</v> <m c=18>IN</m> <a s=79>group_carrier</a> <v>G</v> <m c=16>/\</m> <v>y</v> <m c=18>IN</m> <a s=79>group_carrier</a> <v>G</v>
+        <m c=20>==&gt;</m> <a s=178>group_mul</a> <v>G</v>
+              (<a s=179>group_zpow</a> <v>G</v> (<a s=178>group_mul</a> <v>G</v> (<a s=179>group_zpow</a> <v>G</v> <v>x</v> <v>a</v>) (<a s=179>group_zpow</a> <v>G</v> <v>y</v> <v>b</v>))
+                          <v>m</v>)
+              (<a s=179>group_zpow</a> <v>G</v> <v>x</v> <v>n</v>) =
+            <a s=178>group_mul</a> <v>G</v> (<a s=179>group_zpow</a> <v>G</v> <v>x</v> (<v>a</v> <m c=48>*</m> <v>m</v> <m c=11>+</m> <v>n</v>)) (<a s=179>group_zpow</a> <v>G</v> <v>y</v> (<v>b</v> <m c=48>*</m> <v>m</v>))`</t>,
+  <m c=21>ASM_SMT_TAC</m>[<a s=186>ABELIAN_GROUP_MUL_ZPOW</a>; <a s=187>GROUP_ZPOW</a>; <a s=188>GROUP_ZPOW_MUL</a>;
+    <a s=189>GROUP_ZPOW_ADD</a>; <a s=190>GROUP_MUL_ASSOC</a>; <a s=191>abelian_group</a>]);;
+
+<m c=49>remove_type_abbrev</m> <g>"ecL"</g>;;
+
+<c>(* The caller's interface and type_invention_error again.                    *)</c>
+<m c=0>the_interface</m> := <a s=1>ellport_ecfrob_iface</a>;;
+<m c=1>type_invention_error</m> := <a s=4>ellport_ecfrob_tie</a>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[1126,""],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2904,"../../hol-light/printer.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2870,"../../hol-light/define.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2888,"../../hol-light/int.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[1127,"ecgroup.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[1122,"eccomp.ml.html"],[1167,"hasse.ml.html"],[1131,"ecmorph.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2912,"../../hol-light/simp.ml.html"],[1125,"ecend.ml.html"],[1135,"ectors.ml.html"],[1151,"frobtate.ml.html"],[1152,"gauss.ml.html"],[1153,"gaussfrob.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,24,0],[2,2491,400],[3,99,23],[1,25,1],[2,3200,453],[4,27,2],[5,48,0],[2,38132,3598],[5,1757,225],[2,39841,3823],[2,3254,461],[4,81,10],[1,35,11],[2,9475,6266],[6,55,20],[2,29258,6269],[7,62,38],[2,1065,6264],[8,114,75],[1,42,2],[2,57722,6038],[9,960,40],[1,43,10],[10,37,2976],[11,87,568],[5,397,242],[2,38481,6135],[2,44698,6165],[2,49485,6215],[12,2017,706],[10,45,2851],[11,105,570],[13,49,270],[2,29695,6076],[2,44716,6167],[14,2659,1253],[15,52,34],[11,122,571],[13,842,281],[5,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[14,2662,1254],[16,41,70],[11,31,592],[2,44642,6279],[1,51,3],[2,6709,747],[17,907,115],[2,4917,6043],[18,244,70],[10,5587,2882],[2,4771,6041],[18,98,68],[2,47602,6205],[12,134,696],[2,47507,6189],[12,39,680],[2,5102,6047],[18,429,74],[16,136,80],[10,49,2852],[2,4832,6042],[18,159,69],[19,1432,68],[20,1032,67],[21,124,28],[20,1037,68],[2,27784,2842],[22,1875,62],[19,1462,56],[19,1545,60],[1,67,4],[23,646,1535],[16,156,82],[20,1023,66],[23,3485,1548],[23,30,1525],[20,1040,42],[20,1125,46],[19,1431,53],[1,88,5],[20,124,62],[19,718,66],[20,128,63],[16,756,86],[16,759,87],[2,7686,841],[24,738,76],[20,1081,44],[25,297,10],[25,254,9],[25,370,13],[1,103,6],[2,5046,6045],[18,373,72],[25,215,53],[25,401,54],[2,5985,648],[17,183,16],[2,6320,697],[17,518,65],[2,5936,640],[17,134,8],[2,6490,721],[17,688,89],[2,6340,699],[17,538,67],[2,5936,641],[17,134,9],[25,400,14],[21,123,4],[19,1421,52],[25,214,7],[19,1581,62],[2,6274,694],[17,472,62],[19,45,69],[25,51,58],[26,39,77],[27,43,8],[28,60,41],[29,68,27],[20,44,72],[2,35876,6272],[30,972,91],[2,6234,689],[17,432,57],[2,7614,820],[24,666,55],[20,1031,40],[2,6384,705],[17,582,73],[19,1358,47],[2,5994,651],[17,192,19],[2,6276,696],[17,474,64],[20,133,64],[10,24198,2946],[20,1022,39],[2,47506,4871],[12,38,0],[1,136,7],[25,660,56],[25,659,27],[23,3723,368],[1,148,8],[25,407,55],[2,6075,670],[17,273,38],[2,6473,717],[17,671,85],[2,98,109],[31,28,7],[2,5702,629],[32,501,17],[2,6069,668],[17,267,36],[2,6248,690],[17,446,58],[2,198,127],[31,128,25],[2,4776,557],[18,103,12],[2,4967,581],[18,294,36],[20,1249,53],[20,1781,61],[20,1270,54],[20,1182,48],[23,504,81],[23,500,80],[23,42,10],[25,406,15],[1,176,9],[23,39,1528],[23,487,1534],[11,130,572],[13,146,271],[2,29792,6077],[2,44741,6169],[33,68,376],[34,447,126],[23,670,101],[23,491,78],[23,606,93],[23,548,88],[23,41,8],[23,645,96],[2,3254,462],[4,81,11]];window.HOLDOC_SETS=[[2,3],[5,6],[7,8],[9,10],[11,12],[14,15],[16,17],[18,19],[21,22],[25,26,27,28],[29,30],[32,33,34,35,36,37],[38,39,40,41,42,43,44],[46,47],[49,50],[51,52],[54,55],[56,57],[58,59],[60,61],[64,65],[70,71],[89,90],[96,97],[100,101],[102,103],[104,105],[106,107],[108,109],[110,111],[117,118],[13,119,120,121,122,123,124,125],[126,127],[128,129],[130,131],[133,134],[136,137],[138,139],[143,144],[151,152],[153,154],[155,156],[157,158],[159,160],[161,162],[163,164],[165,166],[167,168],[180,181,182,183,184,185],[192,193]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+HOLDOC.defs(180,[["theorem","ABC_SCALE_MUL_POWER_LE","|- !(s:real#num) (c:real) (a:num) (b:num).\n        abc_scale s /\\ c <= &10 pow 10 /\\ a < b\n        ==> c * abc_scale_s s pow a <= abc_scale_s s pow b","ABC/abc_scale_power.ml:15"]]);

@@ -1,0 +1,1 @@
+HOLDOC.defs(1374,[["value","mf_eisdim_saved_interface","","FLT/mf_eisdim.ml:6"],["theorem","CARD_DIRICHLET_CHARACTERS_NZ","|- !d. ~(d = 0) ==> CARD {c | dirichlet_character d c} = phi d","FLT/mf_eisdim.ml:15"]]);

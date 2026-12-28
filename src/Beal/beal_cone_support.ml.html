@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_cone_support.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_cone_support.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_cone_support.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (15)</summary><ul class="outline"><li class="k-definition"><a href="#L36" title="beal_cone_cmonoid">beal_cone_cmonoid</a></li>
+<li class="k-constant"><a href="#L37" title="beal_cone_cmonoid">beal_cone_cmonoid</a></li>
+<li class="k-definition"><a href="#L45" title="beal_cone_csum_op">beal_cone_csum_op</a></li>
+<li class="k-constant"><a href="#L46" title="beal_cone_csum_op">beal_cone_csum_op</a></li>
+<li class="k-definition"><a href="#L52" title="beal_cone_csum">beal_cone_csum</a></li>
+<li class="k-constant"><a href="#L53" title="beal_cone_csum">beal_cone_csum</a></li>
+<li class="k-theorem"><a href="#L60" title="BEAL_CONE_CSUM_NEUTRAL">BEAL_CONE_CSUM_NEUTRAL</a></li>
+<li class="k-theorem"><a href="#L68" title="BEAL_CONE_CSUM_MONOIDAL">BEAL_CONE_CSUM_MONOIDAL</a></li>
+<li class="k-theorem"><a href="#L82" title="BEAL_CONE_CSUM_IN">BEAL_CONE_CSUM_IN</a></li>
+<li class="k-theorem"><a href="#L91" title="BEAL_CONE_CSUM_CLAUSES">BEAL_CONE_CSUM_CLAUSES</a></li>
+<li class="k-theorem"><a href="#L111" title="BEAL_CONE_CSUM_EQ">BEAL_CONE_CSUM_EQ</a></li>
+<li class="k-theorem"><a href="#L126" title="BEAL_CONE_CSUM_SING">BEAL_CONE_CSUM_SING</a></li>
+<li class="k-theorem"><a href="#L132" title="BEAL_CONE_CSUM_UNION">BEAL_CONE_CSUM_UNION</a></li>
+<li class="k-theorem"><a href="#L157" title="BEAL_CONE_CSUM_IMAGE">BEAL_CONE_CSUM_IMAGE</a></li>
+<li class="k-theorem"><a href="#L170" title="BEAL_CONE_CSUM_ADD">BEAL_CONE_CSUM_ADD</a></li></ul></details>
+<details open><summary>Loads (2)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="beal_cone_body.ml.html">Beal/beal_cone_body.ml</a></li><li><a href="beal_degree_power_a.ml.html">Beal/beal_degree_power_a.ml</a></li><li><a href="beal_window_price_test.ml.html">Beal/beal_window_price_test.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="202"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Support file of the measurement calculus: finite sums in a commutative    *)</c>
+<c>(* monoid that lives on a CARRIER (a subset of a HOL type): bodies, legs,    *)</c>
+<c>(* tests. The operation of such a monoid is a constant with laws for valid   *)</c>
+<c>(* arguments only, so iterate does not apply directly. As ring_sum           *)</c>
+<c>(* (Library/ringtheory.ml) the operation is patched outside the carrier.     *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_cone_cmonoid (c,add,z)     the operation add with neutral element  *)</c>
+<c>(*                                   z is a commutative monoid on the set c  *)</c>
+<c>(*   beal_cone_csum_op (c,add,z)     the patched operation (total)           *)</c>
+<c>(*   beal_cone_csum (c,add,z) J f    the sum of f j over the j in J with     *)</c>
+<c>(*                                   f j IN c (z if J is empty, and if       *)</c>
+<c>(*                                   infinitely many f j differ from z)      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* A particular sum is defined as beal_cone_csum (the monoid) J f, with one  *)</c>
+<c>(* statement that the triple is a monoid; the clauses and the reindexing     *)</c>
+<c>(* lemmas come from here (so beal_cone_body_sum of Beal/beal_cone_body.ml).  *)</c>
+<c>(* The four reindexing theorems are ITERATE_UNION, ITERATE_IMAGE, ITERATE_OP *)</c>
+<c>(* and the clauses for the patched operation, which is the given one on the  *)</c>
+<c>(* carrier, where the sums lie (BEAL_CONE_CSUM_IN). BEAL_CONE_CSUM_IMAGE     *)</c>
+<c>(* needs no finiteness.                                                      *)</c>
+<c>(* For users: the type of the index set is the type variable K (in           *)</c>
+<c>(* BEAL_CONE_CSUM_IMAGE the new index set has type L); if your own types     *)</c>
+<c>(* have these names, instantiate the types (INST_TYPE) before matching.      *)</c>
+<c>(* Inputs: Beal/beal_prelude.ml (iterate).                                   *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>beal_cone_cmonoid</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_cone_cmonoid</d> (c:A-&gt;<m c=4>bool</m>,add:A-&gt;A-&gt;A,z:A) &lt;=&gt;
+    z <m c=5>IN</m> c <m c=6>/\</m>
+    (<m c=7>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=5>IN</m> c <m c=6>/\</m> <v>y</v> <m c=5>IN</m> c <m c=8>==&gt;</m> add <v>x</v> <v>y</v> <m c=5>IN</m> c) <m c=6>/\</m>
+    (<m c=7>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=5>IN</m> c <m c=6>/\</m> <v>y</v> <m c=5>IN</m> c <m c=8>==&gt;</m> add <v>x</v> <v>y</v> = add <v>y</v> <v>x</v>) <m c=6>/\</m>
+    (<m c=7>!</m><v>x</v> <v>y</v> <v>w</v>. <v>x</v> <m c=5>IN</m> c <m c=6>/\</m> <v>y</v> <m c=5>IN</m> c <m c=6>/\</m> <v>w</v> <m c=5>IN</m> c
+             <m c=8>==&gt;</m> add <v>x</v> (add <v>y</v> <v>w</v>) = add (add <v>x</v> <v>y</v>) <v>w</v>) <m c=6>/\</m>
+    (<m c=7>!</m><v>x</v>. <v>x</v> <m c=5>IN</m> c <m c=8>==&gt;</m> add z <v>x</v> = <v>x</v>)`</t>;;
+
+<k>let</k> <d s=23>beal_cone_csum_op</d> = <m c=3>new_definition</m>
+ <t>`<d s=24>beal_cone_csum_op</d> (c:A-&gt;<m c=4>bool</m>,add:A-&gt;A-&gt;A,z:A) =
+    \<v>x</v> <v>y</v>. if <v>x</v> <m c=5>IN</m> c <m c=6>/\</m> <v>y</v> <m c=5>IN</m> c then add <v>x</v> <v>y</v>
+          else if <v>x</v> <m c=5>IN</m> c then <v>y</v>
+          else if <v>y</v> <m c=5>IN</m> c then <v>x</v>
+          else @<v>w</v>. <m c=9>~</m>(<v>w</v> <m c=5>IN</m> c)`</t>;;
+
+<k>let</k> <d s=27>beal_cone_csum</d> = <m c=3>new_definition</m>
+ <t>`<d s=28>beal_cone_csum</d> (c:A-&gt;<m c=4>bool</m>,add:A-&gt;A-&gt;A,z:A) (J:K-&gt;<m c=4>bool</m>) (f:K-&gt;A) =
+    <m c=10>iterate</m> (<a s=24>beal_cone_csum_op</a> (c,add,z)) {j | j <m c=5>IN</m> J <m c=6>/\</m> f j <m c=5>IN</m> c} f`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The patched operation is monoidal with neutral element z.                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=31>BEAL_CONE_CSUM_NEUTRAL</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>)
+        <m c=8>==&gt;</m> <m c=12>neutral</m> (<a s=24>beal_cone_csum_op</a> (<v>c</v>,<v>add</v>,<v>z</v>)) = <v>z</v>`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=7>beal_cone_cmonoid</a>] <m c=15>THEN</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<m c=18>neutral</m>; <a s=23>beal_cone_csum_op</a>] <m c=15>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[]);;
+
+<k>let</k> <d s=50>BEAL_CONE_CSUM_MONOIDAL</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>)
+        <m c=8>==&gt;</m> <m c=20>monoidal</m> (<a s=24>beal_cone_csum_op</a> (<v>c</v>,<v>add</v>,<v>z</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=21>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<k>fun</k> th -&gt;
+    <m c=16>REWRITE_TAC</m>[<m c=23>monoidal</m>; <m c=24>MATCH_MP</m> <a s=31>BEAL_CONE_CSUM_NEUTRAL</a> <a href="#L73">th</a>]) <m c=15>THEN</m>
+  <m c=25>POP_ASSUM</m> <m c=26>MP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=7>beal_cone_cmonoid</a>; <a s=23>beal_cone_csum_op</a>] <m c=15>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The sum: typing, clauses, congruence.                                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=65>BEAL_CONE_CSUM_IN</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v> (<v>J</v>:K-&gt;<m c=4>bool</m>) <v>f</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>) <m c=8>==&gt;</m> <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>J</v> <v>f</v> <m c=5>IN</m> <v>c</v>`</t>,
+  <m c=13>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=27>beal_cone_csum</a>] <m c=15>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=26>MP_TAC</m> <m c=27>o</m> <m c=28>ISPEC</m> <t>`\<v>x</v>:A. <v>x</v> <m c=5>IN</m> c`</t> <m c=27>o</m>
+    <m c=24>MATCH_MP</m> (<m c=29>INST_TYPE</m> [<t>`:K`</t>,<t>`:A`</t>] <m c=30>ITERATE_CLOSED</m>) <m c=27>o</m>
+    <m c=24>MATCH_MP</m> <a s=50>BEAL_CONE_CSUM_MONOIDAL</a>) <m c=15>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=31>BEAL_CONE_CSUM_NEUTRAL</a>; <a s=7>beal_cone_cmonoid</a>; <a s=23>beal_cone_csum_op</a>]);;
+
+<k>let</k> <d s=74>BEAL_CONE_CSUM_CLAUSES</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>)
+        <m c=8>==&gt;</m> (<m c=7>!</m><v>f</v>:K-&gt;A. <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) {} <v>f</v> = <v>z</v>) <m c=6>/\</m>
+            (<m c=7>!</m><v>x</v> (<v>f</v>:K-&gt;A) <v>s</v>.
+                <m c=31>FINITE</m> <v>s</v>
+                <m c=8>==&gt;</m> <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) (<v>x</v> <m c=32>INSERT</m> <v>s</v>) <v>f</v> =
+                    (if <v>f</v> <v>x</v> <m c=5>IN</m> <v>c</v> <m c=8>==&gt;</m> <v>x</v> <m c=5>IN</m> <v>s</v>
+                     then <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>s</v> <v>f</v>
+                     else <v>add</v> (<v>f</v> <v>x</v>) (<a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>s</v> <v>f</v>)))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=21>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<a s=27>beal_cone_csum</a>; <m c=33>SET_RULE</m> <t>`{x:K | x <m c=5>IN</m> {} <m c=6>/\</m> P x} = {}`</t>;
+    <m c=34>INSERT_RESTRICT</m>] <m c=15>THEN</m>
+  <m c=13>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m> <m c=35>TRY</m> <m c=36>COND_CASES_TAC</m> <m c=15>THEN</m>
+  <m c=37>ASM_SIMP_TAC</m>[<m c=38>ITERATE_CLAUSES</m>; <a s=50>BEAL_CONE_CSUM_MONOIDAL</a>;
+    <a s=31>BEAL_CONE_CSUM_NEUTRAL</a>; <m c=39>FINITE_RESTRICT</m>; <m c=40>IN_ELIM_THM</m>] <m c=15>THEN</m>
+  <m c=26>MP_TAC</m>(<m c=41>ISPECL</m> [<t>`c:A-&gt;<m c=4>bool</m>`</t>; <t>`add:A-&gt;A-&gt;A`</t>; <t>`z:A`</t>; <t>`s:K-&gt;<m c=4>bool</m>`</t>; <t>`f:K-&gt;A`</t>]
+    <a s=65>BEAL_CONE_CSUM_IN</a>) <m c=15>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=27>beal_cone_csum</a>; <a s=23>beal_cone_csum_op</a>]);;
+
+<k>let</k> <d s=97>BEAL_CONE_CSUM_EQ</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v> (<v>J</v>:K-&gt;<m c=4>bool</m>) <v>f</v> <v>g</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>) <m c=6>/\</m> (<m c=7>!</m><v>j</v>. <v>j</v> <m c=5>IN</m> <v>J</v> <m c=8>==&gt;</m> <v>f</v> <v>j</v> = <v>g</v> <v>j</v>)
+        <m c=8>==&gt;</m> <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>J</v> <v>f</v> = <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>J</v> <v>g</v>`</t>,
+  <m c=13>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=27>beal_cone_csum</a>] <m c=15>THEN</m>
+  <m c=42>SUBGOAL_THEN</m> <t>`{j:K | j <m c=5>IN</m> J <m c=6>/\</m> (f j:A) <m c=5>IN</m> c} = {j | j <m c=5>IN</m> J <m c=6>/\</m> g j <m c=5>IN</m> c}`</t>
+  <m c=43>SUBST1_TAC</m> <m c=44>THENL</m>
+   [<m c=16>REWRITE_TAC</m>[<m c=45>EXTENSION</m>; <m c=40>IN_ELIM_THM</m>] <m c=15>THEN</m> <m c=46>ASM_MESON_TAC</m>[]; <m c=47>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=50>BEAL_CONE_CSUM_MONOIDAL</a>; <m c=48>ITERATE_EQ</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Reindexing (a singleton, a disjoint union, an injective image, the sum of *)</c>
+<c>(* two families), stated once for all monoids on carriers.                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=112>BEAL_CONE_CSUM_SING</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v> (<v>f</v>:K-&gt;A) <v>x</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>) <m c=6>/\</m> <v>f</v> <v>x</v> <m c=5>IN</m> <v>c</v>
+        <m c=8>==&gt;</m> <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) {<v>x</v>} <v>f</v> = <v>f</v> <v>x</v>`</t>,
+  <m c=19>ASM_SMT_TAC</m>[<a s=74>BEAL_CONE_CSUM_CLAUSES</a>; <m c=49>FINITE_EMPTY</m>; <a s=7>beal_cone_cmonoid</a>]);;
+
+<k>let</k> <d s=115>BEAL_CONE_CSUM_UNION</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v> (<v>f</v>:K-&gt;A) <v>s</v> <v>t</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>) <m c=6>/\</m> <m c=31>FINITE</m> <v>s</v> <m c=6>/\</m> <m c=31>FINITE</m> <v>t</v> <m c=6>/\</m> <m c=50>DISJOINT</m> <v>s</v> <v>t</v>
+        <m c=8>==&gt;</m> <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) (<v>s</v> <m c=51>UNION</m> <v>t</v>) <v>f</v> =
+            <v>add</v> (<a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>s</v> <v>f</v>) (<a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>t</v> <v>f</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=26>MP_TAC</m>(<m c=41>ISPECL</m> [<t>`c:A-&gt;<m c=4>bool</m>`</t>; <t>`add:A-&gt;A-&gt;A`</t>; <t>`z:A`</t>; <t>`s:K-&gt;<m c=4>bool</m>`</t>; <t>`f:K-&gt;A`</t>]
+    <a s=65>BEAL_CONE_CSUM_IN</a>) <m c=15>THEN</m>
+  <m c=26>MP_TAC</m>(<m c=41>ISPECL</m> [<t>`c:A-&gt;<m c=4>bool</m>`</t>; <t>`add:A-&gt;A-&gt;A`</t>; <t>`z:A`</t>; <t>`t:K-&gt;<m c=4>bool</m>`</t>; <t>`f:K-&gt;A`</t>]
+    <a s=65>BEAL_CONE_CSUM_IN</a>) <m c=15>THEN</m>
+  <m c=52>ASM_REWRITE_TAC</m>[<a s=27>beal_cone_csum</a>] <m c=15>THEN</m> <m c=13>REPEAT</m> <m c=21>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=42>SUBGOAL_THEN</m>
+   <t>`{j:K | j <m c=5>IN</m> s <m c=51>UNION</m> t <m c=6>/\</m> (f j:A) <m c=5>IN</m> c} =
+    {j | j <m c=5>IN</m> s <m c=6>/\</m> f j <m c=5>IN</m> c} <m c=51>UNION</m> {j | j <m c=5>IN</m> t <m c=6>/\</m> f j <m c=5>IN</m> c}`</t>
+  <m c=43>SUBST1_TAC</m> <m c=44>THENL</m> [<m c=53>SET_TAC</m>[]; <m c=47>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=54>ASSUME_TAC</m> <m c=27>o</m> <m c=24>MATCH_MP</m> <a s=50>BEAL_CONE_CSUM_MONOIDAL</a>) <m c=15>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<k>fun</k> th -&gt;
+    <m c=55>W</m>(<m c=26>MP_TAC</m> <m c=27>o</m> <m c=56>PART_MATCH</m> (<m c=57>lhand</m> <m c=27>o</m> <m c=58>rand</m>)
+      (<m c=24>MATCH_MP</m> (<m c=29>INST_TYPE</m> [<t>`:K`</t>,<t>`:A`</t>] <m c=59>ITERATE_UNION</m>) <a href="#L148">th</a>) <m c=27>o</m> <m c=57>lhand</m> <m c=27>o</m> snd)) <m c=15>THEN</m>
+  <m c=60>ANTS_TAC</m> <m c=44>THENL</m>
+   [<m c=37>ASM_SIMP_TAC</m>[<m c=39>FINITE_RESTRICT</m>] <m c=15>THEN</m>
+    <m c=61>UNDISCH_TAC</m> <t>`<m c=50>DISJOINT</m> (s:K-&gt;<m c=4>bool</m>) t`</t> <m c=15>THEN</m> <m c=53>SET_TAC</m>[];
+    <m c=62>DISCH_THEN</m> <m c=43>SUBST1_TAC</m>] <m c=15>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=23>beal_cone_csum_op</a>]);;
+
+<k>let</k> <d s=142>BEAL_CONE_CSUM_IMAGE</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v> (<v>f</v>:K-&gt;A) (<v>g</v>:L-&gt;K) <v>s</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>) <m c=6>/\</m>
+        (<m c=7>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=5>IN</m> <v>s</v> <m c=6>/\</m> <v>y</v> <m c=5>IN</m> <v>s</v> <m c=6>/\</m> <v>g</v> <v>x</v> = <v>g</v> <v>y</v> <m c=8>==&gt;</m> <v>x</v> = <v>y</v>)
+        <m c=8>==&gt;</m> <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) (<m c=63>IMAGE</m> <v>g</v> <v>s</v>) <v>f</v> =
+            <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>s</v> (\<v>x</v>. <v>f</v> (<v>g</v> <v>x</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=27>beal_cone_csum</a>] <m c=15>THEN</m>
+  <m c=42>SUBGOAL_THEN</m>
+   <t>`{j:K | j <m c=5>IN</m> <m c=63>IMAGE</m> (g:L-&gt;K) s <m c=6>/\</m> (f j:A) <m c=5>IN</m> c} =
+    <m c=63>IMAGE</m> g {x | x <m c=5>IN</m> s <m c=6>/\</m> f (g x) <m c=5>IN</m> c}`</t>
+  <m c=43>SUBST1_TAC</m> <m c=44>THENL</m> [<m c=53>SET_TAC</m>[]; <m c=47>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=50>BEAL_CONE_CSUM_MONOIDAL</a>; <m c=64>ITERATE_IMAGE</m>; <m c=65>o_DEF</m>]);;
+
+<k>let</k> <d s=149>BEAL_CONE_CSUM_ADD</d> = <m c=11>prove</m>
+ (<t>`<m c=7>!</m>(<v>c</v>:A-&gt;<m c=4>bool</m>) <v>add</v> <v>z</v> (<v>f</v>:K-&gt;A) <v>g</v> <v>s</v>.
+        <a s=12>beal_cone_cmonoid</a> (<v>c</v>,<v>add</v>,<v>z</v>) <m c=6>/\</m> <m c=31>FINITE</m> <v>s</v> <m c=6>/\</m>
+        (<m c=7>!</m><v>j</v>. <v>j</v> <m c=5>IN</m> <v>s</v> <m c=8>==&gt;</m> <v>f</v> <v>j</v> <m c=5>IN</m> <v>c</v> <m c=6>/\</m> <v>g</v> <v>j</v> <m c=5>IN</m> <v>c</v>)
+        <m c=8>==&gt;</m> <a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>s</v> (\<v>j</v>. <v>add</v> (<v>f</v> <v>j</v>) (<v>g</v> <v>j</v>)) =
+            <v>add</v> (<a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>s</v> <v>f</v>) (<a s=28>beal_cone_csum</a> (<v>c</v>,<v>add</v>,<v>z</v>) <v>s</v> <v>g</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=17>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=26>MP_TAC</m>(<m c=41>ISPECL</m> [<t>`c:A-&gt;<m c=4>bool</m>`</t>; <t>`add:A-&gt;A-&gt;A`</t>; <t>`z:A`</t>; <t>`s:K-&gt;<m c=4>bool</m>`</t>; <t>`f:K-&gt;A`</t>]
+    <a s=65>BEAL_CONE_CSUM_IN</a>) <m c=15>THEN</m>
+  <m c=26>MP_TAC</m>(<m c=41>ISPECL</m> [<t>`c:A-&gt;<m c=4>bool</m>`</t>; <t>`add:A-&gt;A-&gt;A`</t>; <t>`z:A`</t>; <t>`s:K-&gt;<m c=4>bool</m>`</t>; <t>`g:K-&gt;A`</t>]
+    <a s=65>BEAL_CONE_CSUM_IN</a>) <m c=15>THEN</m>
+  <m c=52>ASM_REWRITE_TAC</m>[<a s=27>beal_cone_csum</a>] <m c=15>THEN</m>
+  <m c=42>SUBGOAL_THEN</m>
+   <t>`{j:K | j <m c=5>IN</m> s <m c=6>/\</m> (f j:A) <m c=5>IN</m> c} = s <m c=6>/\</m>
+    {j:K | j <m c=5>IN</m> s <m c=6>/\</m> (g j:A) <m c=5>IN</m> c} = s <m c=6>/\</m>
+    {j:K | j <m c=5>IN</m> s <m c=6>/\</m> (add (f j) (g j):A) <m c=5>IN</m> c} = s`</t>
+  (<k>fun</k> th -&gt; <m c=16>REWRITE_TAC</m>[<a href="#L186">th</a>]) <m c=44>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=7>beal_cone_cmonoid</a>];
+    <m c=13>REPEAT</m> <m c=21>DISCH_TAC</m>] <m c=15>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=54>ASSUME_TAC</m> <m c=27>o</m> <m c=24>MATCH_MP</m> <a s=50>BEAL_CONE_CSUM_MONOIDAL</a>) <m c=15>THEN</m>
+  <m c=66>TRANS_TAC</m> <m c=67>EQ_TRANS</m>
+   <t>`<m c=10>iterate</m> (<a s=24>beal_cone_csum_op</a> (c:A-&gt;<m c=4>bool</m>,add,z)) (s:K-&gt;<m c=4>bool</m>)
+      (\<v>j</v>. <a s=24>beal_cone_csum_op</a> (c,add,z) (f <v>j</v>) (g <v>j</v>))`</t> <m c=15>THEN</m>
+  <m c=68>CONJ_TAC</m> <m c=44>THENL</m>
+   [<m c=22>FIRST_ASSUM</m>(<k>fun</k> th -&gt;
+      <m c=69>MATCH_MP_TAC</m>(<m c=24>MATCH_MP</m> (<m c=29>INST_TYPE</m> [<t>`:K`</t>,<t>`:A`</t>] <m c=48>ITERATE_EQ</m>) <a href="#L194">th</a>)) <m c=15>THEN</m>
+    <m c=37>ASM_SIMP_TAC</m>[<a s=23>beal_cone_csum_op</a>];
+    <m c=47>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<k>fun</k> th -&gt;
+    <m c=37>ASM_SIMP_TAC</m>[<m c=24>MATCH_MP</m> (<m c=29>INST_TYPE</m> [<t>`:K`</t>,<t>`:A`</t>] <m c=70>ITERATE_OP</m>) <a href="#L198">th</a>]) <m c=15>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=23>beal_cone_csum_op</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[391,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2868,"../../hol-light/class.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2917,"../../hol-light/theorems.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,36,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,37,12],[0,1065,6264],[7,114,75],[0,47507,6189],[8,39,680],[0,4771,6041],[9,98,68],[0,4917,6043],[9,244,70],[0,4832,6042],[9,159,69],[4,45,1],[4,46,13],[0,5102,6047],[9,429,74],[4,52,2],[4,53,14],[0,53185,6244],[10,337,345],[4,60,3],[0,6709,747],[11,907,115],[0,53165,6241],[10,317,342],[0,5985,648],[11,183,16],[0,6320,697],[11,518,65],[0,5936,640],[11,134,8],[0,7614,820],[12,666,55],[0,6490,721],[11,688,89],[0,53164,5584],[10,316,33],[0,27784,2842],[13,1875,62],[4,68,4],[0,53168,6242],[10,320,343],[0,6234,689],[11,432,57],[0,6075,670],[11,273,38],[0,53167,5585],[10,319,34],[0,5702,629],[6,501,17],[0,6061,666],[11,259,34],[0,6248,690],[11,446,58],[4,82,5],[0,98,109],[14,28,7],[0,4959,580],[9,286,35],[0,1510,282],[7,559,60],[0,53354,5606],[10,506,55],[4,91,6],[0,47602,6205],[8,134,696],[0,47549,6193],[8,81,684],[0,47818,4926],[8,350,55],[0,47828,4928],[8,360,57],[0,5982,647],[11,180,15],[0,9322,990],[15,405,56],[0,7686,841],[12,738,76],[0,53277,5600],[10,429,49],[0,48905,5121],[8,1437,250],[0,47531,4875],[8,63,4],[0,4967,581],[9,294,36],[4,111,7],[0,6507,724],[11,705,92],[0,6206,685],[11,404,53],[0,5936,641],[11,134,9],[0,47513,4872],[8,45,1],[0,11267,1107],[16,979,70],[0,5979,646],[11,177,14],[0,53507,5617],[10,659,66],[4,126,8],[0,48882,5119],[8,1414,248],[4,132,9],[0,47591,6203],[8,123,694],[0,47559,6195],[8,91,686],[0,7623,824],[12,675,59],[0,47802,4925],[8,334,54],[0,6051,664],[11,249,32],[0,96,108],[14,26,6],[0,5648,627],[6,447,15],[0,4286,498],[17,22,0],[0,1361,263],[7,410,41],[0,53287,5601],[10,439,50],[0,6564,732],[11,762,100],[0,6260,692],[11,458,60],[0,6441,711],[11,639,79],[4,157,10],[0,47613,6207],[8,145,698],[0,53439,5614],[10,591,63],[0,9438,1000],[18,18,0],[4,170,11],[0,6405,706],[11,603,74],[19,33,4],[0,7761,850],[0,6340,699],[11,538,67],[0,6384,705],[11,582,73],[0,53586,5623],[10,738,72]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[15,16],[17,18],[19,20],[21,22],[25,26],[29,30],[32,33],[34,35],[36,37],[38,39],[40,41],[42,43],[44,45],[46,47],[48,49],[51,52],[53,54],[55,56],[57,58],[59,60],[61,62],[63,64],[66,67],[68,69],[70,71],[72,73],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[87,88],[89,90],[91,92],[93,94],[95,96],[98,99],[100,101],[102,103],[104,105],[106,107],[108,109],[110,111],[113,114],[116,117],[118,119],[120,121],[122,123],[124,125],[126,127],[128,129],[130,131],[132,133],[134,135],[136,137],[138,139],[140,141],[143,144],[145,146],[147,148],[150,151],[152,153],[154,155],[156,157],[158,159]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

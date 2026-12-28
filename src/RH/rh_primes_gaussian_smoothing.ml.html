@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_primes_gaussian_smoothing.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_primes_gaussian_smoothing.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_primes_gaussian_smoothing.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (6)</summary><ul class="outline"><li class="k-theorem"><a href="#L29" title="RH_PRIMES_GAUSSIAN_INTEGRATE">RH_PRIMES_GAUSSIAN_INTEGRATE</a></li>
+<li class="k-theorem"><a href="#L61" title="RH_PRIMES_GAUSSIAN_FINITE_CUTOFF">RH_PRIMES_GAUSSIAN_FINITE_CUTOFF</a></li>
+<li class="k-theorem"><a href="#L76" title="RH_PRIMES_GAUSSIAN_ABSORB">RH_PRIMES_GAUSSIAN_ABSORB</a></li>
+<li class="k-theorem"><a href="#L94" title="RH_PRIMES_GAUSSIAN_GOOD_BOX_SMOOTHED">RH_PRIMES_GAUSSIAN_GOOD_BOX_SMOOTHED</a></li>
+<li class="k-theorem"><a href="#L137" title="ERH_PRIMES_GAUSSIAN_AVOID">ERH_PRIMES_GAUSSIAN_AVOID</a></li>
+<li class="k-theorem"><a href="#L148" title="ERH_PRIMES_GAUSSIAN_RECTANGLE">ERH_PRIMES_GAUSSIAN_RECTANGLE</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="rh_primes_gaussian_contour.ml.html">RH/rh_primes_gaussian_contour.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="erh_primes_gaussian_proof.ml.html">RH/erh_primes_gaussian_proof.ml</a></li><li><a href="rh_primes_gaussian_proof.ml.html">RH/rh_primes_gaussian_proof.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="200"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Smoothing and truncation: integrate the pure Gaussian estimate over an    *)</c>
+<c>(* interval of length b of log dilations, with a single finite prime cutoff. *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding:                                                                 *)</c>
+<c>(*  - For all sufficiently large T is an explicit threshold:                 *)</c>
+<c>(*    ?T0. !tt. T0 &lt;= tt ==&gt; ... (tt is the log scale T).                    *)</c>
+<c>(*  - The sum over the primes of w(p) times the cut-off weight is the        *)</c>
+<c>(*    finite sum over {p | prime p /\ abs(log p - tt + u) &lt;= R}.             *)</c>
+<c>(*  - At the end of the file: the choice of the rectangle around the pole    *)</c>
+<c>(*    for any set of poles that is finite in every compact part of the       *)</c>
+<c>(*    half-plane Re z &gt; 1/2 (ERH_PRIMES_GAUSSIAN_AVOID,                      *)</c>
+<c>(*    ERH_PRIMES_GAUSSIAN_RECTANGLE); RH/rh_primes_gaussian_proof.ml and     *)</c>
+<c>(*    RH/erh_primes_gaussian_proof.ml both use it.                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Overload priority: prioritize_real (stated in the preamble).              *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_primes_gaussian_contour.ml.html"><g>"RH/rh_primes_gaussian_contour.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Integrating the pure Gaussian estimate over an interval.                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>RH_PRIMES_GAUSSIAN_INTEGRATE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>w</v> <v>r</v> <v>S</v> <v>s</v> <v>v</v> <v>t</v> <v>E</v> <v>b</v>.
+        <m c=5>FINITE</m> <v>S</v> <m c=6>/\</m> <m c=5>FINITE</m> <v>s</v> <m c=6>/\</m> <m c=7>&amp;</m>0 <m c=8>&lt;=</m> <v>b</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>y</v>. <v>y</v> <m c=9>IN</m> real_interval[<m c=7>&amp;</m>0,<v>b</v>]
+             <m c=10>==&gt;</m> <m c=11>sum</m> <v>S</v> (\<v>z</v>. <a s=31>Re</a>(<v>r</v> <v>z</v> <m c=12>*</m> <a s=38>rh_primes_gaussian_kernel</a> <v>v</v> (<v>t</v> <m c=13>+</m> <v>y</v>) <v>z</v>)) <m c=8>&lt;=</m>
+                 <m c=11>sum</m> <v>s</v> (\<v>p</v>. <v>w</v> <v>p</v> <m c=12>*</m> <a s=45>rh_primes_gaussian_density</a> <v>v</v> (<a s=46>log</a>(<m c=7>&amp;</m><v>p</v>) <m c=14>-</m> (<v>t</v> <m c=13>+</m> <v>y</v>))) <m c=13>+</m>
+                 <v>E</v>)
+        <m c=10>==&gt;</m> <m c=11>sum</m> <v>S</v> (\<v>z</v>. <a s=31>Re</a>(<v>r</v> <v>z</v> <m c=12>*</m> <a s=54>rh_primes_gaussian_interval_factor</a> <v>b</v> <v>z</v> <m c=12>*</m>
+                          <a s=38>rh_primes_gaussian_kernel</a> <v>v</v> <v>t</v> <v>z</v>)) <m c=8>&lt;=</m>
+            <m c=11>sum</m> <v>s</v> (\<v>p</v>. <v>w</v> <v>p</v> <m c=12>*</m> <a s=55>rh_primes_gaussian_weight</a> <v>b</v> <v>v</v> (<a s=46>log</a>(<m c=7>&amp;</m><v>p</v>) <m c=14>-</m> <v>t</v>)) <m c=13>+</m> <v>b</v> <m c=12>*</m> <v>E</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=18>MATCH_MP_TAC</m> <a s=64>HAS_REAL_INTEGRAL_LE</a> <m c=17>THEN</m>
+  <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m>
+   [<t>`\<v>y</v>. <m c=11>sum</m> S (\<v>z</v>. <a s=31>Re</a>(r <v>z</v> <m c=12>*</m> <a s=38>rh_primes_gaussian_kernel</a> v (t <m c=13>+</m> <v>y</v>) <v>z</v>))`</t>;
+    <t>`\<v>y</v>. <m c=11>sum</m> s (\<v>p</v>. w <v>p</v> <m c=12>*</m> <a s=45>rh_primes_gaussian_density</a> v (<a s=46>log</a>(<m c=7>&amp;</m><v>p</v>) <m c=14>-</m> (t <m c=13>+</m> <v>y</v>))) <m c=13>+</m> E`</t>;
+    <t>`real_interval[<m c=7>&amp;</m>0,b]`</t>] <m c=17>THEN</m>
+  <m c=21>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=22>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_SIMP_TAC</m>[<a s=77>HAS_REAL_INTEGRAL_SUM</a>; <a s=78>RH_PRIMES_GAUSSIAN_RESIDUE_KERNEL_INTEGRAL</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`b <m c=12>*</m> E = E <m c=12>*</m> (b <m c=14>-</m> <m c=7>&amp;</m>0)`</t> <m c=27>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=28>REAL_ARITH_TAC</m>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <a s=89>HAS_REAL_INTEGRAL_ADD</a> <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=90>HAS_REAL_INTEGRAL_CONST</a>] <m c=17>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <a s=77>HAS_REAL_INTEGRAL_SUM</a> <m c=17>THEN</m> <m c=21>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=29>X_GEN_TAC</m> <t>`p:<m c=30>num</m>`</t> <m c=17>THEN</m> <m c=31>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <a s=97>HAS_REAL_INTEGRAL_LMUL</a> <m c=17>THEN</m>
+  <m c=32>REWRITE_TAC</m>[<m c=33>REAL_ARITH</m> <t>`x <m c=14>-</m> (t <m c=13>+</m> y) = (x <m c=14>-</m> t) <m c=14>-</m> y`</t>] <m c=17>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <a s=106>RH_PRIMES_GAUSSIAN_WEIGHT_EQ</a> <m c=17>THEN</m> <m c=21>ASM_REWRITE_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Finitely many primes in a logarithmic window.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=107>RH_PRIMES_GAUSSIAN_FINITE_CUTOFF</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>x</v> <v>R</v>. <m c=5>FINITE</m> {p | <m c=34>prime</m> p <m c=6>/\</m> <m c=35>abs</m>(<a s=46>log</a>(<m c=7>&amp;</m>p) <m c=14>-</m> <v>x</v>) <m c=8>&lt;=</m> <v>R</v>}`</t>,
+  <m c=15>REPEAT</m> <m c=36>GEN_TAC</m> <m c=17>THEN</m>
+  <m c=37>MP_TAC</m>(<m c=38>SPEC</m> <t>`<a s=120>exp</a>(R <m c=13>+</m> x)`</t> <m c=39>REAL_ARCH_SIMPLE</m>) <m c=17>THEN</m>
+  <m c=40>DISCH_THEN</m>(<m c=41>X_CHOOSE_TAC</m> <t>`N:<m c=30>num</m>`</t>) <m c=17>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <m c=42>FINITE_SUBSET</m> <m c=17>THEN</m> <m c=20>EXISTS_TAC</m> <t>`{p:<m c=30>num</m> | p <m c=8>&lt;=</m> N}`</t> <m c=17>THEN</m>
+  <m c=32>REWRITE_TAC</m>[<m c=43>FINITE_NUMSEG_LE</m>; <m c=44>SUBSET</m>; <m c=45>IN_ELIM_THM</m>] <m c=17>THEN</m>
+  <m c=29>X_GEN_TAC</m> <t>`p:<m c=30>num</m>`</t> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=32>REWRITE_TAC</m>[<m c=46>GSYM</m> <m c=47>REAL_OF_NUM_LE</m>] <m c=17>THEN</m>
+  <m c=48>TRANS_TAC</m> <m c=49>REAL_LE_TRANS</m> <t>`<a s=120>exp</a>(R <m c=13>+</m> x)`</t> <m c=17>THEN</m>
+  <m c=50>ASM_SMT_TAC</m>[<a s=145>PRIME_IMP_NZ</a>; <a s=146>EXP_LOG</a>; <a s=147>REAL_EXP_MONO_LE</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The error is absorbed for large T.                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=148>RH_PRIMES_GAUSSIAN_ABSORB</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>delta</v> <v>b</v> <v>C</v>.
+        <m c=7>&amp;</m>0 <m c=51>&lt;</m> <v>delta</v>
+        <m c=10>==&gt;</m> <m c=52>?</m><v>T0</v>. <m c=4>!</m><v>tt</v>. <v>T0</v> <m c=8>&lt;=</m> <v>tt</v>
+                      <m c=10>==&gt;</m> <v>b</v> <m c=12>*</m> (<v>C</v> <m c=12>*</m> <a s=157>rh_primes_gaussian_err</a> <v>delta</v> <v>tt</v>) <m c=8>&lt;=</m>
+                          <a s=120>exp</a>((<m c=53>--</m>(<m c=7>&amp;</m>1) <m c=54>/</m> <m c=7>&amp;</m>2 <m c=13>+</m> <m c=7>&amp;</m>5 <m c=12>*</m> <v>delta</v>) <m c=12>*</m> <v>tt</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=20>EXISTS_TAC</m> <t>`<m c=35>abs</m>(b <m c=12>*</m> C) <m c=54>/</m> (<m c=7>&amp;</m>2 <m c=12>*</m> delta)`</t> <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=32>REWRITE_TAC</m>[<a s=164>rh_primes_gaussian_err</a>; <m c=55>REAL_MUL_ASSOC</m>] <m c=17>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`(<m c=53>--</m>(<m c=7>&amp;</m>1) <m c=54>/</m> <m c=7>&amp;</m>2 <m c=13>+</m> <m c=7>&amp;</m>5 <m c=12>*</m> delta) <m c=12>*</m> tt =
+                <m c=7>&amp;</m>2 <m c=12>*</m> delta <m c=12>*</m> tt <m c=13>+</m> (<m c=53>--</m>(<m c=7>&amp;</m>1) <m c=54>/</m> <m c=7>&amp;</m>2 <m c=13>+</m> <m c=7>&amp;</m>3 <m c=12>*</m> delta) <m c=12>*</m> tt`</t>
+  <m c=27>SUBST1_TAC</m> <m c=23>THENL</m> [<m c=28>REAL_ARITH_TAC</m>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=50>ASM_SMT_TAC</m>[<a s=167>REAL_EXP_ADD</a>; <m c=56>REAL_LE_RMUL</m>; <a s=170>REAL_EXP_POS_LE</a>; <a s=171>REAL_EXP_LE_X</a>;
+    <m c=57>REAL_LE_LDIV_EQ</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The smoothed explicit formula on a good box.                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=174>RH_PRIMES_GAUSSIAN_GOOD_BOX_SMOOTHED</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>D</v> <v>w</v> <v>r</v> <v>S</v> <v>delta</v> <v>c</v> <v>a</v> <v>H</v> <v>b</v>.
+        <a s=175>rh_primes_gaussian_good_box</a> <v>D</v> <v>r</v> <v>S</v> <v>delta</v> <v>c</v> <v>a</v> <v>H</v> <m c=6>/\</m>
+        <a s=176>rh_primes_gaussian_at_two</a> <v>D</v> <v>w</v> <m c=6>/\</m>
+        <m c=58>real_summable</m> {p | <m c=34>prime</m> p} (\<v>p</v>. <m c=35>abs</m>(<v>w</v> <v>p</v>) <m c=12>*</m> <a s=120>exp</a>(<m c=53>--</m><a s=46>log</a>(<m c=7>&amp;</m><v>p</v>))) <m c=6>/\</m>
+        <m c=7>&amp;</m>0 <m c=51>&lt;</m> <v>delta</v> <m c=6>/\</m> <v>delta</v> <m c=51>&lt;</m> <m c=7>&amp;</m>1 <m c=54>/</m> <m c=7>&amp;</m>1000 <m c=6>/\</m> <m c=7>&amp;</m>0 <m c=51>&lt;</m> <v>c</v> <m c=6>/\</m>
+        <v>c</v> <m c=8>&lt;=</m> <v>delta</v> <m c=59>pow</m> 2 <m c=54>/</m> <m c=7>&amp;</m>10 <m c=59>pow</m> 12 <m c=6>/\</m> <m c=7>&amp;</m>0 <m c=51>&lt;</m> <v>b</v>
+        <m c=10>==&gt;</m> <m c=52>?</m><v>T0</v>. <m c=4>!</m><v>tt</v>. <v>T0</v> <m c=8>&lt;=</m> <v>tt</v>
+                <m c=10>==&gt;</m> <m c=4>!</m><v>u</v> <v>R</v>. <m c=35>abs</m> <v>u</v> <m c=8>&lt;=</m> <v>delta</v> <m c=12>*</m> <v>tt</v> <m c=6>/\</m> <v>delta</v> <m c=12>*</m> <v>tt</v> <m c=54>/</m> <m c=7>&amp;</m>10000 <m c=8>&lt;=</m> <v>R</v>
+                    <m c=10>==&gt;</m> <m c=11>sum</m> <v>S</v> (\<v>z</v>. <a s=31>Re</a>(<v>r</v> <v>z</v> <m c=12>*</m> <a s=54>rh_primes_gaussian_interval_factor</a> <v>b</v> <v>z</v> <m c=12>*</m>
+                                      <a s=38>rh_primes_gaussian_kernel</a> (<v>c</v> <m c=12>*</m> <v>tt</v>) (<v>tt</v> <m c=14>-</m> <v>u</v>) <v>z</v>)) <m c=14>-</m>
+                        <a s=120>exp</a>((<m c=53>--</m>(<m c=7>&amp;</m>1) <m c=54>/</m> <m c=7>&amp;</m>2 <m c=13>+</m> <m c=7>&amp;</m>5 <m c=12>*</m> <v>delta</v>) <m c=12>*</m> <v>tt</v>) <m c=8>&lt;=</m>
+                        <m c=11>sum</m> {p | <m c=34>prime</m> p <m c=6>/\</m> <m c=35>abs</m>(<a s=46>log</a>(<m c=7>&amp;</m>p) <m c=14>-</m> <v>tt</v> <m c=13>+</m> <v>u</v>) <m c=8>&lt;=</m> <v>R</v>}
+                            (\<v>p</v>. <v>w</v> <v>p</v> <m c=12>*</m> <a s=55>rh_primes_gaussian_weight</a> <v>b</v> (<v>c</v> <m c=12>*</m> <v>tt</v>)
+                                         (<a s=46>log</a>(<m c=7>&amp;</m><v>p</v>) <m c=14>-</m> <v>tt</v> <m c=13>+</m> <v>u</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=37>MP_TAC</m>(<m c=60>SPEC_ALL</m> <a s=187>RH_PRIMES_GAUSSIAN_GOOD_BOX_LOWER</a>) <m c=17>THEN</m>
+  <m c=21>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=40>DISCH_THEN</m>(<m c=41>X_CHOOSE_TAC</m> <t>`C:<m c=61>real</m>`</t>) <m c=17>THEN</m>
+  <m c=37>MP_TAC</m>(<m c=60>SPEC_ALL</m> <a s=148>RH_PRIMES_GAUSSIAN_ABSORB</a>) <m c=17>THEN</m>
+  <m c=21>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=40>DISCH_THEN</m>(<m c=41>X_CHOOSE_TAC</m> <t>`T1:<m c=61>real</m>`</t>) <m c=17>THEN</m>
+  <m c=20>EXISTS_TAC</m> <t>`max T1 (max (<m c=7>&amp;</m>2 <m c=54>/</m> c) ((<m c=7>&amp;</m>20000 <m c=12>*</m> b) <m c=54>/</m> delta))`</t> <m c=17>THEN</m>
+  <m c=29>X_GEN_TAC</m> <t>`tt:<m c=61>real</m>`</t> <m c=17>THEN</m> <m c=32>REWRITE_TAC</m>[<m c=62>REAL_MAX_LE</m>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=29>X_GEN_TAC</m> <t>`u:<m c=61>real</m>`</t> <m c=17>THEN</m> <m c=29>X_GEN_TAC</m> <t>`R:<m c=61>real</m>`</t> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=63>FIRST_X_ASSUM</m>(<m c=37>MP_TAC</m> <m c=64>o</m> <m c=38>SPEC</m> <t>`tt:<m c=61>real</m>`</t>) <m c=17>THEN</m> <m c=21>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=31>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=65>FIRST_ASSUM</m>(<m c=66>ASSUME_TAC</m> <m c=64>o</m> <m c=67>CONJUNCT1</m> <m c=64>o</m> <m c=68>GEN_REWRITE_RULE</m> <m c=69>I</m> [<a s=206>rh_primes_gaussian_good_box</a>]) <m c=17>THEN</m>
+  <m c=37>MP_TAC</m>(<m c=70>ISPECL</m>
+   [<t>`w:<m c=30>num</m>-&gt;<m c=61>real</m>`</t>; <t>`r:<a s=209>complex</a>-&gt;<a s=209>complex</a>`</t>; <t>`S:<a s=209>complex</a>-&gt;<m c=71>bool</m>`</t>;
+    <t>`{p | <m c=34>prime</m> p <m c=6>/\</m> <m c=35>abs</m>(<a s=46>log</a>(<m c=7>&amp;</m>p) <m c=14>-</m> tt <m c=13>+</m> u) <m c=8>&lt;=</m> R}`</t>; <t>`c <m c=12>*</m> tt:<m c=61>real</m>`</t>; <t>`tt <m c=14>-</m> u:<m c=61>real</m>`</t>;
+    <t>`C <m c=12>*</m> <a s=157>rh_primes_gaussian_err</a> delta tt`</t>; <t>`b:<m c=61>real</m>`</t>] <a s=7>RH_PRIMES_GAUSSIAN_INTEGRATE</a>) <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<m c=72>REAL_LT_IMP_LE</m>; <a s=107>RH_PRIMES_GAUSSIAN_FINITE_CUTOFF</a>;
+               <m c=33>REAL_ARITH</m> <t>`x <m c=14>-</m> tt <m c=13>+</m> u = x <m c=14>-</m> (tt <m c=14>-</m> u)`</t>] <m c=17>THEN</m>
+  <m c=73>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=29>X_GEN_TAC</m> <t>`y:<m c=61>real</m>`</t> <m c=17>THEN</m> <m c=32>REWRITE_TAC</m>[<a s=216>IN_REAL_INTERVAL</a>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+    <m c=63>FIRST_X_ASSUM</m> <m c=18>MATCH_MP_TAC</m> <m c=17>THEN</m>
+    <m c=32>REWRITE_TAC</m>[<a s=107>RH_PRIMES_GAUSSIAN_FINITE_CUTOFF</a>; <m c=44>SUBSET</m>; <m c=45>IN_ELIM_THM</m>] <m c=17>THEN</m>
+    <m c=50>ASM_SMT_TAC</m>[<a s=217>rh_primes_gaussian_window</a>; <m c=57>REAL_LE_LDIV_EQ</m>];
+    <m c=18>MATCH_MP_TAC</m>(<m c=33>REAL_ARITH</m> <t>`y <m c=8>&lt;=</m> e <m c=10>==&gt;</m> x <m c=8>&lt;=</m> s <m c=13>+</m> y <m c=10>==&gt;</m> x <m c=14>-</m> e <m c=8>&lt;=</m> s`</t>) <m c=17>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Avoiding a finite set in an open interval.                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=218>ERH_PRIMES_GAUSSIAN_AVOID</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>s</v> <v>x</v> <v>y</v>. <m c=5>FINITE</m> <v>s</v> <m c=6>/\</m> <v>x</v> <m c=51>&lt;</m> <v>y</v> <m c=10>==&gt;</m> <m c=52>?</m><v>z</v>. <v>x</v> <m c=51>&lt;</m> <v>z</v> <m c=6>/\</m> <v>z</v> <m c=51>&lt;</m> <v>y</v> <m c=6>/\</m> <m c=74>~</m>(<v>z</v> <m c=9>IN</m> <v>s</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=37>MP_TAC</m>(<m c=70>ISPECL</m> [<t>`{z:<m c=61>real</m> | x <m c=51>&lt;</m> z <m c=6>/\</m> z <m c=51>&lt;</m> y}`</t>; <t>`s:<m c=61>real</m>-&gt;<m c=71>bool</m>`</t>] <m c=42>FINITE_SUBSET</m>) <m c=17>THEN</m>
+  <m c=21>ASM_REWRITE_TAC</m>[<m c=75>FINITE_REAL_INTERVAL</m>; <m c=46>GSYM</m> <m c=76>REAL_NOT_LT</m>; <m c=44>SUBSET</m>; <m c=45>IN_ELIM_THM</m>] <m c=17>THEN</m>
+  <m c=77>MESON_TAC</m>[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Choice of the rectangle using only local finiteness of the poles.         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=227>ERH_PRIMES_GAUSSIAN_RECTANGLE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>s</v>:<a s=209>complex</a>-&gt;<m c=71>bool</m>) (<v>rho</v>:<a s=209>complex</a>) (<v>delta</v>:<m c=61>real</m>) (<v>c</v>:<m c=61>real</m>).
+        <m c=7>&amp;</m>0 <m c=51>&lt;</m> <v>delta</v> <m c=6>/\</m> <m c=7>&amp;</m>0 <m c=51>&lt;</m> <v>c</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>k</v>. <a s=228>compact</a> <v>k</v> <m c=6>/\</m> (<m c=4>!</m><v>z</v>. <v>z</v> <m c=9>IN</m> <v>k</v> <m c=10>==&gt;</m> <m c=7>&amp;</m>1 <m c=54>/</m> <m c=7>&amp;</m>2 <m c=51>&lt;</m> <a s=31>Re</a> <v>z</v>)
+             <m c=10>==&gt;</m> <m c=5>FINITE</m> (<v>k</v> <m c=78>INTER</m> <v>s</v>))
+        <m c=10>==&gt;</m> <m c=52>?</m><v>a</v> <v>H</v> <v>S</v>. <m c=7>&amp;</m>1 <m c=54>/</m> <m c=7>&amp;</m>2 <m c=51>&lt;</m> <v>a</v> <m c=6>/\</m> <v>a</v> <m c=51>&lt;</m> <m c=7>&amp;</m>1 <m c=54>/</m> <m c=7>&amp;</m>2 <m c=13>+</m> <v>delta</v> <m c=6>/\</m> <m c=35>abs</m>(<a s=231>Im</a> <v>rho</v>) <m c=51>&lt;</m> <v>H</v> <m c=6>/\</m>
+                    <m c=7>&amp;</m>32 <m c=8>&lt;=</m> <v>c</v> <m c=12>*</m> <v>H</v> <m c=59>pow</m> 2 <m c=6>/\</m> <m c=5>FINITE</m> <v>S</v> <m c=6>/\</m>
+                    (<m c=4>!</m><v>z</v>. <v>z</v> <m c=9>IN</m> <v>S</v> <m c=10>==&gt;</m> <v>a</v> <m c=51>&lt;</m> <a s=31>Re</a> <v>z</v> <m c=6>/\</m> <m c=35>abs</m>(<a s=231>Im</a> <v>z</v>) <m c=51>&lt;</m> <v>H</v>) <m c=6>/\</m>
+                    (<m c=4>!</m><v>z</v>. <v>z</v> <m c=9>IN</m> <v>S</v> &lt;=&gt;
+                         <v>a</v> <m c=8>&lt;=</m> <a s=31>Re</a> <v>z</v> <m c=6>/\</m> <a s=31>Re</a> <v>z</v> <m c=51>&lt;</m> <m c=7>&amp;</m>1 <m c=6>/\</m> <m c=35>abs</m>(<a s=231>Im</a> <v>z</v>) <m c=8>&lt;=</m> <v>H</v> <m c=6>/\</m> <v>z</v> <m c=9>IN</m> <v>s</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=79>ABBREV_TAC</m> <t>`x = <m c=7>&amp;</m>1 <m c=54>/</m> <m c=7>&amp;</m>2 <m c=13>+</m> delta <m c=54>/</m> <m c=7>&amp;</m>2`</t> <m c=17>THEN</m>
+  <m c=79>ABBREV_TAC</m> <t>`L = max (<m c=35>abs</m>(<a s=231>Im</a> rho)) (<m c=80>sqrt</m>(<m c=7>&amp;</m>32 <m c=54>/</m> c))`</t> <m c=17>THEN</m>
+  <m c=79>ABBREV_TAC</m>
+   <t>`P = interval[<a s=236>Cx</a> x <m c=13>+</m> <a s=237>ii</a> <m c=12>*</m> <a s=236>Cx</a>(<m c=53>--</m>(L <m c=13>+</m> <m c=7>&amp;</m>1)),<a s=236>Cx</a>(<m c=7>&amp;</m>1) <m c=13>+</m> <a s=237>ii</a> <m c=12>*</m> <a s=236>Cx</a>(L <m c=13>+</m> <m c=7>&amp;</m>1)] <m c=78>INTER</m>
+        (s:<a s=209>complex</a>-&gt;<m c=71>bool</m>)`</t> <m c=17>THEN</m>
+  <m c=26>SUBGOAL_THEN</m> <t>`<m c=5>FINITE</m>(P:<a s=209>complex</a>-&gt;<m c=71>bool</m>)`</t> <m c=66>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=50>ASM_SMT_TAC</m>[<a s=238>COMPACT_INTERVAL</a>; <a s=239>IN_INTERVAL_CX_II</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=37>MP_TAC</m>(<m c=70>ISPECL</m> [<t>`<m c=81>IMAGE</m> <a s=31>Re</a> P`</t>; <t>`x:<m c=61>real</m>`</t>; <t>`<m c=7>&amp;</m>1 <m c=54>/</m> <m c=7>&amp;</m>2 <m c=13>+</m> delta`</t>]
+    <a s=218>ERH_PRIMES_GAUSSIAN_AVOID</a>) <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<m c=82>FINITE_IMAGE</m>] <m c=17>THEN</m> <m c=73>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=83>EXPAND_TAC</m> <g>"x"</g> <m c=17>THEN</m> <m c=84>ASM_REAL_ARITH_TAC</m>; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=40>DISCH_THEN</m>(<m c=85>X_CHOOSE_THEN</m> <t>`a:<m c=61>real</m>`</t> <m c=86>STRIP_ASSUME_TAC</m>) <m c=17>THEN</m>
+  <m c=37>MP_TAC</m>(<m c=70>ISPECL</m> [<t>`<m c=81>IMAGE</m> (\<v>z</v>. <m c=35>abs</m>(<a s=231>Im</a> <v>z</v>)) P`</t>; <t>`L:<m c=61>real</m>`</t>; <t>`L <m c=13>+</m> <m c=7>&amp;</m>1`</t>]
+    <a s=218>ERH_PRIMES_GAUSSIAN_AVOID</a>) <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<m c=82>FINITE_IMAGE</m>; <m c=33>REAL_ARITH</m> <t>`L <m c=51>&lt;</m> L <m c=13>+</m> <m c=7>&amp;</m>1`</t>] <m c=17>THEN</m>
+  <m c=40>DISCH_THEN</m>(<m c=85>X_CHOOSE_THEN</m> <t>`H:<m c=61>real</m>`</t> <m c=86>STRIP_ASSUME_TAC</m>) <m c=17>THEN</m>
+  <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m>
+   [<t>`a:<m c=61>real</m>`</t>; <t>`H:<m c=61>real</m>`</t>;
+    <t>`{z | a <m c=8>&lt;=</m> <a s=31>Re</a> z <m c=6>/\</m> <a s=31>Re</a> z <m c=51>&lt;</m> <m c=7>&amp;</m>1 <m c=6>/\</m> <m c=35>abs</m>(<a s=231>Im</a> z) <m c=8>&lt;=</m> H <m c=6>/\</m>
+          z <m c=9>IN</m> (s:<a s=209>complex</a>-&gt;<m c=71>bool</m>)}`</t>] <m c=17>THEN</m>
+  <m c=32>REWRITE_TAC</m>[<m c=45>IN_ELIM_THM</m>] <m c=17>THEN</m>
+  <m c=26>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>z</v>. a <m c=8>&lt;=</m> <a s=31>Re</a> <v>z</v> <m c=6>/\</m> <a s=31>Re</a> <v>z</v> <m c=51>&lt;</m> <m c=7>&amp;</m>1 <m c=6>/\</m> <m c=35>abs</m>(<a s=231>Im</a> <v>z</v>) <m c=8>&lt;=</m> H <m c=6>/\</m> <v>z</v> <m c=9>IN</m> (s:<a s=209>complex</a>-&gt;<m c=71>bool</m>)
+        <m c=10>==&gt;</m> <v>z</v> <m c=9>IN</m> P`</t>
+  <m c=66>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=50>ASM_SMT_TAC</m>[<a s=239>IN_INTERVAL_CX_II</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=22>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=84>ASM_REAL_ARITH_TAC</m>;
+    <m c=21>ASM_REWRITE_TAC</m>[];
+    <m c=84>ASM_REAL_ARITH_TAC</m>;
+    <m c=48>TRANS_TAC</m> <m c=49>REAL_LE_TRANS</m> <t>`c <m c=12>*</m> <m c=80>sqrt</m>(<m c=7>&amp;</m>32 <m c=54>/</m> c) <m c=59>pow</m> 2`</t> <m c=17>THEN</m>
+    <m c=22>CONJ_TAC</m> <m c=23>THENL</m>
+     [<m c=24>ASM_SIMP_TAC</m>[<m c=87>SQRT_POW_2</m>; <m c=88>REAL_LE_DIV</m>; <m c=72>REAL_LT_IMP_LE</m>;
+                   <m c=33>REAL_ARITH</m> <t>`<m c=7>&amp;</m>0 <m c=8>&lt;=</m> <m c=7>&amp;</m>32`</t>] <m c=17>THEN</m>
+      <m c=89>UNDISCH_TAC</m> <t>`<m c=7>&amp;</m>0 <m c=51>&lt;</m> c`</t> <m c=17>THEN</m> <m c=90>CONV_TAC</m> <m c=91>REAL_FIELD</m>;
+      <m c=50>ASM_SMT_TAC</m>[<m c=92>REAL_LE_LMUL</m>; <m c=93>REAL_POW_LE2</m>; <m c=94>SQRT_POS_LE</m>;
+        <m c=88>REAL_LE_DIV</m>]];
+    <m c=18>MATCH_MP_TAC</m> <m c=42>FINITE_SUBSET</m> <m c=17>THEN</m> <m c=20>EXISTS_TAC</m> <t>`P:<a s=209>complex</a>-&gt;<m c=71>bool</m>`</t> <m c=17>THEN</m>
+    <m c=21>ASM_REWRITE_TAC</m>[<m c=44>SUBSET</m>; <m c=45>IN_ELIM_THM</m>];
+    <m c=50>ASM_SMT_TAC</m>[<m c=95>IN_IMAGE</m>]]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2096,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2093,"rh_primes_gaussian_kernel.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2906,"../../hol-light/real.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2091,"rh_primes_gaussian_bounds.ml.html"],[2092,"rh_primes_gaussian_contour.ml.html"],[2094,"rh_primes_gaussian_mellin.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2787,"../../hol-light/Multivariate/cauchy.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,29,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[0,47602,6205],[7,134,696],[0,4771,6041],[6,98,68],[8,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[8,75,564],[9,274,273],[0,29920,6079],[0,44686,6161],[10,44818,2800],[0,47507,6189],[7,39,680],[0,4832,6042],[6,159,69],[0,54918,6250],[11,2070,351],[12,45,371],[8,130,572],[9,146,271],[0,29792,6077],[0,44741,6169],[12,68,376],[13,447,126],[14,120,37],[8,105,570],[9,49,270],[0,29695,6076],[0,44716,6167],[15,2659,1253],[16,52,34],[14,41,36],[17,954,780],[8,122,571],[9,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[15,2662,1254],[14,319,39],[14,207,38],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6384,705],[5,582,73],[18,9032,860],[0,5994,651],[5,192,19],[0,6276,696],[5,474,64],[0,7623,824],[19,675,59],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[0,7686,841],[19,738,76],[18,8887,839],[14,398,35],[0,5979,646],[5,177,14],[0,6507,724],[5,705,92],[0,6206,685],[5,404,53],[0,41286,3925],[0,43711,4287],[20,566,41],[21,101,13],[18,8752,820],[18,8998,856],[0,6274,694],[5,472,62],[0,29258,6269],[22,62,38],[0,6234,689],[5,432,57],[18,8730,817],[0,7614,820],[19,666,55],[23,536,31],[23,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[20,557,40],[14,286,27],[4,61,1],[8,2621,590],[0,47232,6187],[8,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[0,6320,697],[5,518,65],[0,6248,690],[5,446,58],[0,4922,576],[6,249,31],[17,451,777],[0,42595,4174],[21,1410,262],[0,6441,711],[5,639,79],[0,6275,695],[5,473,63],[0,48886,5120],[7,1418,249],[0,51077,5355],[7,3609,484],[0,47584,4886],[7,116,15],[0,47531,4875],[7,63,4],[0,4637,541],[24,373,43],[3,1726,222],[0,39810,3820],[0,6405,706],[5,603,74],[3,1723,215],[0,39807,3813],[0,27784,2842],[25,1875,62],[26,741,135],[17,956,138],[17,573,70],[4,76,2],[8,78,565],[9,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,4999,6044],[6,326,71],[27,26,7],[8,95,569],[0,44706,6166],[15,2656,1252],[3,1783,261],[0,39867,6154],[12,76,378],[27,25,0],[3,1721,210],[0,39805,3808],[17,469,55],[0,41829,4049],[21,644,137],[17,506,64],[17,515,66],[0,42102,4097],[21,917,185],[4,94,3],[28,37,11],[29,43,12],[10,22257,2762],[18,480,1419],[8,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[12,79,379],[30,1149,233],[0,4950,579],[6,277,34],[28,373,10],[3,1694,266],[0,39778,6278],[0,41734,4034],[21,549,122],[0,6500,723],[5,698,91],[0,98,109],[31,28,7],[0,6075,670],[5,273,38],[0,6051,664],[5,249,32],[0,4797,558],[6,124,13],[0,7588,809],[19,640,44],[0,90,105],[31,20,3],[28,36,0],[0,4967,581],[6,294,36],[12,12,385],[0,1065,6264],[32,114,75],[23,24,2],[0,40495,3880],[0,6564,732],[5,762,100],[33,354,39],[27,33,2],[4,137,4],[0,5102,6047],[6,429,74],[0,51123,5362],[7,3655,491],[23,66,12],[0,40537,3890],[0,11269,1108],[34,981,71],[4,148,5],[35,5297,2539],[0,47565,6197],[7,97,688],[12,48,372],[0,7696,844],[19,748,79],[0,42803,6158],[21,1618,335],[12,58,374],[12,61,375],[35,5326,640],[36,26072,526],[0,47613,6207],[7,145,698],[0,48975,5131],[7,1507,260],[0,7714,845],[19,766,80],[0,43762,4289],[20,617,43],[0,6444,712],[5,642,80],[0,6473,717],[5,671,85],[0,42972,4219],[21,1787,307],[0,42349,4136],[21,1164,224],[0,6260,692],[5,458,60],[0,6152,678],[5,350,46],[0,43790,4293],[20,645,47],[0,41824,4048],[21,639,136],[0,42265,4124],[21,1080,212],[0,42968,4218],[21,1783,306],[0,47693,4910],[7,225,39]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[12,13],[14,15],[16,17,18,19],[20,21,22,23,24],[25,26],[27,28],[29,30],[32,33,34,35,36,37],[39,40,41,42,43,44],[47,48,49,50,51,52,53],[56,57],[58,59],[60,61],[62,63],[65,66],[67,68],[69,70],[71,72],[73,74],[75,76],[79,80],[81,82],[83,84],[85,86,87,88],[91,92],[93,94],[95,96],[98,99],[100,101,102,103,104,105],[108,109],[110,111,112,113],[114,115],[116,117],[118,119],[121,122],[123,124],[125,126],[127,128],[129,130],[131,132],[133,134],[135,136],[137,138],[139,140],[141,142],[143,144],[149,150,151,152,153,154],[155,156],[158,159,160],[161,162,163],[165,166],[168,169],[172,173],[177,178],[179,180,181,182,183,184],[185,186],[188,189],[190,191],[192,193],[194,195],[196,197],[198,199],[200,201],[202,203],[204,205],[207,208],[210,211],[212,213],[214,215],[219,220],[221,222],[223,224],[225,226],[229,230],[232,233],[234,235],[240,241],[242,243],[244,245],[246,247],[248,249],[250,251],[252,253],[254,255],[256,257],[258,259],[260,261],[262,263],[264,265],[266,267],[268,269]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_cone_entropy.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_cone_entropy.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_cone_entropy.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (11)</summary><ul class="outline"><li class="k-definition"><a href="#L108" title="beal_cone_proof_diff">beal_cone_proof_diff</a></li>
+<li class="k-constant"><a href="#L109" title="beal_cone_proof_diff">beal_cone_proof_diff</a></li>
+<li class="k-theorem"><a href="#L114" title="BEAL_CONE_PROOF_DIFF_NONNEG">BEAL_CONE_PROOF_DIFF_NONNEG</a></li>
+<li class="k-theorem"><a href="#L121" title="BEAL_CONE_PROOF_DIFF_LIMIT">BEAL_CONE_PROOF_DIFF_LIMIT</a></li>
+<li class="k-theorem"><a href="#L132" title="BEAL_CONE_PROOF_ORD_DIFF">BEAL_CONE_PROOF_ORD_DIFF</a></li>
+<li class="k-theorem"><a href="#L247" title="BEAL_CONE_PROOF_COST_TAPS_EQ">BEAL_CONE_PROOF_COST_TAPS_EQ</a></li>
+<li class="k-theorem"><a href="#L309" title="BEAL_CONE_PROOF_BATCH_DIFF">BEAL_CONE_PROOF_BATCH_DIFF</a></li>
+<li class="k-theorem"><a href="#L349" title="BEAL_CONE_PROOF_LE_OF_FORALL_EPS">BEAL_CONE_PROOF_LE_OF_FORALL_EPS</a></li>
+<li class="k-theorem"><a href="#L359" title="BEAL_CONE_PROOF_COST_ENTROPY">BEAL_CONE_PROOF_COST_ENTROPY</a></li>
+<li class="k-theorem"><a href="#L464" title="BEAL_CONE_PROOF_COST_TAPS_LE">BEAL_CONE_PROOF_COST_TAPS_LE</a></li>
+<li class="k-theorem"><a href="#L491" title="BEAL_CONE_PROOF_FREE_LOW">BEAL_CONE_PROOF_FREE_LOW</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_cone_concentration.ml.html">Beal/beal_cone_concentration.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_cone.ml.html">Beal/beal_cone.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="612"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The cone price of copying taps. With backs, a typed tap at the rear sites *)</c>
+<c>(* is free, so adding copies of a held tap at further sites costs at most    *)</c>
+<c>(* the increase of the width against the rear sites times the log of the     *)</c>
+<c>(* number of values on the projection; in the limit: copies that do not      *)</c>
+<c>(* raise the top temperature in the sector are free                          *)</c>
+<c>(* (BEAL_CONE_PROOF_COST_TAPS_EQ); on the concentrated batches of a power    *)</c>
+<c>(* the number of words of values is bounded by a Kraft sum, which gives the  *)</c>
+<c>(* cross entropy bound (BEAL_CONE_PROOF_COST_TAPS_LE); below a separating    *)</c>
+<c>(* view sufficiently cold taps are free (BEAL_CONE_PROOF_FREE_LOW).          *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_cone_proof_diff si S tt r    the width increment against the rear  *)</c>
+<c>(*                                     sites                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* BEAL_CONE_PROOF_COST_TAPS_EQ, _COST_TAPS_LE and _FREE_LOW are the proofs  *)</c>
+<c>(* of three laws of the costs. Each is stated in exactly the form of the law *)</c>
+<c>(* BEAL_CONE_COSTS_COST_TAPS_EQ, _COST_TAPS_LE, _FREE_LOW of                 *)</c>
+<c>(* Beal/beal_cone.ml (same variables, same hypotheses in the same order,     *)</c>
+<c>(* same conclusion; see the header of that file for the choices made there), *)</c>
+<c>(* and the law is proved there by MATCH_ACCEPT_TAC. This file does not need  *)</c>
+<c>(* Beal/beal_cone.ml and uses no law: its proofs use the theorems            *)</c>
+<c>(* BEAL_CONE_PROOF_... (BEAL_CONE_PROOF_COST_MONO of                         *)</c>
+<c>(* Beal/beal_cone_limit.ml, BEAL_CONE_PROOF_CONCENTRATION,                   *)</c>
+<c>(* BEAL_CONE_PROOF_ORD_BATCH_LE and those of this file).                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (that of Beal/beal_cone.ml and Beal/beal_cone_projection.ml).    *)</c>
+<c>(* - The tapped function is f:idx-&gt;B for any type B (in                      *)</c>
+<c>(*   BEAL_CONE_PROOF_FREE_LOW f:idx-&gt;idx with values in X); the finite sets  *)</c>
+<c>(*   of sites are S, tt with FINITE; the sector is si; rows R of X are given *)</c>
+<c>(*   by beal_cone_rows R /\ beal_cone_rows_carrier R = X, and their          *)</c>
+<c>(*   environment is beal_cone_rows_env R; an environment A of X is given by  *)</c>
+<c>(*   beal_cone_env_carrier A = X.                                            *)</c>
+<c>(* - That b holds c is beal_cone_proof_holds L X b c; in                     *)</c>
+<c>(*   BEAL_CONE_PROOF_COST_TAPS_EQ and _COST_TAPS_LE the hypothesis is        *)</c>
+<c>(*   written out, beal_cone_body_add L X b (beal_cone_body_taps L X S f)     *)</c>
+<c>(*   SUBSET b, as in Beal/beal_cone.ml.                                      *)</c>
+<c>(* - A limit for r to infinity is (g ---&gt; l) at_posinfinity; the logarithm   *)</c>
+<c>(*   is lib_rlog; the width is tr_tensor_flat_width; the rear sites are      *)</c>
+<c>(*   beal_cone_proof_tail si r; the sectorial width of a set of sites is     *)</c>
+<c>(*   beal_cone_sector_w si; s in the sector is                               *)</c>
+<c>(*   s IN beal_cone_sector_set si; the top temperature is                    *)</c>
+<c>(*   beal_cone_top_temp.                                                     *)</c>
+<c>(* - BEAL_CONE_PROOF_ORD_DIFF: the injective map e from Z to X is            *)</c>
+<c>(*   e:idx-&gt;idx with values in X on Z, injective on Z; the number of values  *)</c>
+<c>(*   on the projection is CARD (IMAGE (\z. f (e z)) Z).                      *)</c>
+<c>(* - BEAL_CONE_PROOF_BATCH_DIFF: the number of words of values on the batch  *)</c>
+<c>(*   is CARD (IMAGE (beal_cone_proof_word f n) s).                           *)</c>
+<c>(* - BEAL_CONE_PROOF_COST_ENTROPY: the values lie in a finite set Y of type  *)</c>
+<c>(*   B containing the values f x, x in X, and the Kraft sum is over Y        *)</c>
+<c>(*   (BEAL_CONE_PROOF_COST_TAPS_LE is the case Y = IMAGE f X).               *)</c>
+<c>(* The proofs: BEAL_CONE_PROOF_DIFF_LIMIT is BEAL_CONE_PROOF_WIDTH_TAIL_SUB; *)</c>
+<c>(* BEAL_CONE_PROOF_ORD_DIFF is BEAL_CONE_PROOF_FREE_REAR,                    *)</c>
+<c>(* BEAL_CONE_PROOF_ORD_TAPS_IMAGE and BEAL_CONE_PROOF_ORD_MONO;              *)</c>
+<c>(* BEAL_CONE_PROOF_COST_TAPS_EQ compares the limit of                        *)</c>
+<c>(* BEAL_CONE_PROOF_TENDSTO_DELTA with the limit 0 of beal_cone_proof_diff    *)</c>
+<c>(* times a constant (REALLIM_LE at_posinfinity; BEAL_CONE_SECTOR_WIDTH_CONGR *)</c>
+<c>(* with BEAL_CONE_TOP_TEMP_LE, _MONO for the equality of the widths;         *)</c>
+<c>(* BEAL_CONE_PROOF_COST_MONO for the other inequality;                       *)</c>
+<c>(* BEAL_CONE_ENV_ROWS_EXISTS for a presentation);                            *)</c>
+<c>(* BEAL_CONE_PROOF_BATCH_DIFF is BEAL_CONE_PROOF_ORD_DIFF on the words       *)</c>
+<c>(* presentation (BEAL_CONE_PROOF_WORDS_TYPED, _HOLDS_POWER, _POWER_TAPS,     *)</c>
+<c>(* _POWER_ADD, _POWER_BACKED, _BATCH_POWER); BEAL_CONE_PROOF_COST_ENTROPY    *)</c>
+<c>(* takes eps -&gt; 0 from the right (by BEAL_CONE_PROOF_LE_OF_FORALL_EPS: a     *)</c>
+<c>(* real bounded by a * ((1 + e) * c) + e for every e &gt; 0 is bounded by       *)</c>
+<c>(* a * c) of a limit r -&gt; infinity, at each r using                          *)</c>
+<c>(* BEAL_CONE_PROOF_CONCENTRATION, BEAL_CONE_PROOF_KRAFT with d = 0 for the   *)</c>
+<c>(* set of words of values on the batch, BEAL_CONE_PROOF_BATCH_DIFF,          *)</c>
+<c>(* BEAL_CONE_PROOF_ORD_BATCH_LE and BEAL_CONE_PROOF_DIFF_NONNEG.             *)</c>
+<c>(* In BEAL_CONE_PROOF_FREE_LOW the coordinate of an assignment x at a site p *)</c>
+<c>(* of the separating view V is its class {z | rh_view_rel V p x z} (a set of *)</c>
+<c>(* idx; a tapped function may have values of any type), so that two          *)</c>
+<c>(* assignments have the same coordinate at p iff they are related at p (no   *)</c>
+<c>(* layout and no encoding of V is used), and the bound h is explicit:        *)</c>
+<c>(* beal_cone_temp s p &gt;= -(abs(p$1) * (abs lo + abs hi) + abs(p$2)) on the   *)</c>
+<c>(* sector (lo, hi for beal_cone_sector_lo si, beal_cone_sector_hi si), and h *)</c>
+<c>(* is minus the sum of these bounds over the finite support of V (no         *)</c>
+<c>(* compactness). The tap of f is split into the taps of the coordinates      *)</c>
+<c>(* (BEAL_CONE_PROOF_TAPS_SPLIT, RH_VIEW_REL_OF_NOT_MEM), which are added one *)</c>
+<c>(* by one (BEAL_CONE_PROOF_PRICE_FREE_SUM_BODY with the price                *)</c>
+<c>(* \v. beal_cone_body_cost L Y v A over the finite set of sites of the       *)</c>
+<c>(* view), each step by BEAL_CONE_PROOF_COST_TAPS_EQ at S = {p} with          *)</c>
+<c>(* BEAL_CONE_TOP_TEMP_SINGLETON; BEAL_CONE_PROOF_COST_MONO gives the other   *)</c>
+<c>(* inequality.                                                               *)</c>
+<c>(* Inputs: Beal/beal_cone_concentration.ml (BEAL_CONE_PROOF_KRAFT,           *)</c>
+<c>(* _CONCENTRATION); through it Beal/beal_cone_deficit.ml,                    *)</c>
+<c>(* Beal/beal_cone_projection.ml (word, words, the lemmas on powers,          *)</c>
+<c>(* BEAL_CONE_PROOF_ORD_BATCH_LE), Beal/beal_cone_limit.ml                    *)</c>
+<c>(* (BEAL_CONE_PROOF_TENDSTO_DELTA, _COST_MONO), Beal/beal_cone_back.ml       *)</c>
+<c>(* (BEAL_CONE_PROOF_FREE_REAR, _PRICE_FREE_SUM_BODY),                        *)</c>
+<c>(* Beal/beal_cone_mix.ml (BEAL_CONE_PROOF_ORD_TAPS_IMAGE),                   *)</c>
+<c>(* Beal/beal_cone_rear.ml (beal_cone_proof_tail,                             *)</c>
+<c>(* BEAL_CONE_PROOF_WIDTH_TAIL_SUB, _WIDTH_MONO), Beal/beal_cone_hold.ml.     *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_cone_concentration.ml.html"><g>"Beal/beal_cone_concentration.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The width increment against the rear sites.                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>beal_cone_proof_diff</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_cone_proof_diff</d> (si:<a s=13>beal_sector</a>) (S:<m c=4>real</m>^2-&gt;<m c=5>bool</m>) (tt:<m c=4>real</m>^2-&gt;<m c=5>bool</m>)
+                       (r:<m c=4>real</m>) =
+    <a s=18>tr_tensor_flat_width</a> ((S <m c=6>UNION</m> tt) <m c=6>UNION</m> <a s=21>beal_cone_proof_tail</a> si r) <m c=7>-</m>
+    <a s=18>tr_tensor_flat_width</a> (S <m c=6>UNION</m> <a s=21>beal_cone_proof_tail</a> si r)`</t>;;
+
+<k>let</k> <d s=29>BEAL_CONE_PROOF_DIFF_NONNEG</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>si</v> <v>S</v> <v>tt</v> <v>r</v>.
+        <m c=10>FINITE</m> <v>S</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>tt</v> <m c=12>==&gt;</m> <m c=13>&amp;</m>0 <m c=14>&lt;=</m> <a s=12>beal_cone_proof_diff</a> <v>si</v> <v>S</v> <v>tt</v> <v>r</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<a s=7>beal_cone_proof_diff</a>; <m c=19>REAL_SUB_LE</m>] <m c=17>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=61>BEAL_CONE_PROOF_WIDTH_MONO</a>; <m c=21>FINITE_UNION</m>; <a s=64>BEAL_CONE_PROOF_TAIL_FINITE</a>;
+    <a s=65>BEAL_CONE_PROOF_TAIL_NE</a>]);;
+
+<k>let</k> <d s=66>BEAL_CONE_PROOF_DIFF_LIMIT</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>si</v> <v>S</v> <v>tt</v>.
+        <m c=10>FINITE</m> <v>S</v> <m c=11>/\</m> <m c=22>~</m>(<v>S</v> = {}) <m c=11>/\</m> <m c=10>FINITE</m> <v>tt</v>
+        <m c=12>==&gt;</m> ((\<v>r</v>. <a s=12>beal_cone_proof_diff</a> <v>si</v> <v>S</v> <v>tt</v> <v>r</v>)
+             <a s=69>---&gt;</a> <a s=70>beal_cone_sector_w</a> <v>si</v> (<v>S</v> <m c=6>UNION</m> <v>tt</v>) <m c=7>-</m> <a s=70>beal_cone_sector_w</a> <v>si</v> <v>S</v>)
+            <a s=71>at_posinfinity</a>`</t>,
+  <m c=23>ASM_SIMP_TAC</m>[<a s=7>beal_cone_proof_diff</a>; <a s=74>BEAL_CONE_PROOF_WIDTH_TAIL_SUB</a>; <m c=21>FINITE_UNION</m>;
+    <m c=24>EMPTY_UNION</m>]);;
+
+<c>(* Ordinary bound on a projection. Pay width difference with tail, since     *)</c>
+<c>(* there's a free rear copy. Use only the label image on the projection      *)</c>
+<k>let</k> <d s=77>BEAL_CONE_PROOF_ORD_DIFF</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>L</v>:<a s=78>beal_pm</a>) <v>X</v> <v>Z</v> <v>b</v> <v>R</v> <v>si</v> <v>S</v> (<v>f</v>:<a s=79>idx</a>-&gt;B) <v>tt</v> <v>r</v> <v>e</v>.
+        <a s=80>beal_cone_price_model</a> <v>L</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>Z</v> <m c=11>/\</m> <m c=22>~</m>(<v>Z</v> = {}) <m c=11>/\</m>
+        <a s=81>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m>
+        <a s=82>beal_cone_rows</a> <v>R</v> <m c=11>/\</m> <a s=83>beal_cone_rows_carrier</a> <v>R</v> = <v>X</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>S</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>z</v>. <v>z</v> <m c=25>IN</m> <v>Z</v> <m c=12>==&gt;</m> <v>e</v> <v>z</v> <m c=25>IN</m> <v>X</v>) <m c=11>/\</m>
+        <a s=86>beal_cone_env_typed</a> (<a s=87>beal_cone_rows_env</a> <v>R</v>) <v>si</v> <v>f</v> <m c=11>/\</m>
+        <a s=88>beal_cone_proof_holds</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>S</v> <v>f</v>) <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>tt</v> <m c=11>/\</m> <m c=13>&amp;</m>0 <m c=14>&lt;=</m> <v>r</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>z</v> <v>z'</v>. <v>z</v> <m c=25>IN</m> <v>Z</v> <m c=11>/\</m> <v>z'</v> <m c=25>IN</m> <v>Z</v> <m c=11>/\</m> <v>e</v> <v>z</v> = <v>e</v> <v>z'</v> <m c=12>==&gt;</m> <v>z</v> = <v>z'</v>)
+        <m c=12>==&gt;</m> <a s=90>beal_cone_body_ord</a> <v>L</v> <v>Z</v>
+              (<a s=91>beal_cone_body_comap</a> <v>L</v> <v>X</v> <v>Z</v>
+                 (<a s=92>beal_cone_body_backed</a> <v>L</v> <v>X</v>
+                    (<a s=93>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>tt</v> <v>f</v>))
+                    <v>R</v> <v>r</v>) <v>e</v>) <m c=14>&lt;=</m>
+            <a s=90>beal_cone_body_ord</a> <v>L</v> <v>Z</v>
+              (<a s=91>beal_cone_body_comap</a> <v>L</v> <v>X</v> <v>Z</v> (<a s=92>beal_cone_body_backed</a> <v>L</v> <v>X</v> <v>b</v> <v>R</v> <v>r</v>) <v>e</v>) <m c=26>+</m>
+            <a s=12>beal_cone_proof_diff</a> <v>si</v> <v>S</v> <v>tt</v> <v>r</v> <m c=27>*</m>
+            <a s=106>lib_rlog</a>(<m c=13>&amp;</m>(<m c=28>CARD</m> (<m c=29>IMAGE</m> (\<v>z</v>. <v>f</v> (<v>e</v> <v>z</v>)) <v>Z</v>)))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=30>ABBREV_TAC</m>
+   <t>`V = <a s=113>beal_cone_body_view</a> (L:<a s=78>beal_pm</a>) X (<a s=114>beal_cone_rows_backs</a> R r)`</t> <m c=17>THEN</m>
+  <m c=30>ABBREV_TAC</m> <t>`ts = <a s=89>beal_cone_body_taps</a> (L:<a s=78>beal_pm</a>) X S (f:<a s=79>idx</a>-&gt;B)`</t> <m c=17>THEN</m>
+  <m c=30>ABBREV_TAC</m> <t>`tT = <a s=89>beal_cone_body_taps</a> (L:<a s=78>beal_pm</a>) X tt (f:<a s=79>idx</a>-&gt;B)`</t> <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=81>beal_cone_body</a> (L:<a s=78>beal_pm</a>) X V <m c=11>/\</m> <a s=81>beal_cone_body</a> L X ts <m c=11>/\</m>
+    <a s=81>beal_cone_body</a> L X tT <m c=11>/\</m> <a s=88>beal_cone_proof_holds</a> L X V V`</t>
+  <m c=32>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=121>BEAL_CONE_BODY_VIEW</a>; <a s=122>BEAL_CONE_ROWS_BACKS</a>; <a s=123>BEAL_CONE_BODY_TAPS</a>;
+     <a s=124>BEAL_CONE_PROOF_HOLDS_VIEW</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[<a s=129>beal_cone_body_backed</a>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=81>beal_cone_body</a> (L:<a s=78>beal_pm</a>) X (<a s=93>beal_cone_body_add</a> L X b V) <m c=11>/\</m>
+    <a s=130>beal_cone_body_sep</a> L X (<a s=93>beal_cone_body_add</a> L X b V) <m c=11>/\</m>
+    <a s=88>beal_cone_proof_holds</a> L X (<a s=93>beal_cone_body_add</a> L X b V) V <m c=11>/\</m>
+    <a s=88>beal_cone_proof_holds</a> L X (<a s=93>beal_cone_body_add</a> L X b V) ts`</t>
+  <m c=32>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=131>BEAL_CONE_BODY_ADD</a>; <a s=132>BEAL_CONE_BODY_SEP_BACKED</a>; <a s=129>beal_cone_body_backed</a>;
+     <a s=133>BEAL_CONE_PROOF_HOLDS_LEFT</a>; <a s=134>BEAL_CONE_PROOF_HOLDS_RIGHT</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=93>beal_cone_body_add</a> (L:<a s=78>beal_pm</a>) X (<a s=93>beal_cone_body_add</a> L X b tT) V =
+    <a s=93>beal_cone_body_add</a> L X (<a s=93>beal_cone_body_add</a> L X b V) tT`</t>
+  <m c=36>SUBST1_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=137>BEAL_CONE_BODY_ADD_ASSOC</a>; <a s=138>BEAL_CONE_BODY_ADD_SYM</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=30>ABBREV_TAC</m> <t>`c = <a s=93>beal_cone_body_add</a> (L:<a s=78>beal_pm</a>) X b V`</t> <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=139>BEAL_CONE_BODY_COMAP_ADD</a>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=91>beal_cone_body_comap</a> (L:<a s=78>beal_pm</a>) X Z tT e =
+      <a s=89>beal_cone_body_taps</a> L Z tt (\<v>z</v>. (f:<a s=79>idx</a>-&gt;B) (e <v>z</v>)) <m c=11>/\</m>
+    <a s=91>beal_cone_body_comap</a> (L:<a s=78>beal_pm</a>) X Z ts e =
+      <a s=89>beal_cone_body_taps</a> L Z S (\<v>z</v>. (f:<a s=79>idx</a>-&gt;B) (e <v>z</v>))`</t>
+  <m c=32>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=37>MAP_EVERY</m> <m c=38>EXPAND_TAC</m> [<g>"tT"</g>; <g>"ts"</g>] <m c=17>THEN</m>
+    <m c=23>ASM_SIMP_TAC</m>[<a s=144>BEAL_CONE_BODY_COMAP_TAPS</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=81>beal_cone_body</a> (L:<a s=78>beal_pm</a>) Z (<a s=91>beal_cone_body_comap</a> L X Z c e) <m c=11>/\</m>
+    <a s=130>beal_cone_body_sep</a> L Z (<a s=91>beal_cone_body_comap</a> L X Z c e)`</t>
+  <m c=32>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=145>BEAL_CONE_BODY_COMAP</a>; <a s=146>BEAL_CONE_BODY_SEP_COMAP</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`L:<a s=78>beal_pm</a>`</t>; <t>`Z:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>; <t>`X:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>;
+    <t>`<a s=91>beal_cone_body_comap</a> (L:<a s=78>beal_pm</a>) X Z c e`</t>; <t>`R:<a s=151>beal_rows</a>`</t>; <t>`r:<m c=4>real</m>`</t>;
+    <t>`e:<a s=79>idx</a>-&gt;<a s=79>idx</a>`</t>; <t>`si:<a s=13>beal_sector</a>`</t>; <t>`f:<a s=79>idx</a>-&gt;B`</t>] <a s=152>BEAL_CONE_PROOF_FREE_REAR</a>) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=153>BEAL_CONE_PROOF_HOLDS_COMAP</a>] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`L:<a s=78>beal_pm</a>`</t>; <t>`Z:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>;
+    <t>`<a s=93>beal_cone_body_add</a> (L:<a s=78>beal_pm</a>) Z (<a s=91>beal_cone_body_comap</a> L X Z c e)
+       (<a s=89>beal_cone_body_taps</a> L Z (<a s=21>beal_cone_proof_tail</a> si r)
+          (\<v>x</v>. (f:<a s=79>idx</a>-&gt;B) (e <v>x</v>)))`</t>;
+    <t>`\<v>z</v>:<a s=79>idx</a>. (f:<a s=79>idx</a>-&gt;B) (e <v>z</v>)`</t>;
+    <t>`S <m c=6>UNION</m> <a s=21>beal_cone_proof_tail</a> si r`</t>; <t>`tt:<m c=4>real</m>^2-&gt;<m c=5>bool</m>`</t>]
+   <a s=156>BEAL_CONE_PROOF_ORD_TAPS_IMAGE</a>) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=131>BEAL_CONE_BODY_ADD</a>; <a s=157>BEAL_CONE_BODY_SEP_ADD_RIGHT</a>; <m c=21>FINITE_UNION</m>;
+               <a s=64>BEAL_CONE_PROOF_TAIL_FINITE</a>; <m c=24>EMPTY_UNION</m>;
+               <a s=65>BEAL_CONE_PROOF_TAIL_NE</a>; <a s=123>BEAL_CONE_BODY_TAPS</a>] <m c=17>THEN</m>
+  <m c=42>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=160>BEAL_CONE_PROOF_HOLDS_UNION</a>; <a s=131>BEAL_CONE_BODY_ADD</a>;
+     <a s=64>BEAL_CONE_PROOF_TAIL_FINITE</a>; <a s=134>BEAL_CONE_PROOF_HOLDS_RIGHT</a>;
+     <a s=133>BEAL_CONE_PROOF_HOLDS_LEFT</a>; <a s=161>BEAL_CONE_PROOF_HOLDS_TAPS</a>; <a s=123>BEAL_CONE_BODY_TAPS</a>;
+       <a s=153>BEAL_CONE_PROOF_HOLDS_COMAP</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`L:<a s=78>beal_pm</a>`</t>; <t>`Z:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>;
+    <t>`<a s=93>beal_cone_body_add</a> (L:<a s=78>beal_pm</a>) Z (<a s=91>beal_cone_body_comap</a> L X Z c e)
+       (<a s=89>beal_cone_body_taps</a> L Z tt (\<v>z</v>. (f:<a s=79>idx</a>-&gt;B) (e <v>z</v>)))`</t>;
+    <t>`<a s=93>beal_cone_body_add</a> (L:<a s=78>beal_pm</a>) Z
+       (<a s=93>beal_cone_body_add</a> L Z (<a s=91>beal_cone_body_comap</a> L X Z c e)
+          (<a s=89>beal_cone_body_taps</a> L Z (<a s=21>beal_cone_proof_tail</a> si r)
+             (\<v>x</v>. (f:<a s=79>idx</a>-&gt;B) (e <v>x</v>))))
+       (<a s=89>beal_cone_body_taps</a> L Z tt (\<v>z</v>. (f:<a s=79>idx</a>-&gt;B) (e <v>z</v>)))`</t>]
+   <a s=162>BEAL_CONE_PROOF_ORD_MONO</a>) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=131>BEAL_CONE_BODY_ADD</a>; <a s=157>BEAL_CONE_BODY_SEP_ADD_RIGHT</a>; <a s=123>BEAL_CONE_BODY_TAPS</a>;
+    <a s=64>BEAL_CONE_PROOF_TAIL_FINITE</a>] <m c=17>THEN</m>
+  <m c=42>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[<a s=163>BEAL_CONE_BODY_ADD_MONO</a>; <a s=131>BEAL_CONE_BODY_ADD</a>; <a s=164>BEAL_CONE_BODY_LE_ADD</a>;
+      <a s=123>BEAL_CONE_BODY_TAPS</a>; <a s=64>BEAL_CONE_PROOF_TAIL_FINITE</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=7>beal_cone_proof_diff</a>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`(S <m c=6>UNION</m> <a s=21>beal_cone_proof_tail</a> si r) <m c=6>UNION</m> tt =
+    (S <m c=6>UNION</m> tt) <m c=6>UNION</m> <a s=21>beal_cone_proof_tail</a> si r`</t>
+  <m c=36>SUBST1_TAC</m> <m c=33>THENL</m> [<m c=43>SET_TAC</m>[]; <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=44>ASM_REAL_ARITH_TAC</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Copies that do not raise the top temperature are free.                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The law BEAL_CONE_COSTS_COST_TAPS_EQ of Beal/beal_cone.ml *)</c>
+<k>let</k> <d s=169>BEAL_CONE_PROOF_COST_TAPS_EQ</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>L</v>:<a s=78>beal_pm</a>) <v>X</v> <v>b</v> <v>A</v> <v>si</v> <v>S</v> (<v>f</v>:<a s=79>idx</a>-&gt;B) <v>tt</v>.
+        <a s=80>beal_cone_price_model</a> <v>L</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=22>~</m>(<v>X</v> = {}) <m c=11>/\</m>
+        <a s=81>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m> <a s=170>beal_cone_env_carrier</a> <v>A</v> = <v>X</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>S</v> <m c=11>/\</m>
+        <a s=130>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m> <a s=86>beal_cone_env_typed</a> <v>A</v> <v>si</v> <v>f</v> <m c=11>/\</m>
+        <m c=22>~</m>(<v>S</v> = {}) <m c=11>/\</m>
+        <a s=93>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>S</v> <v>f</v>) <m c=45>SUBSET</m> <v>b</v> <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>tt</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>s</v> <v>a</v>. <v>s</v> <m c=25>IN</m> <a s=173>beal_cone_sector_set</a> <v>si</v> <m c=11>/\</m> <v>a</v> <m c=25>IN</m> <v>tt</v>
+               <m c=12>==&gt;</m> <a s=174>beal_cone_temp</a> <v>s</v> <v>a</v> <m c=14>&lt;=</m> <a s=175>beal_cone_top_temp</a> <v>S</v> <v>s</v>)
+        <m c=12>==&gt;</m> <a s=176>beal_cone_body_cost</a> <v>L</v> <v>X</v>
+              (<a s=93>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>tt</v> <v>f</v>)) <v>A</v> =
+            <a s=176>beal_cone_body_cost</a> <v>L</v> <v>X</v> <v>b</v> <v>A</v>`</t>,
+  <m c=15>REPEAT</m> <m c=46>GEN_TAC</m> <m c=17>THEN</m>
+  <a s=179>BEAL_CONE_LIMIT_ROWS_TAC</a> <t>`R:<a s=151>beal_rows</a>`</t> <t>`A:<a s=180>beal_env</a>`</t> <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=181>BEAL_CONE_ROWS_ENV</a>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=30>ABBREV_TAC</m> <t>`c = <a s=93>beal_cone_body_add</a> (L:<a s=78>beal_pm</a>) X b
+                    (<a s=89>beal_cone_body_taps</a> L X tt (f:<a s=79>idx</a>-&gt;B))`</t> <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=81>beal_cone_body</a> (L:<a s=78>beal_pm</a>) X c <m c=11>/\</m> <a s=130>beal_cone_body_sep</a> L X c <m c=11>/\</m> b <m c=45>SUBSET</m> c`</t>
+  <m c=32>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=131>BEAL_CONE_BODY_ADD</a>; <a s=123>BEAL_CONE_BODY_TAPS</a>; <a s=157>BEAL_CONE_BODY_SEP_ADD_RIGHT</a>;
+     <a s=164>BEAL_CONE_BODY_LE_ADD</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<m c=47>GSYM</m> <m c=48>REAL_LE_ANTISYM</m>] <m c=17>THEN</m> <m c=49>CONJ_TAC</m> <m c=33>THENL</m>
+   [<m c=34>ALL_TAC</m>;
+    <m c=23>ASM_SIMP_TAC</m>[<a s=188>BEAL_CONE_PROOF_COST_MONO</a>; <a s=181>BEAL_CONE_ROWS_ENV</a>]] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=70>beal_cone_sector_w</a> si (S <m c=6>UNION</m> tt) = <a s=70>beal_cone_sector_w</a> si S`</t>
+  <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=18>REWRITE_TAC</m>[<a s=191>beal_cone_sector_w</a>] <m c=17>THEN</m>
+    <m c=51>MATCH_MP_TAC</m> <a s=194>BEAL_CONE_SECTOR_WIDTH_CONGR</a> <m c=17>THEN</m>
+    <m c=52>X_GEN_TAC</m> <t>`s:<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=18>REWRITE_TAC</m>[<m c=47>GSYM</m> <m c=48>REAL_LE_ANTISYM</m>] <m c=17>THEN</m> <m c=49>CONJ_TAC</m> <m c=33>THENL</m>
+     [<m c=20>ASM_SMT_TAC</m>[<a s=197>BEAL_CONE_TOP_TEMP_LE</a>; <a s=198>BEAL_CONE_LE_TOP_TEMP</a>];
+      <m c=51>MATCH_MP_TAC</m> <a s=199>BEAL_CONE_TOP_TEMP_MONO</a> <m c=17>THEN</m>
+      <m c=35>ASM_REWRITE_TAC</m>[<m c=21>FINITE_UNION</m>] <m c=17>THEN</m> <m c=43>SET_TAC</m>[]];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=53>ONCE_REWRITE_TAC</m>[<m c=47>GSYM</m> <m c=19>REAL_SUB_LE</m>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<m c=54>REAL_ARITH</m> <t>`<m c=13>&amp;</m>0 <m c=14>&lt;=</m> y <m c=7>-</m> x &lt;=&gt; x <m c=7>-</m> y <m c=14>&lt;=</m> <m c=13>&amp;</m>0`</t>] <m c=17>THEN</m>
+  <m c=51>MATCH_MP_TAC</m>(<m c=55>ISPEC</m> <t>`<a s=71>at_posinfinity</a>:<m c=4>real</m> <a s=210>net</a>`</t> <m c=56>REALLIM_LE</m>) <m c=17>THEN</m>
+  <m c=37>MAP_EVERY</m> <m c=57>EXISTS_TAC</m>
+   [<t>`\<v>r</v>. <a s=90>beal_cone_body_ord</a> (L:<a s=78>beal_pm</a>) X (<a s=92>beal_cone_body_backed</a> L X c R <v>r</v>) <m c=7>-</m>
+         <a s=90>beal_cone_body_ord</a> L X (<a s=92>beal_cone_body_backed</a> L X b R <v>r</v>)`</t>;
+    <t>`\<v>r</v>. <a s=12>beal_cone_proof_diff</a> si S tt <v>r</v> <m c=27>*</m>
+         <a s=106>lib_rlog</a>(<m c=13>&amp;</m>(<m c=28>CARD</m> (<m c=29>IMAGE</m> (f:<a s=79>idx</a>-&gt;B) X)))`</t>] <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=215>BEAL_CONE_PROOF_TENDSTO_DELTA</a>; <a s=216>TRIVIAL_LIMIT_AT_POSINFINITY</a>] <m c=17>THEN</m>
+  <m c=49>CONJ_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=66>BEAL_CONE_PROOF_DIFF_LIMIT</a>; <a s=217>REALLIM_RMUL</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=218>EVENTUALLY_AT_POSINFINITY</a>] <m c=17>THEN</m> <m c=57>EXISTS_TAC</m> <t>`<m c=13>&amp;</m>0`</t> <m c=17>THEN</m>
+  <m c=52>X_GEN_TAC</m> <t>`r:<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<m c=58>real_ge</m>] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=59>INST</m> [<t>`X:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>,<t>`Z:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>; <t>`\<v>x</v>:<a s=79>idx</a>. <v>x</v>`</t>,<t>`e:<a s=79>idx</a>-&gt;<a s=79>idx</a>`</t>]
+    (<m c=60>SPEC_ALL</m> <a s=77>BEAL_CONE_PROOF_ORD_DIFF</a>)) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=225>beal_cone_proof_holds</a>; <a s=226>BEAL_CONE_BODY_COMAP_ID</a>;
+               <a s=227>BEAL_CONE_BODY_BACKED</a>; <m c=61>ETA_AX</m>] <m c=17>THEN</m>
+  <m c=62>REAL_ARITH_TAC</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The cross entropy bound.                                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=234>BEAL_CONE_PROOF_BATCH_DIFF</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>L</v>:<a s=78>beal_pm</a>) <v>X</v> <v>b</v> <v>R</v> <v>si</v> <v>S</v> (<v>f</v>:<a s=79>idx</a>-&gt;B) <v>tt</v> <v>r</v> <v>n</v> <v>s</v>.
+        <a s=80>beal_cone_price_model</a> <v>L</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m>
+        <a s=81>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m>
+        <a s=82>beal_cone_rows</a> <v>R</v> <m c=11>/\</m> <a s=83>beal_cone_rows_carrier</a> <v>R</v> = <v>X</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>S</v> <m c=11>/\</m>
+        <a s=86>beal_cone_env_typed</a> (<a s=87>beal_cone_rows_env</a> <v>R</v>) <v>si</v> <v>f</v> <m c=11>/\</m>
+        <a s=88>beal_cone_proof_holds</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>S</v> <v>f</v>) <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>tt</v> <m c=11>/\</m> <m c=13>&amp;</m>0 <m c=14>&lt;=</m> <v>r</v> <m c=11>/\</m>
+        <v>s</v> <m c=45>SUBSET</m> <a s=235>ixpow</a> <v>X</v> <v>n</v> <m c=11>/\</m> <m c=22>~</m>(<v>s</v> = {})
+        <m c=12>==&gt;</m> <a s=90>beal_cone_body_ord</a> <v>L</v> <v>s</v>
+              (<a s=236>beal_cone_body_batch</a> <v>L</v> <v>X</v>
+                 (<a s=92>beal_cone_body_backed</a> <v>L</v> <v>X</v>
+                    (<a s=93>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>tt</v> <v>f</v>))
+                    <v>R</v> <v>r</v>) <v>n</v> <v>s</v>) <m c=14>&lt;=</m>
+            <a s=90>beal_cone_body_ord</a> <v>L</v> <v>s</v>
+              (<a s=236>beal_cone_body_batch</a> <v>L</v> <v>X</v> (<a s=92>beal_cone_body_backed</a> <v>L</v> <v>X</v> <v>b</v> <v>R</v> <v>r</v>) <v>n</v> <v>s</v>) <m c=26>+</m>
+            <a s=12>beal_cone_proof_diff</a> <v>si</v> <v>S</v> <v>tt</v> <v>r</v> <m c=27>*</m>
+            <a s=106>lib_rlog</a>(<m c=13>&amp;</m>(<m c=28>CARD</m> (<m c=29>IMAGE</m> (<a s=237>beal_cone_proof_word</a> <v>f</v> <v>n</v>) <v>s</v>)))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=60>SPEC_ALL</m> <a s=238>BEAL_CONE_PROOF_WORDS</a>) <m c=17>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=81>beal_cone_body</a> (L:<a s=78>beal_pm</a>) X (<a s=89>beal_cone_body_taps</a> L X tt (f:<a s=79>idx</a>-&gt;B)) <m c=11>/\</m>
+    <a s=81>beal_cone_body</a> L X (<a s=89>beal_cone_body_taps</a> L X S f)`</t>
+  <m c=32>STRIP_ASSUME_TAC</m> <m c=33>THENL</m> [<m c=23>ASM_SIMP_TAC</m>[<a s=123>BEAL_CONE_BODY_TAPS</a>]; <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=239>BEAL_CONE_PROOF_BATCH_POWER</a>; <a s=227>BEAL_CONE_BODY_BACKED</a>;
+               <a s=240>BEAL_CONE_PROOF_POWER_BACKED</a>; <a s=241>BEAL_CONE_PROOF_POWER_ADD</a>;
+               <a s=242>BEAL_CONE_PROOF_POWER_TAPS</a>; <a s=131>BEAL_CONE_BODY_ADD</a>] <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`L:<a s=78>beal_pm</a>`</t>; <t>`<a s=235>ixpow</a> X n`</t>; <t>`s:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>;
+    <t>`<a s=243>beal_cone_proof_power</a> (L:<a s=78>beal_pm</a>) X b n`</t>;
+    <t>`<a s=244>beal_cone_proof_words</a> R n`</t>; <t>`si:<a s=13>beal_sector</a>`</t>; <t>`S:<m c=4>real</m>^2-&gt;<m c=5>bool</m>`</t>;
+    <t>`<a s=237>beal_cone_proof_word</a> (f:<a s=79>idx</a>-&gt;B) n`</t>; <t>`tt:<m c=4>real</m>^2-&gt;<m c=5>bool</m>`</t>; <t>`r:<m c=4>real</m>`</t>;
+    <t>`\<v>x</v>:<a s=79>idx</a>. <v>x</v>`</t>] <a s=77>BEAL_CONE_PROOF_ORD_DIFF</a>) <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<m c=61>ETA_AX</m>] <m c=17>THEN</m> <m c=63>DISCH_THEN</m> <m c=51>MATCH_MP_TAC</m> <m c=17>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=247>TR_BASIC_FINITE_IXPOW</a>; <a s=248>BEAL_CONE_PROOF_POWER</a>; <a s=249>BEAL_CONE_PROOF_WORDS_TYPED</a>;
+    <m c=64>FINITE_SUBSET</m>; <a s=252>BEAL_CONE_PROOF_HOLDS_POWER</a>; <a s=242>BEAL_CONE_PROOF_POWER_TAPS</a>]);;
+
+<c>(* A real bounded by a * ((1 + e) * c) + e for every e &gt; 0 is bounded by     *)</c>
+<c>(* a * c (for BEAL_CONE_PROOF_COST_ENTROPY)                                  *)</c>
+<k>let</k> <d s=253>BEAL_CONE_PROOF_LE_OF_FORALL_EPS</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>x</v> <v>a</v> <v>cc</v>. (<m c=9>!</m><v>e</v>. <m c=13>&amp;</m>0 <m c=65>&lt;</m> <v>e</v> <m c=12>==&gt;</m> <v>x</v> <m c=14>&lt;=</m> <v>a</v> <m c=27>*</m> ((<m c=13>&amp;</m>1 <m c=26>+</m> <v>e</v>) <m c=27>*</m> <v>cc</v>) <m c=26>+</m> <v>e</v>) <m c=12>==&gt;</m> <v>x</v> <m c=14>&lt;=</m> <v>a</v> <m c=27>*</m> <v>cc</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=51>MATCH_MP_TAC</m> <a s=260>LIB_PF_LE_EPS_MUL</a> <m c=17>THEN</m>
+  <m c=57>EXISTS_TAC</m> <t>`<m c=66>abs</m>(a <m c=27>*</m> cc) <m c=26>+</m> <m c=13>&amp;</m>1`</t> <m c=17>THEN</m>
+  <m c=49>CONJ_TAC</m> <m c=33>THENL</m> [<m c=62>REAL_ARITH_TAC</m>; <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=52>X_GEN_TAC</m> <t>`e:<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=67>FIRST_X_ASSUM</m>(<m c=39>MP_TAC</m> <m c=68>o</m> <m c=69>SPEC</m> <t>`e:<m c=4>real</m>`</t>) <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=70>SPECL</m> [<t>`e:<m c=4>real</m>`</t>; <t>`a <m c=27>*</m> cc:<m c=4>real</m>`</t>; <t>`<m c=66>abs</m>(a <m c=27>*</m> cc)`</t>] <m c=71>REAL_LE_LMUL</m>) <m c=17>THEN</m>
+  <m c=44>ASM_REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=275>BEAL_CONE_PROOF_COST_ENTROPY</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>L</v>:<a s=78>beal_pm</a>) <v>X</v> (<v>Y</v>:B-&gt;<m c=5>bool</m>) <v>b</v> <v>R</v> <v>si</v> <v>S</v> <v>f</v> <v>tt</v> <v>c</v>.
+        <a s=80>beal_cone_price_model</a> <v>L</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=22>~</m>(<v>X</v> = {}) <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>Y</v> <m c=11>/\</m> (<m c=9>!</m><v>x</v>. <v>x</v> <m c=25>IN</m> <v>X</v> <m c=12>==&gt;</m> <v>f</v> <v>x</v> <m c=25>IN</m> <v>Y</v>) <m c=11>/\</m>
+        <a s=81>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m>
+        <a s=82>beal_cone_rows</a> <v>R</v> <m c=11>/\</m> <a s=83>beal_cone_rows_carrier</a> <v>R</v> = <v>X</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>S</v> <m c=11>/\</m>
+        <a s=130>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m>
+        <a s=86>beal_cone_env_typed</a> (<a s=87>beal_cone_rows_env</a> <v>R</v>) <v>si</v> <v>f</v> <m c=11>/\</m>
+        <m c=22>~</m>(<v>S</v> = {}) <m c=11>/\</m>
+        <a s=88>beal_cone_proof_holds</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>S</v> <v>f</v>) <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>tt</v> <m c=11>/\</m>
+        <m c=72>sum</m> <v>Y</v> (\<v>y</v>. <a s=278>exp</a>(<m c=73>--</m>(<v>c</v> <v>y</v>))) <m c=14>&lt;=</m> <m c=13>&amp;</m>1
+        <m c=12>==&gt;</m> <a s=176>beal_cone_body_cost</a> <v>L</v> <v>X</v>
+              (<a s=93>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>tt</v> <v>f</v>))
+              (<a s=87>beal_cone_rows_env</a> <v>R</v>) <m c=14>&lt;=</m>
+            <a s=176>beal_cone_body_cost</a> <v>L</v> <v>X</v> <v>b</v> (<a s=87>beal_cone_rows_env</a> <v>R</v>) <m c=26>+</m>
+            (<a s=70>beal_cone_sector_w</a> <v>si</v> (<v>S</v> <m c=6>UNION</m> <v>tt</v>) <m c=7>-</m> <a s=70>beal_cone_sector_w</a> <v>si</v> <v>S</v>) <m c=27>*</m>
+            (<m c=72>sum</m> <v>X</v> (\<v>x</v>. <v>c</v> (<v>f</v> <v>x</v>)) <m c=74>/</m> <m c=13>&amp;</m>(<m c=28>CARD</m> <v>X</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<a s=81>beal_cone_body</a> (L:<a s=78>beal_pm</a>) X
+      (<a s=93>beal_cone_body_add</a> L X b (<a s=89>beal_cone_body_taps</a> L X tt (f:<a s=79>idx</a>-&gt;B))) <m c=11>/\</m>
+    <a s=130>beal_cone_body_sep</a> L X
+      (<a s=93>beal_cone_body_add</a> L X b (<a s=89>beal_cone_body_taps</a> L X tt (f:<a s=79>idx</a>-&gt;B)))`</t>
+  <m c=32>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[<a s=131>BEAL_CONE_BODY_ADD</a>; <a s=123>BEAL_CONE_BODY_TAPS</a>;
+                 <a s=157>BEAL_CONE_BODY_SEP_ADD_RIGHT</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m> <t>`<m c=9>!</m><v>y</v>. <v>y</v> <m c=25>IN</m> Y <m c=12>==&gt;</m> <m c=13>&amp;</m>0 <m c=14>&lt;=</m> (c:B-&gt;<m c=4>real</m>) <v>y</v>`</t> <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=52>X_GEN_TAC</m> <t>`y:B`</t> <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=39>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`{y:B}`</t>; <t>`Y:B-&gt;<m c=5>bool</m>`</t>; <t>`\<v>y</v>:B. <a s=278>exp</a>(<m c=73>--</m>(c <v>y</v>))`</t>]
+      <m c=75>SUM_SUBSET_SIMPLE</m>) <m c=17>THEN</m>
+    <m c=35>ASM_REWRITE_TAC</m>[<m c=76>SING_SUBSET</m>; <m c=77>SUM_SING</m>; <a s=291>REAL_EXP_POS_LE</a>] <m c=17>THEN</m> <m c=20>ASM_SMT_TAC</m>[<a s=292>REAL_EXP_0</a>;
+      <a s=293>REAL_EXP_MONO_LE</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<m c=54>REAL_ARITH</m> <t>`a <m c=14>&lt;=</m> b <m c=26>+</m> c &lt;=&gt; a <m c=7>-</m> b <m c=14>&lt;=</m> c`</t>] <m c=17>THEN</m>
+  <m c=51>MATCH_MP_TAC</m> <a s=253>BEAL_CONE_PROOF_LE_OF_FORALL_EPS</a> <m c=17>THEN</m>
+  <m c=52>X_GEN_TAC</m> <t>`eps:<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=51>MATCH_MP_TAC</m>(<m c=55>ISPEC</m> <t>`<a s=71>at_posinfinity</a>:<m c=4>real</m> <a s=210>net</a>`</t> <m c=56>REALLIM_LE</m>) <m c=17>THEN</m>
+  <m c=37>MAP_EVERY</m> <m c=57>EXISTS_TAC</m>
+   [<t>`\<v>r</v>. <a s=90>beal_cone_body_ord</a> (L:<a s=78>beal_pm</a>) X
+           (<a s=92>beal_cone_body_backed</a> L X
+              (<a s=93>beal_cone_body_add</a> L X b (<a s=89>beal_cone_body_taps</a> L X tt (f:<a s=79>idx</a>-&gt;B)))
+              R <v>r</v>) <m c=7>-</m>
+         <a s=90>beal_cone_body_ord</a> L X (<a s=92>beal_cone_body_backed</a> L X b R <v>r</v>)`</t>;
+    <t>`\<v>r</v>. <a s=12>beal_cone_proof_diff</a> si S tt <v>r</v> <m c=27>*</m>
+         ((<m c=13>&amp;</m>1 <m c=26>+</m> eps) <m c=27>*</m> (<m c=72>sum</m> X (\<v>x</v>. (c:B-&gt;<m c=4>real</m>) (f <v>x</v>)) <m c=74>/</m> <m c=13>&amp;</m>(<m c=28>CARD</m> (X:<a s=79>idx</a>-&gt;<m c=5>bool</m>)))) <m c=26>+</m>
+         eps`</t>] <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=215>BEAL_CONE_PROOF_TENDSTO_DELTA</a>; <a s=216>TRIVIAL_LIMIT_AT_POSINFINITY</a>] <m c=17>THEN</m>
+  <m c=49>CONJ_TAC</m> <m c=33>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[<a s=66>BEAL_CONE_PROOF_DIFF_LIMIT</a>; <a s=217>REALLIM_RMUL</a>; <a s=294>REALLIM_ADD</a>; <m c=78>REALLIM_CONST</m>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`L:<a s=78>beal_pm</a>`</t>; <t>`X:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>;
+    <t>`<a s=93>beal_cone_body_add</a> (L:<a s=78>beal_pm</a>) X b (<a s=89>beal_cone_body_taps</a> L X tt (f:<a s=79>idx</a>-&gt;B))`</t>;
+    <t>`R:<a s=151>beal_rows</a>`</t>; <t>`eps:<m c=4>real</m>`</t>] <a s=297>BEAL_CONE_PROOF_CONCENTRATION</a>) <m c=17>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[<a s=218>EVENTUALLY_AT_POSINFINITY</a>] <m c=17>THEN</m>
+  <m c=63>DISCH_THEN</m>(<m c=79>X_CHOOSE_TAC</m> <t>`r0:<m c=4>real</m>`</t>) <m c=17>THEN</m> <m c=57>EXISTS_TAC</m> <t>`max r0 (<m c=13>&amp;</m>0)`</t> <m c=17>THEN</m>
+  <m c=52>X_GEN_TAC</m> <t>`r:<m c=4>real</m>`</t> <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=67>FIRST_X_ASSUM</m>(<m c=39>MP_TAC</m> <m c=68>o</m> <m c=69>SPEC</m> <t>`r:<m c=4>real</m>`</t>) <m c=17>THEN</m>
+  <m c=42>ANTS_TAC</m> <m c=33>THENL</m> [<m c=44>ASM_REAL_ARITH_TAC</m>; <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=63>DISCH_THEN</m>(<m c=80>X_CHOOSE_THEN</m> <t>`n:<m c=81>num</m>`</t> (<m c=80>X_CHOOSE_THEN</m> <t>`s:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>
+    <m c=32>STRIP_ASSUME_TAC</m>)) <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m> <t>`<m c=10>FINITE</m> (s:<a s=79>idx</a>-&gt;<m c=5>bool</m>)`</t> <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<m c=64>FINITE_SUBSET</m>; <a s=247>TR_BASIC_FINITE_IXPOW</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`n:<m c=81>num</m>`</t>; <t>`Y:B-&gt;<m c=5>bool</m>`</t>; <t>`<m c=29>IMAGE</m> (<a s=237>beal_cone_proof_word</a> (f:<a s=79>idx</a>-&gt;B) n) s`</t>;
+    <t>`\<v>z</v>:<m c=81>num</m>-&gt;B. <v>z</v>`</t>; <t>`c:B-&gt;<m c=4>real</m>`</t>; <t>`<m c=13>&amp;</m>0`</t>;
+    <t>`<m c=13>&amp;</m>n <m c=27>*</m> (<m c=13>&amp;</m>1 <m c=26>+</m> eps) <m c=27>*</m> (<m c=72>sum</m> X (\<v>x</v>. (c:B-&gt;<m c=4>real</m>) (f <v>x</v>)) <m c=74>/</m> <m c=13>&amp;</m>(<m c=28>CARD</m> (X:<a s=79>idx</a>-&gt;<m c=5>bool</m>)))`</t>]
+   <a s=304>BEAL_CONE_PROOF_KRAFT</a>) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<m c=82>FINITE_IMAGE</m>; <m c=83>IMAGE_EQ_EMPTY</m>; <a s=292>REAL_EXP_0</a>; <m c=84>REAL_MUL_RZERO</m>;
+               <m c=85>REAL_ADD_RID</m>] <m c=17>THEN</m>
+  <m c=42>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=18>REWRITE_TAC</m>[<m c=86>IMP_CONJ</m>; <m c=87>RIGHT_FORALL_IMP_THM</m>; <m c=88>FORALL_IN_IMAGE</m>] <m c=17>THEN</m>
+    <m c=15>REPEAT</m> <m c=49>CONJ_TAC</m> <m c=17>THEN</m> <m c=52>X_GEN_TAC</m> <t>`w:<a s=79>idx</a>`</t> <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=33>THENL</m>
+     [<m c=20>ASM_SMT_TAC</m>[<a s=319>BEAL_CONE_PROOF_WORD</a>; <a s=320>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>];
+      <m c=20>ASM_SMT_TAC</m>[<a s=319>BEAL_CONE_PROOF_WORD</a>; <a s=321>BEAL_CONE_PROOF_WORD_EQ</a>];
+      <m c=89>TRANS_TAC</m> <m c=90>REAL_LE_TRANS</m>
+       <t>`<m c=72>sum</m> {i:<m c=81>num</m> | i <m c=65>&lt;</m> n}
+            (\<v>i</v>. (\<v>x</v>. (c:B-&gt;<m c=4>real</m>) (f <v>x</v>)) (<a s=326>ixapp</a> {<v>i</v>:<m c=81>num</m> | <v>i</v> <m c=65>&lt;</m> n} w <v>i</v>))`</t> <m c=17>THEN</m>
+      <m c=49>CONJ_TAC</m> <m c=33>THENL</m>
+       [<m c=51>MATCH_MP_TAC</m> <m c=91>REAL_EQ_IMP_LE</m> <m c=17>THEN</m> <m c=51>MATCH_MP_TAC</m> <m c=92>SUM_EQ</m> <m c=17>THEN</m>
+        <m c=93>SIMP_TAC</m>[<m c=94>IN_ELIM_THM</m>; <a s=319>BEAL_CONE_PROOF_WORD</a>];
+        <m c=67>FIRST_X_ASSUM</m> <m c=51>MATCH_MP_TAC</m> <m c=17>THEN</m> <m c=23>ASM_SIMP_TAC</m>[]]];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=60>SPEC_ALL</m> <a s=234>BEAL_CONE_PROOF_BATCH_DIFF</a>) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=60>SPEC_ALL</m> <a s=335>BEAL_CONE_PROOF_ORD_BATCH_LE</a>) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m>
+   [<t>`<a s=12>beal_cone_proof_diff</a> si S tt r`</t>;
+    <t>`<a s=106>lib_rlog</a>(<m c=13>&amp;</m>(<m c=28>CARD</m> (<m c=29>IMAGE</m> (<a s=237>beal_cone_proof_word</a> (f:<a s=79>idx</a>-&gt;B) n) s)))`</t>;
+    <t>`<m c=13>&amp;</m>n <m c=27>*</m> (<m c=13>&amp;</m>1 <m c=26>+</m> eps) <m c=27>*</m> (<m c=72>sum</m> X (\<v>x</v>. (c:B-&gt;<m c=4>real</m>) (f <v>x</v>)) <m c=74>/</m> <m c=13>&amp;</m>(<m c=28>CARD</m> (X:<a s=79>idx</a>-&gt;<m c=5>bool</m>)))`</t>]
+   <m c=71>REAL_LE_LMUL</m>) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=29>BEAL_CONE_PROOF_DIFF_NONNEG</a>] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=51>MATCH_MP_TAC</m>(<m c=54>REAL_ARITH</m> <t>`x <m c=7>-</m> e <m c=14>&lt;=</m> y <m c=26>+</m> d <m c=12>==&gt;</m> x <m c=7>-</m> y <m c=14>&lt;=</m> d <m c=26>+</m> e`</t>) <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m> <t>`<m c=13>&amp;</m>0 <m c=65>&lt;</m> <m c=13>&amp;</m>n`</t> <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[<m c=95>REAL_OF_NUM_LT</m>]; <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=96>FIRST_ASSUM</m>(<k>fun</k> th -&gt;
+    <m c=97>GEN_REWRITE_TAC</m> <m c=98>I</m> [<m c=47>GSYM</m>(<m c=99>MATCH_MP</m> <m c=100>REAL_LE_LMUL_EQ</m> <a href="#L459">th</a>)]) <m c=17>THEN</m>
+  <m c=44>ASM_REAL_ARITH_TAC</m>);;
+
+<c>(* The law BEAL_CONE_COSTS_COST_TAPS_LE of Beal/beal_cone.ml *)</c>
+<k>let</k> <d s=348>BEAL_CONE_PROOF_COST_TAPS_LE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>L</v>:<a s=78>beal_pm</a>) <v>X</v> <v>b</v> <v>A</v> <v>si</v> <v>S</v> (<v>f</v>:<a s=79>idx</a>-&gt;B) <v>tt</v> <v>c</v>.
+        <a s=80>beal_cone_price_model</a> <v>L</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m> <m c=22>~</m>(<v>X</v> = {}) <m c=11>/\</m>
+        <a s=81>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m> <a s=170>beal_cone_env_carrier</a> <v>A</v> = <v>X</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>S</v> <m c=11>/\</m>
+        <a s=130>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m> <a s=86>beal_cone_env_typed</a> <v>A</v> <v>si</v> <v>f</v> <m c=11>/\</m>
+        <m c=22>~</m>(<v>S</v> = {}) <m c=11>/\</m>
+        <a s=93>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>S</v> <v>f</v>) <m c=45>SUBSET</m> <v>b</v> <m c=11>/\</m>
+        <m c=10>FINITE</m> <v>tt</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>y</v>. <m c=10>FINITE</m> <v>y</v> <m c=11>/\</m> <v>y</v> <m c=45>SUBSET</m> <m c=29>IMAGE</m> <v>f</v> <v>X</v>
+             <m c=12>==&gt;</m> <m c=72>sum</m> <v>y</v> (\<v>z</v>. <a s=278>exp</a>(<m c=73>--</m>(<v>c</v> <v>z</v>))) <m c=14>&lt;=</m> <m c=13>&amp;</m>1)
+        <m c=12>==&gt;</m> <a s=176>beal_cone_body_cost</a> <v>L</v> <v>X</v>
+              (<a s=93>beal_cone_body_add</a> <v>L</v> <v>X</v> <v>b</v> (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>X</v> <v>tt</v> <v>f</v>)) <v>A</v> <m c=14>&lt;=</m>
+            <a s=176>beal_cone_body_cost</a> <v>L</v> <v>X</v> <v>b</v> <v>A</v> <m c=26>+</m>
+            (<a s=70>beal_cone_sector_w</a> <v>si</v> (<v>S</v> <m c=6>UNION</m> <v>tt</v>) <m c=7>-</m> <a s=70>beal_cone_sector_w</a> <v>si</v> <v>S</v>) <m c=27>*</m>
+            (<m c=72>sum</m> <v>X</v> (\<v>x</v>. <v>c</v> (<v>f</v> <v>x</v>)) <m c=74>/</m> <m c=13>&amp;</m>(<m c=28>CARD</m> <v>X</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=46>GEN_TAC</m> <m c=17>THEN</m>
+  <a s=179>BEAL_CONE_LIMIT_ROWS_TAC</a> <t>`R:<a s=151>beal_rows</a>`</t> <t>`A:<a s=180>beal_env</a>`</t> <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=181>BEAL_CONE_ROWS_ENV</a>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=51>MATCH_MP_TAC</m> <a s=275>BEAL_CONE_PROOF_COST_ENTROPY</a> <m c=17>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<m c=82>FINITE_IMAGE</m>; <m c=101>FUN_IN_IMAGE</m>; <a s=225>beal_cone_proof_holds</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Cold taps below a separating view.                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* Below a separating view, each view-observation taps for free (the law     *)</c>
+<c>(* BEAL_CONE_COSTS_FREE_LOW of Beal/beal_cone.ml)                            *)</c>
+<k>let</k> <d s=351>BEAL_CONE_PROOF_FREE_LOW</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>L</v>:<a s=78>beal_pm</a>) <v>X</v> <v>b</v> <v>si</v>.
+        <a s=80>beal_cone_price_model</a> <v>L</v> <m c=11>/\</m> <m c=10>FINITE</m> <v>X</v> <m c=11>/\</m>
+        <a s=81>beal_cone_body</a> <v>L</v> <v>X</v> <v>b</v> <m c=11>/\</m> <a s=130>beal_cone_body_sep</a> <v>L</v> <v>X</v> <v>b</v>
+        <m c=12>==&gt;</m> <m c=102>?</m><v>h</v>. <m c=9>!</m><v>Y</v> <v>A</v> <v>f</v> <v>c</v> <v>tt</v>.
+                <m c=10>FINITE</m> <v>Y</v> <m c=11>/\</m> <m c=22>~</m>(<v>Y</v> = {}) <m c=11>/\</m> <a s=170>beal_cone_env_carrier</a> <v>A</v> = <v>Y</v> <m c=11>/\</m>
+                (<m c=9>!</m><v>y</v>. <v>y</v> <m c=25>IN</m> <v>Y</v> <m c=12>==&gt;</m> <v>f</v> <v>y</v> <m c=25>IN</m> <v>X</v>) <m c=11>/\</m>
+                <a s=86>beal_cone_env_typed</a> <v>A</v> <v>si</v> <v>f</v> <m c=11>/\</m> <a s=81>beal_cone_body</a> <v>L</v> <v>Y</v> <v>c</v> <m c=11>/\</m>
+                <a s=130>beal_cone_body_sep</a> <v>L</v> <v>Y</v>
+                  (<a s=93>beal_cone_body_add</a> <v>L</v> <v>Y</v> <v>c</v> (<a s=91>beal_cone_body_comap</a> <v>L</v> <v>X</v> <v>Y</v> <v>b</v> <v>f</v>)) <m c=11>/\</m>
+                <m c=10>FINITE</m> <v>tt</v> <m c=11>/\</m>
+                (<m c=9>!</m><v>a</v> <v>s</v>. <v>a</v> <m c=25>IN</m> <v>tt</v> <m c=11>/\</m> <v>s</v> <m c=25>IN</m> <a s=173>beal_cone_sector_set</a> <v>si</v>
+                       <m c=12>==&gt;</m> <a s=174>beal_cone_temp</a> <v>s</v> <v>a</v> <m c=14>&lt;=</m> <v>h</v>)
+                <m c=12>==&gt;</m> <a s=176>beal_cone_body_cost</a> <v>L</v> <v>Y</v>
+                      (<a s=93>beal_cone_body_add</a> <v>L</v> <v>Y</v>
+                         (<a s=93>beal_cone_body_add</a> <v>L</v> <v>Y</v> <v>c</v>
+                            (<a s=91>beal_cone_body_comap</a> <v>L</v> <v>X</v> <v>Y</v> <v>b</v> <v>f</v>))
+                         (<a s=89>beal_cone_body_taps</a> <v>L</v> <v>Y</v> <v>tt</v> <v>f</v>)) <v>A</v> =
+                    <a s=176>beal_cone_body_cost</a> <v>L</v> <v>Y</v>
+                      (<a s=93>beal_cone_body_add</a> <v>L</v> <v>Y</v> <v>c</v>
+                         (<a s=91>beal_cone_body_comap</a> <v>L</v> <v>X</v> <v>Y</v> <v>b</v> <v>f</v>)) <v>A</v>`</t>,
+  <m c=15>REPEAT</m> <m c=46>GEN_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=67>FIRST_X_ASSUM</m>(<m c=39>MP_TAC</m> <m c=68>o</m> <m c=103>GEN_REWRITE_RULE</m> <m c=98>I</m> [<a s=356>beal_cone_body_sep</a>]) <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<a s=357>beal_cone_body_encodes</a>] <m c=17>THEN</m>
+  <m c=63>DISCH_THEN</m>(<m c=80>X_CHOOSE_THEN</m> <t>`V:(<m c=4>real</m>^2)<a s=358>view</a>`</t> <m c=32>STRIP_ASSUME_TAC</m>) <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<m c=9>!</m><v>p</v> <v>x</v> <v>y</v>. <v>x</v> <m c=25>IN</m> X <m c=11>/\</m> <v>y</v> <m c=25>IN</m> X
+            <m c=12>==&gt;</m> ({z | <a s=359>rh_view_rel</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>) <v>p</v> <v>x</v> z} =
+                 {z | <a s=359>rh_view_rel</a> V <v>p</v> <v>y</v> z} &lt;=&gt;
+                 <a s=359>rh_view_rel</a> V <v>p</v> <v>x</v> <v>y</v>)`</t>
+  <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=18>REWRITE_TAC</m>[<m c=104>EXTENSION</m>; <m c=94>IN_ELIM_THM</m>] <m c=17>THEN</m>
+    <m c=20>ASM_SMT_TAC</m>[<a s=362>RH_VIEW_REFL</a>; <a s=363>RH_VIEW_SYMM</a>; <a s=364>RH_VIEW_TRANS</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<m c=9>!</m><v>p</v>. <a s=88>beal_cone_proof_holds</a> (L:<a s=78>beal_pm</a>) X b
+          (<a s=89>beal_cone_body_taps</a> L X {<v>p</v>}
+             (\<v>x</v>. {z | <a s=359>rh_view_rel</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>) <v>p</v> <v>x</v> z}))`</t>
+  <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=46>GEN_TAC</m> <m c=17>THEN</m> <m c=51>MATCH_MP_TAC</m> <a s=365>BEAL_CONE_PROOF_HOLDS_MONO</a> <m c=17>THEN</m>
+    <m c=57>EXISTS_TAC</m> <t>`<a s=113>beal_cone_body_view</a> (L:<a s=78>beal_pm</a>) X V`</t> <m c=17>THEN</m>
+    <m c=20>ASM_SMT_TAC</m>[<a s=121>BEAL_CONE_BODY_VIEW</a>; <m c=105>FINITE_SING</m>;
+      <a s=225>beal_cone_proof_holds</a>; <a s=368>beal_cone_body_taps</a>; <a s=369>BEAL_CONE_BODY_VIEW_MONO</a>;
+      <a s=370>RH_VIEW_REL_COPIES</a>; <a s=371>RH_VIEW_LE_DEF</a>; <a s=372>RH_VIEW_REL_IN</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=30>ABBREV_TAC</m>
+   <t>`B = \<v>p</v>:<m c=4>real</m>^2. <m c=66>abs</m>(<v>p</v><m c=106>$</m>1) <m c=27>*</m> (<m c=66>abs</m>(<a s=375>beal_cone_sector_lo</a> si) <m c=26>+</m>
+                               <m c=66>abs</m>(<a s=376>beal_cone_sector_hi</a> si)) <m c=26>+</m> <m c=66>abs</m>(<v>p</v><m c=106>$</m>2)`</t> <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m> <t>`<m c=9>!</m><v>p</v>:<m c=4>real</m>^2. <m c=13>&amp;</m>0 <m c=14>&lt;=</m> B <v>p</v>`</t> <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<m c=107>REAL_LE_MUL</m>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<m c=9>!</m><v>p</v> <v>s</v>. <v>s</v> <m c=25>IN</m> <a s=173>beal_cone_sector_set</a> si <m c=12>==&gt;</m> <m c=73>--</m>((B:<m c=4>real</m>^2-&gt;<m c=4>real</m>) <v>p</v>) <m c=14>&lt;=</m> <a s=174>beal_cone_temp</a> <v>s</v> <v>p</v>`</t>
+  <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=15>REPEAT</m> <m c=46>GEN_TAC</m> <m c=17>THEN</m>
+    <m c=18>REWRITE_TAC</m>[<a s=379>beal_cone_sector_set</a>; <a s=380>IN_REAL_INTERVAL</a>; <a s=381>beal_cone_temp</a>] <m c=17>THEN</m>
+    <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=38>EXPAND_TAC</m> <g>"B"</g> <m c=17>THEN</m>
+    <m c=31>SUBGOAL_THEN</m>
+     <t>`<m c=66>abs</m>((p:<m c=4>real</m>^2)<m c=106>$</m>1 <m c=27>*</m> s) <m c=14>&lt;=</m>
+      <m c=66>abs</m>(p<m c=106>$</m>1) <m c=27>*</m> (<m c=66>abs</m>(<a s=375>beal_cone_sector_lo</a> si) <m c=26>+</m> <m c=66>abs</m>(<a s=376>beal_cone_sector_hi</a> si))`</t>
+    <m c=39>MP_TAC</m> <m c=33>THENL</m>
+     [<m c=20>ASM_SMT_TAC</m>[<m c=108>REAL_ABS_MUL</m>; <m c=71>REAL_LE_LMUL</m>];
+      <m c=62>REAL_ARITH_TAC</m>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<m c=9>!</m><v>p</v>. <v>p</v> <m c=25>IN</m> <a s=384>rh_view_supp</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>)
+        <m c=12>==&gt;</m> (B:<m c=4>real</m>^2-&gt;<m c=4>real</m>) <v>p</v> <m c=14>&lt;=</m> <m c=72>sum</m> (<a s=384>rh_view_supp</a> V) B`</t>
+  <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<m c=109>SUM_DELETE</m>; <a s=387>RH_VIEW_FINITE_SUPP</a>; <m c=110>SUM_POS_LE</m>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=57>EXISTS_TAC</m> <t>`<m c=73>--</m>(<m c=72>sum</m> (<a s=384>rh_view_supp</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>)) (B:<m c=4>real</m>^2-&gt;<m c=4>real</m>))`</t> <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=46>GEN_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=60>SPEC_ALL</m> <a s=145>BEAL_CONE_BODY_COMAP</a>) <m c=17>THEN</m> <m c=35>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=30>ABBREV_TAC</m>
+   <t>`c' = <a s=93>beal_cone_body_add</a> (L:<a s=78>beal_pm</a>) Y c (<a s=91>beal_cone_body_comap</a> L X Y b f)`</t> <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m> <t>`<a s=81>beal_cone_body</a> (L:<a s=78>beal_pm</a>) Y c'`</t> <m c=50>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=131>BEAL_CONE_BODY_ADD</a>];
+    <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=31>SUBGOAL_THEN</m>
+   <t>`<m c=9>!</m><v>g</v>:<a s=79>idx</a>-&gt;<a s=79>idx</a>-&gt;<m c=5>bool</m>. <a s=81>beal_cone_body</a> (L:<a s=78>beal_pm</a>) Y (<a s=89>beal_cone_body_taps</a> L Y tt <v>g</v>)`</t>
+  <m c=50>ASSUME_TAC</m> <m c=33>THENL</m> [<m c=23>ASM_SIMP_TAC</m>[<a s=123>BEAL_CONE_BODY_TAPS</a>]; <m c=34>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[<m c=47>GSYM</m> <m c=48>REAL_LE_ANTISYM</m>] <m c=17>THEN</m> <m c=49>CONJ_TAC</m> <m c=33>THENL</m>
+   [<m c=34>ALL_TAC</m>;
+    <m c=20>ASM_SMT_TAC</m>[<a s=188>BEAL_CONE_PROOF_COST_MONO</a>; <a s=131>BEAL_CONE_BODY_ADD</a>;
+      <a s=157>BEAL_CONE_BODY_SEP_ADD_RIGHT</a>; <a s=164>BEAL_CONE_BODY_LE_ADD</a>; <a s=123>BEAL_CONE_BODY_TAPS</a>]] <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`L:<a s=78>beal_pm</a>`</t>; <t>`Y:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>; <t>`tt:<m c=4>real</m>^2-&gt;<m c=5>bool</m>`</t>; <t>`f:<a s=79>idx</a>-&gt;<a s=79>idx</a>`</t>;
+     <t>`<a s=384>rh_view_supp</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>)`</t>;
+     <t>`\(<v>p</v>:<m c=4>real</m>^2) (<v>y</v>:<a s=79>idx</a>). {z | <a s=359>rh_view_rel</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>) <v>p</v> (f <v>y</v>) z}`</t>]
+     <a s=390>BEAL_CONE_PROOF_TAPS_SPLIT</a>) <m c=17>THEN</m>
+  <m c=42>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=387>RH_VIEW_FINITE_SUPP</a>; <a s=391>RH_VIEW_REL_OF_NOT_MEM</a>];
+    <m c=18>REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=63>DISCH_THEN</m> <m c=36>SUBST1_TAC</m>] <m c=17>THEN</m>
+  <m c=39>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`L:<a s=78>beal_pm</a>`</t>; <t>`Y:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>;
+     <t>`\<v>v</v>:<a s=392>beal_body</a>. <a s=176>beal_cone_body_cost</a> (L:<a s=78>beal_pm</a>) Y <v>v</v> A`</t>; <t>`c':<a s=392>beal_body</a>`</t>;
+     <t>`<a s=384>rh_view_supp</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>)`</t>;
+     <t>`\<v>p</v>:<m c=4>real</m>^2. <a s=89>beal_cone_body_taps</a> (L:<a s=78>beal_pm</a>) Y tt
+                   (\<v>y</v>:<a s=79>idx</a>. {z | <a s=359>rh_view_rel</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>) <v>p</v> (f <v>y</v>) z})`</t>]
+     <a s=393>BEAL_CONE_PROOF_PRICE_FREE_SUM_BODY</a>) <m c=17>THEN</m>
+  <m c=18>REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=63>DISCH_THEN</m> <m c=51>MATCH_MP_TAC</m> <m c=17>THEN</m>
+  <m c=35>ASM_REWRITE_TAC</m>[<a s=387>RH_VIEW_FINITE_SUPP</a>] <m c=17>THEN</m>
+  <m c=37>MAP_EVERY</m> <m c=52>X_GEN_TAC</m> [<t>`p:<m c=4>real</m>^2`</t>; <t>`d:<a s=392>beal_body</a>`</t>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=51>MATCH_MP_TAC</m> <m c=91>REAL_EQ_IMP_LE</m> <m c=17>THEN</m>
+  <m c=51>MATCH_MP_TAC</m> <a s=169>BEAL_CONE_PROOF_COST_TAPS_EQ</a> <m c=17>THEN</m> <m c=37>MAP_EVERY</m> <m c=57>EXISTS_TAC</m> [<t>`si:<a s=13>beal_sector</a>`</t>;
+    <t>`{p:<m c=4>real</m>^2}`</t>] <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=131>BEAL_CONE_BODY_ADD</a>; <a s=157>BEAL_CONE_BODY_SEP_ADD_RIGHT</a>; <m c=105>FINITE_SING</m>;
+               <m c=111>NOT_INSERT_EMPTY</m>; <a s=396>BEAL_CONE_TOP_TEMP_SINGLETON</a>] <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=49>CONJ_TAC</m> <m c=33>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=397>BEAL_CONE_ENV_TYPED_POST</a>];
+    <m c=18>REWRITE_TAC</m>[<m c=47>GSYM</m> <a s=225>beal_cone_proof_holds</a>] <m c=17>THEN</m>
+      <m c=51>MATCH_MP_TAC</m> <a s=134>BEAL_CONE_PROOF_HOLDS_RIGHT</a> <m c=17>THEN</m>
+      <m c=23>ASM_SIMP_TAC</m>[<a s=123>BEAL_CONE_BODY_TAPS</a>; <m c=105>FINITE_SING</m>] <m c=17>THEN</m>
+      <m c=38>EXPAND_TAC</m> <g>"c'"</g> <m c=17>THEN</m> <m c=51>MATCH_MP_TAC</m> <a s=133>BEAL_CONE_PROOF_HOLDS_LEFT</a> <m c=17>THEN</m>
+      <m c=23>ASM_SIMP_TAC</m>[<a s=123>BEAL_CONE_BODY_TAPS</a>; <m c=105>FINITE_SING</m>] <m c=17>THEN</m>
+      <m c=39>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`L:<a s=78>beal_pm</a>`</t>; <t>`X:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>; <t>`Y:<a s=79>idx</a>-&gt;<m c=5>bool</m>`</t>; <t>`b:<a s=392>beal_body</a>`</t>;
+         <t>`<a s=89>beal_cone_body_taps</a> (L:<a s=78>beal_pm</a>) X {p:<m c=4>real</m>^2}
+            (\<v>x</v>:<a s=79>idx</a>. {z | <a s=359>rh_view_rel</a> (V:(<m c=4>real</m>^2)<a s=358>view</a>) p <v>x</v> z})`</t>;
+         <t>`f:<a s=79>idx</a>-&gt;<a s=79>idx</a>`</t>] <a s=153>BEAL_CONE_PROOF_HOLDS_COMAP</a>) <m c=17>THEN</m>
+      <m c=23>ASM_SIMP_TAC</m>[<a s=123>BEAL_CONE_BODY_TAPS</a>; <m c=105>FINITE_SING</m>; <a s=144>BEAL_CONE_BODY_COMAP_TAPS</a>];
+    <m c=20>ASM_SMT_TAC</m>[]]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[374,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[388,"beal_cone_sector.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2535,"../Tensor/tr_tensor_flat_defs.ml.html"],[2911,"../../hol-light/sets.ml.html"],[387,"beal_cone_rear.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[385,"beal_cone_price_model.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[367,"beal_cone_body.ml.html"],[375,"beal_cone_environment.ml.html"],[379,"beal_cone_hold.ml.html"],[394,"beal_cone_tap.ml.html"],[384,"beal_cone_price.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[389,"beal_cone_separation.ml.html"],[365,"beal_cone_back.ml.html"],[382,"beal_cone_mix.ml.html"],[383,"beal_cone_ordinary.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[381,"beal_cone_limit.ml.html"],[2872,"../../hol-light/equal.ml.html"],[378,"beal_cone_geometry.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2868,"../../hol-light/class.ml.html"],[2906,"../../hol-light/real.ml.html"],[386,"beal_cone_projection.ml.html"],[2291,"../Tensor/lib_positive_functional.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[368,"beal_cone_concentration.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2545,"../Tensor/tr_tensor_price_power.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2867,"../../hol-light/cart.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,108,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,109,10],[7,74,60],[3,1694,266],[0,39778,6278],[0,1065,6264],[8,114,75],[9,32,1],[0,47559,6195],[10,91,686],[11,70,32],[12,122,571],[13,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[14,2662,1254],[4,114,1],[0,6709,747],[15,907,115],[0,4917,6043],[16,244,70],[0,47602,6205],[10,134,696],[0,4771,6041],[16,98,68],[0,4832,6042],[16,159,69],[12,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[12,75,564],[13,274,273],[0,29920,6079],[0,44686,6161],[17,44818,2800],[0,5985,648],[15,183,16],[0,6490,721],[15,688,89],[0,5936,640],[15,134,8],[0,7614,820],[18,666,55],[19,48,8],[0,40519,3886],[0,27784,2842],[20,1875,62],[11,134,10],[0,48918,5123],[10,1450,252],[11,74,1],[11,82,3],[4,121,2],[0,5102,6047],[16,429,74],[17,22175,2758],[7,223,58],[21,2894,2532],[0,7686,841],[18,738,76],[11,422,31],[0,47977,4959],[10,509,88],[4,132,3],[22,40,21],[23,80,129],[22,61,18],[24,103,81],[25,105,78],[25,90,73],[0,47507,6189],[10,39,680],[25,666,91],[25,189,83],[26,41,20],[27,174,41],[28,175,46],[24,144,87],[28,183,47],[24,123,84],[12,105,570],[13,49,270],[0,29695,6076],[0,44716,6167],[14,2659,1253],[29,52,34],[12,130,572],[13,146,271],[0,29792,6077],[0,44741,6169],[30,68,376],[31,447,126],[32,25,14],[0,49485,6215],[10,2017,706],[0,47613,6207],[10,145,698],[0,7696,844],[18,748,79],[27,166,39],[28,115,42],[0,6507,724],[15,705,92],[0,6473,717],[15,671,85],[0,5936,641],[15,134,9],[27,188,7],[28,125,4],[27,204,9],[26,119,9],[0,5979,646],[15,177,14],[0,7623,824],[18,675,59],[28,182,11],[33,68,30],[24,453,36],[28,197,13],[26,70,4],[26,79,5],[0,6206,685],[15,404,53],[24,483,39],[24,505,40],[24,711,61],[0,5994,651],[15,192,19],[0,7714,845],[18,766,80],[27,505,33],[24,664,57],[33,262,17],[0,6248,690],[15,446,58],[0,4967,581],[16,294,36],[25,86,94],[34,364,14],[26,87,6],[0,6234,689],[15,432,57],[35,540,14],[33,238,14],[0,6564,732],[15,762,100],[26,158,14],[26,134,11],[36,218,7],[24,521,42],[24,538,43],[0,47802,4925],[10,334,54],[0,43762,4289],[37,617,43],[4,247,4],[25,149,81],[0,47585,6201],[10,117,692],[7,114,47],[7,188,51],[7,191,52],[28,208,48],[0,6320,697],[15,518,65],[38,209,4],[25,145,95],[25,199,19],[0,4637,541],[39,373,43],[3,1723,214],[0,39807,3812],[0,6340,699],[15,538,67],[38,296,9],[0,6051,664],[15,249,32],[7,222,30],[0,6384,705],[15,582,73],[40,608,40],[0,6274,694],[15,472,62],[40,189,12],[40,182,11],[40,196,13],[0,7618,822],[18,670,57],[19,536,31],[19,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[37,557,40],[0,4959,580],[16,286,35],[17,10763,2807],[17,22224,1738],[41,392,63],[0,6276,696],[15,474,64],[38,241,6],[21,3049,400],[41,128,20],[21,3041,399],[3,1769,228],[0,39853,3826],[0,1514,283],[8,563,61],[0,4950,579],[16,277,34],[26,40,0],[24,729,62],[28,189,12],[0,8933,934],[42,16,0],[0,41286,3925],[0,43711,4287],[37,566,41],[43,101,13],[4,309,5],[23,276,117],[28,457,51],[44,225,33],[44,384,17],[44,171,4],[44,438,21],[44,147,3],[44,411,19],[44,128,32],[44,245,34],[0,6441,711],[15,639,79],[23,278,42],[44,141,2],[44,394,18],[0,48886,5120],[10,1418,249],[44,210,6],[4,349,6],[12,78,565],[13,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[45,99,8],[12,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[0,6500,723],[15,698,91],[0,98,109],[46,28,7],[0,4922,576],[16,249,31],[0,4936,577],[16,263,32],[0,41824,4048],[43,639,136],[4,359,7],[0,54918,6250],[47,2070,351],[48,451,777],[12,95,569],[0,44706,6166],[14,2656,1252],[3,1783,261],[0,39867,6154],[30,76,378],[0,55327,5818],[47,2479,267],[0,47898,4942],[10,430,71],[0,55128,5791],[47,2280,240],[48,506,64],[48,473,56],[48,573,70],[41,152,25],[17,22191,1734],[41,120,18],[49,332,10],[0,6275,695],[15,473,63],[0,6444,712],[15,642,80],[0,29258,6269],[50,62,38],[49,141,1],[0,48975,5131],[10,1507,260],[0,48493,5062],[10,1025,191],[0,40137,3847],[51,86,10],[0,40167,3853],[51,116,16],[52,91,14],[0,7819,860],[52,329,53],[0,8057,899],[0,47721,4916],[10,253,45],[44,229,8],[53,95,3],[44,235,9],[0,6405,706],[15,603,74],[3,1723,215],[0,39807,3813],[23,166,115],[0,41552,3991],[43,367,79],[0,55052,5781],[47,2204,230],[0,7680,838],[18,732,73],[0,47531,4875],[10,63,4],[44,580,28],[0,41202,3912],[43,17,0],[0,6075,670],[15,273,38],[0,7610,818],[18,662,53],[0,90,105],[46,20,3],[0,5702,629],[6,501,17],[0,42057,4089],[43,872,177],[4,464,8],[0,48525,5068],[10,1057,197],[4,491,9],[0,4999,6044],[16,326,71],[0,7588,809],[18,640,44],[33,67,1],[33,59,0],[54,62,76],[54,69,56],[0,47513,4872],[10,45,1],[54,80,7],[54,84,8],[54,88,9],[26,52,2],[0,48937,5126],[10,1469,255],[27,173,5],[27,244,14],[54,288,35],[54,172,20],[54,75,6],[55,116,107],[0,56155,6253],[7,78,43],[7,81,44],[3,1724,218],[0,39808,3816],[7,113,9],[56,354,39],[7,187,23],[0,41790,4044],[43,605,132],[54,145,58],[0,55116,5789],[47,2268,238],[54,149,15],[0,55075,5785],[47,2227,234],[26,215,18],[54,153,16],[24,83,90],[34,151,4],[0,48182,4998],[10,714,127],[40,164,8],[25,718,58]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[16,17],[19,20],[22,23,24,25,26,27,28],[30,31],[32,33],[34,35],[36,37],[38,39],[40,41,42,43],[44,45,46,47,48],[49,50],[51,52],[53,54],[55,56],[57,58],[59,60],[62,63],[67,68],[72,73],[75,76],[84,85],[94,95,96,97,98,99],[100,101,102,103,104,105],[107,108],[109,110],[111,112],[115,116],[117,118],[119,120],[125,126],[127,128],[135,136],[140,141],[142,143],[147,148],[149,150],[154,155],[158,159],[165,166],[167,168],[171,172],[177,178],[182,183],[184,185],[186,187],[189,190],[192,193],[195,196],[200,201],[202,203,204,205,206,207],[208,209],[211,212],[213,214],[219,220],[221,222],[223,224],[228,229],[230,231,232,233],[245,246],[250,251],[254,255,256,257,258,259],[261,262,263,264],[265,266],[267,268],[269,270],[271,272],[273,274],[276,277],[279,280,281],[282,283,284],[285,286],[287,288],[289,290],[295,296],[298,299],[300,301],[302,303],[305,306],[307,308],[309,310],[311,312],[313,314],[315,316],[317,318],[322,323],[324,325],[327,328],[329,330],[331,332],[333,334],[336,337],[338,339],[340,341],[342,343],[344,345],[346,347],[349,350],[352,353],[354,355],[360,361],[366,367],[373,374],[377,378],[382,383],[385,386],[388,389],[394,395]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

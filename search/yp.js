@@ -1,0 +1,1 @@
+HOLDOC.shard("yp",[["YPELL_DEF","YPELL_DEF","value","src/Elliptic/mrdp.ml.html#L102","Elliptic/mrdp.ml"],["YPELL_DEF_TH_1","YPELL_DEF_TH_1","theorem","src/Elliptic/mrdp.ml.html#L95","Elliptic/mrdp.ml"]]);

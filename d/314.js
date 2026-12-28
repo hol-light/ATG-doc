@@ -1,0 +1,1 @@
+HOLDOC.defs(314,[["theorem","BEAL_CAL_CALIBRATE","|- !k emb s P.\n        beal_spectral_field k /\\ beal_spectral_input k emb s /\\\n        galois_extension (subfield_generated k {},k) I /\\\n        beal_wp_system (:B) (:I) k P\n        ==> beal_cal_calibrated k s (beal_wp_system_c P)","Beal/beal_calibration_calibrate.ml:76"]]);

@@ -1,0 +1,1 @@
+HOLDOC.defs(1273,[["value","cbd_rs_unfold_saved_tie","","FLT/cbd_rs_unfold.ml:10"],["value","cbd_rs_unfold_saved_interface","","FLT/cbd_rs_unfold.ml:82"],["theorem","IDELE_NORM_POS_LE","|- !(k:A ring) x. &0 <= idele_norm k x","FLT/cbd_rs_unfold.ml:92"]]);

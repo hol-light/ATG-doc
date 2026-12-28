@@ -1,0 +1,1 @@
+HOLDOC.defs(624,[["theorem","BEAL_MVPOLY_CARD_LE_OF_DEGREE_LE","|- !(v:V->bool) (s:(V->num)->bool) (b:num).\n        FINITE v /\\ (!d. d IN s ==> monomial v d /\\ monomial_deg d <= b)\n        ==> FINITE s /\\ CARD s <= (b + 1) EXP (CARD v)","Beal/beal_lib_mvpoly.ml:23"]]);

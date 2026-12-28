@@ -1,0 +1,1 @@
+HOLDOC.defs(700,[["value","BEAL_PAIR_SEARCH_FIVE_LARGE_7","","Beal/beal_pair_search_five_large.ml:41"],["theorem","BEAL_PAIR_SEARCH_FIVE_LARGE","|- !k. beal_reduced_exponent k /\\ 7 <= k /\\ k <= 103\n            ==> beal_pair_rect 3 5 k (2 EXP 129) (2 EXP 99)","Beal/beal_pair_search_five_large.ml:43"]]);

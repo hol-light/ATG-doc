@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_resonance_tangent_zones.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_resonance_tangent_zones.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_resonance_tangent_zones.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (15)</summary><ul class="outline"><li class="k-theorem"><a href="#L41" title="RH_RESONANCE_TANGENT_ZONE_POS">RH_RESONANCE_TANGENT_ZONE_POS</a></li>
+<li class="k-theorem"><a href="#L49" title="RH_RESONANCE_TANGENT_ZONE_UPPER">RH_RESONANCE_TANGENT_ZONE_UPPER</a></li>
+<li class="k-theorem"><a href="#L75" title="RH_RESONANCE_TANGENT_ZONES_POW_LEMMA">RH_RESONANCE_TANGENT_ZONES_POW_LEMMA</a></li>
+<li class="k-theorem"><a href="#L112" title="RH_RESONANCE_TANGENT_ZONE_SLOPE">RH_RESONANCE_TANGENT_ZONE_SLOPE</a></li>
+<li class="k-theorem"><a href="#L137" title="RH_RESONANCE_TANGENT_ZONE_RATIO">RH_RESONANCE_TANGENT_ZONE_RATIO</a></li>
+<li class="k-theorem"><a href="#L173" title="RH_RESONANCE_TANGENT_STRIP_OF_PIN">RH_RESONANCE_TANGENT_STRIP_OF_PIN</a></li>
+<li class="k-definition"><a href="#L192" title="rh_resonance_tangent_contact">rh_resonance_tangent_contact</a></li>
+<li class="k-constant"><a href="#L193" title="rh_resonance_tangent_contact">rh_resonance_tangent_contact</a></li>
+<li class="k-theorem"><a href="#L200" title="RH_RESONANCE_TANGENT_COVER">RH_RESONANCE_TANGENT_COVER</a></li>
+<li class="k-theorem"><a href="#L224" title="RH_RESONANCE_TANGENT_CONTACT_ZONE">RH_RESONANCE_TANGENT_CONTACT_ZONE</a></li>
+<li class="k-theorem"><a href="#L264" title="RH_RESONANCE_TANGENT_CONTACT_STRIP_UNIT">RH_RESONANCE_TANGENT_CONTACT_STRIP_UNIT</a></li>
+<li class="k-definition"><a href="#L286" title="rh_resonance_tangent_goal">rh_resonance_tangent_goal</a></li>
+<li class="k-constant"><a href="#L287" title="rh_resonance_tangent_goal">rh_resonance_tangent_goal</a></li>
+<li class="k-theorem"><a href="#L291" title="RH_RESONANCE_TANGENT_GOAL_BOUND">RH_RESONANCE_TANGENT_GOAL_BOUND</a></li>
+<li class="k-theorem"><a href="#L358" title="RH_RESONANCE_TANGENT_GOAL_SMALL">RH_RESONANCE_TANGENT_GOAL_SMALL</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="rh_resonance_tangent_locate.ml.html">RH/rh_resonance_tangent_locate.ml</a></li><li><a href="rh_resonance_tangent_target.ml.html">RH/rh_resonance_tangent_target.ml</a></li><li><a href="rh_resonance_geometry_tactic.ml.html">RH/rh_resonance_geometry_tactic.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="rh_resonance_tangent_multiply.ml.html">RH/rh_resonance_tangent_multiply.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="366"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* More estimates on tangent zones. Momenta within zones satisfy the         *)</c>
+<c>(* fraction tolerance; the weaker pin error bound keeps a summand in its     *)</c>
+<c>(* wider strip; at contact points in the target the precision margin         *)</c>
+<c>(* covers the boost.                                                         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (RH/rh_resonance_tangent_locate.ml,                              *)</c>
+<c>(* RH/rh_resonance_tangent_target.ml, RH/rh_resonance_tangent_defs.ml).      *)</c>
+<c>(* Pulse parameters p:num#real with rh_resonance_params q p; a tangent is a  *)</c>
+<c>(* triple l:real#real#real with                                              *)</c>
+<c>(* rh_resonance_tangent q p (rh_resonance_params_psi q p) l; its zones,      *)</c>
+<c>(* strips and affine comparison bounds are                                   *)</c>
+<c>(* rh_resonance_tangent_zone p l i, _strip p l i, _aff p l i, and its        *)</c>
+<c>(* coefficients are rh_resonance_tangent_a l, _c l; the target and psi are   *)</c>
+<c>(* rh_resonance_params_boost_region q p and rh_resonance_params_psi q p;     *)</c>
+<c>(* the parameters k, B, U, chi, sigma, zeta are                              *)</c>
+<c>(* &amp;(rh_resonance_params_k p), rh_resonance_params_b, _u, _chi, _sigma,      *)</c>
+<c>(* _zeta; the slope is rh_resonance_slope; the coordinates of a momentum P   *)</c>
+<c>(* are P$1, P$2; a scalar multiple of P is r % P.                            *)</c>
+<c>(*  - The contact points of l and the unscaled aspiration are                *)</c>
+<c>(*    rh_resonance_tangent_contact q p l (a set of momenta) and              *)</c>
+<c>(*    rh_resonance_tangent_goal q p P. A finite set of tangents is a FINITE  *)</c>
+<c>(*    set of triples, each a tangent.                                        *)</c>
+<c>(* The theorems assume rh_resonance_params q p and that l is a tangent.      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Overload priority: prioritize_real (stated in the preamble).              *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_resonance_tangent_locate.ml.html"><g>"RH/rh_resonance_tangent_locate.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_resonance_tangent_target.ml.html"><g>"RH/rh_resonance_tangent_target.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_resonance_geometry_tactic.ml.html"><g>"RH/rh_resonance_geometry_tactic.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Zones: position, size, slope, fraction test, strips.                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>RH_RESONANCE_TANGENT_ZONE_POS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) i (P:<m c=5>real</m>^2).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l <m c=6>/\</m>
+        1 <m c=7>&lt;=</m> i <m c=6>/\</m> P <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l i
+        <m c=9>==&gt;</m> <m c=10>&amp;</m>0 <m c=11>&lt;</m> P<m c=12>$</m>1`</t>,
+  <m c=13>ASM_SMT_TAC</m>[<a s=43>RH_RESONANCE_TANGENT_ZONE_ONE</a>]);;
+
+<k>let</k> <d s=44>RH_RESONANCE_TANGENT_ZONE_UPPER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) i (P:<m c=5>real</m>^2).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l <m c=6>/\</m>
+        1 <m c=7>&lt;=</m> i <m c=6>/\</m> i <m c=7>&lt;=</m> <a s=45>rh_resonance_params_k</a> p <m c=6>/\</m>
+        P <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l i
+        <m c=9>==&gt;</m> P<m c=12>$</m>1 <m c=7>&lt;=</m> <a s=46>rh_resonance_params_b</a> p <m c=14>pow</m> 2`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=63>RH_RESONANCE_TANGENT_ZONE_BAND</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<a s=66>IN_REAL_INTERVAL</a>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> <m c=10>&amp;</m>i`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=24>REWRITE_TAC</m>[<m c=25>REAL_OF_NUM_LT</m>] <m c=17>THEN</m> <m c=26>ASM_ARITH_TAC</m>; <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`(P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=7>&lt;=</m> <m c=10>&amp;</m>q <m c=28>*</m> <m c=10>&amp;</m>i`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=29>UNDISCH_TAC</m> <t>`(P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>i <m c=7>&lt;=</m> <m c=10>&amp;</m>q`</t> <m c=17>THEN</m> <m c=31>ASM_SIMP_TAC</m>[<m c=32>REAL_LE_LDIV_EQ</m>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>i <m c=7>&lt;=</m> <a s=46>rh_resonance_params_b</a> p`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=96>RH_RESONANCE_GEOMETRY_TACTIC_BOUNDS</a>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>q <m c=28>*</m> <m c=10>&amp;</m>i <m c=7>&lt;=</m> <m c=10>&amp;</m>q <m c=28>*</m> <a s=46>rh_resonance_params_b</a> p`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=33>MATCH_MP_TAC</m> <m c=34>REAL_LE_LMUL</m> <m c=17>THEN</m> <m c=20>ASM_REWRITE_TAC</m>[<m c=35>REAL_POS</m>]; <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>q <m c=28>*</m> <a s=46>rh_resonance_params_b</a> p <m c=7>&lt;=</m> <a s=46>rh_resonance_params_b</a> p <m c=14>pow</m> 2`</t>
+  <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<m c=36>REAL_POW_2</m>; <m c=37>REAL_LE_RMUL</m>; <a s=107>RH_RESONANCE_PARAMS_Q_LE</a>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=38>ASM_REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=110>RH_RESONANCE_TANGENT_ZONES_POW_LEMMA</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> <v>p</v>. <a s=14>rh_resonance_params</a> <v>q</v> <v>p</v>
+         <m c=9>==&gt;</m> <m c=10>&amp;</m>3 <m c=28>*</m> <a s=111>rh_resonance_params_t</a> <v>p</v> <m c=7>&lt;=</m> <a s=112>rh_resonance_params_u</a> <v>p</v> <m c=6>/\</m>
+             <m c=10>&amp;</m>2 <m c=28>*</m> <a s=113>rh_resonance_params_w0</a> <v>p</v> <m c=7>&lt;=</m> <a s=114>rh_resonance_params_chi</a> <v>p</v> <m c=6>/\</m>
+             <m c=10>&amp;</m>2 <m c=28>*</m> <a s=115>inv</a>(<a s=46>rh_resonance_params_b</a> <v>p</v> <m c=14>pow</m> 8) <m c=39>+</m>
+             <m c=10>&amp;</m>2 <m c=28>*</m> <a s=113>rh_resonance_params_w0</a> <v>p</v> <m c=7>&lt;=</m>
+             <a s=115>inv</a>(<a s=46>rh_resonance_params_b</a> <v>p</v> <m c=14>pow</m> 3) <m c=6>/\</m>
+             <m c=10>&amp;</m>4 <m c=28>*</m> <a s=115>inv</a>(<a s=46>rh_resonance_params_b</a> <v>p</v> <m c=14>pow</m> 43) <m c=7>&lt;=</m>
+             <a s=122>rh_resonance_params_zeta</a> <v>p</v> <m c=6>/\</m>
+             <a s=123>rh_resonance_params_sigma</a> <v>p</v> <m c=28>*</m> <a s=46>rh_resonance_params_b</a> <v>p</v> <m c=14>pow</m> 2 =
+             <a s=115>inv</a>(<a s=46>rh_resonance_params_b</a> <v>p</v> <m c=14>pow</m> 43) <m c=6>/\</m>
+             <a s=124>rh_resonance_params_kappa</a> <v>p</v> <m c=28>*</m> <a s=111>rh_resonance_params_t</a> <v>p</v> =
+             <a s=123>rh_resonance_params_sigma</a> <v>p</v>`</t>,
+  <m c=15>REPEAT</m> <m c=40>GEN_TAC</m> <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=42>FIRST_ASSUM</m>(<m c=43>STRIP_ASSUME_TAC</m> <m c=44>o</m>
+    <m c=45>MATCH_MP</m> <a s=96>RH_RESONANCE_GEOMETRY_TACTIC_BOUNDS</a>) <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=137>rh_resonance_params_w0</a>; <a s=138>rh_resonance_params_chi</a>;
+              <a s=139>rh_resonance_params_zeta</a>; <a s=140>rh_resonance_params_kappa</a>;
+              <a s=141>rh_resonance_params_sigma</a>; <a s=142>rh_resonance_params_t</a>;
+              <a s=143>rh_resonance_params_u</a>] <m c=17>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`B = <a s=46>rh_resonance_params_b</a> p`</t> <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=47>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=33>MATCH_MP_TAC</m> <a s=148>RH_RESONANCE_TANGENT_LOCATE_GROW</a> <m c=17>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[];
+    <m c=33>MATCH_MP_TAC</m> <a s=149>RH_RESONANCE_TANGENT_LOCATE_GROW_INV</a> <m c=17>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[];
+    <m c=18>MP_TAC</m>(<m c=48>SPECL</m> [<t>`B:<m c=5>real</m>`</t>; <t>`<m c=10>&amp;</m>4`</t>; <t>`3`</t>; <t>`8`</t>]
+           <a s=149>RH_RESONANCE_TANGENT_LOCATE_GROW_INV</a>) <m c=17>THEN</m>
+    <m c=18>MP_TAC</m>(<m c=48>SPECL</m> [<t>`B:<m c=5>real</m>`</t>; <t>`<m c=10>&amp;</m>1`</t>; <t>`8`</t>; <t>`15`</t>]
+           <a s=149>RH_RESONANCE_TANGENT_LOCATE_GROW_INV</a>) <m c=17>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[];
+    <m c=33>MATCH_MP_TAC</m> <a s=149>RH_RESONANCE_TANGENT_LOCATE_GROW_INV</a> <m c=17>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[];
+    <m c=13>ASM_SMT_TAC</m>[<a s=152>RH_RESONANCE_TANGENT_LOCATE_POW_DIV_INV</a>];
+    <m c=13>ASM_SMT_TAC</m>[<m c=49>real_div</m>; <m c=50>REAL_MUL_ASSOC</m>; <m c=51>REAL_MUL_LINV</m>; <m c=52>REAL_POW_NZ</m>;
+                <m c=53>REAL_MUL_RID</m>]]);;
+
+<k>let</k> <d s=163>RH_RESONANCE_TANGENT_ZONE_SLOPE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) i (P:<m c=5>real</m>^2).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l <m c=6>/\</m>
+        1 <m c=7>&lt;=</m> i <m c=6>/\</m> P <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l i
+        <m c=9>==&gt;</m> <m c=54>abs</m>(<a s=168>rh_resonance_slope</a> P) <m c=11>&lt;</m> <a s=112>rh_resonance_params_u</a> p`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=7>RH_RESONANCE_TANGENT_ZONE_POS</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=110>RH_RESONANCE_TANGENT_ZONES_POW_LEMMA</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=169>RH_RESONANCE_PARAMS_T_POS</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=29>UNDISCH_TAC</m> <t>`(P:<m c=5>real</m>^2) <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l i`</t> <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=170>rh_resonance_tangent_zone</a>; <m c=55>IN_ELIM_THM</m>] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=31>ASM_SIMP_TAC</m>[<a s=173>rh_resonance_slope</a>; <m c=56>REAL_ABS_DIV</m>;
+    <m c=57>REAL_ARITH</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> x <m c=9>==&gt;</m> <m c=54>abs</m> x = x`</t>; <m c=58>REAL_LT_LDIV_EQ</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`(<m c=10>&amp;</m>2 <m c=28>*</m> <a s=111>rh_resonance_params_t</a> p) <m c=28>*</m> (P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=11>&lt;</m>
+    <a s=112>rh_resonance_params_u</a> p <m c=28>*</m> P<m c=12>$</m>1`</t>
+  <m c=18>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=33>MATCH_MP_TAC</m> <m c=59>REAL_LT_RMUL</m> <m c=17>THEN</m> <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=38>ASM_REAL_ARITH_TAC</m>;
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=38>ASM_REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=186>RH_RESONANCE_TANGENT_ZONE_RATIO</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) i (P:<m c=5>real</m>^2) (Q:<m c=5>real</m>^2).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l <m c=6>/\</m>
+        1 <m c=7>&lt;=</m> i <m c=6>/\</m> P <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l i <m c=6>/\</m>
+        Q <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l 1
+        <m c=9>==&gt;</m> <m c=54>abs</m>(Q<m c=12>$</m>1 <m c=30>/</m> P<m c=12>$</m>1 <m c=60>-</m> <m c=10>&amp;</m>1 <m c=30>/</m> <m c=10>&amp;</m>i) <m c=7>&lt;=</m> <a s=114>rh_resonance_params_chi</a> p`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=43>RH_RESONANCE_TANGENT_ZONE_ONE</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=110>RH_RESONANCE_TANGENT_ZONES_POW_LEMMA</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> <m c=10>&amp;</m>i`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=24>REWRITE_TAC</m>[<m c=25>REAL_OF_NUM_LT</m>] <m c=17>THEN</m> <m c=26>ASM_ARITH_TAC</m>; <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=29>UNDISCH_TAC</m> <t>`(Q:<m c=5>real</m>^2) <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l 1`</t> <m c=17>THEN</m>
+  <m c=29>UNDISCH_TAC</m> <t>`(P:<m c=5>real</m>^2) <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l i`</t> <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=170>rh_resonance_tangent_zone</a>; <m c=55>IN_ELIM_THM</m>; <a s=194>rh_resonance_tangent_dev</a>;
+              <m c=61>REAL_DIV_1</m>] <m c=17>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`(Q:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=30>/</m> (P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=60>-</m> <m c=10>&amp;</m>1 <m c=30>/</m> <m c=10>&amp;</m>i = (Q<m c=12>$</m>1 <m c=60>-</m> P<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>i) <m c=30>/</m> P<m c=12>$</m>1`</t>
+  <m c=62>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=21>SUBGOAL_THEN</m> <t>`<m c=63>~</m>((P:<m c=5>real</m>^2)<m c=12>$</m>1 = <m c=10>&amp;</m>0) <m c=6>/\</m> <m c=63>~</m>(<m c=10>&amp;</m>i = <m c=10>&amp;</m>0)`</t> <m c=18>MP_TAC</m> <m c=23>THENL</m>
+     [<m c=38>ASM_REAL_ARITH_TAC</m>; <m c=64>CONV_TAC</m> <m c=65>REAL_FIELD</m>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> (P:<m c=5>real</m>^2)<m c=12>$</m>1`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=38>ASM_REAL_ARITH_TAC</m>; <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=31>ASM_SIMP_TAC</m>[<m c=56>REAL_ABS_DIV</m>; <m c=57>REAL_ARITH</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> x <m c=9>==&gt;</m> <m c=54>abs</m> x = x`</t>;
+    <m c=32>REAL_LE_LDIV_EQ</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<a s=114>rh_resonance_params_chi</a> p <m c=28>*</m> <m c=10>&amp;</m>1 <m c=7>&lt;=</m>
+    <a s=114>rh_resonance_params_chi</a> p <m c=28>*</m> (P:<m c=5>real</m>^2)<m c=12>$</m>1`</t>
+  <m c=18>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=33>MATCH_MP_TAC</m> <m c=34>REAL_LE_LMUL</m> <m c=17>THEN</m> <m c=38>ASM_REAL_ARITH_TAC</m>; <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=38>ASM_REAL_ARITH_TAC</m>);;
+
+<k>let</k> <d s=205>RH_RESONANCE_TANGENT_STRIP_OF_PIN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) i j (P:<m c=5>real</m>^2) (Q:<m c=5>real</m>^2).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l <m c=6>/\</m>
+        P <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l i <m c=6>/\</m>
+        <m c=54>abs</m>(Q<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>j <m c=60>-</m> P<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>i) <m c=7>&lt;=</m> <a s=115>inv</a>(<a s=46>rh_resonance_params_b</a> p <m c=14>pow</m> 8)
+        <m c=9>==&gt;</m> Q <m c=8>IN</m> <a s=206>rh_resonance_tangent_strip</a> p l j`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=110>RH_RESONANCE_TANGENT_ZONES_POW_LEMMA</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=29>UNDISCH_TAC</m> <t>`(P:<m c=5>real</m>^2) <m c=8>IN</m> <a s=26>rh_resonance_tangent_zone</a> p l i`</t> <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=170>rh_resonance_tangent_zone</a>; <a s=207>rh_resonance_tangent_strip</a>;
+              <m c=55>IN_ELIM_THM</m>; <a s=194>rh_resonance_tangent_dev</a>] <m c=17>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=38>ASM_REAL_ARITH_TAC</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Contact points in the target.                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=208>rh_resonance_tangent_contact</d> = <m c=66>new_definition</m>
+ <t>`<d s=213>rh_resonance_tangent_contact</d> (q:<m c=67>num</m>) (p:<m c=67>num</m>#<m c=5>real</m>) (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) =
+    {P:<m c=5>real</m>^2 |
+       P <m c=8>IN</m> <a s=216>rh_resonance_params_boost_region</a> q p <m c=6>/\</m>
+       <a s=217>rh_resonance_tangent_a</a> l <m c=28>*</m> (P<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p)) <m c=39>+</m>
+       <a s=218>rh_resonance_tangent_c</a> l =
+       <a s=18>rh_resonance_params_psi</a> q p (P<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p))}`</t>;;
+
+<k>let</k> <d s=219>RH_RESONANCE_TANGENT_COVER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> <v>p</v>.
+        <a s=14>rh_resonance_params</a> <v>q</v> <v>p</v>
+        <m c=9>==&gt;</m> <m c=68>?</m><v>S</v>. <m c=69>FINITE</m> <v>S</v> <m c=6>/\</m>
+                (<m c=4>!</m><v>l</v>. <v>l</v> <m c=8>IN</m> <v>S</v>
+                     <m c=9>==&gt;</m> <a s=17>rh_resonance_tangent</a> <v>q</v> <v>p</v> (<a s=18>rh_resonance_params_psi</a> <v>q</v> <v>p</v>)
+                           <v>l</v>) <m c=6>/\</m>
+                <m c=4>!</m><v>P</v>. <v>P</v> <m c=8>IN</m> <a s=216>rh_resonance_params_boost_region</a> <v>q</v> <v>p</v>
+                    <m c=9>==&gt;</m> <m c=68>?</m><v>l</v>. <v>l</v> <m c=8>IN</m> <v>S</v> <m c=6>/\</m> <v>P</v> <m c=8>IN</m> <a s=213>rh_resonance_tangent_contact</a> <v>q</v> <v>p</v> <v>l</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=42>FIRST_ASSUM</m>(<m c=18>MP_TAC</m> <m c=44>o</m> <m c=45>MATCH_MP</m> <a s=224>RH_RESONANCE_PARAMS_PSI_COVER</a>) <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=225>rh_resonance_tangent_cover</a>] <m c=17>THEN</m>
+  <m c=70>DISCH_THEN</m>(<m c=71>X_CHOOSE_THEN</m> <t>`S:(<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>)-&gt;<m c=72>bool</m>`</t> <m c=43>STRIP_ASSUME_TAC</m> <m c=44>o</m>
+             <m c=73>CONJUNCT2</m>) <m c=17>THEN</m>
+  <m c=74>EXISTS_TAC</m> <t>`S:(<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>)-&gt;<m c=72>bool</m>`</t> <m c=17>THEN</m> <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=75>X_GEN_TAC</m> <t>`P:<m c=5>real</m>^2`</t> <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=76>FIRST_X_ASSUM</m>(<m c=18>MP_TAC</m> <m c=44>o</m> <m c=77>SPEC</m> <t>`(P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p)`</t>) <m c=17>THEN</m>
+  <m c=78>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=29>UNDISCH_TAC</m> <t>`(P:<m c=5>real</m>^2) <m c=8>IN</m> <a s=216>rh_resonance_params_boost_region</a> q p`</t> <m c=17>THEN</m>
+    <m c=79>SIMP_TAC</m>[<a s=246>rh_resonance_params_boost_region</a>; <m c=55>IN_ELIM_THM</m>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=33>MATCH_MP_TAC</m> <m c=80>MONO_EXISTS</m> <m c=17>THEN</m> <m c=75>X_GEN_TAC</m> <t>`l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>`</t> <m c=17>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=20>ASM_REWRITE_TAC</m>[<a s=208>rh_resonance_tangent_contact</a>; <m c=55>IN_ELIM_THM</m>]);;
+
+<k>let</k> <d s=249>RH_RESONANCE_TANGENT_CONTACT_ZONE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l
+        <m c=9>==&gt;</m> <a s=213>rh_resonance_tangent_contact</a> q p l <m c=81>SUBSET</m>
+            <a s=26>rh_resonance_tangent_zone</a> p l (<a s=45>rh_resonance_params_k</a> p)`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<m c=82>SUBSET</m>; <a s=208>rh_resonance_tangent_contact</a>;
+              <a s=246>rh_resonance_params_boost_region</a>; <m c=55>IN_ELIM_THM</m>;
+              <a s=66>IN_REAL_INTERVAL</a>] <m c=17>THEN</m>
+  <m c=75>X_GEN_TAC</m> <t>`P:<m c=5>real</m>^2`</t> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=110>RH_RESONANCE_TANGENT_ZONES_POW_LEMMA</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=254>RH_RESONANCE_TANGENT_LOCATE_TANGENT</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> <a s=255>rh_resonance_params_eta</a> p <m c=6>/\</m> <m c=10>&amp;</m>0 <m c=11>&lt;</m> <a s=122>rh_resonance_params_zeta</a> p <m c=6>/\</m>
+    <m c=10>&amp;</m>0 <m c=11>&lt;</m> <a s=111>rh_resonance_params_t</a> p`</t>
+  <m c=43>STRIP_ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=256>RH_RESONANCE_PARAMS_ETA_POS</a>; <a s=257>RH_RESONANCE_PARAMS_ZETA_POS</a>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>1 <m c=7>&lt;=</m> (P:<m c=5>real</m>^2)<m c=12>$</m>1`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=258>RH_RESONANCE_TANGENT_HZ_ONE</a>; <a s=259>RH_RESONANCE_PARAMS_K_POS</a>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> (P:<m c=5>real</m>^2)<m c=12>$</m>1`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=38>ASM_REAL_ARITH_TAC</m>; <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=170>rh_resonance_tangent_zone</a>; <m c=55>IN_ELIM_THM</m>;
+              <a s=194>rh_resonance_tangent_dev</a>] <m c=17>THEN</m>
+  <m c=15>REPEAT</m> <m c=47>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[];
+    <m c=13>ASM_SMT_TAC</m>[<a s=173>rh_resonance_slope</a>; <m c=83>REAL_LE_RDIV_EQ</m>];
+    <m c=29>UNDISCH_TAC</m> <t>`<a s=168>rh_resonance_slope</a> P <m c=7>&lt;=</m> <a s=111>rh_resonance_params_t</a> p`</t> <m c=17>THEN</m>
+    <m c=31>ASM_SIMP_TAC</m>[<a s=173>rh_resonance_slope</a>; <m c=32>REAL_LE_LDIV_EQ</m>] <m c=17>THEN</m>
+    <m c=21>SUBGOAL_THEN</m>
+     <t>`<a s=111>rh_resonance_params_t</a> p <m c=28>*</m> (P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=11>&lt;</m>
+      <a s=112>rh_resonance_params_u</a> p <m c=28>*</m> P<m c=12>$</m>1`</t>
+    <m c=18>MP_TAC</m> <m c=23>THENL</m>
+     [<m c=33>MATCH_MP_TAC</m> <m c=59>REAL_LT_RMUL</m> <m c=17>THEN</m> <m c=38>ASM_REAL_ARITH_TAC</m>; <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=84>REAL_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=266>RH_RESONANCE_TANGENT_CONTACT_STRIP_UNIT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) (P:<m c=5>real</m>^2).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l <m c=6>/\</m>
+        P <m c=8>IN</m> <a s=213>rh_resonance_tangent_contact</a> q p l
+        <m c=9>==&gt;</m> <a s=115>inv</a>(<m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p)) <a s=267>%</a> P <m c=8>IN</m>
+            <a s=206>rh_resonance_tangent_strip</a> p l 1`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=249>RH_RESONANCE_TANGENT_CONTACT_ZONE</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<m c=82>SUBSET</m>] <m c=17>THEN</m> <m c=70>DISCH_THEN</m>(<m c=18>MP_TAC</m> <m c=44>o</m> <m c=77>SPEC</m> <t>`P:<m c=5>real</m>^2`</t>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=48>SPECL</m> [<t>`q:<m c=67>num</m>`</t>; <t>`p:<m c=67>num</m>#<m c=5>real</m>`</t>; <t>`l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>`</t>;
+                <t>`<a s=45>rh_resonance_params_k</a> p`</t>] <a s=268>RH_RESONANCE_TANGENT_ZONE_STRIP</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<m c=82>SUBSET</m>] <m c=17>THEN</m> <m c=70>DISCH_THEN</m>(<m c=18>MP_TAC</m> <m c=44>o</m> <m c=77>SPEC</m> <t>`P:<m c=5>real</m>^2`</t>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<a s=207>rh_resonance_tangent_strip</a>; <m c=55>IN_ELIM_THM</m>;
+    <a s=194>rh_resonance_tangent_dev</a>; <a s=269>VECTOR_MUL_COMPONENT</a>; <m c=61>REAL_DIV_1</m>; <m c=49>real_div</m>;
+    <m c=85>REAL_MUL_AC</m>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The unscaled aspiration on the target.                                    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=272>rh_resonance_tangent_goal</d> = <m c=66>new_definition</m>
+ <t>`<d s=273>rh_resonance_tangent_goal</d> (q:<m c=67>num</m>) (p:<m c=67>num</m>#<m c=5>real</m>) (P:<m c=5>real</m>^2) =
+    ((<m c=10>&amp;</m>1 <m c=39>+</m> <a s=123>rh_resonance_params_sigma</a> p) <m c=28>*</m> <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p)) <m c=28>*</m>
+    <a s=18>rh_resonance_params_psi</a> q p (P<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p))`</t>;;
+
+<k>let</k> <d s=274>RH_RESONANCE_TANGENT_GOAL_BOUND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) (P:<m c=5>real</m>^2).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l <m c=6>/\</m>
+        P <m c=8>IN</m> <a s=213>rh_resonance_tangent_contact</a> q p l
+        <m c=9>==&gt;</m> <a s=273>rh_resonance_tangent_goal</a> q p P <m c=7>&lt;=</m>
+            <a s=275>rh_resonance_tangent_aff</a> p l (<a s=45>rh_resonance_params_k</a> p) P <m c=39>+</m>
+            <a s=122>rh_resonance_params_zeta</a> p`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`1 <m c=7>&lt;=</m> <a s=45>rh_resonance_params_k</a> p`</t> <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=259>RH_RESONANCE_PARAMS_K_POS</a>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=249>RH_RESONANCE_TANGENT_CONTACT_ZONE</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<m c=82>SUBSET</m>] <m c=17>THEN</m> <m c=70>DISCH_THEN</m>(<m c=18>MP_TAC</m> <m c=44>o</m> <m c=77>SPEC</m> <t>`P:<m c=5>real</m>^2`</t>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=48>SPECL</m> [<t>`q:<m c=67>num</m>`</t>; <t>`p:<m c=67>num</m>#<m c=5>real</m>`</t>; <t>`l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>`</t>;
+                <t>`<a s=45>rh_resonance_params_k</a> p`</t>; <t>`P:<m c=5>real</m>^2`</t>]
+               <a s=44>RH_RESONANCE_TANGENT_ZONE_UPPER</a>) <m c=17>THEN</m>
+  <m c=20>ASM_REWRITE_TAC</m>[<m c=86>LE_REFL</m>] <m c=17>THEN</m> <m c=41>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<a s=18>rh_resonance_params_psi</a> q p
+      ((P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p)) <m c=7>&lt;=</m> <m c=10>&amp;</m>q`</t>
+  <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=63>RH_RESONANCE_TANGENT_ZONE_BAND</a>; <a s=224>RH_RESONANCE_PARAMS_PSI_COVER</a>;
+     <a s=225>rh_resonance_tangent_cover</a>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>MP_TAC</m>(<m c=19>SPEC_ALL</m> <a s=110>RH_RESONANCE_TANGENT_ZONES_POW_LEMMA</a>) <m c=17>THEN</m>
+  <m c=31>ASM_SIMP_TAC</m>[] <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<m c=10>&amp;</m>0 <m c=11>&lt;</m> <a s=123>rh_resonance_params_sigma</a> p <m c=6>/\</m> <m c=10>&amp;</m>0 <m c=11>&lt;</m> <a s=124>rh_resonance_params_kappa</a> p <m c=6>/\</m>
+    <m c=10>&amp;</m>0 <m c=11>&lt;</m> <a s=46>rh_resonance_params_b</a> p <m c=6>/\</m> <m c=10>&amp;</m>q <m c=7>&lt;=</m> <a s=46>rh_resonance_params_b</a> p <m c=6>/\</m>
+    <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p) <m c=7>&lt;=</m> <a s=46>rh_resonance_params_b</a> p`</t>
+  <m c=43>STRIP_ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=278>RH_RESONANCE_PARAMS_SIGMA_POS</a>; <a s=279>RH_RESONANCE_PARAMS_KAPPA_POS</a>;
+                  <a s=96>RH_RESONANCE_GEOMETRY_TACTIC_BOUNDS</a>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=29>UNDISCH_TAC</m> <t>`(P:<m c=5>real</m>^2) <m c=8>IN</m> <a s=213>rh_resonance_tangent_contact</a> q p l`</t> <m c=17>THEN</m>
+  <m c=24>REWRITE_TAC</m>[<a s=208>rh_resonance_tangent_contact</a>; <a s=246>rh_resonance_params_boost_region</a>;
+              <m c=55>IN_ELIM_THM</m>; <a s=66>IN_REAL_INTERVAL</a>] <m c=17>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`(P:<m c=5>real</m>^2)<m c=12>$</m>2 <m c=7>&lt;=</m> <a s=111>rh_resonance_params_t</a> p <m c=28>*</m> P<m c=12>$</m>1`</t>
+  <m c=22>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=173>rh_resonance_slope</a>; <m c=32>REAL_LE_LDIV_EQ</m>;
+                <a s=7>RH_RESONANCE_TANGENT_ZONE_POS</a>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=31>ASM_SIMP_TAC</m>[<a s=280>RH_RESONANCE_TANGENT_SLOPE_DECOMP</a>; <a s=272>rh_resonance_tangent_goal</a>] <m c=17>THEN</m>
+  <m c=46>ABBREV_TAC</m>
+   <t>`y = <a s=18>rh_resonance_params_psi</a> q p
+          ((P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=30>/</m> <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p))`</t> <m c=17>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`k = <m c=10>&amp;</m>(<a s=45>rh_resonance_params_k</a> p)`</t> <m c=17>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`sg = <a s=123>rh_resonance_params_sigma</a> p`</t> <m c=17>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`kp = <a s=124>rh_resonance_params_kappa</a> p`</t> <m c=17>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`tt = <a s=111>rh_resonance_params_t</a> p`</t> <m c=17>THEN</m>
+  <m c=46>ABBREV_TAC</m> <t>`bb = <a s=46>rh_resonance_params_b</a> p`</t> <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`(sg <m c=28>*</m> k) <m c=28>*</m> y <m c=7>&lt;=</m> (sg <m c=28>*</m> k) <m c=28>*</m> <m c=10>&amp;</m>q`</t> <m c=18>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<m c=34>REAL_LE_LMUL</m>; <m c=87>REAL_LE_MUL</m>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`sg <m c=28>*</m> k <m c=28>*</m> <m c=10>&amp;</m>q <m c=7>&lt;=</m> sg <m c=28>*</m> bb <m c=14>pow</m> 2`</t> <m c=18>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<m c=34>REAL_LE_LMUL</m>; <m c=36>REAL_POW_2</m>; <m c=88>REAL_LE_MUL2</m>];
+    <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`kp <m c=28>*</m> (<m c=10>&amp;</m>2 <m c=28>*</m> tt <m c=28>*</m> (P:<m c=5>real</m>^2)<m c=12>$</m>1 <m c=39>+</m> P<m c=12>$</m>2) <m c=7>&lt;=</m> kp <m c=28>*</m> (<m c=10>&amp;</m>3 <m c=28>*</m> tt <m c=28>*</m> P<m c=12>$</m>1)`</t>
+  <m c=18>MP_TAC</m> <m c=23>THENL</m>
+   [<m c=33>MATCH_MP_TAC</m> <m c=34>REAL_LE_LMUL</m> <m c=17>THEN</m> <m c=38>ASM_REAL_ARITH_TAC</m>; <m c=27>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=13>ASM_SMT_TAC</m>[<m c=34>REAL_LE_LMUL</m>]);;
+
+<k>let</k> <d s=285>RH_RESONANCE_TANGENT_GOAL_SMALL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q p (l:<m c=5>real</m>#<m c=5>real</m>#<m c=5>real</m>) (P:<m c=5>real</m>^2).
+        <a s=14>rh_resonance_params</a> q p <m c=6>/\</m>
+        <a s=17>rh_resonance_tangent</a> q p (<a s=18>rh_resonance_params_psi</a> q p) l <m c=6>/\</m>
+        P <m c=8>IN</m> <a s=213>rh_resonance_tangent_contact</a> q p l
+        <m c=9>==&gt;</m> <a s=273>rh_resonance_tangent_goal</a> q p P <m c=7>&lt;=</m> <a s=46>rh_resonance_params_b</a> p <m c=14>pow</m> 4`</t>,
+  <m c=13>ASM_SMT_TAC</m>[<a s=274>RH_RESONANCE_TANGENT_GOAL_BOUND</a>;
+    <a s=286>RH_RESONANCE_TANGENT_ZONE_PAID</a>; <a s=259>RH_RESONANCE_PARAMS_K_POS</a>;
+    <a s=249>RH_RESONANCE_TANGENT_CONTACT_ZONE</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2257,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2215,"rh_resonance_params.ml.html"],[2247,"rh_resonance_tangent_defs.ml.html"],[2252,"rh_resonance_tangent_psi.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2249,"rh_resonance_tangent_locate.ml.html"],[2867,"../../hol-light/cart.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2906,"../../hol-light/real.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2210,"rh_resonance_geometry_tactic.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2205,"rh_resonance_geometry_bins.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2255,"rh_resonance_tangent_target.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2917,"../../hol-light/theorems.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,41,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[3,1694,266],[0,39778,6278],[7,33,30],[0,4771,6041],[6,98,68],[8,37,8],[9,63,26],[10,75,564],[11,274,273],[0,29920,6079],[0,44686,6161],[12,44818,2800],[0,47507,6189],[13,39,680],[14,220,43],[0,4832,6042],[6,159,69],[10,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[10,78,565],[11,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[15,116,107],[0,56155,6253],[0,27784,2842],[16,1875,62],[14,364,22],[4,49,1],[7,27,28],[7,30,29],[10,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[17,79,379],[18,1149,233],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6248,690],[5,446,58],[0,4950,579],[6,277,34],[14,322,19],[0,7623,824],[19,675,59],[20,354,39],[0,6507,724],[5,705,92],[0,6051,664],[5,249,32],[0,5936,641],[5,134,9],[0,7614,820],[19,666,55],[0,41202,3912],[21,17,0],[10,2192,494],[0,46803,4802],[0,5979,646],[5,177,14],[10,130,572],[11,146,271],[0,29792,6077],[0,44741,6169],[17,68,376],[22,447,126],[0,6260,692],[5,458,60],[3,1783,261],[0,39867,6154],[17,76,378],[0,7686,841],[19,738,76],[0,42102,4097],[21,917,185],[23,30,1],[0,6384,705],[5,582,73],[0,41824,4048],[21,639,136],[24,145,26],[0,40616,3904],[24,120,23],[0,40591,3901],[0,41829,4049],[21,644,137],[7,95,17],[0,43762,4289],[25,617,43],[4,75,2],[7,49,32],[7,52,33],[7,77,41],[7,46,31],[17,72,377],[10,105,570],[11,49,270],[0,29695,6076],[0,44716,6167],[26,2659,1253],[27,52,34],[7,74,40],[7,70,39],[7,80,42],[0,6320,697],[5,518,65],[0,6234,689],[5,432,57],[0,6075,670],[5,273,38],[0,6473,717],[5,671,85],[0,98,109],[28,28,7],[0,5702,629],[29,501,17],[7,76,13],[7,45,3],[7,73,12],[7,79,14],[7,69,11],[7,48,4],[7,51,5],[0,7696,844],[19,748,79],[0,6340,699],[5,538,67],[14,42,0],[14,56,1],[0,4936,577],[6,263,32],[14,77,3],[3,1782,232],[0,39866,3830],[3,1721,210],[0,39805,3808],[3,1725,220],[0,39809,3818],[0,42009,4082],[21,824,170],[24,116,22],[0,40587,3900],[4,112,3],[10,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[30,39,18],[7,99,18],[14,219,9],[0,47531,4875],[13,63,4],[30,38,0],[0,41963,4073],[21,778,161],[24,536,31],[24,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[25,557,40],[0,42114,4099],[21,929,187],[0,41838,4051],[21,653,139],[4,137,4],[10,122,571],[11,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[26,2662,1254],[14,215,8],[0,41928,4067],[21,743,155],[0,6206,685],[5,404,53],[0,5102,6047],[6,429,74],[0,6152,678],[5,350,46],[0,43790,4293],[25,645,47],[4,173,5],[14,226,44],[14,225,10],[4,192,6],[0,5776,631],[0,27952,2870],[31,150,27],[29,575,19],[4,193,13],[0,29258,6269],[32,62,38],[33,26,2],[8,28,5],[8,31,6],[4,200,7],[0,4999,6044],[6,326,71],[0,47602,6205],[13,134,696],[9,372,21],[8,52,4],[0,6441,711],[5,639,79],[0,6444,712],[5,642,80],[0,1065,6264],[34,114,75],[0,4809,559],[6,136,14],[0,6276,696],[5,474,64],[0,6274,694],[5,472,62],[0,6500,723],[5,698,91],[0,4922,576],[6,249,31],[0,6564,732],[5,762,100],[0,7680,838],[19,732,73],[33,25,0],[35,366,63],[0,8094,909],[4,224,8],[0,47585,6201],[13,117,692],[0,47584,4886],[13,116,15],[14,185,6],[7,64,37],[7,121,23],[7,136,26],[14,360,21],[7,91,16],[0,42094,4096],[21,909,184],[0,41286,3925],[0,43711,4287],[25,566,41],[21,101,13],[4,264,9],[26,80,1240],[14,300,17],[26,176,25],[0,41259,3921],[21,74,9],[4,286,10],[4,287,14],[4,291,11],[14,210,41],[11,334,57],[0,29980,3080],[7,131,25],[7,141,27],[14,373,23],[3,1724,218],[0,39808,3816],[0,42147,4106],[21,962,194],[4,358,12],[14,791,40]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[12,13],[15,16],[19,20,21,22,23],[24,25],[27,28],[29,30,31,32],[33,34,35,36,37,38],[39,40],[41,42],[47,48,49,50,51,52],[53,54],[55,56],[57,58],[59,60],[61,62],[64,65],[67,68],[69,70],[71,72],[73,74],[75,76],[77,78],[79,80],[81,82,83,84,85,86],[87,88],[89,90,91],[92,93],[94,95],[97,98],[99,100],[101,102],[103,104],[105,106],[108,109],[116,117,118,119,120,121],[125,126],[127,128],[129,130],[131,132],[133,134],[135,136],[144,145],[146,147],[150,151],[153,154],[155,156],[157,158],[159,160],[161,162],[164,165,166,167],[171,172],[174,175],[176,177,178,179,180,181],[182,183],[184,185],[187,188,189,190,191,192,193],[195,196],[197,198],[199,200],[201,202],[203,204],[209,210,211,212],[214,215],[220,221],[222,223],[226,227],[228,229],[230,231],[232,233],[234,235],[236,237],[238,239],[240,241],[242,243],[244,245],[247,248],[250,251],[252,253],[260,261],[262,263,264,265],[270,271],[276,277],[281,282],[283,284]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_calibration_polar.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_calibration_polar.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_calibration_polar.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (4)</summary><ul class="outline"><li class="k-definition"><a href="#L53" title="beal_cal_state_res_net">beal_cal_state_res_net</a></li>
+<li class="k-constant"><a href="#L54" title="beal_cal_state_res_net">beal_cal_state_res_net</a></li>
+<li class="k-definition"><a href="#L67" title="beal_cal_polar">beal_cal_polar</a></li>
+<li class="k-constant"><a href="#L68" title="beal_cal_polar">beal_cal_polar</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_calibration_move_bounds.ml.html">Beal/beal_calibration_move_bounds.ml</a></li><li><a href="beal_calibration_calibrated.ml.html">Beal/beal_calibration_calibrated.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="beal_calibration_polar_proof.ml.html">Beal/beal_calibration_polar_proof.ml</a></li><li><a href="beal_calibration_tree_definitions.ml.html">Beal/beal_calibration_tree_definitions.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="86"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The price of an unmarked move (retaining older marks) including a         *)</c>
+<c>(* reserve, minus the capacity budget for that reserve; and the predicate    *)</c>
+<c>(* beal_cal_polar k s C: the polar lower bound that compares twice the idle  *)</c>
+<c>(* move with the pure move and its opposite.                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_cal_state_res_net k s q A st C a m H                               *)</c>
+<c>(*                                 the price minus the budget                *)</c>
+<c>(*   beal_cal_polar k s C          the polar lower bound                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (see Beal/beal_calibration_state.ml, _calibrated.ml).            *)</c>
+<c>(* - Everything is at the type complex (k:complex ring, s:beal_input); a     *)</c>
+<c>(*   test price is C:beal_env-&gt;test-&gt;real, written out at the field type     *)</c>
+<c>(*   complex (the abbreviation beal_wp_test_price contains the type          *)</c>
+<c>(*   variable K); an action a has the type (idx-&gt;idx-&gt;complex)#(idx-&gt;real),  *)</c>
+<c>(*   written out likewise.                                                   *)</c>
+<c>(* - beal_cal_polar k s C is a PREDICATE on the input s and the price C that *)</c>
+<c>(*   quantifies over all finite index sets A, with !q A st U t tt m M H. and *)</c>
+<c>(*   the hypotheses ~(q = 0), FINITE A, ~(A = {}), beal_cal_state k s q A st *)</c>
+<c>(*   and beal_cal_trans k s tt. It is proved for the cold price of a system  *)</c>
+<c>(*   in Beal/beal_calibration_polar_proof.ml (BEAL_CAL_POLAR) and is a       *)</c>
+<c>(*   hypothesis in Beal/beal_calibration_tree_close.ml and                   *)</c>
+<c>(*   Beal/beal_calibration_tree_select.ml, as beal_cal_moves_api,            *)</c>
+<c>(*   beal_cal_taper, beal_cal_sweep_upper.                                   *)</c>
+<c>(* - The logarithm of N is log (&amp;(beal_cal_trans_n tt)): the validity of tt  *)</c>
+<c>(*   has 0 &lt; N (the form of BEAL_CAL_MOVES_API_NEG in                        *)</c>
+<c>(*   Beal/beal_calibration_move_bounds.ml, with which the bound is combined  *)</c>
+<c>(*   in Beal/beal_calibration_tree_close.ml). The degree of the field is     *)</c>
+<c>(*   extension_degree (subfield_generated k {},k) I; divisibility is         *)</c>
+<c>(*   (m * N) divides M on num.                                               *)</c>
+<c>(* - The sum of the three tests (the old marks, the taps of a, the reserve   *)</c>
+<c>(*   of a, m, H) is beal_wp_test_add (beal_wp_test_add old taps) reserve     *)</c>
+<c>(*   (the term of BEAL_CAL_STATE_GOOD_SHARP in                               *)</c>
+<c>(*   Beal/beal_calibration_calibrated.ml).                                   *)</c>
+<c>(* The file has the two definitions and no theorem.                          *)</c>
+<c>(* Inputs: Beal/beal_calibration_move_bounds.ml (beal_cal_trans,             *)</c>
+<c>(* beal_cal_act_neg), Beal/beal_calibration_calibrated.ml                    *)</c>
+<c>(* (beal_cal_state_cost).                                                    *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_move_bounds.ml.html"><g>"Beal/beal_calibration_move_bounds.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_calibration_calibrated.ml.html"><g>"Beal/beal_calibration_calibrated.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* The price of an unmarked move (retaining older marks) including a         *)</c>
+<c>(* reserve, minus the capacity budget for that reserve                       *)</c>
+<k>let</k> <d s=7>beal_cal_state_res_net</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_cal_state_res_net</d> (k:<a s=13>complex</a> <a s=14>ring</a>) (s:<a s=15>beal_input</a>) (q:<m c=4>num</m>)
+                         (A:<a s=18>idx</a>-&gt;<m c=5>bool</m>) (st:<a s=21>beal_cal_state</a>)
+                         (C:<a s=22>beal_env</a>-&gt;((<a s=13>complex</a>)<a s=23>beal_wp_cmd</a>#<m c=6>real</m>-&gt;<m c=4>num</m>)-&gt;<m c=6>real</m>)
+                         (a:(<a s=18>idx</a>-&gt;<a s=18>idx</a>-&gt;<a s=13>complex</a>)#(<a s=18>idx</a>-&gt;<m c=6>real</m>)) (m:<m c=4>num</m>)
+                         (H:<m c=6>real</m>) =
+    <a s=26>beal_cal_state_cost</a> s q A st C
+      (<a s=27>beal_wp_test_add</a>
+         (<a s=27>beal_wp_test_add</a> (<a s=28>beal_cal_state_old_marks</a> k s q A st)
+                           (<a s=29>beal_cal_state_taps</a> k s q A st a))
+         (<a s=30>beal_cal_state_reserve</a> k s q A st a m H)) <m c=7>-</m>
+    <a s=38>beal_cal_state_res_cost</a> k s A st a m H`</t>;;
+
+<c>(* The polar lower bound *)</c>
+<k>let</k> <d s=39>beal_cal_polar</d> = <m c=3>new_definition</m>
+ <t>`<d s=40>beal_cal_polar</d> (k:<a s=13>complex</a> <a s=14>ring</a>) (s:<a s=15>beal_input</a>)
+                 (C:<a s=22>beal_env</a>-&gt;((<a s=13>complex</a>)<a s=23>beal_wp_cmd</a>#<m c=6>real</m>-&gt;<m c=4>num</m>)-&gt;<m c=6>real</m>) &lt;=&gt;
+    <m c=8>!</m>(<v>q</v>:<m c=4>num</m>) <v>A</v> <v>st</v> <v>U</v> <v>t</v> <v>tt</v> (<v>m</v>:<m c=4>num</m>) (<v>M</v>:<m c=4>num</m>) <v>H</v>.
+        <m c=9>~</m>(<v>q</v> = 0) <m c=10>/\</m> <m c=11>FINITE</m> <v>A</v> <m c=10>/\</m> <m c=9>~</m>(<v>A</v> = {}) <m c=10>/\</m>
+        <a s=49>beal_cal_state</a> k s <v>q</v> <v>A</v> <v>st</v> <m c=10>/\</m> <a s=50>beal_cal_trans</a> k s <v>tt</v> <m c=10>/\</m>
+        <m c=12>&amp;</m>0 <m c=13>&lt;=</m> <v>t</v> <m c=10>/\</m> <v>t</v> <m c=13>&lt;=</m> <v>U</v> <m c=10>/\</m>
+        (<m c=8>!</m><v>x</v>. <v>x</v> <m c=14>IN</m> <v>A</v> <m c=15>==&gt;</m> <a s=64>beal_cal_state_d</a> <v>st</v> <v>x</v> <m c=16>+</m> <v>U</v> <m c=13>&lt;=</m> <v>H</v>) <m c=10>/\</m>
+        <m c=9>~</m>(<v>M</v> = 0) <m c=10>/\</m> (<v>m</v> <m c=17>*</m> <a s=77>beal_cal_trans_n</a> <v>tt</v>) <m c=18>divides</m> <v>M</v>
+        <m c=15>==&gt;</m> <m c=12>&amp;</m>2 <m c=17>*</m> <a s=12>beal_cal_state_res_net</a> k s <v>q</v> <v>A</v> <v>st</v> C (<a s=82>beal_cal_act_idle</a> k) <v>M</v> <v>H</v> <m c=16>+</m>
+            (<v>U</v> <m c=7>-</m> <v>t</v>) <m c=17>*</m> <m c=12>&amp;</m>2 <m c=17>*</m>
+            <m c=12>&amp;</m>(<a s=83>extension_degree</a> (<a s=84>subfield_generated</a> k {},k) <m c=19>I</m>) <m c=17>*</m>
+            <a s=87>log</a> (<m c=12>&amp;</m>(<a s=77>beal_cal_trans_n</a> <v>tt</v>)) <m c=13>&lt;=</m>
+            <a s=12>beal_cal_state_res_net</a> k s <v>q</v> <v>A</v> <v>st</v> C (<a s=88>beal_cal_act_pure</a> k s <v>U</v> <v>t</v>) <v>m</v> <v>H</v> <m c=16>+</m>
+            <a s=26>beal_cal_state_cost</a> s <v>q</v> <v>A</v> <v>st</v> C
+              (<a s=27>beal_wp_test_add</a> (<a s=28>beal_cal_state_old_marks</a> k s <v>q</v> <v>A</v> <v>st</v>)
+                 (<a s=29>beal_cal_state_taps</a> k s <v>q</v> <v>A</v> <v>st</v>
+                    (<a s=89>beal_cal_act_neg</a> k <v>U</v> <v>t</v> <v>tt</v>)))`</t>;;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[324,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[929,"beal_spectral.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[330,"beal_calibration_state.ml.html"],[375,"beal_cone_environment.ml.html"],[993,"beal_window_price_test.ml.html"],[315,"beal_calibration_calibrated.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[320,"beal_calibration_move_bounds.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[319,"beal_calibration_move.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,53,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,54,2],[7,12,385],[8,37,2976],[9,429,98],[0,29258,6269],[10,62,38],[11,80,129],[0,1065,6264],[12,114,75],[13,116,76],[14,145,95],[15,360,152],[3,1694,266],[0,39778,6278],[16,57,12],[15,402,129],[13,328,65],[13,347,68],[13,356,69],[17,122,571],[18,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[19,2662,1254],[13,367,70],[4,67,1],[4,68,3],[0,4917,6043],[20,244,70],[0,5102,6047],[20,429,74],[0,4771,6041],[20,98,68],[0,47602,6205],[21,134,696],[13,155,59],[22,116,37],[17,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[17,75,564],[18,274,273],[0,29920,6079],[0,44686,6161],[23,44818,2800],[0,47507,6189],[21,39,680],[0,4832,6042],[20,159,69],[13,131,54],[17,105,570],[18,49,270],[0,29695,6076],[0,44716,6167],[19,2659,1253],[24,52,34],[17,130,572],[18,146,271],[0,29792,6077],[0,44741,6169],[7,68,376],[25,447,126],[22,98,34],[17,1184,580],[17,2121,585],[0,45795,6177],[0,46732,6182],[26,275,59],[27,4547,717],[27,294,708],[0,9442,6052],[28,22,18],[29,954,780],[26,375,65],[22,187,38]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[16,17],[19,20],[24,25],[31,32,33,34,35,36,37],[41,42],[43,44],[45,46],[47,48],[51,52,53,54],[55,56,57,58,59],[60,61],[62,63],[65,66,67,68,69,70],[71,72,73,74,75,76],[78,79,80,81],[85,86]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

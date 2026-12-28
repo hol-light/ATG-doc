@@ -1,0 +1,1 @@
+HOLDOC.defs(590,[["value","BEAL_KLEIN_INITIAL_LOCAL_CHECK4","","Beal/beal_klein_initial_local_run.ml:36"],["value","BEAL_KLEIN_INITIAL_LOCAL_CHECK5","","Beal/beal_klein_initial_local_run.ml:46"],["value","BEAL_KLEIN_INITIAL_LOCAL_CHECK9","","Beal/beal_klein_initial_local_run.ml:57"]]);

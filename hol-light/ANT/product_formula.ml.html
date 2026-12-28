@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HOL Light: ANT/product_formula.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">HOL Light: ANT/product_formula.ml</span> <a class="upstream" href="https://github.com/jrh13/hol-light/blob/c5a0d88b2d138039a37a7656c879bacaaab98c5c/ANT/product_formula.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (4)</summary><ul class="outline"><li class="k-theorem"><a href="#L48" title="NUMBER_FIELD_PRODUCT_FORMULA">NUMBER_FIELD_PRODUCT_FORMULA</a></li>
+<li class="k-theorem"><a href="#L238" title="NUMBER_FIELD_PRODUCT_FORMULA_NORM">NUMBER_FIELD_PRODUCT_FORMULA_NORM</a></li>
+<li class="k-theorem"><a href="#L262" title="COMPLEX_EMBEDDINGS_ABSOLUTE_VALUE">COMPLEX_EMBEDDINGS_ABSOLUTE_VALUE</a></li>
+<li class="k-theorem"><a href="#L275" title="NUMBER_FIELD_PRODUCT_FORMULA_ABSOLUTE_VALUES">NUMBER_FIELD_PRODUCT_FORMULA_ABSOLUTE_VALUES</a></li></ul></details>
+<details open><summary>Loads (8)</summary><ul><li><a href="../Library/products.ml.html">Library/products.ml</a></li><li><a href="numfield.ml.html">ANT/numfield.ml</a></li><li><a href="ring_of_integers.ml.html">ANT/ring_of_integers.ml</a></li><li><a href="nf_valuation.ml.html">ANT/nf_valuation.ml</a></li><li><a href="dedekind_absolute.ml.html">ANT/dedekind_absolute.ml</a></li><li><a href="complex_embeddings.ml.html">ANT/complex_embeddings.ml</a></li><li><a href="infinite_places.ml.html">ANT/infinite_places.ml</a></li><li><a href="../Multivariate/complex_ring.ml.html">Multivariate/complex_ring.ml</a></li></ul></details>
+<details><summary>Loaded by (16)</summary><ul><li><a href="../../src/FLT/adelicheckecoset.ml.html">FLT/adelicheckecoset.ml</a></li><li><a href="../../src/FLT/adelicpoissonsb.ml.html">FLT/adelicpoissonsb.ml</a></li><li><a href="../../src/FLT/cuspunfold.ml.html">FLT/cuspunfold.ml</a></li><li><a href="../../src/FLT/idelemaxcompact.ml.html">FLT/idelemaxcompact.ml</a></li><li><a href="../../src/FLT/ideles.ml.html">FLT/ideles.ml</a></li><li><a href="../../src/FLT/idelespart.ml.html">FLT/idelespart.ml</a></li><li><a href="../../src/FLT/idelespart2.ml.html">FLT/idelespart2.ml</a></li><li><a href="../../src/FLT/idelespart3.ml.html">FLT/idelespart3.ml</a></li><li><a href="../../src/FLT/orbscalar.ml.html">FLT/orbscalar.ml</a></li><li><a href="../../src/FLT/spectralcuspliftconv.ml.html">FLT/spectralcuspliftconv.ml</a></li><li><a href="../../src/FLT/sunit_rank.ml.html">FLT/sunit_rank.ml</a></li><li><a href="../../src/FLT/weilfibre.ml.html">FLT/weilfibre.ml</a></li><li><a href="../../src/FLT/weilplaces.ml.html">FLT/weilplaces.ml</a></li><li><a href="make.ml.html">HOL Light: ANT/make.ml</a></li><li><a href="places.ml.html">HOL Light: ANT/places.ml</a></li><li><a href="sunit_rank.ml.html">HOL Light: ANT/sunit_rank.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="358"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The product formula for number fields. For nonzero x in a number field k, *)</c>
+<c>(* with O = ring_of_integers k:                                              *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   product {P | prime_ideal O P /\ ~(P = {ring_0 k}) /\ ~(v_P(x) = &amp;0)}    *)</c>
+<c>(*           (\P. &amp;(ideal_norm O P) zpow --v_P(x)) *                         *)</c>
+<c>(*   product (complex_embeddings k) (\g. norm(g x)) = &amp;1                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* (NUMBER_FIELD_PRODUCT_FORMULA, with v_P = dedekind_valuation (O,k) I P    *)</c>
+<c>(* and the support finite): the normalized P-adic absolute values of         *)</c>
+<c>(* ANT/dedekind_absolute.ml times the archimedean ones, each complex place   *)</c>
+<c>(* counted through its two conjugate embeddings. Equivalently the product of *)</c>
+<c>(* the |x|_P is 1 / |N_{k/Q}(x)|, the norm read in C through any embedding g *)</c>
+<c>(* (NUMBER_FIELD_PRODUCT_FORMULA_NORM, with algebra_norm). In terms of the   *)</c>
+<c>(* predicates of ANT/dedekind_absolute.ml, each |g(.)| is an absolute_value  *)</c>
+<c>(* (COMPLEX_EMBEDDINGS_ABSOLUTE_VALUE), each normalized |.|_P is a           *)</c>
+<c>(* nonarchimedean_absolute_value, and the product of the |x|_P over the      *)</c>
+<c>(* finitely many P with |x|_P &lt;&gt; 1, times the archimedean product, is 1      *)</c>
+<c>(* (NUMBER_FIELD_PRODUCT_FORMULA_ABSOLUTE_VALUES).                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Route: x = a / b with a, b nonzero in O                                   *)</c>
+<c>(* (RING_OF_INTEGERS_FRACTION_FIELD); for a in O the product of N(P) zpow    *)</c>
+<c>(* v_P(a) is N((a)) (DEDEKIND_VALUATION_IDEAL_NORM,                          *)</c>
+<c>(* RING_OF_INTEGERS_FINITE_QUOTIENT), which is the product of the |g a|      *)</c>
+<c>(* (NUMBER_FIELD_IDEAL_NORM_PRINCIPAL_EMBEDDINGS of ANT/infinite_places.ml,  *)</c>
+<c>(* through algebra_norm); v_P(x) = v_P(a) - v_P(b), and the products over    *)</c>
+<c>(* the union of the supports (PRODUCT_SUPERSET, PRODUCT_DIV).                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Uses: Library/products.ml, ANT/numfield.ml, ANT/ring_of_integers.ml,      *)</c>
+<c>(* ANT/nf_valuation.ml, ANT/dedekind_absolute.ml, ANT/complex_embeddings.ml  *)</c>
+<c>(* and ANT/infinite_places.ml (and with them Multivariate/cauchy.ml). Also   *)</c>
+<c>(* Multivariate/complex_ring.ml (COMPLEX_RING_CLAUSES).                      *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="../Library/products.ml.html"><g>"Library/products.ml"</g></a>;;
+<a s=0>needs</a> <a href="numfield.ml.html"><g>"ANT/numfield.ml"</g></a>;;
+<a s=0>needs</a> <a href="ring_of_integers.ml.html"><g>"ANT/ring_of_integers.ml"</g></a>;;
+<a s=0>needs</a> <a href="nf_valuation.ml.html"><g>"ANT/nf_valuation.ml"</g></a>;;
+<a s=0>needs</a> <a href="dedekind_absolute.ml.html"><g>"ANT/dedekind_absolute.ml"</g></a>;;
+<a s=0>needs</a> <a href="complex_embeddings.ml.html"><g>"ANT/complex_embeddings.ml"</g></a>;;
+<a s=0>needs</a> <a href="infinite_places.ml.html"><g>"ANT/infinite_places.ml"</g></a>;;
+<a s=0>needs</a> <a href="../Multivariate/complex_ring.ml.html"><g>"Multivariate/complex_ring.ml"</g></a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The product formula.                                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=1>NUMBER_FIELD_PRODUCT_FORMULA</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m>(<v>k</v>:A <a s=6>ring</a>) <v>x</v>.
+        <a s=7>number_field</a> <v>k</v> <m c=2>/\</m> <v>x</v> <m c=3>IN</m> <a s=12>ring_carrier</a> <v>k</v> <m c=2>/\</m> <m c=4>~</m>(<v>x</v> = <a s=15>ring_0</a> <v>k</v>)
+        <m c=5>==&gt;</m> <m c=6>FINITE</m> {P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) P <m c=2>/\</m>
+                        <m c=4>~</m>(P = {<a s=15>ring_0</a> <v>k</v>}) <m c=2>/\</m>
+                        <m c=4>~</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=7>I</m> P <v>x</v> =
+                          <m c=8>&amp;</m>0)} <m c=2>/\</m>
+            <m c=9>product</m> {P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) P <m c=2>/\</m>
+                         <m c=4>~</m>(P = {<a s=15>ring_0</a> <v>k</v>}) <m c=2>/\</m>
+                         <m c=4>~</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=7>I</m> P <v>x</v> =
+                           <m c=8>&amp;</m>0)}
+                    (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v>) <m c=10>zpow</m>
+                         <m c=11>--</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=7>I</m> <v>P</v> <v>x</v>)) <m c=12>*</m>
+            <m c=9>product</m> (<a s=43>complex_embeddings</a> <v>k</v>) (\<v>g</v>. <a s=44>norm</a>(<v>g</v> <v>x</v>)) = <m c=8>&amp;</m>1`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=17>MP_TAC</m>(<m c=18>ISPEC</m> <t>`k:A <a s=6>ring</a>`</t> <a s=57>RING_OF_INTEGERS_FRACTION_FIELD</a>) <m c=15>THEN</m>
+  <m c=19>ASM_REWRITE_TAC</m>[<a s=60>field_of_fractions</a>; <a s=61>RING_OF_INTEGERS</a>; <m c=20>I_THM</m>] <m c=15>THEN</m>
+  <m c=21>DISCH_THEN</m>(<m c=22>CONJUNCTS_THEN2</m> <m c=23>ASSUME_TAC</m> <m c=24>STRIP_ASSUME_TAC</m>) <m c=15>THEN</m>
+  <m c=25>FIRST_X_ASSUM</m>(<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`x:A`</t>) <m c=15>THEN</m> <m c=19>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+  <m c=28>REWRITE_TAC</m>[<m c=29>LEFT_IMP_EXISTS_THM</m>] <m c=15>THEN</m>
+  <m c=30>MAP_EVERY</m> <m c=31>X_GEN_TAC</m> [<t>`a:A`</t>; <t>`b:A`</t>] <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=32>ABBREV_TAC</m> <t>`O = <a s=21>ring_of_integers</a>(k:A <a s=6>ring</a>)`</t> <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<a s=12>ring_carrier</a>(O:A <a s=6>ring</a>) <m c=34>SUBSET</m> <a s=12>ring_carrier</a> k <m c=2>/\</m> <a s=15>ring_0</a> O = <a s=15>ring_0</a> k`</t>
+  <m c=24>STRIP_ASSUME_TAC</m> <m c=35>THENL</m>
+   [<m c=36>EXPAND_TAC</m> <g>"O"</g> <m c=15>THEN</m> <m c=28>REWRITE_TAC</m>[<a s=96>RING_OF_INTEGERS_SUBSET</a>; <a s=61>RING_OF_INTEGERS</a>];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m> <t>`(a:A) <m c=3>IN</m> <a s=12>ring_carrier</a> k <m c=2>/\</m> (b:A) <m c=3>IN</m> <a s=12>ring_carrier</a> k`</t>
+  <m c=24>STRIP_ASSUME_TAC</m> <m c=35>THENL</m> [<m c=38>ASM</m> <m c=39>SET_TAC</m>[]; <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m> <t>`<m c=4>~</m>(a:A = <a s=15>ring_0</a> k)`</t> <m c=23>ASSUME_TAC</m> <m c=35>THENL</m>
+   [<m c=40>UNDISCH_TAC</m> <t>`<a s=105>ring_mul</a> k b x = (a:A)`</t> <m c=15>THEN</m>
+    <m c=21>DISCH_THEN</m>(<m c=41>SUBST1_TAC</m> <m c=26>o</m> <m c=42>SYM</m>) <m c=15>THEN</m>
+    <m c=43>ASM_SIMP_TAC</m>[<a s=112>INTEGRAL_DOMAIN_MUL_EQ_0</a>; <a s=113>FIELD_IMP_INTEGRAL_DOMAIN</a>];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>y</v>:A. <v>y</v> <m c=3>IN</m> <a s=12>ring_carrier</a> O <m c=2>/\</m> <m c=4>~</m>(<v>y</v> = <a s=15>ring_0</a> k)
+          <m c=5>==&gt;</m> <m c=6>FINITE</m> {P | <a s=20>prime_ideal</a> O P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+                          <m c=4>~</m>(<a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> P <v>y</v> = <m c=8>&amp;</m>0)} <m c=2>/\</m>
+              <m c=9>product</m> {P | <a s=20>prime_ideal</a> O P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+                           <m c=4>~</m>(<a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> P <v>y</v> = <m c=8>&amp;</m>0)}
+                (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> <v>y</v>) =
+              <m c=9>product</m> (<a s=43>complex_embeddings</a> k) (\<v>g</v>. <a s=44>norm</a>(<v>g</v> <v>y</v>))`</t>
+  (<m c=44>LABEL_TAC</m> <g>"int"</g>) <m c=35>THENL</m>
+   [<m c=31>X_GEN_TAC</m> <t>`y:A`</t> <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+    <m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`y:A`</t>]
+      <a s=118>NUMBER_FIELD_IDEAL_NORM_PRINCIPAL_EMBEDDINGS</a>) <m c=15>THEN</m>
+    <m c=19>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=21>DISCH_THEN</m>(<m c=41>SUBST1_TAC</m> <m c=26>o</m> <m c=42>SYM</m>) <m c=15>THEN</m>
+    <m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`O:A <a s=6>ring</a>`</t>; <t>`k:A <a s=6>ring</a>`</t>; <t>`<m c=7>I</m>:A-&gt;A`</t>; <t>`y:A`</t>]
+      <a s=119>DEDEKIND_VALUATION_IDEAL_NORM</a>) <m c=15>THEN</m>
+    <m c=19>ASM_REWRITE_TAC</m>[<m c=20>I_THM</m>] <m c=15>THEN</m> <m c=21>DISCH_THEN</m> <m c=46>MATCH_MP_TAC</m> <m c=15>THEN</m>
+    <m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`<a s=122>ideal_generated</a> O {y:A}`</t>]
+      <a s=123>RING_OF_INTEGERS_FINITE_QUOTIENT</a>) <m c=15>THEN</m>
+    <m c=19>ASM_REWRITE_TAC</m>[<a s=124>RING_IDEAL_IDEAL_GENERATED</a>] <m c=15>THEN</m>
+    <m c=21>DISCH_THEN</m> <m c=46>MATCH_MP_TAC</m> <m c=15>THEN</m>
+    <m c=40>UNDISCH_TAC</m> <t>`<a s=15>ring_0</a> O = <a s=15>ring_0</a> (k:A <a s=6>ring</a>)`</t> <m c=15>THEN</m>
+    <m c=21>DISCH_THEN</m>(<m c=41>SUBST1_TAC</m> <m c=26>o</m> <m c=42>SYM</m>) <m c=15>THEN</m>
+    <m c=19>ASM_REWRITE_TAC</m>[<a s=125>IDEAL_GENERATED_EQ_0</a>] <m c=15>THEN</m>
+    <m c=36>EXPAND_TAC</m> <g>"O"</g> <m c=15>THEN</m> <m c=19>ASM_REWRITE_TAC</m>[<a s=61>RING_OF_INTEGERS</a>];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=17>MP_TAC</m>(<m c=18>ISPEC</m> <t>`k:A <a s=6>ring</a>`</t> <a s=57>RING_OF_INTEGERS_FRACTION_FIELD</a>) <m c=15>THEN</m>
+  <m c=19>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>P</v>. <a s=20>prime_ideal</a> O <v>P</v> <m c=2>/\</m> <m c=4>~</m>(<v>P</v> = {<a s=15>ring_0</a> k})
+        <m c=5>==&gt;</m> <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> x =
+            <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> a <m c=47>-</m>
+            <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> (b:A)`</t>
+  (<m c=44>LABEL_TAC</m> <g>"sub"</g>) <m c=35>THENL</m>
+   [<m c=31>X_GEN_TAC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t> <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+    <m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`O:A <a s=6>ring</a>`</t>; <t>`k:A <a s=6>ring</a>`</t>; <t>`<m c=7>I</m>:A-&gt;A`</t>; <t>`P:A-&gt;<m c=48>bool</m>`</t>;
+                   <t>`b:A`</t>; <t>`x:A`</t>] <a s=135>DEDEKIND_VALUATION_MUL</a>) <m c=15>THEN</m>
+    <m c=19>ASM_REWRITE_TAC</m>[<m c=20>I_THM</m>] <m c=15>THEN</m> <m c=49>INT_ARITH_TAC</m>;
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=50>USE_THEN</m> <g>"int"</g> (<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`a:A`</t>) <m c=15>THEN</m>
+  <m c=51>ANTS_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=16>STRIP_TAC</m>] <m c=15>THEN</m>
+  <m c=50>USE_THEN</m> <g>"int"</g> (<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`b:A`</t>) <m c=15>THEN</m>
+  <m c=51>ANTS_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=16>STRIP_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>P</v>. <a s=20>prime_ideal</a> O <v>P</v> <m c=2>/\</m> <m c=4>~</m>(<v>P</v> = {<a s=15>ring_0</a> k})
+        <m c=5>==&gt;</m> <m c=8>&amp;</m>0 <m c=52>&lt;</m> (<m c=8>&amp;</m>(<a s=31>ideal_norm</a> O (<v>P</v>:A-&gt;<m c=48>bool</m>)):<m c=53>real</m>)`</t>
+  (<m c=44>LABEL_TAC</m> <g>"npos"</g>) <m c=35>THENL</m>
+   [<m c=13>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m> <m c=28>REWRITE_TAC</m>[<m c=54>REAL_OF_NUM_LT</m>] <m c=15>THEN</m>
+    <m c=46>MATCH_MP_TAC</m>(<m c=55>ARITH_RULE</m> <t>`1 <m c=52>&lt;</m> n <m c=5>==&gt;</m> 0 <m c=52>&lt;</m> n`</t>) <m c=15>THEN</m>
+    <m c=46>MATCH_MP_TAC</m> <a s=156>IDEAL_NORM_GT_1</a> <m c=15>THEN</m> <m c=43>ASM_SIMP_TAC</m>[<a s=157>PRIME_IMP_RING_IDEAL</a>] <m c=15>THEN</m>
+    <m c=56>CONJ_TAC</m> <m c=35>THENL</m>
+     [<m c=57>FIRST_ASSUM</m>(<m c=17>MP_TAC</m> <m c=26>o</m> <m c=58>MATCH_MP</m> <a s=164>PRIME_IMP_PROPER_IDEAL</a>) <m c=15>THEN</m>
+      <m c=59>SIMP_TAC</m>[<a s=167>PROPER_IDEAL_ALT</a>];
+      <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+    <m c=40>UNDISCH_TAC</m> <t>`<a s=21>ring_of_integers</a> k = (O:A <a s=6>ring</a>)`</t> <m c=15>THEN</m>
+    <m c=21>DISCH_THEN</m>(<m c=60>SUBST_ALL_TAC</m> <m c=26>o</m> <m c=42>SYM</m>) <m c=15>THEN</m>
+    <m c=46>MATCH_MP_TAC</m> <a s=123>RING_OF_INTEGERS_FINITE_QUOTIENT</a> <m c=15>THEN</m>
+    <m c=43>ASM_SIMP_TAC</m>[<a s=157>PRIME_IMP_RING_IDEAL</a>];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=32>ABBREV_TAC</m>
+   <t>`Sa = {P | <a s=20>prime_ideal</a> O P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+              <m c=4>~</m>(<a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> P (a:A) = <m c=8>&amp;</m>0)}`</t> <m c=15>THEN</m>
+  <m c=32>ABBREV_TAC</m>
+   <t>`Sb = {P | <a s=20>prime_ideal</a> O P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+              <m c=4>~</m>(<a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> P (b:A) = <m c=8>&amp;</m>0)}`</t> <m c=15>THEN</m>
+  <m c=32>ABBREV_TAC</m>
+   <t>`Sx = {P | <a s=20>prime_ideal</a> O P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+              <m c=4>~</m>(<a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> P (x:A) = <m c=8>&amp;</m>0)}`</t> <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m> <t>`(Sx:(A-&gt;<m c=48>bool</m>)-&gt;<m c=48>bool</m>) <m c=34>SUBSET</m> Sa <m c=61>UNION</m> Sb`</t> <m c=23>ASSUME_TAC</m> <m c=35>THENL</m>
+   [<m c=30>MAP_EVERY</m> <m c=36>EXPAND_TAC</m> [<g>"Sx"</g>; <g>"Sa"</g>; <g>"Sb"</g>] <m c=15>THEN</m>
+    <m c=28>REWRITE_TAC</m>[<m c=62>SUBSET</m>; <m c=63>IN_ELIM_THM</m>; <m c=64>IN_UNION</m>] <m c=15>THEN</m>
+    <m c=31>X_GEN_TAC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t> <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m> <m c=19>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+    <m c=40>UNDISCH_TAC</m> <t>`<m c=4>~</m>(<a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> P (x:A) = <m c=8>&amp;</m>0)`</t> <m c=15>THEN</m>
+    <m c=50>USE_THEN</m> <g>"sub"</g> (<k>fun</k> th -&gt; <m c=43>ASM_SIMP_TAC</m>[<a href="#L154">th</a>]) <m c=15>THEN</m> <m c=49>INT_ARITH_TAC</m>;
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=56>CONJ_TAC</m> <m c=35>THENL</m> [<m c=65>ASM_MESON_TAC</m>[<m c=66>FINITE_SUBSET</m>; <m c=67>FINITE_UNION</m>]; <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m> <t>`<m c=6>FINITE</m>(Sa:(A-&gt;<m c=48>bool</m>)-&gt;<m c=48>bool</m>) <m c=2>/\</m> <m c=6>FINITE</m>(Sb:(A-&gt;<m c=48>bool</m>)-&gt;<m c=48>bool</m>)`</t>
+  <m c=24>STRIP_ASSUME_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>P</v>. <v>P</v> <m c=3>IN</m> Sa <m c=61>UNION</m> Sb
+        <m c=5>==&gt;</m> <a s=20>prime_ideal</a> O <v>P</v> <m c=2>/\</m> <m c=4>~</m>(<v>P</v> = {<a s=15>ring_0</a> k:A})`</t>
+  (<m c=44>LABEL_TAC</m> <g>"inS"</g>) <m c=35>THENL</m>
+   [<m c=30>MAP_EVERY</m> <m c=36>EXPAND_TAC</m> [<g>"Sa"</g>; <g>"Sb"</g>] <m c=15>THEN</m>
+    <m c=28>REWRITE_TAC</m>[<m c=64>IN_UNION</m>; <m c=63>IN_ELIM_THM</m>] <m c=15>THEN</m> <m c=68>MESON_TAC</m>[];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=9>product</m> Sx (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <m c=11>--</m><a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> x) =
+    <m c=9>product</m> (Sa <m c=61>UNION</m> Sb)
+     (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> b) <m c=69>/</m>
+    <m c=9>product</m> (Sa <m c=61>UNION</m> Sb)
+     (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> (a:A))`</t>
+  <m c=41>SUBST1_TAC</m> <m c=35>THENL</m>
+   [<m c=43>ASM_SIMP_TAC</m>[<m c=70>GSYM</m> <a s=191>PRODUCT_DIV</a>; <m c=67>FINITE_UNION</m>] <m c=15>THEN</m>
+    <m c=71>CONV_TAC</m> <m c=72>SYM_CONV</m> <m c=15>THEN</m>
+    <m c=73>TRANS_TAC</m> <m c=74>EQ_TRANS</m>
+     <t>`<m c=9>product</m> (Sa <m c=61>UNION</m> Sb)
+        (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <m c=11>--</m><a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> (x:A))`</t> <m c=15>THEN</m>
+    <m c=56>CONJ_TAC</m> <m c=35>THENL</m>
+     [<m c=46>MATCH_MP_TAC</m> <a s=200>PRODUCT_EQ</a> <m c=15>THEN</m> <m c=31>X_GEN_TAC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t> <m c=15>THEN</m> <m c=75>DISCH_TAC</m> <m c=15>THEN</m>
+      <m c=50>USE_THEN</m> <g>"inS"</g> (<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t>) <m c=15>THEN</m>
+      <m c=51>ANTS_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=16>STRIP_TAC</m>] <m c=15>THEN</m>
+      <m c=50>USE_THEN</m> <g>"sub"</g> (<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t>) <m c=15>THEN</m>
+      <m c=51>ANTS_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=21>DISCH_THEN</m> <m c=41>SUBST1_TAC</m>] <m c=15>THEN</m>
+      <m c=50>USE_THEN</m> <g>"npos"</g> (<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t>) <m c=15>THEN</m>
+      <m c=51>ANTS_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=75>DISCH_TAC</m>] <m c=15>THEN</m>
+      <m c=43>ASM_SIMP_TAC</m>[<m c=70>GSYM</m> <m c=76>REAL_ZPOW_SUB</m>; <m c=77>REAL_LT_IMP_NZ</m>] <m c=15>THEN</m>
+      <m c=78>AP_TERM_TAC</m> <m c=15>THEN</m> <m c=49>INT_ARITH_TAC</m>;
+      <m c=46>MATCH_MP_TAC</m> <a s=209>PRODUCT_SUPERSET</a> <m c=15>THEN</m> <m c=19>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+      <m c=31>X_GEN_TAC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t> <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+      <m c=50>USE_THEN</m> <g>"inS"</g> (<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t>) <m c=15>THEN</m>
+      <m c=51>ANTS_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=16>STRIP_TAC</m>] <m c=15>THEN</m>
+      <m c=40>UNDISCH_TAC</m> <t>`<m c=4>~</m>((P:A-&gt;<m c=48>bool</m>) <m c=3>IN</m> Sx)`</t> <m c=15>THEN</m> <m c=36>EXPAND_TAC</m> <g>"Sx"</g> <m c=15>THEN</m>
+      <m c=19>ASM_REWRITE_TAC</m>[<m c=63>IN_ELIM_THM</m>] <m c=15>THEN</m>
+      <m c=59>SIMP_TAC</m>[<m c=79>INT_NEG_0</m>; <m c=80>REAL_ZPOW_0</m>]];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=9>product</m> (Sa <m c=61>UNION</m> Sb)
+     (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> b) =
+    <m c=9>product</m> Sb
+     (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> (b:A)) <m c=2>/\</m>
+    <m c=9>product</m> (Sa <m c=61>UNION</m> Sb)
+     (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> a) =
+    <m c=9>product</m> Sa
+     (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> O <v>P</v>) <m c=10>zpow</m> <a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> <v>P</v> (a:A))`</t>
+  (<m c=81>CONJUNCTS_THEN</m> <m c=41>SUBST1_TAC</m>) <m c=35>THENL</m>
+   [<m c=56>CONJ_TAC</m> <m c=15>THEN</m> <m c=46>MATCH_MP_TAC</m> <a s=209>PRODUCT_SUPERSET</a> <m c=15>THEN</m>
+    <m c=28>REWRITE_TAC</m>[<m c=82>SUBSET_UNION</m>] <m c=15>THEN</m>
+    <m c=31>X_GEN_TAC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t> <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+    <m c=50>USE_THEN</m> <g>"inS"</g> (<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t>) <m c=15>THEN</m>
+    (<m c=51>ANTS_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=16>STRIP_TAC</m>]) <m c=15>THEN</m>
+    <m c=30>MAP_EVERY</m> <m c=36>EXPAND_TAC</m> [<g>"Sa"</g>; <g>"Sb"</g>] <m c=15>THEN</m>
+    <m c=83>RULE_ASSUM_TAC</m>(<m c=84>REWRITE_RULE</m>
+     [<m c=42>SYM</m>(<m c=85>ASSUME</m> <t>`{P | <a s=20>prime_ideal</a> O P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+                      <m c=4>~</m>(<a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> P (a:A) = <m c=8>&amp;</m>0)} = Sa`</t>);
+      <m c=42>SYM</m>(<m c=85>ASSUME</m> <t>`{P | <a s=20>prime_ideal</a> O P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+                      <m c=4>~</m>(<a s=22>dedekind_valuation</a> (O,k) <m c=7>I</m> P (b:A) = <m c=8>&amp;</m>0)} = Sb`</t>)]) <m c=15>THEN</m>
+    <m c=83>RULE_ASSUM_TAC</m>(<m c=84>REWRITE_RULE</m>[<m c=63>IN_ELIM_THM</m>;
+      <m c=86>TAUT</m> <t>`<m c=4>~</m>(p <m c=2>/\</m> q <m c=2>/\</m> <m c=4>~</m>r) &lt;=&gt; p <m c=5>==&gt;</m> q <m c=5>==&gt;</m> r`</t>]) <m c=15>THEN</m>
+    <m c=43>ASM_SIMP_TAC</m>[<m c=80>REAL_ZPOW_0</m>];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=19>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=9>product</m> (<a s=43>complex_embeddings</a> k) (\<v>g</v>. <a s=44>norm</a>((<v>g</v>:A-&gt;<a s=228>complex</a>) a)) =
+    <m c=9>product</m> (<a s=43>complex_embeddings</a> k) (\<v>g</v>. <a s=44>norm</a>(<v>g</v> b)) <m c=12>*</m>
+    <m c=9>product</m> (<a s=43>complex_embeddings</a> k) (\<v>g</v>. <a s=44>norm</a>(<v>g</v> x))`</t>
+  <m c=41>SUBST1_TAC</m> <m c=35>THENL</m>
+   [<m c=43>ASM_SIMP_TAC</m>[<m c=70>GSYM</m> <a s=229>PRODUCT_MUL</a>; <a s=230>FINITE_COMPLEX_EMBEDDINGS</a>] <m c=15>THEN</m>
+    <m c=46>MATCH_MP_TAC</m> <a s=200>PRODUCT_EQ</a> <m c=15>THEN</m> <m c=31>X_GEN_TAC</m> <t>`g:A-&gt;<a s=228>complex</a>`</t> <m c=15>THEN</m> <m c=75>DISCH_TAC</m> <m c=15>THEN</m>
+    <m c=40>UNDISCH_TAC</m> <t>`<a s=105>ring_mul</a> k b x = (a:A)`</t> <m c=15>THEN</m> <m c=21>DISCH_THEN</m>(<m c=41>SUBST1_TAC</m> <m c=26>o</m> <m c=42>SYM</m>) <m c=15>THEN</m>
+    <m c=28>REWRITE_TAC</m>[] <m c=15>THEN</m>
+    <m c=46>MATCH_MP_TAC</m> <a s=231>COMPLEX_EMBEDDINGS_NORM_MUL</a> <m c=15>THEN</m> <m c=19>ASM_REWRITE_TAC</m>[];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=46>MATCH_MP_TAC</m>(<m c=87>REAL_FIELD</m>
+   <t>`<m c=1>!</m><v>B</v> <v>X</v>:<m c=53>real</m>. <m c=8>&amp;</m>0 <m c=52>&lt;</m> <v>B</v> <m c=2>/\</m> <m c=8>&amp;</m>0 <m c=52>&lt;</m> <v>X</v> <m c=5>==&gt;</m> <v>B</v> <m c=69>/</m> (<v>B</v> <m c=12>*</m> <v>X</v>) <m c=12>*</m> <v>X</v> = <m c=8>&amp;</m>1`</t>) <m c=15>THEN</m>
+  <m c=56>CONJ_TAC</m> <m c=15>THEN</m> <m c=46>MATCH_MP_TAC</m> <a s=234>PRODUCT_POS_LT</a> <m c=15>THEN</m>
+  <m c=43>ASM_SIMP_TAC</m>[<a s=230>FINITE_COMPLEX_EMBEDDINGS</a>; <a s=235>COMPLEX_EMBEDDINGS_NORM_POS</a>]);;
+
+<k>let</k> <d s=236>NUMBER_FIELD_PRODUCT_FORMULA_NORM</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m>(<v>k</v>:A <a s=6>ring</a>) (<v>g</v>:A-&gt;<a s=228>complex</a>) <v>x</v>.
+        <a s=7>number_field</a> <v>k</v> <m c=2>/\</m> <v>g</v> <m c=3>IN</m> <a s=43>complex_embeddings</a> <v>k</v> <m c=2>/\</m>
+        <v>x</v> <m c=3>IN</m> <a s=12>ring_carrier</a> <v>k</v> <m c=2>/\</m> <m c=4>~</m>(<v>x</v> = <a s=15>ring_0</a> <v>k</v>)
+        <m c=5>==&gt;</m> <m c=9>product</m> {P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) P <m c=2>/\</m>
+                         <m c=4>~</m>(P = {<a s=15>ring_0</a> <v>k</v>}) <m c=2>/\</m>
+                         <m c=4>~</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=7>I</m> P <v>x</v> =
+                           <m c=8>&amp;</m>0)}
+                    (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v>) <m c=10>zpow</m>
+                         <m c=11>--</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=7>I</m> <v>P</v> <v>x</v>)) <m c=12>*</m>
+            <a s=44>norm</a>(<v>g</v>(<a s=237>algebra_norm</a> (<a s=238>subfield_generated</a> <v>k</v> {},<v>k</v>) <m c=7>I</m> <v>x</v>)) =
+            <m c=8>&amp;</m>1`</t>,
+  <m c=13>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=43>ASM_SIMP_TAC</m>[<a s=239>NUMBER_FIELD_NORM_COMPLEX_EMBEDDINGS</a>; <a s=240>NORM_CPRODUCT</a>;
+               <a s=230>FINITE_COMPLEX_EMBEDDINGS</a>] <m c=15>THEN</m>
+  <m c=43>ASM_SIMP_TAC</m>[<a s=1>NUMBER_FIELD_PRODUCT_FORMULA</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The same in terms of absolute values: the normalized |.|_P are            *)</c>
+<c>(* nonarchimedean absolute values, the |g(.)| absolute values, and the       *)</c>
+<c>(* product over the finitely many P with |x|_P &lt;&gt; 1 times the archimedean    *)</c>
+<c>(* product is 1.                                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=241>COMPLEX_EMBEDDINGS_ABSOLUTE_VALUE</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m><v>k</v> (<v>g</v>:A-&gt;<a s=228>complex</a>).
+        <a s=242>field</a> <v>k</v> <m c=2>/\</m> <v>g</v> <m c=3>IN</m> <a s=43>complex_embeddings</a> <v>k</v>
+        <m c=5>==&gt;</m> <a s=243>absolute_value</a> <v>k</v> (\<v>x</v>. <a s=44>norm</a>(<v>g</v> <v>x</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`g:A-&gt;<a s=228>complex</a>`</t>]
+    <a s=244>COMPLEX_EMBEDDINGS_MONOMORPHISM</a>) <m c=15>THEN</m>
+  <m c=19>ASM_REWRITE_TAC</m>[<a s=245>RING_MONOMORPHISM_ALT_EQ</a>; <a s=246>ring_homomorphism</a>;
+                  <a s=247>COMPLEX_RING_CLAUSES</a>] <m c=15>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=43>ASM_SIMP_TAC</m>[<a s=248>absolute_value</a>; <a s=249>NORM_POS_LE</a>; <a s=250>COMPLEX_NORM_ZERO</a>;
+               <a s=251>COMPLEX_NORM_MUL</a>; <a s=252>NORM_TRIANGLE</a>]);;
+
+<k>let</k> <d s=253>NUMBER_FIELD_PRODUCT_FORMULA_ABSOLUTE_VALUES</d> = <m c=0>prove</m>
+ (<t>`<m c=1>!</m>(<v>k</v>:A <a s=6>ring</a>) <v>f</v>.
+        <a s=7>number_field</a> <v>k</v> <m c=2>/\</m>
+        (<m c=1>!</m><v>P</v> <v>x</v>. <v>f</v> <v>P</v> <v>x</v> =
+               if <v>x</v> = <a s=15>ring_0</a> <v>k</v> then <m c=8>&amp;</m>0
+               else <m c=8>&amp;</m>(<a s=31>ideal_norm</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v>) <m c=10>zpow</m>
+                    <m c=11>--</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> <v>k</v>,<v>k</v>) <m c=7>I</m> <v>P</v> <v>x</v>))
+        <m c=5>==&gt;</m> (<m c=1>!</m><v>P</v>. <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) <v>P</v> <m c=2>/\</m> <m c=4>~</m>(<v>P</v> = {<a s=15>ring_0</a> <v>k</v>})
+                 <m c=5>==&gt;</m> <a s=254>nonarchimedean_absolute_value</a> <v>k</v> (<v>f</v> <v>P</v>)) <m c=2>/\</m>
+            (<m c=1>!</m><v>g</v>. <v>g</v> <m c=3>IN</m> <a s=43>complex_embeddings</a> <v>k</v>
+                 <m c=5>==&gt;</m> <a s=243>absolute_value</a> <v>k</v> (\<v>x</v>. <a s=44>norm</a>(<v>g</v> <v>x</v>))) <m c=2>/\</m>
+            (<m c=1>!</m><v>x</v>. <v>x</v> <m c=3>IN</m> <a s=12>ring_carrier</a> <v>k</v> <m c=2>/\</m> <m c=4>~</m>(<v>x</v> = <a s=15>ring_0</a> <v>k</v>)
+                 <m c=5>==&gt;</m> <m c=6>FINITE</m> {P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) P <m c=2>/\</m>
+                                 <m c=4>~</m>(P = {<a s=15>ring_0</a> <v>k</v>}) <m c=2>/\</m> <m c=4>~</m>(<v>f</v> P <v>x</v> = <m c=8>&amp;</m>1)} <m c=2>/\</m>
+                     <m c=9>product</m> {P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> <v>k</v>) P <m c=2>/\</m>
+                                  <m c=4>~</m>(P = {<a s=15>ring_0</a> <v>k</v>}) <m c=2>/\</m> <m c=4>~</m>(<v>f</v> P <v>x</v> = <m c=8>&amp;</m>1)}
+                             (\<v>P</v>. <v>f</v> <v>P</v> <v>x</v>) <m c=12>*</m>
+                     <m c=9>product</m> (<a s=43>complex_embeddings</a> <v>k</v>) (\<v>g</v>. <a s=44>norm</a>(<v>g</v> <v>x</v>)) = <m c=8>&amp;</m>1)`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=21>DISCH_THEN</m>(<m c=22>CONJUNCTS_THEN2</m> <m c=23>ASSUME_TAC</m> <m c=17>MP_TAC</m>) <m c=15>THEN</m>
+  <m c=17>MP_TAC</m>(<m c=18>ISPEC</m> <t>`k:A <a s=6>ring</a>`</t> <a s=57>RING_OF_INTEGERS_FRACTION_FIELD</a>) <m c=15>THEN</m>
+  <m c=19>ASM_REWRITE_TAC</m>[<a s=60>field_of_fractions</a>; <a s=61>RING_OF_INTEGERS</a>; <m c=20>I_THM</m>] <m c=15>THEN</m>
+  <m c=21>DISCH_THEN</m>(<m c=22>CONJUNCTS_THEN2</m> <m c=23>ASSUME_TAC</m> <m c=24>STRIP_ASSUME_TAC</m>) <m c=15>THEN</m> <m c=75>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=1>!</m><v>P</v>. <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> k) <v>P</v> <m c=2>/\</m> <m c=4>~</m>(<v>P</v> = {<a s=15>ring_0</a> k})
+        <m c=5>==&gt;</m> 1 <m c=52>&lt;</m> <a s=31>ideal_norm</a> (<a s=21>ring_of_integers</a> k) <v>P</v> <m c=2>/\</m>
+            <a s=254>nonarchimedean_absolute_value</a> k ((f:(A-&gt;<m c=48>bool</m>)-&gt;A-&gt;<m c=53>real</m>) <v>P</v>)`</t>
+  (<m c=44>LABEL_TAC</m> <g>"nP"</g>) <m c=35>THENL</m>
+   [<m c=31>X_GEN_TAC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t> <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+    <m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`<a s=21>ring_of_integers</a> k:A <a s=6>ring</a>`</t>; <t>`k:A <a s=6>ring</a>`</t>; <t>`<m c=7>I</m>:A-&gt;A`</t>;
+                   <t>`P:A-&gt;<m c=48>bool</m>`</t>; <t>`(f:(A-&gt;<m c=48>bool</m>)-&gt;A-&gt;<m c=53>real</m>) P`</t>]
+      <a s=255>DEDEKIND_VALUATION_NORMALIZED_ABSOLUTE_VALUE</a>) <m c=15>THEN</m>
+    <m c=19>ASM_REWRITE_TAC</m>[<a s=60>field_of_fractions</a>; <a s=61>RING_OF_INTEGERS</a>; <m c=20>I_THM</m>] <m c=15>THEN</m>
+    <m c=51>ANTS_TAC</m> <m c=35>THENL</m>
+     [<m c=46>MATCH_MP_TAC</m> <a s=123>RING_OF_INTEGERS_FINITE_QUOTIENT</a> <m c=15>THEN</m>
+      <m c=43>ASM_SIMP_TAC</m>[<a s=157>PRIME_IMP_RING_IDEAL</a>];
+      <m c=59>SIMP_TAC</m>[]];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=13>REPEAT</m> <m c=56>CONJ_TAC</m> <m c=35>THENL</m>
+   [<m c=43>ASM_SIMP_TAC</m>[];
+    <m c=43>ASM_SIMP_TAC</m>[<a s=241>COMPLEX_EMBEDDINGS_ABSOLUTE_VALUE</a>];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=31>X_GEN_TAC</m> <t>`x:A`</t> <m c=15>THEN</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`{P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> k) P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+         <m c=4>~</m>((f:(A-&gt;<m c=48>bool</m>)-&gt;A-&gt;<m c=53>real</m>) P x = <m c=8>&amp;</m>1)} =
+    {P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> k) P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+         <m c=4>~</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=7>I</m> P x = <m c=8>&amp;</m>0)}`</t>
+  <m c=41>SUBST1_TAC</m> <m c=35>THENL</m>
+   [<m c=88>GEN_REWRITE_TAC</m> <m c=89>I</m> [<m c=90>EXTENSION</m>] <m c=15>THEN</m> <m c=31>X_GEN_TAC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t> <m c=15>THEN</m>
+    <m c=28>REWRITE_TAC</m>[<m c=63>IN_ELIM_THM</m>] <m c=15>THEN</m>
+    <m c=46>MATCH_MP_TAC</m>(<m c=86>TAUT</m>
+     <t>`(a <m c=2>/\</m> b <m c=5>==&gt;</m> (c &lt;=&gt; d)) <m c=5>==&gt;</m> (a <m c=2>/\</m> b <m c=2>/\</m> c &lt;=&gt; a <m c=2>/\</m> b <m c=2>/\</m> d)`</t>) <m c=15>THEN</m>
+    <m c=16>STRIP_TAC</m> <m c=15>THEN</m> <m c=50>USE_THEN</m> <g>"nP"</g> (<m c=17>MP_TAC</m> <m c=26>o</m> <m c=27>SPEC</m> <t>`P:A-&gt;<m c=48>bool</m>`</t>) <m c=15>THEN</m>
+    <m c=51>ANTS_TAC</m> <m c=35>THENL</m> [<m c=19>ASM_REWRITE_TAC</m>[]; <m c=21>DISCH_THEN</m>(<m c=23>ASSUME_TAC</m> <m c=26>o</m> <m c=91>CONJUNCT1</m>)] <m c=15>THEN</m>
+    <m c=19>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+    <m c=92>SPEC_TAC</m>(<t>`<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=7>I</m> (P:A-&gt;<m c=48>bool</m>) x`</t>,
+             <t>`v:<m c=93>int</m>`</t>) <m c=15>THEN</m>
+    <m c=40>UNDISCH_TAC</m> <t>`1 <m c=52>&lt;</m> <a s=31>ideal_norm</a> (<a s=21>ring_of_integers</a> k) (P:A-&gt;<m c=48>bool</m>)`</t> <m c=15>THEN</m>
+    <m c=92>SPEC_TAC</m>(<t>`<a s=31>ideal_norm</a> (<a s=21>ring_of_integers</a> k) (P:A-&gt;<m c=48>bool</m>)`</t>,<t>`N:<m c=94>num</m>`</t>) <m c=15>THEN</m>
+    <m c=13>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=15>THEN</m> <m c=78>AP_TERM_TAC</m> <m c=15>THEN</m> <m c=95>EQ_TAC</m> <m c=35>THENL</m>
+     [<m c=75>DISCH_TAC</m> <m c=15>THEN</m>
+      <m c=33>SUBGOAL_THEN</m> <t>`<m c=8>&amp;</m>1 <m c=52>&lt;</m> (<m c=8>&amp;</m>N:<m c=53>real</m>)`</t> <m c=23>ASSUME_TAC</m> <m c=35>THENL</m>
+       [<m c=19>ASM_REWRITE_TAC</m>[<m c=54>REAL_OF_NUM_LT</m>]; <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+      <m c=96>DISJ_CASES_TAC</m>(<m c=97>INT_ARITH</m> <t>`<m c=8>&amp;</m>0 <m c=52>&lt;</m> <m c=11>--</m>v:<m c=93>int</m> <m c=98>\/</m> <m c=11>--</m>v <m c=52>&lt;</m> <m c=8>&amp;</m>0:<m c=93>int</m> <m c=98>\/</m> v = <m c=8>&amp;</m>0`</t>) <m c=35>THENL</m>
+       [<m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`<m c=8>&amp;</m>N:<m c=53>real</m>`</t>; <t>`<m c=8>&amp;</m>0:<m c=93>int</m>`</t>; <t>`<m c=11>--</m>v:<m c=93>int</m>`</t>] <m c=99>REAL_ZPOW_MONO_LT</m>) <m c=15>THEN</m>
+        <m c=19>ASM_REWRITE_TAC</m>[<m c=80>REAL_ZPOW_0</m>] <m c=15>THEN</m> <m c=100>ASM_REAL_ARITH_TAC</m>;
+        <m c=25>FIRST_X_ASSUM</m> <m c=96>DISJ_CASES_TAC</m> <m c=35>THENL</m>
+         [<m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`<m c=8>&amp;</m>N:<m c=53>real</m>`</t>; <t>`<m c=11>--</m>v:<m c=93>int</m>`</t>; <t>`<m c=8>&amp;</m>0:<m c=93>int</m>`</t>] <m c=99>REAL_ZPOW_MONO_LT</m>) <m c=15>THEN</m>
+          <m c=19>ASM_REWRITE_TAC</m>[<m c=80>REAL_ZPOW_0</m>] <m c=15>THEN</m> <m c=100>ASM_REAL_ARITH_TAC</m>;
+          <m c=19>ASM_REWRITE_TAC</m>[]]];
+      <m c=59>SIMP_TAC</m>[<m c=79>INT_NEG_0</m>; <m c=80>REAL_ZPOW_0</m>]];
+    <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=33>SUBGOAL_THEN</m>
+   <t>`<m c=9>product</m> {P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> k) P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+                 <m c=4>~</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=7>I</m> P x = <m c=8>&amp;</m>0)}
+            (\<v>P</v>. (f:(A-&gt;<m c=48>bool</m>)-&gt;A-&gt;<m c=53>real</m>) <v>P</v> x) =
+    <m c=9>product</m> {P | <a s=20>prime_ideal</a> (<a s=21>ring_of_integers</a> k) P <m c=2>/\</m> <m c=4>~</m>(P = {<a s=15>ring_0</a> k}) <m c=2>/\</m>
+                 <m c=4>~</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=7>I</m> P x = <m c=8>&amp;</m>0)}
+            (\<v>P</v>. <m c=8>&amp;</m>(<a s=31>ideal_norm</a> (<a s=21>ring_of_integers</a> k) <v>P</v>) <m c=10>zpow</m>
+                  <m c=11>--</m>(<a s=22>dedekind_valuation</a> (<a s=21>ring_of_integers</a> k,k) <m c=7>I</m> <v>P</v> x))`</t>
+  <m c=41>SUBST1_TAC</m> <m c=35>THENL</m>
+   [<m c=46>MATCH_MP_TAC</m> <a s=200>PRODUCT_EQ</a> <m c=15>THEN</m> <m c=19>ASM_REWRITE_TAC</m>[]; <m c=37>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=17>MP_TAC</m>(<m c=45>ISPECL</m> [<t>`k:A <a s=6>ring</a>`</t>; <t>`x:A`</t>] <a s=1>NUMBER_FIELD_PRODUCT_FORMULA</a>) <m c=15>THEN</m>
+  <m c=19>ASM_REWRITE_TAC</m>[]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../hol_loader.ml.html"],[2656,""],[2881,"../hol_lib_inlined.ml.html"],[2915,"../tactics.ml.html"],[2862,"../bool.ml.html"],[2781,"../Library/ringtheory.ml.html"],[2650,"numfield.ml.html"],[2911,"../sets.ml.html"],[2615,"dedekind_valuation.ml.html"],[2918,"../trivia.ml.html"],[2888,"../int.ml.html"],[2908,"../realax.ml.html"],[2890,"../iterate.ml.html"],[2636,"ideal_norm.ml.html"],[2819,"../Multivariate/vectors.ml.html"],[2859,"../arith.ml.html"],[2789,"../Multivariate/complex_algebra.ml.html"],[2788,"../Multivariate/clifford.ml.html"],[2594,"complex_embeddings.ml.html"],[2647,"nf_valuation.ml.html"],[2912,"../simp.ml.html"],[2891,"../lib.ml.html"],[2917,"../theorems.ml.html"],[2872,"../equal.ml.html"],[2639,"infinite_places.ml.html"],[2609,"dedekind_absolute.ml.html"],[2667,"ring_of_integers.ml.html"],[2874,"../fusion.ml.html"],[2906,"../real.ml.html"],[2871,"../drule.ml.html"],[2896,"../meson.ml.html"],[2777,"../Library/products.ml.html"],[2868,"../class.ml.html"],[2865,"../calc_rat.ml.html"],[2779,"../Library/ring_det.ml.html"],[2760,"../Library/fieldtheory.ml.html"],[2792,"../Multivariate/complex_ring.ml.html"],[2900,"../nums.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,6709,747],[3,907,115],[2,4917,6043],[4,244,70],[5,37,2976],[6,96,67],[2,4771,6041],[4,98,68],[2,47507,6189],[7,39,680],[5,45,2851],[2,5102,6047],[4,429,74],[5,49,2852],[2,4832,6042],[4,159,69],[2,47602,6205],[7,134,696],[5,14882,2912],[6,100,68],[8,82,42],[2,9442,6052],[9,22,18],[10,87,568],[11,397,242],[2,38481,6135],[2,44698,6165],[2,54120,6247],[12,1272,348],[13,53,23],[10,2687,591],[2,47298,6188],[10,95,569],[2,44706,6166],[14,2656,1252],[10,130,572],[15,146,271],[2,29792,6077],[2,44741,6169],[16,68,376],[17,447,126],[18,102,22],[14,411,1243],[2,5985,648],[3,183,16],[2,6320,697],[3,518,65],[2,5936,640],[3,134,8],[2,6490,721],[3,688,89],[2,6248,690],[3,446,58],[2,4959,580],[4,286,35],[19,77,0],[2,7623,824],[20,675,59],[5,14628,1195],[6,800,29],[2,9456,1004],[9,36,4],[2,6441,711],[3,639,79],[2,6422,707],[3,620,75],[2,6051,664],[3,249,32],[2,6473,717],[3,671,85],[2,6500,723],[3,698,91],[2,98,109],[21,28,7],[2,4922,576],[4,249,31],[2,7614,820],[20,666,55],[22,333,54],[2,8061,900],[2,5994,651],[3,192,19],[2,6274,694],[3,472,62],[2,7696,844],[20,748,79],[2,6507,724],[3,705,92],[2,47585,6201],[7,117,692],[2,5936,641],[3,134,9],[2,7714,845],[20,766,80],[6,787,27],[2,5979,646],[3,177,14],[2,6121,675],[3,319,43],[2,47802,4925],[7,334,54],[2,6260,692],[3,458,60],[5,65,2856],[2,6206,685],[3,404,53],[2,4330,505],[23,66,7],[2,7686,841],[20,738,76],[5,5635,592],[5,5941,618],[2,6046,663],[3,244,31],[2,4967,581],[4,294,36],[24,488,24],[25,817,37],[2,6384,705],[3,582,73],[5,4785,2880],[26,748,15],[5,4794,530],[5,5029,561],[10,122,571],[15,842,281],[11,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[14,2662,1254],[2,1065,6264],[27,114,75],[8,207,5],[10,701,332],[10,2327,496],[2,45312,4640],[2,46938,4804],[2,6087,672],[3,285,40],[2,6564,732],[3,762,100],[10,78,565],[15,278,274],[11,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[11,1694,266],[2,39778,6278],[2,41202,3912],[28,17,0],[10,2159,492],[2,46770,4800],[13,69,3],[5,14942,1222],[2,6340,699],[3,538,67],[2,6075,670],[3,273,38],[2,5702,629],[29,501,17],[5,14938,1221],[2,7680,838],[20,732,73],[5,15024,1239],[2,6209,686],[3,407,54],[2,47559,6195],[7,91,686],[2,47584,4886],[7,116,15],[2,47531,4875],[7,63,4],[2,47650,4902],[7,182,31],[2,11267,1107],[30,979,70],[2,48886,5120],[7,1418,249],[2,48918,5123],[7,1450,252],[2,11269,1108],[30,981,71],[11,1783,261],[2,39867,6154],[16,76,378],[2,4637,541],[23,373,43],[31,869,132],[2,6152,678],[3,350,46],[2,4597,537],[23,333,39],[2,6405,706],[3,603,74],[22,33,4],[2,7761,850],[31,765,112],[2,6234,689],[3,432,57],[10,2781,555],[2,47392,4863],[2,41556,3992],[28,371,80],[2,6194,682],[3,392,50],[31,948,144],[10,494,215],[2,45105,4523],[10,2698,541],[2,47309,4849],[2,6431,708],[3,629,76],[2,47958,4955],[7,490,84],[2,6078,671],[3,276,39],[2,7592,811],[20,644,46],[2,1492,279],[27,541,57],[2,9088,953],[2,9288,986],[32,171,19],[32,371,52],[16,12,385],[31,826,123],[18,357,10],[24,157,6],[2,43790,4293],[33,645,47],[31,732,106],[24,147,5],[1,238,1],[34,4529,320],[35,294,708],[24,467,23],[16,1996,314],[1,262,2],[5,5587,2882],[25,101,48],[18,283,6],[5,7861,807],[5,6356,641],[36,21,1],[25,100,0],[14,431,94],[16,989,173],[16,1005,177],[14,524,113],[1,275,3],[25,110,49],[25,871,38],[2,7610,818],[20,662,53],[2,90,105],[21,20,3],[2,47513,4872],[7,45,1],[2,4797,558],[4,124,13],[2,6268,693],[3,466,61],[10,31,592],[2,44642,6279],[2,29258,6269],[37,62,38],[2,6253,691],[3,451,59],[2,6358,702],[3,556,70],[10,670,331],[10,2200,495],[2,45281,4639],[2,46811,4803],[2,5046,6045],[4,373,72],[10,2808,559],[2,47419,4867],[2,43762,4289],[33,617,43]];window.HOLDOC_SETS=[[2,3],[4,5],[8,9],[10,11],[13,14],[16,17],[18,19],[23,24],[25,26,27,28],[29,30],[32,33],[34,35,36],[37,38,39,40,41,42],[45,46],[47,48],[49,50],[51,52],[53,54],[55,56],[58,59],[62,63],[64,65],[66,67],[68,69],[70,71],[72,73],[74,75],[76,77],[78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[92,93],[94,95],[97,98],[99,100],[101,102],[103,104],[106,107],[108,109],[110,111],[114,115],[116,117],[120,121],[126,127,128,129,130,131,132],[133,134],[136,137,138,139],[140,141],[142,143],[144,145,146,147,148,149],[150,151],[152,153],[154,155],[158,159],[160,161],[162,163],[165,166],[168,169],[170,171],[172,173],[174,175],[176,177],[178,179],[180,181],[182,183],[184,185],[186,187,188],[189,190],[192,193],[194,195],[196,197],[198,199],[201,202],[203,204],[205,206],[207,208],[210,211],[212,213],[214,215],[216,217],[218,219],[220,221],[222,223],[224,225,226,227],[232,233],[256,257],[258,259],[260,261],[262,263],[264,265],[266,267],[268,269],[270,271],[272,273],[274,275,276,277],[278,279],[280,281],[282,283]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

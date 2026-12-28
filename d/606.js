@@ -1,0 +1,1 @@
+HOLDOC.defs(606,[["theorem","BEAL_KLEIN_FINITE347","|- !u v z:int.\n        u pow 4 + v pow 3 = z pow 7 /\\\n        ~(u = &0) /\\ ~(v = &0) /\\ ~(z = &0) /\\ coprime(u,v) /\\\n        abs(u pow 4) <= &2 pow 240 /\\ abs(v pow 3) <= &2 pow 240 /\\\n        abs(z pow 7) <= &2 pow 240\n        ==> F","Beal/beal_klein_signature347.ml:42"]]);

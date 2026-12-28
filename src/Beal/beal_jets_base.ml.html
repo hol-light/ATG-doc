@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_jets_base.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_jets_base.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_jets_base.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (14)</summary><ul class="outline"><li class="k-theorem"><a href="#L75" title="BEAL_JETS_BASE_HAS_TAP">BEAL_JETS_BASE_HAS_TAP</a></li>
+<li class="k-theorem"><a href="#L88" title="BEAL_JETS_BASE_MUL_HOM">BEAL_JETS_BASE_MUL_HOM</a></li>
+<li class="k-theorem"><a href="#L97" title="BEAL_JETS_BASE_HOM_COMPOSE">BEAL_JETS_BASE_HOM_COMPOSE</a></li>
+<li class="k-theorem"><a href="#L106" title="BEAL_JETS_BASE_RING_GROUPS">BEAL_JETS_BASE_RING_GROUPS</a></li>
+<li class="k-theorem"><a href="#L116" title="BEAL_JETS_BASE_PROJECT_PULL_MAP">BEAL_JETS_BASE_PROJECT_PULL_MAP</a></li>
+<li class="k-theorem"><a href="#L193" title="BEAL_JETS_BUILD_ENOUGH">BEAL_JETS_BUILD_ENOUGH</a></li>
+<li class="k-theorem"><a href="#L215" title="BEAL_JETS_BUILD_HIGH">BEAL_JETS_BUILD_HIGH</a></li>
+<li class="k-theorem"><a href="#L272" title="BEAL_JETS_BUILD_LOW_ENOUGH">BEAL_JETS_BUILD_LOW_ENOUGH</a></li>
+<li class="k-theorem"><a href="#L314" title="BEAL_JETS_BUILD_DEEP">BEAL_JETS_BUILD_DEEP</a></li>
+<li class="k-definition"><a href="#L370" title="beal_jets_build_base">beal_jets_build_base</a></li>
+<li class="k-constant"><a href="#L371" title="beal_jets_build_base">beal_jets_build_base</a></li>
+<li class="k-theorem"><a href="#L382" title="BEAL_JETS_BUILD_BASE">BEAL_JETS_BUILD_BASE</a></li>
+<li class="k-theorem"><a href="#L401" title="BEAL_JETS_BUILD_HAS_LATE">BEAL_JETS_BUILD_HAS_LATE</a></li>
+<li class="k-theorem"><a href="#L474" title="BEAL_JETS_BUILD_BASE_TEICH">BEAL_JETS_BUILD_BASE_TEICH</a></li></ul></details>
+<details open><summary>Loads (5)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_jets_stage_rings.ml.html">Beal/beal_jets_stage_rings.ml</a></li><li><a href="beal_jets_project.ml.html">Beal/beal_jets_project.ml</a></li><li><a href="beal_jets_witt_scale.ml.html">Beal/beal_jets_witt_scale.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_jets_tap.ml.html">Beal/beal_jets_tap.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="553"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The two stages of a scaled model that are quotients of a shape (the ghost *)</c>
+<c>(* stage R / p^n at the frequencies kappa p^s, the main stage W_k(R / p) at  *)</c>
+<c>(* the frequency kappa / p^(2n)), the base probe on the main stage, the      *)</c>
+<c>(* ghost reading supplied by a main reading, and the action of Teichmuller   *)</c>
+<c>(* elements of sections on the base probe.                                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   BEAL_JETS_BUILD_ENOUGH, BEAL_JETS_BUILD_LOW_ENOUGH                      *)</c>
+<c>(*                               bounds for the energy of a budget           *)</c>
+<c>(*   BEAL_JETS_BUILD_HIGH        the ghost stage looks at higher frequencies *)</c>
+<c>(*                               than the main stage                         *)</c>
+<c>(*   BEAL_JETS_BUILD_DEEP        before coefficient extension, the main      *)</c>
+<c>(*                               frame at an intermediate precision m        *)</c>
+<c>(*   beal_jets_build_base k v kappa Z b si g                                 *)</c>
+<c>(*                               the base probe (BEAL_JETS_BUILD_BASE: a     *)</c>
+<c>(*                               bounded probe)                              *)</c>
+<c>(*   BEAL_JETS_BUILD_HAS_LATE    a main reading supplies a ghost reading     *)</c>
+<c>(*   BEAL_JETS_BUILD_BASE_TEICH  the action of Teichmuller elements of       *)</c>
+<c>(*                               sections on the base probe                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (Beal/beal_jets_stage_rings.ml, Beal/beal_jets_project.ml).      *)</c>
+<c>(* - A scaled model is Z:beal_sm with the hypotheses beal_sm_scaled_model k  *)</c>
+<c>(*   v kappa Z, beal_sm_window_laws k v kappa Z and &amp;0 &lt; kappa; p is         *)</c>
+<c>(*   tr_arith_fin_place_res_prime k v; a budget of p is b:beal_budget, with  *)</c>
+<c>(*   the hypothesis beal_jets_budget p b where one of its conditions is      *)</c>
+<c>(*   used.                                                                   *)</c>
+<c>(* - A precision (a natural number) is m (k is the field).                   *)</c>
+<c>(* - BEAL_JETS_BUILD_HIGH and BEAL_JETS_BUILD_DEEP state that the predicate  *)</c>
+<c>(*   beal_jets_build_project holds of the data: the shape Beal_shape_id      *)</c>
+<c>(*   resp. Beal_shape_witt p m, the family as the partial application        *)</c>
+<c>(*   beal_jets_build_q k v Z b resp. beal_jets_build_t k v Z m, and the map  *)</c>
+<c>(*   beal_jets_build_mk k v Z b resp. beal_jets_build_wmap k v Z m. The      *)</c>
+<c>(*   heights of the two stages are beal_jets_build_project_heights of these  *)</c>
+<c>(*   data.                                                                   *)</c>
+<c>(* - beal_jets_build_base is the heights of the main stage at the precision  *)</c>
+<c>(*   beal_jets_budget_n b: a constant, with kappa as an argument (it enters  *)</c>
+<c>(*   the frequency).                                                         *)</c>
+<c>(* - C_p and the place datum (e,av): as Beal/beal_jets_witt_scale.ml; the    *)</c>
+<c>(*   element of C_p in BEAL_JETS_BUILD_BASE_TEICH is zz. The additive map    *)</c>
+<c>(*   of that theorem, the multiplication by the Teichmuller element of a     *)</c>
+<c>(*   section, is \z y. ring_mul T (beal_jets_build_teich k v Z n z (sec)) y  *)</c>
+<c>(*   (n is beal_jets_budget_n b, T the ring beal_jets_build_t k v Z n z,     *)</c>
+<c>(*   sec the section beal_sm_sec k v e av Z zz z).                           *)</c>
+<c>(* - In BEAL_JETS_BUILD_BASE_TEICH the strip g is f lowered by (&amp;p pow (2 *  *)</c>
+<c>(*   n) * --(log (pbeal_cnorm av zz))) / r and cut off at &amp;0 (log: zz is not *)</c>
+<c>(*   zero).                                                                  *)</c>
+<c>(* - BEAL_JETS_BUILD_ENOUGH and BEAL_JETS_BUILD_LOW_ENOUGH are stated for    *)</c>
+<c>(*   every prime p and budget of p (no place is involved).                   *)</c>
+<c>(* Lemmas: BEAL_JETS_BASE_HAS_TAP (what a tap supplies), _MUL_HOM,           *)</c>
+<c>(* _HOM_COMPOSE,                                                             *)</c>
+<c>(* _RING_GROUPS, _PROJECT_PULL_MAP (the pull of the heights of a stage       *)</c>
+<c>(* along the descent of an additive map of the shape).                       *)</c>
+<c>(* Inputs: Beal/beal_jets_stage_rings.ml, Beal/beal_jets_project.ml,         *)</c>
+<c>(* Beal/beal_jets_witt_scale.ml.                                             *)</c>
+<c>(* Arithmetic priority: real. Every natural-number binder is annotated.      *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 13 of the 14 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_jets_stage_rings.ml.html"><g>"Beal/beal_jets_stage_rings.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_jets_project.ml.html"><g>"Beal/beal_jets_project.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_jets_witt_scale.ml.html"><g>"Beal/beal_jets_witt_scale.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Lemmas: what a tap or a window supplies, multipliers as additive maps,    *)</c>
+<c>(* the family of additive groups of a family of finite rings.                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* a value supplied by a tap is typed and sits at the site of the tap *)</c>
+<k>let</k> <d s=7>BEAL_JETS_BASE_HAS_TAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>L</v>:<a s=12>beal_series</a>) <v>si</v> <v>X</v> <v>a</v> <v>W</v> <v>x</v>.
+        <a s=13>beal_pc_series</a> <v>L</v> <m c=5>/\</m> <a s=16>beal_pc_groups</a> <v>X</v> <m c=5>/\</m>
+        <a s=17>beal_pc_world_has</a> <v>W</v> (<a s=18>beal_pc_probe_tap</a> <v>L</v> <v>si</v> <v>X</v> <v>a</v>) <v>x</v>
+        <m c=6>==&gt;</m> <a s=21>beal_pc_world</a> <v>L</v> <v>W</v> <m c=5>/\</m>
+            <a s=22>beal_pc_val</a> (\<v>i</v>. <a s=23>group_carrier</a> (<v>X</v> <v>i</v>)) <v>x</v> <m c=5>/\</m>
+            <a s=24>beal_pc_world_typed</a> <v>L</v> <v>W</v> <v>si</v> <v>x</v> <m c=5>/\</m>
+            <a s=25>beal_pc_world_at</a> <v>L</v> <v>W</v> <v>a</v> <v>x</v>`</t>,
+  <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=12>MP_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=42>BEAL_JETS_WITT_VIEW_HAS_TAP</a>) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=45>beal_pc_val</a>]);;
+
+<c>(* the multiplication by c on the left is an additive map *)</c>
+<k>let</k> <d s=46>BEAL_JETS_BASE_MUL_HOM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=47>ring</a>) <v>c</v>.
+        <v>c</v> <m c=16>IN</m> <a s=50>ring_carrier</a> <v>r</v>
+        <m c=6>==&gt;</m> <a s=51>group_homomorphism</a> (<a s=52>ring_additive_group</a> <v>r</v>,<a s=52>ring_additive_group</a> <v>r</v>)
+                               (\<v>y</v>. <a s=53>ring_mul</a> <v>r</v> <v>c</v> <v>y</v>)`</t>,
+  <m c=17>SIMP_TAC</m>[<a s=56>GROUP_HOMOMORPHISM</a>; <a s=57>RING_ADDITIVE_GROUP</a>; <m c=18>SUBSET</m>; <m c=19>FORALL_IN_IMAGE</m>;
+           <a s=62>RING_MUL</a>; <a s=63>RING_ADD_LDISTRIB</a>]);;
+
+<c>(* the composition of additive maps, written with a lambda *)</c>
+<k>let</k> <d s=64>BEAL_JETS_BASE_HOM_COMPOSE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>G1</v>:A <a s=65>group</a>) (<v>G2</v>:B <a s=65>group</a>) (<v>G3</v>:C <a s=65>group</a>) <v>f</v> <v>g</v>.
+        <a s=51>group_homomorphism</a> (<v>G1</v>,<v>G2</v>) <v>f</v> <m c=5>/\</m> <a s=51>group_homomorphism</a> (<v>G2</v>,<v>G3</v>) <v>g</v>
+        <m c=6>==&gt;</m> <a s=51>group_homomorphism</a> (<v>G1</v>,<v>G3</v>) (\<v>c</v>. <v>g</v> (<v>f</v> <v>c</v>))`</t>,
+  <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m>
+  <m c=20>DISCH_THEN</m>(<m c=12>MP_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=68>GROUP_HOMOMORPHISM_COMPOSE</a>) <m c=9>THEN</m>
+  <m c=21>REWRITE_TAC</m>[<m c=22>o_DEF</m>]);;
+
+<c>(* the additive groups of a family of finite rings *)</c>
+<k>let</k> <d s=73>BEAL_JETS_BASE_RING_GROUPS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>Y</v>:I-&gt;(<a s=74>idx</a>)<a s=47>ring</a>).
+        (<m c=4>!</m><v>z</v>. <m c=23>FINITE</m> (<a s=50>ring_carrier</a> (<v>Y</v> <v>z</v>)))
+        <m c=6>==&gt;</m> <a s=16>beal_pc_groups</a> (\<v>z</v>. <a s=52>ring_additive_group</a> (<v>Y</v> <v>z</v>))`</t>,
+  <m c=17>SIMP_TAC</m>[<a s=77>beal_pc_groups</a>; <a s=57>RING_ADDITIVE_GROUP</a>;
+           <a s=78>ABELIAN_RING_ADDITIVE_GROUP</a>]);;
+
+<c>(* The pull of the heights of a stage along an additive map h that is the    *)</c>
+<c>(* descent of an additive map h' of the shape (the first half of the proof   *)</c>
+<c>(* of BEAL_JETS_BUILD_BASE_TEICH).                                           *)</c>
+<k>let</k> <d s=79>BEAL_JETS_BASE_PROJECT_PULL_MAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=47>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=80>beal_sm</a>) <v>b</v> <v>a</v> <v>S</v> <v>Y</v> <v>q</v> <v>si</v> <v>f</v> <v>g</v> <v>h</v> <v>h'</v>.
+        <a s=81>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <a s=82>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>z</v>. <m c=23>FINITE</m> (<a s=50>ring_carrier</a> (<v>Y</v> <v>z</v>))) <m c=5>/\</m>
+        <a s=83>beal_jets_build_project</a> <v>Z</v> <v>b</v> <v>a</v> <v>S</v> <v>Y</v> <v>q</v> <m c=5>/\</m>
+        <a s=84>beal_jets_strip</a> <v>b</v> <v>f</v> <m c=5>/\</m> <a s=84>beal_jets_strip</a> <v>b</v> <v>g</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>z</v>. <a s=51>group_homomorphism</a>
+               (<a s=52>ring_additive_group</a> (<v>Y</v> <v>z</v>),<a s=52>ring_additive_group</a> (<v>Y</v> <v>z</v>)) (<v>h</v> <v>z</v>)) <m c=5>/\</m>
+        (<m c=4>!</m><v>z</v>. <a s=51>group_homomorphism</a>
+               (<a s=85>beal_prof_shape_xgroup</a> <v>S</v> (<a s=86>beal_sm_r</a> <v>Z</v> <v>z</v>),
+                <a s=85>beal_prof_shape_xgroup</a> <v>S</v> (<a s=86>beal_sm_r</a> <v>Z</v> <v>z</v>)) (<v>h'</v> <v>z</v>)) <m c=5>/\</m>
+        (<m c=4>!</m><v>z</v> <v>c</v>. <v>c</v> <m c=16>IN</m> <a s=87>beal_prof_shape_x</a> <v>S</v> (<a s=86>beal_sm_r</a> <v>Z</v> <v>z</v>)
+               <m c=6>==&gt;</m> <v>h</v> <v>z</v> (<v>q</v> <v>z</v> <v>c</v>) = <v>q</v> <v>z</v> (<v>h'</v> <v>z</v> <v>c</v>)) <m c=5>/\</m>
+        <a s=88>beal_pc_probe_pull</a> (<a s=89>beal_sm_series</a> <v>Z</v>) <v>si</v>
+          (\<v>z</v>. <a s=85>beal_prof_shape_xgroup</a> <v>S</v> (<a s=86>beal_sm_r</a> <v>Z</v> <v>z</v>))
+          (\<v>z</v>. <a s=85>beal_prof_shape_xgroup</a> <v>S</v> (<a s=86>beal_sm_r</a> <v>Z</v> <v>z</v>))
+          (<a s=90>beal_sm_win</a> <v>Z</v> <v>si</v> <v>S</v> (<m c=24>&amp;</m>0) (\<v>r</v>. <v>f</v> (<v>r</v> <m c=25>/</m> <v>a</v>))) (<a s=98>vec</a> 0) <v>h'</v> =
+        <a s=90>beal_sm_win</a> <v>Z</v> <v>si</v> <v>S</v> (<m c=24>&amp;</m>0) (\<v>r</v>. <v>g</v> (<v>r</v> <m c=25>/</m> <v>a</v>))
+        <m c=6>==&gt;</m> <a s=99>beal_pc_b_probe_pull</a> (<a s=89>beal_sm_series</a> <v>Z</v>) <v>si</v>
+              (\<v>z</v>. <a s=52>ring_additive_group</a> (<v>Y</v> <v>z</v>))
+              (\<v>z</v>. <a s=52>ring_additive_group</a> (<v>Y</v> <v>z</v>))
+              (<a s=100>beal_jets_build_project_heights</a> <v>Z</v> <v>a</v> <v>S</v> <v>Y</v> <v>q</v> <v>si</v> <v>f</v>) <v>h</v> =
+            <a s=100>beal_jets_build_project_heights</a> <v>Z</v> <v>a</v> <v>S</v> <v>Y</v> <v>q</v> <v>si</v> <v>g</v>`</t>,
+  <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>SPEC_ALL</m> <a s=103>BEAL_JETS_PROJECT_SETUP</a>) <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=28>ISPECL</m>
+   [<t>`<a s=89>beal_sm_series</a> (Z:<a s=80>beal_sm</a>)`</t>; <t>`si:<a s=108>beal_sector</a>`</t>;
+    <t>`\<v>z</v>. <a s=85>beal_prof_shape_xgroup</a> S (<a s=86>beal_sm_r</a> (Z:<a s=80>beal_sm</a>) <v>z</v>)`</t>;
+    <t>`\<v>z</v>:<a s=109>beal_sm_iota</a>. <a s=52>ring_additive_group</a> (Y <v>z</v>:(<a s=74>idx</a>)<a s=47>ring</a>)`</t>;
+    <t>`<a s=99>beal_pc_b_probe_pull</a> (<a s=89>beal_sm_series</a> (Z:<a s=80>beal_sm</a>)) si
+       (\<v>z</v>. <a s=52>ring_additive_group</a> (Y <v>z</v>)) (\<v>z</v>. <a s=52>ring_additive_group</a> (Y <v>z</v>))
+       (<a s=100>beal_jets_build_project_heights</a> Z a S Y q si f) h`</t>;
+    <t>`<a s=100>beal_jets_build_project_heights</a> (Z:<a s=80>beal_sm</a>) a S Y q si g`</t>;
+    <t>`q:<a s=109>beal_sm_iota</a>-&gt;<a s=74>idx</a>-&gt;<a s=74>idx</a>`</t>] <a s=110>BEAL_PC_B_PROBE_PULL_INJ</a>) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=111>BEAL_PC_B_PROBE_PULL</a>; <a s=112>BEAL_JETS_BUILD_PROJECT_HEIGHTS</a>;
+               <a s=113>EVENTUALLY_TRUE</a>] <m c=9>THEN</m>
+  <m c=20>DISCH_THEN</m>(<m c=29>SUBST1_TAC</m> <m c=13>o</m> <m c=30>SYM</m>) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=118>BEAL_PC_B_PROBE_PULL_PULL</a>; <a s=112>BEAL_JETS_BUILD_PROJECT_HEIGHTS</a>] <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=28>ISPECL</m>
+   [<t>`<a s=89>beal_sm_series</a> (Z:<a s=80>beal_sm</a>)`</t>; <t>`si:<a s=108>beal_sector</a>`</t>;
+    <t>`\<v>z</v>. <a s=85>beal_prof_shape_xgroup</a> S (<a s=86>beal_sm_r</a> (Z:<a s=80>beal_sm</a>) <v>z</v>)`</t>;
+    <t>`\<v>z</v>:<a s=109>beal_sm_iota</a>. <a s=52>ring_additive_group</a> (Y <v>z</v>:(<a s=74>idx</a>)<a s=47>ring</a>)`</t>;
+    <t>`<a s=100>beal_jets_build_project_heights</a> (Z:<a s=80>beal_sm</a>) a S Y q si f`</t>;
+    <t>`\<v>z</v> <v>c</v>. (h:<a s=109>beal_sm_iota</a>-&gt;<a s=74>idx</a>-&gt;<a s=74>idx</a>) <v>z</v> ((q:<a s=109>beal_sm_iota</a>-&gt;<a s=74>idx</a>-&gt;<a s=74>idx</a>) <v>z</v> <v>c</v>)`</t>;
+    <t>`\<v>z</v> <v>c</v>. (q:<a s=109>beal_sm_iota</a>-&gt;<a s=74>idx</a>-&gt;<a s=74>idx</a>) <v>z</v> ((h':<a s=109>beal_sm_iota</a>-&gt;<a s=74>idx</a>-&gt;<a s=74>idx</a>) <v>z</v> <v>c</v>)`</t>]
+    <a s=119>BEAL_PC_B_PROBE_PULL_CONGR</a>) <m c=9>THEN</m>
+  <m c=31>ANTS_TAC</m> <m c=32>THENL</m>
+   [<m c=15>ASM_SIMP_TAC</m>[<a s=112>BEAL_JETS_BUILD_PROJECT_HEIGHTS</a>] <m c=9>THEN</m> <m c=7>REPEAT</m> <m c=33>CONJ_TAC</m> <m c=32>THENL</m>
+     [<m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=34>MATCH_MP_TAC</m> <a s=64>BEAL_JETS_BASE_HOM_COMPOSE</a> <m c=9>THEN</m>
+      <m c=35>EXISTS_TAC</m> <t>`<a s=52>ring_additive_group</a> ((Y:<a s=109>beal_sm_iota</a>-&gt;(<a s=74>idx</a>)<a s=47>ring</a>) i)`</t> <m c=9>THEN</m>
+      <m c=27>ASM_REWRITE_TAC</m>[<m c=36>ETA_AX</m>];
+      <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=34>MATCH_MP_TAC</m> <a s=64>BEAL_JETS_BASE_HOM_COMPOSE</a> <m c=9>THEN</m>
+      <m c=35>EXISTS_TAC</m>
+       <t>`<a s=85>beal_prof_shape_xgroup</a> S (<a s=86>beal_sm_r</a> (Z:<a s=80>beal_sm</a>) i)`</t> <m c=9>THEN</m>
+      <m c=27>ASM_REWRITE_TAC</m>[<m c=36>ETA_AX</m>];
+      <m c=34>MATCH_MP_TAC</m> <a s=132>ALWAYS_EVENTUALLY</a> <m c=9>THEN</m>
+      <m c=15>ASM_SIMP_TAC</m>[<a s=133>BEAL_PROF_SHAPE_XGROUP</a>]];
+    <m c=20>DISCH_THEN</m> <m c=29>SUBST1_TAC</m>] <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=28>ISPECL</m>
+   [<t>`<a s=89>beal_sm_series</a> (Z:<a s=80>beal_sm</a>)`</t>; <t>`si:<a s=108>beal_sector</a>`</t>;
+    <t>`\<v>z</v>. <a s=85>beal_prof_shape_xgroup</a> S (<a s=86>beal_sm_r</a> (Z:<a s=80>beal_sm</a>) <v>z</v>)`</t>;
+    <t>`\<v>z</v>. <a s=85>beal_prof_shape_xgroup</a> S (<a s=86>beal_sm_r</a> (Z:<a s=80>beal_sm</a>) <v>z</v>)`</t>;
+    <t>`\<v>z</v>:<a s=109>beal_sm_iota</a>. <a s=52>ring_additive_group</a> (Y <v>z</v>:(<a s=74>idx</a>)<a s=47>ring</a>)`</t>;
+    <t>`<a s=100>beal_jets_build_project_heights</a> (Z:<a s=80>beal_sm</a>) a S Y q si f`</t>;
+    <t>`q:<a s=109>beal_sm_iota</a>-&gt;<a s=74>idx</a>-&gt;<a s=74>idx</a>`</t>;
+    <t>`h':<a s=109>beal_sm_iota</a>-&gt;<a s=74>idx</a>-&gt;<a s=74>idx</a>`</t>] <a s=118>BEAL_PC_B_PROBE_PULL_PULL</a>) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=112>BEAL_JETS_BUILD_PROJECT_HEIGHTS</a>;
+               <a s=134>BEAL_JETS_BUILD_PROJECT_PULL</a>] <m c=9>THEN</m>
+  <m c=20>DISCH_THEN</m>(<m c=29>SUBST1_TAC</m> <m c=13>o</m> <m c=30>SYM</m>) <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<a s=135>beal_pc_b_probe_pull</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The two stages, the base probe, the action of Teichmuller elements.       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=136>BEAL_JETS_BUILD_ENOUGH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>p</v>:<m c=37>num</m>) <v>b</v> (<v>s</v>:<m c=37>num</m>).
+        <m c=38>prime</m> <v>p</v> <m c=5>/\</m> <a s=141>beal_jets_budget</a> <v>p</v> <v>b</v> <m c=5>/\</m> <v>s</v> <m c=39>&lt;=</m> <a s=147>beal_jets_budget_shifts</a> <v>b</v>
+        <m c=6>==&gt;</m> <m c=24>&amp;</m><v>p</v> <m c=40>pow</m> <v>s</v> <m c=41>*</m> <a s=160>beal_jets_budget_energy</a> <v>b</v> <m c=39>&lt;=</m>
+            <m c=24>&amp;</m>(<a s=161>beal_jets_budget_n</a> <v>b</v>) <m c=41>*</m> <a s=162>log</a>(<m c=24>&amp;</m><v>p</v>)`</t>,
+  <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=12>MP_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=163>BEAL_JETS_BUDGET_ENOUGH</a>) <m c=9>THEN</m>
+  <m c=20>DISCH_THEN</m>(<m c=42>X_CHOOSE_THEN</m> <t>`d:<m c=37>num</m>`</t> <m c=43>STRIP_ASSUME_TAC</m>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=170>BEAL_JETS_BUDGET_POS</a>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=171>BEAL_JETS_LOG_PRIME_POS</a>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=172>BEAL_JETS_PRIME_GT</a>) <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <m c=45>REAL_LE_TRANS</m> <m c=9>THEN</m>
+  <m c=35>EXISTS_TAC</m>
+   <t>`<m c=24>&amp;</m>p <m c=40>pow</m> (<a s=147>beal_jets_budget_shifts</a> b) <m c=41>*</m> <a s=160>beal_jets_budget_energy</a> b`</t> <m c=9>THEN</m>
+  <m c=33>CONJ_TAC</m> <m c=32>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <m c=46>REAL_LE_RMUL</m> <m c=9>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<m c=47>REAL_LT_IMP_LE</m>] <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <m c=48>REAL_POW_MONO</m> <m c=9>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<m c=47>REAL_LT_IMP_LE</m>];
+    <m c=34>MATCH_MP_TAC</m> <m c=45>REAL_LE_TRANS</m> <m c=9>THEN</m> <m c=35>EXISTS_TAC</m> <t>`<m c=24>&amp;</m>d <m c=41>*</m> <a s=162>log</a>(<m c=24>&amp;</m>p)`</t> <m c=9>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=34>MATCH_MP_TAC</m> <m c=46>REAL_LE_RMUL</m> <m c=9>THEN</m>
+    <m c=15>ASM_SIMP_TAC</m>[<m c=47>REAL_LT_IMP_LE</m>; <m c=49>REAL_OF_NUM_LE</m>]]);;
+
+<c>(* The ghost stage looks at higher frequencies than the main stage *)</c>
+<k>let</k> <d s=183>BEAL_JETS_BUILD_HIGH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=47>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=80>beal_sm</a>) <v>b</v> (<v>s</v>:<m c=37>num</m>).
+        <a s=81>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <a s=82>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <m c=24>&amp;</m>0 <m c=50>&lt;</m> <v>kappa</v> <m c=5>/\</m>
+        <a s=141>beal_jets_budget</a> (<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=5>/\</m>
+        <v>s</v> <m c=39>&lt;=</m> <a s=147>beal_jets_budget_shifts</a> <v>b</v>
+        <m c=6>==&gt;</m> <a s=83>beal_jets_build_project</a> <v>Z</v> <v>b</v>
+              (<v>kappa</v> <m c=41>*</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=40>pow</m> <v>s</v>)
+              Beal_shape_id
+              (<a s=191>beal_jets_build_q</a> <v>k</v> <v>v</v> <v>Z</v> <v>b</v>) (<a s=192>beal_jets_build_mk</a> <v>k</v> <v>v</v> <v>Z</v> <v>b</v>)`</t>,
+  <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=193>BEAL_SM_RES_PRIME</a>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=172>BEAL_JETS_PRIME_GT</a>) <m c=9>THEN</m>
+  <m c=51>SUBGOAL_THEN</m>
+   <t>`<m c=24>&amp;</m>0 <m c=50>&lt;</m> kappa <m c=41>*</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v) <m c=40>pow</m> s`</t>
+  <m c=44>ASSUME_TAC</m> <m c=32>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <m c=52>REAL_LT_MUL</m> <m c=9>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <m c=53>REAL_POW_LT</m> <m c=9>THEN</m> <m c=54>ASM_REAL_ARITH_TAC</m>;
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=56>SPEC</m> <t>`b:<a s=206>beal_budget</a>`</t> <m c=13>o</m>
+    <m c=14>MATCH_MP</m> <a s=207>BEAL_JETS_BUILD_MK</a>) <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<a s=208>beal_jets_build_project</a>; <a s=209>BEAL_PROF_SHAPE_ID_X</a>] <m c=9>THEN</m>
+  <m c=7>REPEAT</m> <m c=33>CONJ_TAC</m> <m c=32>THENL</m>
+   [<m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=34>MATCH_MP_TAC</m> <a s=210>GROUP_HOMOMORPHISM_RING_ADDITIVE_GROUP</a> <m c=9>THEN</m>
+    <m c=57>ASM_MESON_TAC</m>[<a s=213>ring_epimorphism</a>];
+    <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+    <m c=58>FIRST_X_ASSUM</m>(<m c=12>MP_TAC</m> <m c=13>o</m> <m c=56>SPEC</m> <t>`z:<a s=109>beal_sm_iota</a>`</t>) <m c=9>THEN</m>
+    <m c=21>REWRITE_TAC</m>[<a s=213>ring_epimorphism</a>] <m c=9>THEN</m> <m c=59>ASM</m> <m c=60>SET_TAC</m>[];
+    <m c=35>EXISTS_TAC</m> <t>`Beal_shape_bilin_mul`</t> <m c=9>THEN</m>
+    <m c=21>REWRITE_TAC</m>[<a s=220>BEAL_PROF_SHAPE_MUL</a>; <a s=221>BEAL_PROF_SHAPE_ID_XOPS</a>] <m c=9>THEN</m>
+    <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+    <m c=58>FIRST_X_ASSUM</m>(<m c=12>MP_TAC</m> <m c=13>o</m> <m c=56>SPEC</m> <t>`z:<a s=109>beal_sm_iota</a>`</t>) <m c=9>THEN</m>
+    <m c=21>REWRITE_TAC</m>[<a s=213>ring_epimorphism</a>; <a s=222>ring_homomorphism</a>] <m c=9>THEN</m> <m c=15>ASM_SIMP_TAC</m>[];
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=21>REWRITE_TAC</m>[<m c=61>GSYM</m>(<m c=14>MATCH_MP</m> <a s=225>BEAL_SM_VIEW_FULL</a> <a href="#L251">th</a>)]) <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <a s=226>BEAL_SM_HAS_VIEW_SCALAR_KERNEL</a> <m c=9>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=35>EXISTS_TAC</m>
+   [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>; <t>`<a s=161>beal_jets_budget_n</a> b`</t>] <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<a s=233>BEAL_CUT_FULL_I</a>; <a s=234>BEAL_CONE_UP_ZERO</a>] <m c=9>THEN</m>
+  <m c=7>REPEAT</m> <m c=33>CONJ_TAC</m> <m c=32>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <a s=235>BEAL_JETS_BUILD_RADIAL_STRIP</a> <m c=9>THEN</m> <m c=65>ASM_SMT_TAC</m>[];
+    <m c=66>X_GEN_TAC</m> <t>`r:<m c=64>real</m>`</t> <m c=9>THEN</m> <m c=67>DISCH_TAC</m> <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <a s=242>BEAL_JETS_BUILD_ENERGY_STRIP</a> <m c=9>THEN</m>
+    <m c=35>EXISTS_TAC</m> <t>`<a s=160>beal_jets_budget_energy</a> b`</t> <m c=9>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[<a s=243>beal_jets_strip_low</a>] <m c=9>THEN</m> <m c=33>CONJ_TAC</m> <m c=32>THENL</m>
+     [<m c=65>ASM_SMT_TAC</m>[<a s=244>BEAL_JETS_STRIP_LOW</a>]; <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=21>REWRITE_TAC</m>[<m c=61>GSYM</m> <m c=68>REAL_MUL_ASSOC</m>] <m c=9>THEN</m> <m c=34>MATCH_MP_TAC</m> <m c=69>REAL_LE_LMUL</m> <m c=9>THEN</m>
+    <m c=15>ASM_SIMP_TAC</m>[<m c=47>REAL_LT_IMP_LE</m>] <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <a s=136>BEAL_JETS_BUILD_ENOUGH</a> <m c=9>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[];
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=58>FIRST_X_ASSUM</m>(<m c=12>MP_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=42>BEAL_JETS_WITT_VIEW_HAS_TAP</a>) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=249>BEAL_SM_SERIES</a>; <a s=250>BEAL_JETS_WITT_VIEW_GROUPS_ID</a>;
+               <a s=57>RING_ADDITIVE_GROUP</a>] <m c=9>THEN</m>
+  <m c=10>STRIP_TAC</m> <m c=9>THEN</m> <m c=65>ASM_SMT_TAC</m>[<a s=251>BEAL_JETS_BUILD_MK_EQ_ZERO</a>]);;
+
+<k>let</k> <d s=252>BEAL_JETS_BUILD_LOW_ENOUGH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>p</v>:<m c=37>num</m>) <v>kappa</v> <v>b</v> (<v>m</v>:<m c=37>num</m>).
+        <m c=38>prime</m> <v>p</v> <m c=5>/\</m> <m c=24>&amp;</m>0 <m c=50>&lt;</m> <v>kappa</v> <m c=5>/\</m> <a s=141>beal_jets_budget</a> <v>p</v> <v>b</v> <m c=5>/\</m>
+        <v>m</v> <m c=39>&lt;=</m> <a s=161>beal_jets_budget_n</a> <v>b</v>
+        <m c=6>==&gt;</m> <v>kappa</v> <m c=25>/</m> <m c=24>&amp;</m><v>p</v> <m c=40>pow</m> (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> <v>b</v>) <m c=41>*</m>
+            <a s=160>beal_jets_budget_energy</a> <v>b</v> <m c=39>&lt;=</m>
+            <v>kappa</v> <m c=41>*</m> (<a s=162>log</a>(<m c=24>&amp;</m><v>p</v>) <m c=25>/</m> <m c=24>&amp;</m><v>p</v> <m c=40>pow</m> <v>m</v>)`</t>,
+  <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=70>SPECL</m> [<t>`p:<m c=37>num</m>`</t>; <t>`b:<a s=206>beal_budget</a>`</t>; <t>`0`</t>] <a s=136>BEAL_JETS_BUILD_ENOUGH</a>) <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=71>LE_0</m>; <m c=72>real_pow</m>; <m c=73>REAL_MUL_LID</m>] <m c=9>THEN</m> <m c=67>DISCH_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=170>BEAL_JETS_BUDGET_POS</a>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=171>BEAL_JETS_LOG_PRIME_POS</a>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=172>BEAL_JETS_PRIME_GT</a>) <m c=9>THEN</m>
+  <m c=51>SUBGOAL_THEN</m> <t>`<m c=24>&amp;</m>(<a s=161>beal_jets_budget_n</a> b) <m c=39>&lt;=</m> <m c=24>&amp;</m>p <m c=40>pow</m> (<a s=161>beal_jets_budget_n</a> b)`</t>
+  <m c=44>ASSUME_TAC</m> <m c=32>THENL</m>
+   [<m c=21>REWRITE_TAC</m>[<m c=74>REAL_OF_NUM_POW</m>; <m c=49>REAL_OF_NUM_LE</m>] <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <m c=75>LT_IMP_LE</m> <m c=9>THEN</m> <m c=34>MATCH_MP_TAC</m> <m c=76>LTE_TRANS</m> <m c=9>THEN</m>
+    <m c=35>EXISTS_TAC</m> <t>`2 <m c=77>EXP</m> (<a s=161>beal_jets_budget_n</a> b)`</t> <m c=9>THEN</m>
+    <m c=21>REWRITE_TAC</m>[<m c=78>LT_POW2_REFL</m>] <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <m c=79>EXP_MONO_LE_IMP</m> <m c=9>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<a s=273>PRIME_GE_2</a>];
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=51>SUBGOAL_THEN</m> <t>`<m c=24>&amp;</m>0 <m c=50>&lt;</m> <m c=24>&amp;</m>p <m c=40>pow</m> m <m c=5>/\</m> <m c=24>&amp;</m>0 <m c=50>&lt;</m> <m c=24>&amp;</m>p <m c=40>pow</m> (<a s=161>beal_jets_budget_n</a> b) <m c=5>/\</m>
+                <m c=24>&amp;</m>p <m c=40>pow</m> m <m c=39>&lt;=</m> <m c=24>&amp;</m>p <m c=40>pow</m> (<a s=161>beal_jets_budget_n</a> b)`</t>
+  <m c=43>STRIP_ASSUME_TAC</m> <m c=32>THENL</m>
+   [<m c=15>ASM_SIMP_TAC</m>[<m c=53>REAL_POW_LT</m>; <m c=48>REAL_POW_MONO</m>; <m c=47>REAL_LT_IMP_LE</m>;
+                 <m c=80>REAL_ARITH</m> <t>`<m c=24>&amp;</m>1 <m c=50>&lt;</m> x <m c=6>==&gt;</m> <m c=24>&amp;</m>0 <m c=50>&lt;</m> x`</t>];
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=21>REWRITE_TAC</m>[<m c=80>REAL_ARITH</m> <t>`a <m c=25>/</m> b <m c=41>*</m> c:<m c=64>real</m> = a <m c=41>*</m> (c <m c=25>/</m> b)`</t>] <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <m c=69>REAL_LE_LMUL</m> <m c=9>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<m c=47>REAL_LT_IMP_LE</m>] <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<m c=81>RAT_LEMMA4</m>; <m c=53>REAL_POW_LT</m>; <m c=80>REAL_ARITH</m> <t>`<m c=24>&amp;</m>1 <m c=50>&lt;</m> x <m c=6>==&gt;</m> <m c=24>&amp;</m>0 <m c=50>&lt;</m> x`</t>] <m c=9>THEN</m>
+  <m c=21>REWRITE_TAC</m>[<m c=82>MULT_2</m>; <m c=83>REAL_POW_ADD</m>] <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <m c=45>REAL_LE_TRANS</m> <m c=9>THEN</m>
+  <m c=35>EXISTS_TAC</m> <t>`(<m c=24>&amp;</m>p <m c=40>pow</m> (<a s=161>beal_jets_budget_n</a> b) <m c=41>*</m> <a s=162>log</a>(<m c=24>&amp;</m>p)) <m c=41>*</m>
+              <m c=24>&amp;</m>p <m c=40>pow</m> (<a s=161>beal_jets_budget_n</a> b)`</t> <m c=9>THEN</m>
+  <m c=33>CONJ_TAC</m> <m c=32>THENL</m> [<m c=55>ALL_TAC</m>; <m c=84>REAL_ARITH_TAC</m>] <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <m c=85>REAL_LE_MUL2</m> <m c=9>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<m c=47>REAL_LT_IMP_LE</m>] <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <m c=45>REAL_LE_TRANS</m> <m c=9>THEN</m>
+  <m c=35>EXISTS_TAC</m> <t>`<m c=24>&amp;</m>(<a s=161>beal_jets_budget_n</a> b) <m c=41>*</m> <a s=162>log</a>(<m c=24>&amp;</m>p)`</t> <m c=9>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <m c=46>REAL_LE_RMUL</m> <m c=9>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<m c=47>REAL_LT_IMP_LE</m>]);;
+
+<c>(* Before coefficient extension, the main frame at an intermediate           *)</c>
+<c>(* precision m                                                               *)</c>
+<k>let</k> <d s=292>BEAL_JETS_BUILD_DEEP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=47>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=80>beal_sm</a>) <v>b</v> (<v>m</v>:<m c=37>num</m>).
+        <a s=81>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <a s=82>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <m c=24>&amp;</m>0 <m c=50>&lt;</m> <v>kappa</v> <m c=5>/\</m>
+        <a s=141>beal_jets_budget</a> (<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=5>/\</m>
+        <v>m</v> <m c=39>&lt;=</m> <a s=161>beal_jets_budget_n</a> <v>b</v>
+        <m c=6>==&gt;</m> <a s=83>beal_jets_build_project</a> <v>Z</v> <v>b</v>
+              (<v>kappa</v> <m c=25>/</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=40>pow</m>
+                       (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> <v>b</v>))
+              (Beal_shape_witt (<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>m</v>)
+              (<a s=293>beal_jets_build_t</a> <v>k</v> <v>v</v> <v>Z</v> <v>m</v>) (<a s=294>beal_jets_build_wmap</a> <v>k</v> <v>v</v> <v>Z</v> <v>m</v>)`</t>,
+  <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=193>BEAL_SM_RES_PRIME</a>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=172>BEAL_JETS_PRIME_GT</a>) <m c=9>THEN</m>
+  <m c=51>SUBGOAL_THEN</m>
+   <t>`<m c=24>&amp;</m>0 <m c=50>&lt;</m> kappa <m c=25>/</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v) <m c=40>pow</m>
+                 (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b)`</t>
+  <m c=44>ASSUME_TAC</m> <m c=32>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <m c=86>REAL_LT_DIV</m> <m c=9>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <m c=53>REAL_POW_LT</m> <m c=9>THEN</m> <m c=54>ASM_REAL_ARITH_TAC</m>;
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<a s=208>beal_jets_build_project</a>] <m c=9>THEN</m>
+  <m c=7>REPEAT</m> <m c=33>CONJ_TAC</m> <m c=32>THENL</m>
+   [<m c=57>ASM_MESON_TAC</m>[<a s=297>BEAL_JETS_BUILD_WMAP</a>];
+    <m c=65>ASM_SMT_TAC</m>[<a s=298>BEAL_JETS_BUILD_WMAP_SURJ</a>];
+    <m c=35>EXISTS_TAC</m>
+     <t>`Beal_shape_bilin_witt_mul (<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v)
+                                m`</t> <m c=9>THEN</m>
+    <m c=15>ASM_SIMP_TAC</m>[<a s=299>BEAL_PROF_SHAPE_MUL_OP</a>] <m c=9>THEN</m>
+    <m c=65>ASM_SMT_TAC</m>[<a s=300>BEAL_JETS_BUILD_WMAP_MUL</a>];
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=21>REWRITE_TAC</m>[<m c=61>GSYM</m>(<m c=14>MATCH_MP</m> <a s=225>BEAL_SM_VIEW_FULL</a> <a href="#L347">th</a>)]) <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <a s=301>BEAL_SM_HAS_VIEW_WITT_KERNEL</a> <m c=9>THEN</m>
+  <m c=35>EXISTS_TAC</m> <t>`kappa:<m c=64>real</m>`</t> <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<a s=233>BEAL_CUT_FULL_I</a>; <a s=234>BEAL_CONE_UP_ZERO</a>] <m c=9>THEN</m>
+  <m c=7>REPEAT</m> <m c=33>CONJ_TAC</m> <m c=32>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <a s=235>BEAL_JETS_BUILD_RADIAL_STRIP</a> <m c=9>THEN</m> <m c=65>ASM_SMT_TAC</m>[];
+    <m c=66>X_GEN_TAC</m> <t>`r:<m c=64>real</m>`</t> <m c=9>THEN</m> <m c=67>DISCH_TAC</m> <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <a s=242>BEAL_JETS_BUILD_ENERGY_STRIP</a> <m c=9>THEN</m>
+    <m c=35>EXISTS_TAC</m> <t>`<a s=160>beal_jets_budget_energy</a> b`</t> <m c=9>THEN</m>
+    <m c=27>ASM_REWRITE_TAC</m>[<a s=243>beal_jets_strip_low</a>] <m c=9>THEN</m> <m c=33>CONJ_TAC</m> <m c=32>THENL</m>
+     [<m c=65>ASM_SMT_TAC</m>[<a s=244>BEAL_JETS_STRIP_LOW</a>]; <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=34>MATCH_MP_TAC</m> <a s=252>BEAL_JETS_BUILD_LOW_ENOUGH</a> <m c=9>THEN</m> <m c=27>ASM_REWRITE_TAC</m>[];
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=58>FIRST_X_ASSUM</m>(<m c=12>MP_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=42>BEAL_JETS_WITT_VIEW_HAS_TAP</a>) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=249>BEAL_SM_SERIES</a>; <a s=302>BEAL_SM_SHAPE_GROUPS</a>;
+               <a s=133>BEAL_PROF_SHAPE_XGROUP</a>] <m c=9>THEN</m>
+  <m c=10>STRIP_TAC</m> <m c=9>THEN</m> <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=28>ISPECL</m> [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>; <t>`Z:<a s=80>beal_sm</a>`</t>;
+                 <t>`m:<m c=37>num</m>`</t>; <t>`z:<a s=109>beal_sm_iota</a>`</t>] <a s=303>BEAL_JETS_BUILD_WMAP_EQ_ZERO</a>) <m c=9>THEN</m>
+  <m c=20>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=15>ASM_SIMP_TAC</m>[<m c=61>GSYM</m> <a href="#L366">th</a>]));;
+
+<c>(* The base probe: the heights of the main stage (BEAL_JETS_BUILD_DEEP) at   *)</c>
+<c>(* the precision beal_jets_budget_n b                                        *)</c>
+<k>let</k> <d s=304>beal_jets_build_base</d> = <m c=87>new_definition</m>
+ <t>`<d s=309>beal_jets_build_base</d> (k:K <a s=47>ring</a>) (v:K-&gt;<m c=63>bool</m>) (kappa:<m c=64>real</m>) (Z:<a s=80>beal_sm</a>)
+                       (b:<a s=206>beal_budget</a>) (si:<a s=108>beal_sector</a>) (g:<m c=64>real</m>-&gt;<m c=64>real</m>) =
+    <a s=100>beal_jets_build_project_heights</a> Z
+      (kappa <m c=25>/</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> k v) <m c=40>pow</m>
+               (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b))
+      (Beal_shape_witt (<a s=190>tr_arith_fin_place_res_prime</a> k v)
+                       (<a s=161>beal_jets_budget_n</a> b))
+      (<a s=293>beal_jets_build_t</a> k v Z (<a s=161>beal_jets_budget_n</a> b))
+      (<a s=294>beal_jets_build_wmap</a> k v Z (<a s=161>beal_jets_budget_n</a> b)) si g`</t>;;
+
+<c>(* the base probe is a bounded probe *)</c>
+<k>let</k> <d s=310>BEAL_JETS_BUILD_BASE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=47>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=80>beal_sm</a>) <v>b</v> <v>si</v> <v>g</v>.
+        <a s=81>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <a s=82>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <m c=24>&amp;</m>0 <m c=50>&lt;</m> <v>kappa</v> <m c=5>/\</m>
+        <a s=141>beal_jets_budget</a> (<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=5>/\</m>
+        <a s=84>beal_jets_strip</a> <v>b</v> <v>g</v>
+        <m c=6>==&gt;</m> <a s=311>beal_pc_b_probe</a> (<a s=89>beal_sm_series</a> <v>Z</v>) <v>si</v>
+              (\<v>z</v>. <a s=52>ring_additive_group</a>
+                     (<a s=293>beal_jets_build_t</a> <v>k</v> <v>v</v> <v>Z</v> (<a s=161>beal_jets_budget_n</a> <v>b</v>) <v>z</v>))
+              (<a s=309>beal_jets_build_base</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>b</v> <v>si</v> <v>g</v>)`</t>,
+  <m c=7>REPEAT</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m> <m c=21>REWRITE_TAC</m>[<a s=304>beal_jets_build_base</a>] <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <a s=112>BEAL_JETS_BUILD_PROJECT_HEIGHTS</a> <m c=9>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=35>EXISTS_TAC</m>
+   [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>; <t>`b:<a s=206>beal_budget</a>`</t>] <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=292>BEAL_JETS_BUILD_DEEP</a>; <m c=88>LE_REFL</m>] <m c=9>THEN</m>
+  <m c=57>ASM_MESON_TAC</m>[<a s=314>BEAL_JETS_BUILD_T</a>]);;
+
+<c>(* A main reading supplies a ghost reading *)</c>
+<k>let</k> <d s=315>BEAL_JETS_BUILD_HAS_LATE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=47>ring</a>) <v>v</v> <v>kappa</v> (<v>Z</v>:<a s=80>beal_sm</a>) <v>b</v> (<v>s</v>:<m c=37>num</m>) <v>si</v> <v>g</v> <v>W</v> <v>x</v>.
+        <a s=81>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <a s=82>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <m c=24>&amp;</m>0 <m c=50>&lt;</m> <v>kappa</v> <m c=5>/\</m>
+        <a s=141>beal_jets_budget</a> (<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=5>/\</m>
+        <v>s</v> <m c=39>&lt;=</m> <a s=147>beal_jets_budget_shifts</a> <v>b</v> <m c=5>/\</m>
+        <a s=84>beal_jets_strip</a> <v>b</v> <v>g</v> <m c=5>/\</m>
+        <a s=17>beal_pc_world_has</a> <v>W</v> (<a s=309>beal_jets_build_base</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>b</v> <v>si</v> <v>g</v>) <v>x</v>
+        <m c=6>==&gt;</m> <a s=17>beal_pc_world_has</a> <v>W</v>
+              (<a s=100>beal_jets_build_project_heights</a> <v>Z</v>
+                 (<v>kappa</v> <m c=41>*</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=40>pow</m> <v>s</v>)
+                 Beal_shape_id
+                 (<a s=191>beal_jets_build_q</a> <v>k</v> <v>v</v> <v>Z</v> <v>b</v>) (<a s=192>beal_jets_build_mk</a> <v>k</v> <v>v</v> <v>Z</v> <v>b</v>)
+                 <v>si</v> <v>g</v>)
+              (\<v>z</v> <v>w</v>. <a s=316>beal_jets_build_late</a> <v>k</v> <v>v</v> <v>Z</v> <v>b</v> <v>s</v> <v>z</v> (<v>x</v> <v>z</v> <v>w</v>))`</t>,
+  <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=21>REWRITE_TAC</m>[<a s=304>beal_jets_build_base</a>] <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=193>BEAL_SM_RES_PRIME</a>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=172>BEAL_JETS_PRIME_GT</a>) <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=28>ISPECL</m> [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>; <t>`Z:<a s=80>beal_sm</a>`</t>;
+                 <t>`b:<a s=206>beal_budget</a>`</t>; <t>`<a s=161>beal_jets_budget_n</a> b`</t>]
+        <a s=292>BEAL_JETS_BUILD_DEEP</a>) <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>SPEC_ALL</m> <a s=183>BEAL_JETS_BUILD_HIGH</a>) <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=88>LE_REFL</m>] <m c=9>THEN</m>
+  <m c=7>REPEAT</m>(<m c=20>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=44>ASSUME_TAC</m> <a href="#L425">th</a> <m c=9>THEN</m>
+    <m c=44>ASSUME_TAC</m>(<m c=14>MATCH_MP</m> <a s=317>BEAL_JETS_BUILD_PROJECT_POS</a> <a href="#L425">th</a>))) <m c=9>THEN</m>
+  <m c=58>FIRST_X_ASSUM</m>(<m c=12>MP_TAC</m> <m c=13>o</m> <m c=89>check</m> (<m c=90>free_in</m> <t>`x:<a s=322>beal_sm_value</a>`</t> <m c=13>o</m> <m c=91>concl</m>)) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=325>BEAL_JETS_BUILD_PROJECT_HAS</a>; <a s=314>BEAL_JETS_BUILD_T</a>;
+               <a s=326>BEAL_JETS_BUILD_Q</a>] <m c=9>THEN</m>
+  <m c=20>DISCH_THEN</m>(<m c=42>X_CHOOSE_THEN</m> <t>`y:<a s=322>beal_sm_value</a>`</t>
+    (<m c=92>CONJUNCTS_THEN2</m> <m c=44>ASSUME_TAC</m> (<m c=29>SUBST1_TAC</m> <m c=13>o</m> <m c=30>SYM</m>))) <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=28>ISPECL</m>
+   [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>; <t>`Z:<a s=80>beal_sm</a>`</t>;
+    <t>`W:<a s=329>beal_sm_world</a>`</t>; <t>`<a s=330>beal_cut_full</a> si`</t>; <t>`<m c=24>&amp;</m>0`</t>;
+    <t>`\<v>r</v>. (g:<m c=64>real</m>-&gt;<m c=64>real</m>)
+         (<v>r</v> <m c=25>/</m> (kappa <m c=25>/</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v) <m c=40>pow</m>
+                       (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b)))`</t>;
+    <t>`<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v`</t>;
+    <t>`<a s=161>beal_jets_budget_n</a> b`</t>; <t>`2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b <m c=93>+</m> s <m c=93>+</m> 1`</t>;
+    <t>`y:<a s=322>beal_sm_value</a>`</t>] <a s=337>BEAL_SM_HAS_TRUNC_LIFT</a>) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=225>BEAL_SM_VIEW_FULL</a>; <a s=235>BEAL_JETS_BUILD_RADIAL_STRIP</a>;
+               <a s=338>BEAL_PROF_WINDOW_LOG_INTEGRABLE</a>; <a s=339>BEAL_JETS_PROJECT_WINDOW_STRIP</a>;
+               <m c=94>ARITH_RULE</m> <t>`n <m c=39>&lt;=</m> 2 <m c=41>*</m> n <m c=93>+</m> s <m c=93>+</m> 1`</t>] <m c=9>THEN</m>
+  <m c=20>DISCH_THEN</m>(<m c=42>X_CHOOSE_THEN</m> <t>`y':<a s=322>beal_sm_value</a>`</t>
+    (<m c=92>CONJUNCTS_THEN2</m> <m c=44>ASSUME_TAC</m> (<m c=29>SUBST1_TAC</m> <m c=13>o</m> <m c=30>SYM</m>))) <m c=9>THEN</m>
+  <m c=35>EXISTS_TAC</m>
+   <t>`\<v>z</v> <v>w</v>. <a s=342>beal_prof_shape_unary_xf</a>
+            (Beal_shape_witt (<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v)
+               (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b <m c=93>+</m> s <m c=93>+</m> 1))
+            Beal_shape_id
+            (Beal_shape_unary_ghost (<a s=190>tr_arith_fin_place_res_prime</a> k v)
+               (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b <m c=93>+</m> s))
+            (<a s=86>beal_sm_r</a> (Z:<a s=80>beal_sm</a>) <v>z</v>)
+            ((y':<a s=322>beal_sm_value</a>) <v>z</v> <v>w</v>)`</t> <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<m c=95>FUN_EQ_THM</m>; <a s=345>BEAL_JETS_BUILD_LATE_TRUNC</a>;
+               <a s=346>BEAL_JETS_PROJECT_WIN_VAL</a>] <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=21>REWRITE_TAC</m>[<m c=61>GSYM</m>(<m c=14>MATCH_MP</m> <a s=225>BEAL_SM_VIEW_FULL</a> <a href="#L457">th</a>)]) <m c=9>THEN</m>
+  <m c=21>REWRITE_TAC</m>[<m c=96>ADD_ASSOC</m>] <m c=9>THEN</m> <m c=34>MATCH_MP_TAC</m> <a s=349>BEAL_SM_HAS_VIEW_GHOST</a> <m c=9>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=35>EXISTS_TAC</m> [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>] <m c=9>THEN</m>
+  <m c=51>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>r</v>. (<m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v <m c=77>EXP</m>
+           (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b <m c=93>+</m> s)) <m c=41>*</m> <v>r</v>) <m c=25>/</m>
+        (kappa <m c=41>*</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> k v) <m c=40>pow</m> s) =
+        <v>r</v> <m c=25>/</m> (kappa <m c=25>/</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> k v) <m c=40>pow</m>
+                     (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b))`</t>
+   (<k>fun</k> th -&gt; <m c=15>ASM_SIMP_TAC</m>[<a href="#L466">th</a>; <a s=235>BEAL_JETS_BUILD_RADIAL_STRIP</a>;
+                           <a s=225>BEAL_SM_VIEW_FULL</a>; <m c=61>GSYM</m> <m c=96>ADD_ASSOC</m>]) <m c=9>THEN</m>
+  <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=21>REWRITE_TAC</m>[<m c=61>GSYM</m> <m c=74>REAL_OF_NUM_POW</m>; <m c=83>REAL_POW_ADD</m>] <m c=9>THEN</m>
+  <m c=51>SUBGOAL_THEN</m> <t>`<m c=97>~</m>(<m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v) <m c=40>pow</m> s = <m c=24>&amp;</m>0)`</t>
+  <m c=12>MP_TAC</m> <m c=32>THENL</m>
+   [<m c=21>REWRITE_TAC</m>[<m c=98>REAL_POW_EQ_0</m>] <m c=9>THEN</m> <m c=54>ASM_REAL_ARITH_TAC</m>; <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=99>CONV_TAC</m> <m c=100>REAL_FIELD</m>);;
+
+<k>let</k> <d s=358>BEAL_JETS_BUILD_BASE_TEICH</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:K <a s=47>ring</a>) <v>v</v> <v>kappa</v> <v>e</v> <v>av</v> (<v>Z</v>:<a s=80>beal_sm</a>) <v>b</v> <v>si</v> <v>zz</v> <v>f</v> <v>g</v>.
+        <a s=81>beal_sm_scaled_model</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <a s=82>beal_sm_window_laws</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <m c=5>/\</m>
+        <m c=24>&amp;</m>0 <m c=50>&lt;</m> <v>kappa</v> <m c=5>/\</m>
+        <a s=141>beal_jets_budget</a> (<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <v>b</v> <m c=5>/\</m>
+        <a s=359>beal_place_abs_emb</a> <v>k</v> <v>v</v> <v>e</v> <v>av</v> <m c=5>/\</m>
+        <v>zz</v> <m c=16>IN</m> <a s=50>ring_carrier</a> (<a s=360>pbeal_cp</a> <v>av</v>) <m c=5>/\</m> <a s=361>pbeal_cnorm</a> <v>av</v> <v>zz</v> <m c=39>&lt;=</m> <m c=24>&amp;</m>1 <m c=5>/\</m>
+        <m c=97>~</m>(<v>zz</v> = <a s=362>ring_0</a> (<a s=360>pbeal_cp</a> <v>av</v>)) <m c=5>/\</m>
+        <a s=84>beal_jets_strip</a> <v>b</v> <v>f</v> <m c=5>/\</m> <a s=84>beal_jets_strip</a> <v>b</v> <v>g</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>r</v>. <m c=24>&amp;</m>0 <m c=50>&lt;</m> <v>r</v>
+             <m c=6>==&gt;</m> <v>g</v> <v>r</v> =
+                 max (<m c=24>&amp;</m>0)
+                     (<v>f</v> <v>r</v> <m c=101>-</m>
+                      (<m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> <v>k</v> <v>v</v>) <m c=40>pow</m>
+                         (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> <v>b</v>) <m c=41>*</m>
+                       <m c=102>--</m>(<a s=162>log</a> (<a s=361>pbeal_cnorm</a> <v>av</v> <v>zz</v>))) <m c=25>/</m> <v>r</v>))
+        <m c=6>==&gt;</m> <a s=99>beal_pc_b_probe_pull</a> (<a s=89>beal_sm_series</a> <v>Z</v>) <v>si</v>
+              (\<v>z</v>. <a s=52>ring_additive_group</a>
+                     (<a s=293>beal_jets_build_t</a> <v>k</v> <v>v</v> <v>Z</v> (<a s=161>beal_jets_budget_n</a> <v>b</v>) <v>z</v>))
+              (\<v>z</v>. <a s=52>ring_additive_group</a>
+                     (<a s=293>beal_jets_build_t</a> <v>k</v> <v>v</v> <v>Z</v> (<a s=161>beal_jets_budget_n</a> <v>b</v>) <v>z</v>))
+              (<a s=309>beal_jets_build_base</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>b</v> <v>si</v> <v>f</v>)
+              (\<v>z</v> <v>y</v>. <a s=53>ring_mul</a>
+                       (<a s=293>beal_jets_build_t</a> <v>k</v> <v>v</v> <v>Z</v> (<a s=161>beal_jets_budget_n</a> <v>b</v>) <v>z</v>)
+                       (<a s=373>beal_jets_build_teich</a> <v>k</v> <v>v</v> <v>Z</v> (<a s=161>beal_jets_budget_n</a> <v>b</v>) <v>z</v>
+                          (<a s=374>beal_sm_sec</a> <v>k</v> <v>v</v> <v>e</v> <v>av</v> <v>Z</v> <v>zz</v> <v>z</v>))
+                       <v>y</v>) =
+            <a s=309>beal_jets_build_base</a> <v>k</v> <v>v</v> <v>kappa</v> <v>Z</v> <v>b</v> <v>si</v> <v>g</v>`</t>,
+  <m c=7>REPEAT</m> <m c=8>GEN_TAC</m> <m c=9>THEN</m> <m c=21>REWRITE_TAC</m>[<a s=304>beal_jets_build_base</a>] <m c=9>THEN</m> <m c=10>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=193>BEAL_SM_RES_PRIME</a>) <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=172>BEAL_JETS_PRIME_GT</a>) <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=28>ISPECL</m> [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>; <t>`Z:<a s=80>beal_sm</a>`</t>;
+                 <t>`b:<a s=206>beal_budget</a>`</t>; <t>`<a s=161>beal_jets_budget_n</a> b`</t>]
+        <a s=292>BEAL_JETS_BUILD_DEEP</a>) <m c=9>THEN</m>
+  <m c=27>ASM_REWRITE_TAC</m>[<m c=88>LE_REFL</m>] <m c=9>THEN</m> <m c=67>DISCH_TAC</m> <m c=9>THEN</m>
+  <m c=11>FIRST_ASSUM</m>(<m c=44>ASSUME_TAC</m> <m c=13>o</m> <m c=14>MATCH_MP</m> <a s=317>BEAL_JETS_BUILD_PROJECT_POS</a>) <m c=9>THEN</m>
+  <m c=34>MATCH_MP_TAC</m> <a s=79>BEAL_JETS_BASE_PROJECT_PULL_MAP</a> <m c=9>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=35>EXISTS_TAC</m>
+   [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>; <t>`b:<a s=206>beal_budget</a>`</t>;
+    <t>`\<v>z</v>. <a s=375>beal_prof_shape_xscale</a>
+           (Beal_shape_witt (<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v)
+                            (<a s=161>beal_jets_budget_n</a> b))
+           (<a s=86>beal_sm_r</a> (Z:<a s=80>beal_sm</a>) <v>z</v>) (<a s=374>beal_sm_sec</a> k v e av Z zz <v>z</v>)`</t>] <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=314>BEAL_JETS_BUILD_T</a>; <a s=46>BEAL_JETS_BASE_MUL_HOM</a>;
+               <a s=376>BEAL_JETS_BUILD_TEICH</a>; <a s=377>BEAL_SM_SEC</a>; <a s=378>BEAL_PROF_SHAPE_XSCALE</a>;
+               <a s=379>BEAL_JETS_BUILD_WMAP_SCALE</a>] <m c=9>THEN</m>
+  <m c=51>SUBGOAL_THEN</m>
+   <t>`<m c=24>&amp;</m>0 <m c=39>&lt;=</m> kappa <m c=41>*</m> <m c=102>--</m>(<a s=162>log</a> (<a s=361>pbeal_cnorm</a> av (zz:<a s=380>cp</a>)))`</t> <m c=44>ASSUME_TAC</m> <m c=32>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <m c=103>REAL_LE_MUL</m> <m c=9>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<m c=47>REAL_LT_IMP_LE</m>] <m c=9>THEN</m>
+    <m c=21>REWRITE_TAC</m>[<m c=104>REAL_NEG_GE0</m>] <m c=9>THEN</m>
+    <m c=12>MP_TAC</m>(<m c=105>ISPEC</m> <t>`<a s=387>inv</a>(<a s=361>pbeal_cnorm</a> av (zz:<a s=380>cp</a>))`</t> <a s=388>LOG_POS</a>) <m c=9>THEN</m>
+    <m c=51>SUBGOAL_THEN</m> <t>`<m c=24>&amp;</m>0 <m c=50>&lt;</m> <a s=361>pbeal_cnorm</a> av (zz:<a s=380>cp</a>)`</t> <m c=44>ASSUME_TAC</m> <m c=32>THENL</m>
+     [<m c=57>ASM_MESON_TAC</m>[<a s=389>PBEAL_M4_CP_NORM_POS_LT</a>; <a s=390>BEAL_JETS_WITT_SCALE_PABS</a>];
+      <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=15>ASM_SIMP_TAC</m>[<a s=391>LOG_INV</a>; <m c=106>REAL_INV_1_LE</m>] <m c=9>THEN</m> <m c=84>REAL_ARITH_TAC</m>;
+    <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=28>ISPECL</m>
+   [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>; <t>`e:K-&gt;<a s=394>complex</a>`</t>;
+    <t>`av:<a s=394>complex</a>-&gt;<m c=64>real</m>`</t>; <t>`Z:<a s=80>beal_sm</a>`</t>; <t>`<a s=330>beal_cut_full</a> si`</t>; <t>`<m c=24>&amp;</m>0`</t>;
+    <t>`\<v>r</v>. (f:<m c=64>real</m>-&gt;<m c=64>real</m>)
+         (<v>r</v> <m c=25>/</m> (kappa <m c=25>/</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v) <m c=40>pow</m>
+                       (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b)))`</t>;
+    <t>`<a s=161>beal_jets_budget_n</a> b`</t>; <t>`zz:<a s=380>cp</a>`</t>] <a s=395>BEAL_SM_VIEW_PULL_WITT_SEC</a>) <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=225>BEAL_SM_VIEW_FULL</a>; <a s=233>BEAL_CUT_FULL_I</a>; <a s=234>BEAL_CONE_UP_ZERO</a>;
+               <a s=235>BEAL_JETS_BUILD_RADIAL_STRIP</a>] <m c=9>THEN</m>
+  <m c=20>DISCH_THEN</m> <m c=29>SUBST1_TAC</m> <m c=9>THEN</m> <m c=34>MATCH_MP_TAC</m> <a s=396>BEAL_SM_WIN_CONGR</a> <m c=9>THEN</m>
+  <m c=62>MAP_EVERY</m> <m c=35>EXISTS_TAC</m> [<t>`k:K <a s=47>ring</a>`</t>; <t>`v:K-&gt;<m c=63>bool</m>`</t>; <t>`kappa:<m c=64>real</m>`</t>] <m c=9>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=235>BEAL_JETS_BUILD_RADIAL_STRIP</a>; <a s=397>BEAL_PROF_RADIAL_TILT</a>;
+               <m c=86>REAL_LT_DIV</m>] <m c=9>THEN</m>
+  <m c=66>X_GEN_TAC</m> <t>`r:<m c=64>real</m>`</t> <m c=9>THEN</m> <m c=67>DISCH_TAC</m> <m c=9>THEN</m> <m c=107>AP_TERM_TAC</m> <m c=9>THEN</m> <m c=107>AP_TERM_TAC</m> <m c=9>THEN</m>
+  <m c=51>SUBGOAL_THEN</m>
+   <t>`<m c=24>&amp;</m>0 <m c=50>&lt;</m> <m c=24>&amp;</m>(<a s=190>tr_arith_fin_place_res_prime</a> (k:K <a s=47>ring</a>) v) <m c=40>pow</m>
+         (2 <m c=41>*</m> <a s=161>beal_jets_budget_n</a> b)`</t>
+  <m c=12>MP_TAC</m> <m c=32>THENL</m>
+   [<m c=34>MATCH_MP_TAC</m> <m c=53>REAL_POW_LT</m> <m c=9>THEN</m> <m c=54>ASM_REAL_ARITH_TAC</m>; <m c=55>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=108>UNDISCH_TAC</m> <t>`<m c=24>&amp;</m>0 <m c=50>&lt;</m> r`</t> <m c=9>THEN</m> <m c=108>UNDISCH_TAC</m> <t>`<m c=24>&amp;</m>0 <m c=50>&lt;</m> kappa`</t> <m c=9>THEN</m>
+  <m c=99>CONV_TAC</m> <m c=100>REAL_FIELD</m>);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[551,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[570,"beal_jets_witt_view.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2780,"../../hol-light/Library/ring_groups.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[847,"beal_scaled_model.ml.html"],[831,"beal_profile_rules.ml.html"],[564,"beal_jets_project.ml.html"],[528,"beal_jet_bounds_frame.ml.html"],[833,"beal_profile_shape.ml.html"],[853,"beal_scaled_model_series.ml.html"],[810,"beal_profile_definitions.ml.html"],[2888,"../../hol-light/int.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[516,"beal_jet_bounds_bounded_probes.ml.html"],[388,"beal_cone_sector.ml.html"],[517,"beal_jet_bounds_bounded_probes_b.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2868,"../../hol-light/class.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2859,"../../hol-light/arith.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[546,"beal_jet_bounds_strip.ml.html"],[2906,"../../hol-light/real.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2375,"../Tensor/tr_arith_place_defs.ml.html"],[565,"beal_jets_stage_rings.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2896,"../../hol-light/meson.ml.html"],[814,"beal_profile_laws.ml.html"],[569,"beal_jets_witt_scale.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[397,"beal_cut.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[822,"beal_profile_radial.ml.html"],[627,"beal_lib_place_abs.ml.html"],[1021,"pbeal_m4_defs.ml.html"],[849,"beal_scaled_model_padic.ml.html"],[1020,"pbeal_m4_cp.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,75,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,50,22],[7,58,13],[0,4771,6041],[6,98,68],[7,72,14],[8,124,59],[8,193,72],[0,4832,6042],[6,159,69],[8,100,54],[7,81,16],[9,30,1525],[8,104,55],[8,114,57],[0,5985,648],[5,183,16],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,6490,721],[5,688,89],[0,6075,670],[5,273,38],[0,6248,690],[5,446,58],[0,98,109],[10,28,7],[0,5702,629],[11,501,17],[12,236,11],[0,7686,841],[13,738,76],[7,80,4],[4,88,1],[14,37,2976],[0,47507,6189],[15,39,680],[14,45,2851],[9,3485,1548],[16,44,47],[14,65,2856],[0,7680,838],[13,732,73],[9,3667,362],[16,47,1],[0,47584,4886],[15,116,15],[0,47721,4916],[15,253,45],[14,114,15],[14,145,20],[4,97,2],[9,26,1587],[0,6441,711],[5,639,79],[9,3781,378],[0,7614,820],[13,666,55],[0,9438,1000],[17,18,0],[4,106,3],[18,80,129],[0,47602,6205],[15,134,696],[7,71,2],[16,61,2],[4,116,4],[19,106,51],[19,134,46],[20,148,17],[21,95,25],[22,207,59],[23,274,96],[19,161,48],[23,267,95],[8,215,76],[24,60,5],[25,84,9],[26,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[3,1783,261],[0,39867,6154],[27,76,378],[28,87,1241],[29,172,65],[21,462,26],[0,4950,579],[6,277,34],[21,269,11],[0,7623,824],[13,675,59],[0,4967,581],[6,294,36],[30,74,60],[19,110,52],[31,282,10],[31,117,1],[21,470,16],[32,10923,932],[0,6206,685],[5,404,53],[0,4330,505],[33,66,7],[31,373,17],[31,416,18],[0,6564,732],[5,762,100],[0,5936,641],[5,134,9],[0,6340,699],[5,538,67],[0,6384,705],[5,582,73],[0,6276,696],[5,474,64],[0,8933,934],[34,16,0],[32,10869,925],[23,839,67],[21,527,18],[29,171,6],[4,193,5],[0,29258,6269],[35,62,38],[26,2621,590],[0,47232,6187],[22,165,57],[26,75,564],[36,274,273],[0,29920,6079],[0,44686,6161],[32,44818,2800],[22,147,55],[26,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[27,79,379],[37,1149,233],[26,130,572],[36,146,271],[0,29792,6077],[0,44741,6169],[27,68,376],[38,447,126],[22,144,54],[22,150,56],[39,954,780],[22,185,7],[0,6444,712],[5,642,80],[0,6473,717],[5,671,85],[0,6051,664],[5,249,32],[22,173,5],[40,102,1],[40,98,0],[3,1723,215],[0,39807,3813],[0,41829,4049],[41,644,137],[42,24,2],[0,40495,3880],[0,42283,4127],[41,1098,215],[3,1726,222],[0,39810,3820],[4,215,6],[26,78,565],[36,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[43,107,57],[44,158,57],[44,522,60],[19,207,15],[0,6507,724],[5,705,92],[0,41278,3924],[41,93,12],[0,41813,4046],[41,628,134],[0,43762,4289],[45,617,43],[0,5979,646],[5,177,14],[0,4922,576],[6,249,31],[22,141,74],[44,750,35],[21,94,0],[23,868,70],[16,66,3],[0,11267,1107],[46,979,70],[14,6374,643],[0,6500,723],[5,698,91],[0,6121,675],[5,319,43],[0,47802,4925],[15,334,54],[23,733,56],[23,1001,76],[14,6356,641],[0,4637,541],[33,373,43],[47,93,0],[48,588,16],[0,5994,651],[5,192,19],[0,1065,6264],[49,114,75],[3,1694,266],[0,39778,6278],[50,77,9],[30,238,33],[21,176,7],[0,27784,2842],[51,1875,62],[0,6274,694],[5,472,62],[0,6234,689],[5,432,57],[21,186,8],[22,240,15],[22,218,11],[3,1721,210],[0,39805,3808],[0,41824,4048],[41,639,136],[24,79,3],[12,227,10],[44,769,36],[4,272,7],[0,4936,577],[6,263,32],[36,322,55],[0,29968,3078],[3,1778,231],[0,39862,3829],[3,1721,211],[0,39805,3809],[0,40203,3858],[52,152,21],[36,447,76],[0,30093,3099],[36,387,67],[0,30033,3090],[36,219,272],[0,29865,6078],[36,627,103],[0,30273,3126],[36,1027,157],[0,30673,3180],[53,647,119],[42,536,31],[42,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[45,557,40],[0,43192,4250],[45,47,4],[36,203,32],[0,29849,3055],[0,42004,4081],[41,819,169],[0,41286,3925],[0,43711,4287],[45,566,41],[41,101,13],[0,42147,4106],[41,962,194],[4,314,8],[44,143,55],[44,491,58],[0,42345,4135],[41,1160,223],[44,566,29],[44,595,30],[23,763,60],[44,628,31],[48,531,15],[25,105,2],[44,668,32],[4,370,9],[0,5776,631],[0,27952,2870],[54,150,27],[11,575,19],[4,371,13],[4,382,10],[29,132,59],[36,334,57],[0,29980,3080],[44,167,3],[4,401,11],[44,905,65],[21,129,2],[0,165,122],[10,95,20],[0,1895,323],[55,246,26],[25,200,13],[0,1443,274],[49,492,52],[21,564,20],[44,199,4],[0,6422,707],[5,620,75],[25,194,11],[50,75,14],[26,105,570],[36,49,270],[0,29695,6076],[0,44716,6167],[28,2659,1253],[56,52,34],[12,368,17],[57,534,52],[21,202,9],[26,2159,492],[0,46770,4800],[23,295,99],[0,8952,937],[34,35,3],[44,938,45],[21,614,22],[36,71,6],[0,29717,3029],[12,411,18],[0,5102,6047],[6,429,74],[0,42140,4105],[41,955,193],[0,6152,678],[5,350,46],[0,43790,4293],[45,645,47],[4,474,12],[58,111,18],[59,83,10],[59,86,11],[14,49,2852],[26,122,571],[36,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[28,2662,1254],[26,95,569],[0,44706,6166],[28,2656,1252],[44,507,59],[60,945,42],[23,283,97],[44,694,33],[60,950,31],[23,919,72],[44,713,34],[59,80,20],[3,1724,218],[0,39808,3816],[0,41360,3943],[41,175,31],[0,4959,580],[6,286,35],[27,72,377],[39,1055,157],[61,409,13],[48,95,1],[39,995,144],[0,42222,4118],[41,1037,206],[27,12,385],[48,410,13],[47,138,4],[57,324,31],[0,6194,682],[5,392,50],[0,6260,692],[5,458,60]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[14,15],[19,20],[26,27],[28,29],[30,31],[32,33],[34,35],[36,37],[38,39],[40,41],[43,44],[48,49],[54,55],[58,59],[60,61],[66,67],[69,70],[71,72],[75,76],[91,92,93,94],[95,96,97],[101,102],[104,105],[106,107],[114,115],[116,117],[120,121],[122,123],[124,125],[126,127],[128,129],[130,131],[137,138],[139,140],[142,143,144,145,146],[148,149,150,151,152,153],[154,155,156,157,158,159],[164,165],[166,167],[168,169],[173,174],[175,176],[177,178],[179,180],[181,182],[184,185,186,187,188,189],[194,195],[196,197],[198,199],[200,201],[202,203],[204,205],[211,212],[214,215],[216,217],[218,219],[223,224],[227,228],[229,230],[231,232],[236,237],[238,239],[240,241],[245,246],[247,248],[253,254],[255,256],[257,258],[259,260],[261,262],[263,264],[265,266],[267,268],[269,270],[271,272],[274,275,276,277,278,279],[280,281],[282,283],[284,285],[286,287,288,289],[290,291],[295,296],[305,306,307,308],[312,313],[318,319],[320,321],[323,324],[327,328],[331,332,333,334,335,336],[340,341],[343,344],[347,348],[350,351],[352,353],[354,355],[356,357],[363,364,365,366,367,368,369],[370,371,372],[381,382],[383,384],[385,386],[392,393],[398,399],[400,401]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

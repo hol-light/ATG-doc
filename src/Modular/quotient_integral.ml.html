@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modular/quotient_integral.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Modular/quotient_integral.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Modular/quotient_integral.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (21)</summary><ul class="outline"><li class="k-definition"><a href="#L103" title="modular_quotient_integral">modular_quotient_integral</a></li>
+<li class="k-constant"><a href="#L104" title="modular_quotient_integral">modular_quotient_integral</a></li>
+<li class="k-theorem"><a href="#L110" title="MQI_RIGHT_COSET">MQI_RIGHT_COSET</a></li>
+<li class="k-theorem"><a href="#L123" title="MQI_COSET_SELECT">MQI_COSET_SELECT</a></li>
+<li class="k-theorem"><a href="#L132" title="MODULAR_QUOTIENT_INTEGRAL_REPRESENTATIVES">MODULAR_QUOTIENT_INTEGRAL_REPRESENTATIVES</a></li>
+<li class="k-theorem"><a href="#L150" title="MODULAR_QUOTIENT_INTEGRAL_EQ">MODULAR_QUOTIENT_INTEGRAL_EQ</a></li>
+<li class="k-theorem"><a href="#L163" title="MODULAR_QUOTIENT_INTEGRAL_LMUL">MODULAR_QUOTIENT_INTEGRAL_LMUL</a></li>
+<li class="k-theorem"><a href="#L179" title="MODULAR_QUOTIENT_INTEGRAL_SUB">MODULAR_QUOTIENT_INTEGRAL_SUB</a></li>
+<li class="k-theorem"><a href="#L194" title="MODULAR_QUOTIENT_INTEGRAL_VSUM">MODULAR_QUOTIENT_INTEGRAL_VSUM</a></li>
+<li class="k-theorem"><a href="#L218" title="MQI_EXP_BOUND">MQI_EXP_BOUND</a></li>
+<li class="k-theorem"><a href="#L230" title="MQI_ABSOLUTELY_INTEGRABLE_BOUNDED">MQI_ABSOLUTELY_INTEGRABLE_BOUNDED</a></li>
+<li class="k-theorem"><a href="#L253" title="ABSOLUTELY_INTEGRABLE_MODULAR_FUNDAMENTAL_DOMAIN_DECAY">ABSOLUTELY_INTEGRABLE_MODULAR_FUNDAMENTAL_DOMAIN_DECAY</a></li>
+<li class="k-theorem"><a href="#L266" title="MQI_CONTINUOUS_ON_TRANSLATE">MQI_CONTINUOUS_ON_TRANSLATE</a></li>
+<li class="k-theorem"><a href="#L276" title="MQI_ABSOLUTELY_INTEGRABLE_TRANSLATE">MQI_ABSOLUTELY_INTEGRABLE_TRANSLATE</a></li>
+<li class="k-theorem"><a href="#L295" title="MQI_CUT_LIMIT">MQI_CUT_LIMIT</a></li>
+<li class="k-theorem"><a href="#L321" title="MODULAR_QUOTIENT_INTEGRAL_CUT_LIMIT">MODULAR_QUOTIENT_INTEGRAL_CUT_LIMIT</a></li>
+<li class="k-theorem"><a href="#L347" title="MODULAR_QUOTIENT_INTEGRAL_CONTINUOUS_ON">MODULAR_QUOTIENT_INTEGRAL_CONTINUOUS_ON</a></li>
+<li class="k-theorem"><a href="#L395" title="MQI_FUBINI">MQI_FUBINI</a></li>
+<li class="k-theorem"><a href="#L519" title="MQI_CONTINUOUS_ON_PCROSS">MQI_CONTINUOUS_ON_PCROSS</a></li>
+<li class="k-theorem"><a href="#L554" title="MQI_HOROCYCLE_FUBINI">MQI_HOROCYCLE_FUBINI</a></li>
+<li class="k-theorem"><a href="#L668" title="MODULAR_QUOTIENT_INTEGRAL_HOROCYCLE_COEFFICIENT">MODULAR_QUOTIENT_INTEGRAL_HOROCYCLE_COEFFICIENT</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="hecke_adjoint.ml.html">Modular/hecke_adjoint.ml</a></li><li><a href="subgroup_forms.ml.html">Modular/subgroup_forms.ml</a></li><li><a href="horocycle_coefficients.ml.html">Modular/horocycle_coefficients.ml</a></li></ul></details>
+<details><summary>Loaded by (4)</summary><ul><li><a href="../Congruent/heegnerlift.ml.html">Congruent/heegnerlift.ml</a></li><li><a href="modular_unfolding.ml.html">Modular/modular_unfolding.ml</a></li><li><a href="quotient_green.ml.html">Modular/quotient_green.ml</a></li><li><a href="ternary_theta_limits.ml.html">Modular/ternary_theta_limits.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="695"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The integral over the quotient of the upper half-plane by a subgroup of   *)</c>
+<c>(* finite index of the modular group.                                        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* For a subgroup G of finite index of the modular group and a function f    *)</c>
+<c>(* on the upper half-plane H that is invariant under G,                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   modular_quotient_integral G f =                                         *)</c>
+<c>(*     vsum (group_cosets modular_group G)                                   *)</c>
+<c>(*          (\s. integral modular_fundamental_domain                         *)</c>
+<c>(*                 (\z. f(fractional_linear (@x. x IN s) z) /                *)</c>
+<c>(*                      Cx(Im z pow 2)))                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* is the integral of f over the quotient of H by G for the invariant        *)</c>
+<c>(* measure dx dy / y^2: the sum, over the cosets G x, of the integrals of    *)</c>
+<c>(* f o x over the standard fundamental domain D of the modular group. The    *)</c>
+<c>(* translates x(D) tile a fundamental domain of G; if -I is not in G, the    *)</c>
+<c>(* matrices x and -x lie in different cosets and give the same translate,    *)</c>
+<c>(* so that every tile is then counted twice.                                 *)</c>
+<c>(* Below, L is group_carrier modular_group, D is modular_fundamental_domain, *)</c>
+<c>(* x.z is fractional_linear x z, "G of finite index" is                      *)</c>
+<c>(* G subgroup_of modular_group /\ FINITE(group_cosets modular_group G), the  *)</c>
+<c>(* cut domain D_Y is {z | z IN D /\ Im z &lt;= Y}, and "f dx dy / y^2 is        *)</c>
+<c>(* integrable over D" is                                                     *)</c>
+<c>(* (\z. f z / Cx(Im z pow 2)) integrable_on modular_fundamental_domain.      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Main results:                                                             *)</c>
+<c>(*   MODULAR_QUOTIENT_INTEGRAL_REPRESENTATIVES, _EQ: for a function f that   *)</c>
+<c>(*     is invariant under G the integral is the sum of the integrals of      *)</c>
+<c>(*     f o x over D, x in any set r of representatives of the cosets G x; it *)</c>
+<c>(*     depends only on the values of f on H.                                 *)</c>
+<c>(*   MODULAR_QUOTIENT_INTEGRAL_LMUL, _SUB, _VSUM: the integral is linear on  *)</c>
+<c>(*     the functions all of whose translates f o x, x in L, are integrable   *)</c>
+<c>(*     over D.                                                               *)</c>
+<c>(*   ABSOLUTELY_INTEGRABLE_MODULAR_FUNDAMENTAL_DOMAIN_DECAY: a continuous    *)</c>
+<c>(*     function on D with |f(z)| &lt;= C exp(a y - e y^2), e &gt; 0, is absolutely *)</c>
+<c>(*     integrable over D for dx dy / y^2. More generally, so is a bounded    *)</c>
+<c>(*     continuous function on a measurable set of finite hyperbolic area     *)</c>
+<c>(*     (MQI_ABSOLUTELY_INTEGRABLE_BOUNDED); for the translates of a          *)</c>
+<c>(*     continuous function on H: MQI_ABSOLUTELY_INTEGRABLE_TRANSLATE.        *)</c>
+<c>(*   MODULAR_QUOTIENT_INTEGRAL_CUT_LIMIT: if f is invariant under G and its  *)</c>
+<c>(*     translates are absolutely integrable over D, the sums over r of the   *)</c>
+<c>(*     integrals of f o x over the cut domains D_(n+1) tend to the integral  *)</c>
+<c>(*     (for one function on D: MQI_CUT_LIMIT).                               *)</c>
+<c>(*   MODULAR_QUOTIENT_INTEGRAL_CONTINUOUS_ON: the integral of F p is         *)</c>
+<c>(*     continuous in the parameter p in s if F p z is continuous in each     *)</c>
+<c>(*     variable and |F p (x.z)| &lt;= C exp(a y - e y^2) for p in s, x in L     *)</c>
+<c>(*     and z in D.                                                           *)</c>
+<c>(*   MODULAR_QUOTIENT_INTEGRAL_HOROCYCLE_COEFFICIENT: Fubini's theorem for   *)</c>
+<c>(*     a Fourier coefficient. If F w z is jointly continuous on H x H and    *)</c>
+<c>(*     |F w (x.z)| &lt;= C exp(a y - e y^2) for w on the horocycle Im w = v,    *)</c>
+<c>(*     x in L and z in D, then the Fourier coefficient on that horocycle     *)</c>
+<c>(*     (horocycle_coefficient of Modular/horocycle_coefficients.ml) of the   *)</c>
+<c>(*     function w |-&gt; integral of F w is the integral of the Fourier         *)</c>
+<c>(*     coefficients of the functions w |-&gt; F w z. For one translate:         *)</c>
+<c>(*     MQI_HOROCYCLE_FUBINI.                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(* A general fact proved on the way:                                         *)</c>
+<c>(*   MQI_FUBINI: let f be continuous on s x t, s of finite measure and t     *)</c>
+<c>(*     Lebesgue measurable, with |f(x,y)| &lt;= g(y) for a function g that is   *)</c>
+<c>(*     integrable over t. Then all sections of f are absolutely integrable,  *)</c>
+<c>(*     the two partial integrals are integrable, and the two iterated        *)</c>
+<c>(*     integrals agree.                                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Method. The terms of the sum do not depend on the elements chosen in the  *)</c>
+<c>(* cosets, since y.z = g.(x.z) for y = g x (MQI_RIGHT_COSET). The function   *)</c>
+<c>(* exp(a y - e y^2) is bounded by exp(a^2 / (4 e)) (MQI_EXP_BOUND), and D    *)</c>
+<c>(* has finite hyperbolic area (MODULAR_FUNDAMENTAL_DOMAIN_FINITE_AREA of     *)</c>
+<c>(* Modular/petersson.ml), so that B / y^2 is an integrable majorant on D     *)</c>
+<c>(* for every bound B: this gives the integrability, the limit over the cut   *)</c>
+<c>(* domains (dominated convergence) and the continuity in a parameter         *)</c>
+<c>(* (CONTINUOUS_ON_INTEGRAL_PARAMETER). For Fubini's theorem the function,    *)</c>
+<c>(* extended by 0 outside s x t, is measurable; the integral over t of the    *)</c>
+<c>(* norms of its sections is a bounded continuous function on s, hence        *)</c>
+<c>(* integrable, so the function is absolutely integrable on the product by    *)</c>
+<c>(* Tonelli's theorem (FUBINI_TONELLI), and FUBINI_INTEGRAL_SWAP exchanges    *)</c>
+<c>(* the integrals. It is applied, for each coset, to the function             *)</c>
+<c>(* F (u + i v) (x.z) exp(-2 pi i n u) / y^2 on [0,1] x D.                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Sources: T. Miyake, Modular Forms (fundamental domains of subgroups of    *)</c>
+<c>(* finite index and the invariant measure); F. Diamond and J. Shurman, A     *)</c>
+<c>(* First Course in Modular Forms (the integral over a modular curve as a     *)</c>
+<c>(* sum over coset representatives); W. Rudin, Real and Complex Analysis      *)</c>
+<c>(* (the theorems of Fubini and Tonelli).                                     *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 20 of the 22 theorems of this file are kept.  *)</c>
+
+<a s=0>needs</a> <a href="hecke_adjoint.ml.html"><g>"Modular/hecke_adjoint.ml"</g></a>;;
+<a s=0>needs</a> <a href="subgroup_forms.ml.html"><g>"Modular/subgroup_forms.ml"</g></a>;;
+<a s=0>needs</a> <a href="horocycle_coefficients.ml.html"><g>"Modular/horocycle_coefficients.ml"</g></a>;;
+
+<m c=0>prioritize_num</m>();;
+<m c=1>prioritize_real</m>();;
+<a s=5>prioritize_complex</a>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The integral over the quotient: the sum over the cosets G x of the        *)</c>
+<c>(* integrals of f o x over the fundamental domain, for dx dy / y^2. For a    *)</c>
+<c>(* function that is invariant under G the terms do not depend on the         *)</c>
+<c>(* elements x chosen in the cosets.                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=6>modular_quotient_integral</d> = <m c=2>new_definition</m>
+ <t>`<d s=11>modular_quotient_integral</d> (G:<m c=3>int</m>^2^2-&gt;<m c=4>bool</m>) (f:<a s=16>complex</a>-&gt;<a s=16>complex</a>) =
+        <a s=17>vsum</a> (<a s=18>group_cosets</a> <a s=19>modular_group</a> G)
+             (\<v>s</v>. <a s=20>integral</a> <a s=21>modular_fundamental_domain</a>
+                    (\<v>z</v>. f(<a s=22>fractional_linear</a> (@<v>x</v>. <v>x</v> <m c=5>IN</m> <v>s</v>) <v>z</v>) <m c=6>/</m>
+                         <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)))`</t>;;
+
+<k>let</k> <d s=36>MQI_RIGHT_COSET</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> (<v>f</v>:<a s=16>complex</a>-&gt;A) <v>x</v> <v>y</v> <v>z</v>.
+        <v>G</v> <m c=10>SUBSET</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        (<m c=9>!</m><v>g</v> <v>w</v>. <v>g</v> <m c=5>IN</m> <v>G</v> <m c=11>/\</m> <v>w</v> <m c=5>IN</m> <a s=46>upper_halfplane</a>
+               <m c=12>==&gt;</m> <v>f</v>(<a s=22>fractional_linear</a> <v>g</v> <v>w</v>) = <v>f</v> <v>w</v>) <m c=11>/\</m>
+        <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        <v>y</v> <m c=5>IN</m> <a s=49>right_coset</a> <a s=19>modular_group</a> <v>G</v> <v>x</v> <m c=11>/\</m> <v>z</v> <m c=5>IN</m> <a s=46>upper_halfplane</a>
+        <m c=12>==&gt;</m> <v>f</v>(<a s=22>fractional_linear</a> <v>y</v> <v>z</v>) = <v>f</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<a s=58>right_coset</a>; <a s=59>group_setmul</a>; <m c=17>IN_ELIM_THM</m>; <m c=18>IN_SING</m>; <m c=19>SUBSET</m>] <m c=15>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=68>MODULAR_GROUP_MUL</a>; <a s=69>FRACTIONAL_LINEAR_MUL_POS</a>; <a s=70>IN_MODULAR_GROUP</a>;
+    <a s=71>FRACTIONAL_LINEAR_MODULAR_IN_UPPER_HALFPLANE</a>]);;
+
+<k>let</k> <d s=72>MQI_COSET_SELECT</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> <v>c</v>. <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+         <v>c</v> <m c=5>IN</m> <a s=18>group_cosets</a> <a s=19>modular_group</a> <v>G</v>
+         <m c=12>==&gt;</m> (@<v>x</v>. <v>x</v> <m c=5>IN</m> <v>c</v>) <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=74>IN_GROUP_COSETS</a>] <m c=15>THEN</m>
+  <m c=21>DISCH_THEN</m>(<m c=22>CONJUNCTS_THEN2</m> <m c=23>ASSUME_TAC</m>
+   (<m c=24>X_CHOOSE_THEN</m> <t>`x:<m c=3>int</m>^2^2`</t> (<m c=22>CONJUNCTS_THEN2</m> <m c=23>ASSUME_TAC</m> <m c=25>SUBST1_TAC</m>))) <m c=15>THEN</m>
+  <m c=26>ASM_SIMP_TAC</m>[<a s=87>RIGHT_COSET_REPRESENTATIVE</a>]);;
+
+<k>let</k> <d s=88>MODULAR_QUOTIENT_INTEGRAL_REPRESENTATIVES</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> <v>r</v> <v>f</v>.
+        <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        <m c=27>FINITE</m> <v>r</v> <m c=11>/\</m> <v>r</v> <m c=10>SUBSET</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        (<m c=9>!</m><v>g</v>. <v>g</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>
+             <m c=12>==&gt;</m> <m c=28>?!</m><v>x</v>. <v>x</v> <m c=5>IN</m> <v>r</v> <m c=11>/\</m> <v>g</v> <m c=5>IN</m> <a s=49>right_coset</a> <a s=19>modular_group</a> <v>G</v> <v>x</v>) <m c=11>/\</m>
+        (<m c=9>!</m><v>g</v> <v>z</v>. <v>g</v> <m c=5>IN</m> <v>G</v> <m c=11>/\</m> <v>z</v> <m c=5>IN</m> <a s=46>upper_halfplane</a>
+               <m c=12>==&gt;</m> <v>f</v>(<a s=22>fractional_linear</a> <v>g</v> <v>z</v>) = <v>f</v> <v>z</v>)
+        <m c=12>==&gt;</m> <a s=11>modular_quotient_integral</a> <v>G</v> <v>f</v> =
+            <a s=17>vsum</a> <v>r</v> (\<v>x</v>. <a s=20>integral</a> <a s=21>modular_fundamental_domain</a>
+                          (\<v>z</v>. <v>f</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)))`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=6>modular_quotient_integral</a>] <m c=15>THEN</m>
+  <m c=30>MP_TAC</m>(<m c=31>ISPECL</m> [<t>`<a s=19>modular_group</a>`</t>; <t>`G:<m c=3>int</m>^2^2-&gt;<m c=4>bool</m>`</t>; <t>`r:<m c=3>int</m>^2^2-&gt;<m c=4>bool</m>`</t>]
+    <a s=99>RIGHT_COSET_REPRESENTATIVES_IMAGE</a>) <m c=15>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=100>VSUM_IMAGE</a>; <a s=101>VSUM_EQ</a>; <m c=32>o_THM</m>; <a s=104>INTEGRAL_EQ</a>; <a s=36>MQI_RIGHT_COSET</a>;
+    <a s=105>SUBGROUP_OF_IMP_SUBSET</a>; <a s=106>IN_RIGHT_COSET_SELF</a>;
+      <a s=107>MODULAR_FUNDAMENTAL_DOMAIN_SUBSET_UPPER_HALFPLANE</a>]);;
+
+<k>let</k> <d s=108>MODULAR_QUOTIENT_INTEGRAL_EQ</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> <v>f</v> <v>f'</v>.
+        <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        (<m c=9>!</m><v>z</v>. <v>z</v> <m c=5>IN</m> <a s=46>upper_halfplane</a> <m c=12>==&gt;</m> <v>f</v> <v>z</v> = <v>f'</v> <v>z</v>)
+        <m c=12>==&gt;</m> <a s=11>modular_quotient_integral</a> <v>G</v> <v>f</v> = <a s=11>modular_quotient_integral</a> <v>G</v> <v>f'</v>`</t>,
+  <m c=20>ASM_SMT_TAC</m>[<a s=6>modular_quotient_integral</a>; <a s=101>VSUM_EQ</a>; <a s=104>INTEGRAL_EQ</a>;
+    <a s=71>FRACTIONAL_LINEAR_MODULAR_IN_UPPER_HALFPLANE</a>; <a s=72>MQI_COSET_SELECT</a>;
+      <a s=107>MODULAR_FUNDAMENTAL_DOMAIN_SUBSET_UPPER_HALFPLANE</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Linearity, for functions whose translates are integrable.                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=109>MODULAR_QUOTIENT_INTEGRAL_LMUL</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> <v>f</v> <v>c</v>.
+        <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        <m c=27>FINITE</m>(<a s=18>group_cosets</a> <a s=19>modular_group</a> <v>G</v>) <m c=11>/\</m>
+        (<m c=9>!</m><v>x</v>. <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>
+             <m c=12>==&gt;</m> (\<v>z</v>. <v>f</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+                 <a s=110>integrable_on</a> <a s=21>modular_fundamental_domain</a>)
+        <m c=12>==&gt;</m> <a s=11>modular_quotient_integral</a> <v>G</v> (\<v>z</v>. <v>c</v> <m c=33>*</m> <v>f</v> <v>z</v>) =
+            <v>c</v> <m c=33>*</m> <a s=11>modular_quotient_integral</a> <v>G</v> <v>f</v>`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=6>modular_quotient_integral</a>] <m c=15>THEN</m>
+  <m c=26>ASM_SIMP_TAC</m>[<m c=34>GSYM</m> <a s=119>VSUM_COMPLEX_LMUL</a>] <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=101>VSUM_EQ</a> <m c=15>THEN</m> <m c=36>X_GEN_TAC</m> <t>`s:<m c=3>int</m>^2^2-&gt;<m c=4>bool</m>`</t> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<a s=126>complex_div</a>; <m c=34>GSYM</m> <a s=127>COMPLEX_MUL_ASSOC</a>] <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<m c=34>GSYM</m> <a s=126>complex_div</a>] <m c=15>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=128>INTEGRAL_COMPLEX_LMUL</a>; <a s=72>MQI_COSET_SELECT</a>]);;
+
+<k>let</k> <d s=129>MODULAR_QUOTIENT_INTEGRAL_SUB</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> <v>f1</v> <v>f2</v>.
+        <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        <m c=27>FINITE</m>(<a s=18>group_cosets</a> <a s=19>modular_group</a> <v>G</v>) <m c=11>/\</m>
+        (<m c=9>!</m><v>x</v>. <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>
+             <m c=12>==&gt;</m> (\<v>z</v>. <v>f1</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+                 <a s=110>integrable_on</a> <a s=21>modular_fundamental_domain</a>) <m c=11>/\</m>
+        (<m c=9>!</m><v>x</v>. <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>
+             <m c=12>==&gt;</m> (\<v>z</v>. <v>f2</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+                 <a s=110>integrable_on</a> <a s=21>modular_fundamental_domain</a>)
+        <m c=12>==&gt;</m> <a s=11>modular_quotient_integral</a> <v>G</v> (\<v>z</v>. <v>f1</v> <v>z</v> <m c=38>-</m> <v>f2</v> <v>z</v>) =
+            <a s=11>modular_quotient_integral</a> <v>G</v> <v>f1</v> <m c=38>-</m> <a s=11>modular_quotient_integral</a> <v>G</v> <v>f2</v>`</t>,
+  <m c=26>ASM_SIMP_TAC</m>[<a s=6>modular_quotient_integral</a>; <a s=137>VSUM_SUB</a>; <a s=126>complex_div</a>;
+    <a s=138>COMPLEX_SUB_RDISTRIB</a>; <a s=139>INTEGRAL_SUB</a>; <a s=72>MQI_COSET_SELECT</a>]);;
+
+<k>let</k> <d s=140>MODULAR_QUOTIENT_INTEGRAL_VSUM</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> (<v>k</v>:A-&gt;<m c=4>bool</m>) (<v>f</v>:A-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>).
+        <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        <m c=27>FINITE</m>(<a s=18>group_cosets</a> <a s=19>modular_group</a> <v>G</v>) <m c=11>/\</m> <m c=27>FINITE</m> <v>k</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>i</v> <v>x</v>. <v>i</v> <m c=5>IN</m> <v>k</v> <m c=11>/\</m> <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>
+               <m c=12>==&gt;</m> (\<v>z</v>. <v>f</v> <v>i</v> (<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+                   <a s=110>integrable_on</a> <a s=21>modular_fundamental_domain</a>)
+        <m c=12>==&gt;</m> <a s=11>modular_quotient_integral</a> <v>G</v> (\<v>z</v>. <a s=17>vsum</a> <v>k</v> (\<v>i</v>. <v>f</v> <v>i</v> <v>z</v>)) =
+            <a s=17>vsum</a> <v>k</v> (\<v>i</v>. <a s=11>modular_quotient_integral</a> <v>G</v> (<v>f</v> <v>i</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=6>modular_quotient_integral</a>] <m c=15>THEN</m>
+  <m c=39>W</m>(<m c=30>MP_TAC</m> <m c=40>o</m> <m c=41>PART_MATCH</m> (<m c=42>lhand</m> <m c=40>o</m> <m c=43>rand</m>) <a s=151>VSUM_SWAP</a> <m c=40>o</m> <m c=43>rand</m> <m c=40>o</m> snd) <m c=15>THEN</m>
+  <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=21>DISCH_THEN</m> <m c=25>SUBST1_TAC</m> <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=101>VSUM_EQ</a> <m c=15>THEN</m> <m c=36>X_GEN_TAC</m> <t>`s:<m c=3>int</m>^2^2-&gt;<m c=4>bool</m>`</t> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=26>ASM_SIMP_TAC</m>[<a s=126>complex_div</a>; <m c=34>GSYM</m> <a s=154>VSUM_COMPLEX_RMUL</a>] <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<m c=34>GSYM</m> <a s=126>complex_div</a>] <m c=15>THEN</m>
+  <m c=26>ASM_SIMP_TAC</m>[<a s=155>INTEGRAL_VSUM</a>; <a s=72>MQI_COSET_SELECT</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Integrability for dx dy / y^2: bounded continuous functions on sets of    *)</c>
+<c>(* finite hyperbolic area, and functions on the fundamental domain that are  *)</c>
+<c>(* O(exp(a y - e y^2)) with e &gt; 0; such a bound is at most                   *)</c>
+<c>(* |C| exp(a^2 / (4 e)).                                                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=156>MQI_EXP_BOUND</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>C</v> <v>a</v> <v>e</v> <v>y</v>.
+        <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>e</v>
+        <m c=12>==&gt;</m> <v>C</v> <m c=33>*</m> <a s=167>exp</a>(<v>a</v> <m c=33>*</m> <v>y</v> <m c=38>-</m> <v>e</v> <m c=33>*</m> <v>y</v> <m c=7>pow</m> 2) <m c=47>&lt;=</m> <m c=48>abs</m> <v>C</v> <m c=33>*</m> <a s=167>exp</a>(<v>a</v> <m c=7>pow</m> 2 <m c=6>/</m> (<m c=45>&amp;</m>4 <m c=33>*</m> <v>e</v>))`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m> <m c=35>MATCH_MP_TAC</m> <m c=49>REAL_LE_TRANS</m> <m c=15>THEN</m>
+  <m c=50>EXISTS_TAC</m> <t>`<m c=48>abs</m> C <m c=33>*</m> <a s=167>exp</a>(a <m c=33>*</m> y <m c=38>-</m> e <m c=33>*</m> y <m c=7>pow</m> 2)`</t> <m c=15>THEN</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<m c=53>REAL_LE_RMUL</m>; <a s=187>REAL_EXP_POS_LE</a>];
+    <m c=35>MATCH_MP_TAC</m> <m c=54>REAL_LE_LMUL</m> <m c=15>THEN</m>
+    <m c=26>ASM_SIMP_TAC</m>[<m c=55>REAL_ABS_POS</m>; <a s=192>REAL_EXP_MONO_LE</a>; <m c=56>REAL_LE_RDIV_EQ</m>;
+      <m c=57>REAL_ARITH</m> <t>`<m c=45>&amp;</m>0 <m c=46>&lt;</m> e <m c=12>==&gt;</m> <m c=45>&amp;</m>0 <m c=46>&lt;</m> <m c=45>&amp;</m>4 <m c=33>*</m> e`</t>] <m c=15>THEN</m>
+    <m c=30>MP_TAC</m>(<m c=58>SPEC</m> <t>`a <m c=38>-</m> <m c=45>&amp;</m>2 <m c=33>*</m> e <m c=33>*</m> y`</t> <m c=59>REAL_LE_POW_2</m>) <m c=15>THEN</m> <m c=60>REAL_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=209>MQI_ABSOLUTELY_INTEGRABLE_BOUNDED</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>f</v>:<a s=16>complex</a>-&gt;<a s=16>complex</a>) <v>s</v> <v>B</v>.
+        <a s=210>lebesgue_measurable</a> <v>s</v> <m c=11>/\</m> <v>s</v> <m c=10>SUBSET</m> <a s=46>upper_halfplane</a> <m c=11>/\</m>
+        (\<v>z</v>. <a s=211>lift</a>(<a s=212>inv</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))) <a s=213>absolutely_integrable_on</a> <v>s</v> <m c=11>/\</m>
+        <v>f</v> <a s=214>continuous_on</a> <v>s</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>z</v>. <v>z</v> <m c=5>IN</m> <v>s</v> <m c=12>==&gt;</m> <a s=215>norm</a>(<v>f</v> <v>z</v>) <m c=47>&lt;=</m> <v>B</v>)
+        <m c=12>==&gt;</m> (\<v>z</v>. <v>f</v> <v>z</v> <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)) <a s=213>absolutely_integrable_on</a> <v>s</v>`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=216>MEASURABLE_BOUNDED_BY_INTEGRABLE_IMP_ABSOLUTELY_INTEGRABLE</a> <m c=15>THEN</m>
+  <m c=50>EXISTS_TAC</m> <t>`\<v>z</v>:<a s=16>complex</a>. B <a s=217>%</a> <a s=211>lift</a>(<a s=212>inv</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))`</t> <m c=15>THEN</m>
+  <m c=13>REPEAT</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+   [<m c=35>MATCH_MP_TAC</m> <a s=218>CONTINUOUS_IMP_MEASURABLE_ON_LEBESGUE_MEASURABLE_SUBSET</a> <m c=15>THEN</m>
+    <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+    <m c=35>MATCH_MP_TAC</m> <a s=219>CONTINUOUS_ON_COMPLEX_DIV</a> <m c=15>THEN</m> <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+    <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+     [<m c=16>REWRITE_TAC</m>[<a s=220>CX_POW</a>] <m c=15>THEN</m> <m c=35>MATCH_MP_TAC</m> <a s=221>CONTINUOUS_ON_COMPLEX_POW</a> <m c=15>THEN</m>
+      <m c=16>REWRITE_TAC</m>[<m c=61>REWRITE_RULE</m>[<m c=62>o_DEF</m>] <a s=226>CONTINUOUS_ON_CX_IM</a>];
+      <m c=20>ASM_SMT_TAC</m>[<a s=227>CX_INJ</a>; <m c=63>REAL_POW_EQ_0</m>; <a s=230>IN_UPPER_HALFPLANE</a>]];
+    <m c=26>ASM_SIMP_TAC</m>[<a s=231>INTEGRABLE_CMUL</a>; <a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>];
+    <m c=20>ASM_SMT_TAC</m>[<a s=233>DROP_CMUL</a>; <a s=234>LIFT_DROP</a>; <a s=235>COMPLEX_NORM_DIV</a>; <a s=236>COMPLEX_NORM_CX</a>;
+      <m c=64>real_div</m>; <m c=53>REAL_LE_RMUL</m>; <m c=65>REAL_LE_INV_EQ</m>;
+      <m c=59>REAL_LE_POW_2</m>]]);;
+
+<k>let</k> <d s=241>ABSOLUTELY_INTEGRABLE_MODULAR_FUNDAMENTAL_DOMAIN_DECAY</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>f</v>:<a s=16>complex</a>-&gt;<a s=16>complex</a>) <v>C</v> <v>a</v> <v>e</v>.
+        <v>f</v> <a s=214>continuous_on</a> <a s=21>modular_fundamental_domain</a> <m c=11>/\</m> <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>e</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>z</v>. <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a>
+             <m c=12>==&gt;</m> <a s=215>norm</a>(<v>f</v> <v>z</v>) <m c=47>&lt;=</m> <v>C</v> <m c=33>*</m> <a s=167>exp</a>(<v>a</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=38>-</m> <v>e</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+        <m c=12>==&gt;</m> (\<v>z</v>. <v>f</v> <v>z</v> <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)) <a s=213>absolutely_integrable_on</a>
+            <a s=21>modular_fundamental_domain</a>`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m> <m c=35>MATCH_MP_TAC</m> <a s=209>MQI_ABSOLUTELY_INTEGRABLE_BOUNDED</a> <m c=15>THEN</m>
+  <m c=50>EXISTS_TAC</m> <t>`<m c=48>abs</m> C <m c=33>*</m> <a s=167>exp</a>(a <m c=7>pow</m> 2 <m c=6>/</m> (<m c=45>&amp;</m>4 <m c=33>*</m> e))`</t> <m c=15>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=242>LEBESGUE_MEASURABLE_MODULAR_FUNDAMENTAL_DOMAIN</a>;
+    <a s=107>MODULAR_FUNDAMENTAL_DOMAIN_SUBSET_UPPER_HALFPLANE</a>;
+    <a s=243>MODULAR_FUNDAMENTAL_DOMAIN_FINITE_AREA</a>; <a s=156>MQI_EXP_BOUND</a>]);;
+
+<k>let</k> <d s=244>MQI_CONTINUOUS_ON_TRANSLATE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>f</v>:<a s=16>complex</a>-&gt;<m c=66>real</m>^N) <v>x</v>.
+        <v>f</v> <a s=214>continuous_on</a> <a s=46>upper_halfplane</a> <m c=11>/\</m>
+        <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>
+        <m c=12>==&gt;</m> (\<v>z</v>. <v>f</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>)) <a s=214>continuous_on</a> <a s=46>upper_halfplane</a>`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m> <m c=35>MATCH_MP_TAC</m> <a s=247>CONTINUOUS_ON_COMPOSE_GEN</a> <m c=15>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=248>HOLOMORPHIC_ON_IMP_CONTINUOUS_ON</a>; <m c=67>ETA_AX</m>;
+    <a s=251>HOLOMORPHIC_ON_FRACTIONAL_LINEAR_MODULAR</a>;
+    <a s=71>FRACTIONAL_LINEAR_MODULAR_IN_UPPER_HALFPLANE</a>]);;
+
+<k>let</k> <d s=252>MQI_ABSOLUTELY_INTEGRABLE_TRANSLATE</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>f</v>:<a s=16>complex</a>-&gt;<a s=16>complex</a>) <v>x</v> <v>C</v> <v>a</v> <v>e</v>.
+        <v>f</v> <a s=214>continuous_on</a> <a s=46>upper_halfplane</a> <m c=11>/\</m>
+        <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m> <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>e</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>z</v>. <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a>
+             <m c=12>==&gt;</m> <a s=215>norm</a>(<v>f</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>)) <m c=47>&lt;=</m>
+                 <v>C</v> <m c=33>*</m> <a s=167>exp</a>(<v>a</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=38>-</m> <v>e</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+        <m c=12>==&gt;</m> (\<v>z</v>. <v>f</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+            <a s=213>absolutely_integrable_on</a> <a s=21>modular_fundamental_domain</a>`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=241>ABSOLUTELY_INTEGRABLE_MODULAR_FUNDAMENTAL_DOMAIN_DECAY</a> <m c=15>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=253>CONTINUOUS_ON_SUBSET</a>; <a s=244>MQI_CONTINUOUS_ON_TRANSLATE</a>;
+    <a s=107>MODULAR_FUNDAMENTAL_DOMAIN_SUBSET_UPPER_HALFPLANE</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The integrals over the cut domains tend to the integral (dominated        *)</c>
+<c>(* convergence).                                                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=254>MQI_CUT_LIMIT</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>g</v>:<a s=16>complex</a>-&gt;<m c=66>real</m>^N.
+        <v>g</v> <a s=213>absolutely_integrable_on</a> <a s=21>modular_fundamental_domain</a>
+        <m c=12>==&gt;</m> ((\<v>n</v>. <a s=20>integral</a> {z | z <m c=5>IN</m> <a s=21>modular_fundamental_domain</a> <m c=11>/\</m>
+                                <a s=29>Im</a> z <m c=47>&lt;=</m> <m c=45>&amp;</m><v>n</v> <m c=68>+</m> <m c=45>&amp;</m>1} <v>g</v>)
+             <a s=261>--&gt;</a> <a s=20>integral</a> <a s=21>modular_fundamental_domain</a> <v>g</v>) <a s=262>sequentially</a>`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=30>MP_TAC</m>(<m c=31>ISPECL</m>
+   [<t>`\<v>n</v> <v>z</v>. if <v>z</v> <m c=5>IN</m> {<v>z</v> | <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a> <m c=11>/\</m> <a s=29>Im</a> <v>z</v> <m c=47>&lt;=</m> <m c=45>&amp;</m><v>n</v> <m c=68>+</m> <m c=45>&amp;</m>1}
+           then (g:<a s=16>complex</a>-&gt;<m c=66>real</m>^N) <v>z</v> else <a s=263>vec</a> 0`</t>;
+    <t>`\<v>z</v>. if <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a>
+         then (g:<a s=16>complex</a>-&gt;<m c=66>real</m>^N) <v>z</v> else <a s=263>vec</a> 0`</t>;
+    <t>`\<v>z</v>. if <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a>
+         then <a s=211>lift</a>(<a s=215>norm</a>((g:<a s=16>complex</a>-&gt;<m c=66>real</m>^N) <v>z</v>)) else <a s=263>vec</a> 0`</t>;
+    <t>`(:<a s=16>complex</a>)`</t>] <a s=264>DOMINATED_CONVERGENCE</a>) <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<a s=265>INTEGRAL_RESTRICT_UNIV</a>; <a s=266>INTEGRABLE_RESTRICT_UNIV</a>] <m c=15>THEN</m>
+  <m c=69>ANTS_TAC</m> <m c=52>THENL</m> [<m c=70>ALL_TAC</m>; <m c=71>SIMP_TAC</m>[]] <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<m c=72>IN_UNIV</m>] <m c=15>THEN</m> <m c=13>REPEAT</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>;
+      <a s=275>ABSOLUTELY_INTEGRABLE_ON_LEBESGUE_MEASURABLE_SUBSET</a>;
+      <a s=276>LEBESGUE_MEASURABLE_COMPACT</a>; <a s=277>COMPACT_MODULAR_FUNDAMENTAL_DOMAIN_IM_LE</a>];
+    <m c=20>ASM_SMT_TAC</m>[<a s=278>absolutely_integrable_on</a>];
+    <m c=20>ASM_SMT_TAC</m>[<a s=234>LIFT_DROP</a>; <a s=279>DROP_VEC</a>; <a s=280>NORM_0</a>; <a s=281>NORM_POS_LE</a>];
+    <m c=20>ASM_SMT_TAC</m>[<a s=282>LIM_EVENTUALLY</a>;
+      <a s=283>EVENTUALLY_SEQUENTIALLY</a>; <m c=73>REAL_ARCH_SIMPLE</m>]]);;
+
+<k>let</k> <d s=286>MODULAR_QUOTIENT_INTEGRAL_CUT_LIMIT</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> <v>r</v> <v>f</v>.
+        <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        <m c=27>FINITE</m> <v>r</v> <m c=11>/\</m> <v>r</v> <m c=10>SUBSET</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        (<m c=9>!</m><v>g</v>. <v>g</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>
+             <m c=12>==&gt;</m> <m c=28>?!</m><v>x</v>. <v>x</v> <m c=5>IN</m> <v>r</v> <m c=11>/\</m> <v>g</v> <m c=5>IN</m> <a s=49>right_coset</a> <a s=19>modular_group</a> <v>G</v> <v>x</v>) <m c=11>/\</m>
+        (<m c=9>!</m><v>g</v> <v>z</v>. <v>g</v> <m c=5>IN</m> <v>G</v> <m c=11>/\</m> <v>z</v> <m c=5>IN</m> <a s=46>upper_halfplane</a>
+               <m c=12>==&gt;</m> <v>f</v>(<a s=22>fractional_linear</a> <v>g</v> <v>z</v>) = <v>f</v> <v>z</v>) <m c=11>/\</m>
+        (<m c=9>!</m><v>x</v>. <v>x</v> <m c=5>IN</m> <v>r</v>
+             <m c=12>==&gt;</m> (\<v>z</v>. <v>f</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+                 <a s=213>absolutely_integrable_on</a> <a s=21>modular_fundamental_domain</a>)
+        <m c=12>==&gt;</m> ((\<v>n</v>. <a s=17>vsum</a> <v>r</v>
+                   (\<v>x</v>. <a s=20>integral</a>
+                          {z | z <m c=5>IN</m> <a s=21>modular_fundamental_domain</a> <m c=11>/\</m>
+                               <a s=29>Im</a> z <m c=47>&lt;=</m> <m c=45>&amp;</m><v>n</v> <m c=68>+</m> <m c=45>&amp;</m>1}
+                          (\<v>z</v>. <v>f</v>(<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))))
+             <a s=261>--&gt;</a> <a s=11>modular_quotient_integral</a> <v>G</v> <v>f</v>) <a s=262>sequentially</a>`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=30>MP_TAC</m>(<m c=74>SPEC_ALL</m> <a s=88>MODULAR_QUOTIENT_INTEGRAL_REPRESENTATIVES</a>) <m c=15>THEN</m>
+  <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=21>DISCH_THEN</m> <m c=25>SUBST1_TAC</m> <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=289>LIM_VSUM</a> <m c=15>THEN</m> <m c=20>ASM_SMT_TAC</m>[<a s=254>MQI_CUT_LIMIT</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Continuity in a parameter.                                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=290>MODULAR_QUOTIENT_INTEGRAL_CONTINUOUS_ON</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> (<v>F</v>:<m c=66>real</m>^N-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>) <v>s</v> <v>C</v> <v>a</v> <v>e</v>.
+        <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        <m c=27>FINITE</m>(<a s=18>group_cosets</a> <a s=19>modular_group</a> <v>G</v>) <m c=11>/\</m>
+        (<m c=9>!</m><v>z</v>. <v>z</v> <m c=5>IN</m> <a s=46>upper_halfplane</a> <m c=12>==&gt;</m> (\<v>p</v>. <v>F</v> <v>p</v> <v>z</v>) <a s=214>continuous_on</a> <v>s</v>) <m c=11>/\</m>
+        (<m c=9>!</m><v>p</v>. <v>p</v> <m c=5>IN</m> <v>s</v> <m c=12>==&gt;</m> <v>F</v> <v>p</v> <a s=214>continuous_on</a> <a s=46>upper_halfplane</a>) <m c=11>/\</m>
+        <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>e</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>p</v> <v>x</v> <v>z</v>. <v>p</v> <m c=5>IN</m> <v>s</v> <m c=11>/\</m> <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m>
+                 <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a>
+                 <m c=12>==&gt;</m> <a s=215>norm</a>(<v>F</v> <v>p</v> (<a s=22>fractional_linear</a> <v>x</v> <v>z</v>)) <m c=47>&lt;=</m>
+                     <v>C</v> <m c=33>*</m> <a s=167>exp</a>(<v>a</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=38>-</m> <v>e</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+        <m c=12>==&gt;</m> (\<v>p</v>. <a s=11>modular_quotient_integral</a> <v>G</v> (<v>F</v> <v>p</v>)) <a s=214>continuous_on</a> <v>s</v>`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=6>modular_quotient_integral</a>] <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=291>CONTINUOUS_ON_VSUM</a> <m c=15>THEN</m> <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+  <m c=36>X_GEN_TAC</m> <t>`c:<m c=3>int</m>^2^2-&gt;<m c=4>bool</m>`</t> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=75>SUBGOAL_THEN</m> <t>`(@<v>x</v>:<m c=3>int</m>^2^2. <v>x</v> <m c=5>IN</m> c) <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a>`</t>
+  <m c=30>MP_TAC</m> <m c=52>THENL</m>
+   [<m c=26>ASM_SIMP_TAC</m>[<a s=72>MQI_COSET_SELECT</a>];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=76>SPEC_TAC</m>(<t>`@<v>x</v>:<m c=3>int</m>^2^2. <v>x</v> <m c=5>IN</m> c`</t>,<t>`x:<m c=3>int</m>^2^2`</t>) <m c=15>THEN</m>
+  <m c=36>X_GEN_TAC</m> <t>`x:<m c=3>int</m>^2^2`</t> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=35>MATCH_MP_TAC</m> <a s=296>CONTINUOUS_ON_INTEGRAL_PARAMETER</a> <m c=15>THEN</m>
+  <m c=50>EXISTS_TAC</m>
+   <t>`\<v>z</v>:<a s=16>complex</a>. (<m c=48>abs</m> C <m c=33>*</m> <a s=167>exp</a>(a <m c=7>pow</m> 2 <m c=6>/</m> (<m c=45>&amp;</m>4 <m c=33>*</m> e))) <a s=217>%</a> <a s=211>lift</a>(<a s=212>inv</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))`</t> <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=13>REPEAT</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+   [<m c=36>X_GEN_TAC</m> <t>`z:<a s=16>complex</a>`</t> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=126>complex_div</a>] <m c=15>THEN</m>
+    <m c=20>ASM_SMT_TAC</m>[<a s=297>CONTINUOUS_ON_COMPLEX_RMUL</a>;
+      <a s=71>FRACTIONAL_LINEAR_MODULAR_IN_UPPER_HALFPLANE</a>;
+        <a s=107>MODULAR_FUNDAMENTAL_DOMAIN_SUBSET_UPPER_HALFPLANE</a>];
+    <m c=36>X_GEN_TAC</m> <t>`p:<m c=66>real</m>^N`</t> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+    <m c=35>MATCH_MP_TAC</m> <a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a> <m c=15>THEN</m>
+    <m c=35>MATCH_MP_TAC</m> <a s=252>MQI_ABSOLUTELY_INTEGRABLE_TRANSLATE</a> <m c=15>THEN</m>
+    <m c=77>MAP_EVERY</m> <m c=50>EXISTS_TAC</m> [<t>`C:<m c=66>real</m>`</t>; <t>`a:<m c=66>real</m>`</t>; <t>`e:<m c=66>real</m>`</t>] <m c=15>THEN</m>
+    <m c=26>ASM_SIMP_TAC</m>[];
+    <m c=20>ASM_SMT_TAC</m>[<a s=231>INTEGRABLE_CMUL</a>; <a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>;
+      <a s=243>MODULAR_FUNDAMENTAL_DOMAIN_FINITE_AREA</a>];
+    <m c=77>MAP_EVERY</m> <m c=36>X_GEN_TAC</m> [<t>`p:<m c=66>real</m>^N`</t>; <t>`z:<a s=16>complex</a>`</t>] <m c=15>THEN</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=233>DROP_CMUL</a>; <a s=234>LIFT_DROP</a>; <a s=235>COMPLEX_NORM_DIV</a>; <a s=236>COMPLEX_NORM_CX</a>;
+      <m c=78>REAL_ABS_POW</m>; <m c=79>REAL_POW2_ABS</m>; <m c=64>real_div</m>] <m c=15>THEN</m> <m c=20>ASM_SMT_TAC</m>[<m c=53>REAL_LE_RMUL</m>;
+      <m c=65>REAL_LE_INV_EQ</m>; <m c=59>REAL_LE_POW_2</m>; <a s=156>MQI_EXP_BOUND</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Fubini's theorem for a continuous function on a product s x t, s of       *)</c>
+<c>(* finite measure, that is dominated by an integrable function of the second *)</c>
+<c>(* variable.                                                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=304>MQI_FUBINI</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>f</v>:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P) <v>s</v> <v>t</v> <v>g</v>.
+        <a s=307>measurable</a> <v>s</v> <m c=11>/\</m> <a s=210>lebesgue_measurable</a> <v>t</v> <m c=11>/\</m>
+        <v>f</v> <a s=214>continuous_on</a> (<v>s</v> <m c=81>PCROSS</m> <v>t</v>) <m c=11>/\</m> <v>g</v> <a s=110>integrable_on</a> <v>t</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=5>IN</m> <v>s</v> <m c=11>/\</m> <v>y</v> <m c=5>IN</m> <v>t</v> <m c=12>==&gt;</m> <a s=215>norm</a>(<v>f</v>(<m c=82>pastecart</m> <v>x</v> <v>y</v>)) <m c=47>&lt;=</m> <a s=312>drop</a>(<v>g</v> <v>y</v>))
+        <m c=12>==&gt;</m> (<m c=9>!</m><v>x</v>. <v>x</v> <m c=5>IN</m> <v>s</v>
+                 <m c=12>==&gt;</m> (\<v>y</v>. <v>f</v>(<m c=82>pastecart</m> <v>x</v> <v>y</v>)) <a s=213>absolutely_integrable_on</a> <v>t</v>) <m c=11>/\</m>
+            (<m c=9>!</m><v>y</v>. <v>y</v> <m c=5>IN</m> <v>t</v>
+                 <m c=12>==&gt;</m> (\<v>x</v>. <v>f</v>(<m c=82>pastecart</m> <v>x</v> <v>y</v>)) <a s=213>absolutely_integrable_on</a> <v>s</v>) <m c=11>/\</m>
+            (\<v>x</v>. <a s=20>integral</a> <v>t</v> (\<v>y</v>. <v>f</v>(<m c=82>pastecart</m> <v>x</v> <v>y</v>))) <a s=110>integrable_on</a> <v>s</v> <m c=11>/\</m>
+            (\<v>y</v>. <a s=20>integral</a> <v>s</v> (\<v>x</v>. <v>f</v>(<m c=82>pastecart</m> <v>x</v> <v>y</v>))) <a s=110>integrable_on</a> <v>t</v> <m c=11>/\</m>
+            <a s=20>integral</a> <v>s</v> (\<v>x</v>. <a s=20>integral</a> <v>t</v> (\<v>y</v>. <v>f</v>(<m c=82>pastecart</m> <v>x</v> <v>y</v>))) =
+            <a s=20>integral</a> <v>t</v> (\<v>y</v>. <a s=20>integral</a> <v>s</v> (\<v>x</v>. <v>f</v>(<m c=82>pastecart</m> <v>x</v> <v>y</v>)))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=75>SUBGOAL_THEN</m>
+   <t>`(<m c=9>!</m><v>x</v>. <v>x</v> <m c=5>IN</m> s
+         <m c=12>==&gt;</m> (\<v>y</v>. (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)(<m c=82>pastecart</m> <v>x</v> <v>y</v>))
+             <a s=214>continuous_on</a> t) <m c=11>/\</m>
+    (<m c=9>!</m><v>y</v>. <v>y</v> <m c=5>IN</m> t
+         <m c=12>==&gt;</m> (\<v>x</v>. (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)(<m c=82>pastecart</m> <v>x</v> <v>y</v>))
+             <a s=214>continuous_on</a> s)`</t>
+  <m c=83>STRIP_ASSUME_TAC</m> <m c=52>THENL</m>
+   [<m c=51>CONJ_TAC</m> <m c=15>THEN</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+    <m c=35>MATCH_MP_TAC</m> <a s=247>CONTINUOUS_ON_COMPOSE_GEN</a> <m c=15>THEN</m>
+    <m c=50>EXISTS_TAC</m> <t>`(s:<m c=66>real</m>^M-&gt;<m c=4>bool</m>) <m c=81>PCROSS</m> (t:<m c=66>real</m>^N-&gt;<m c=4>bool</m>)`</t> <m c=15>THEN</m>
+    <m c=26>ASM_SIMP_TAC</m>[<a s=315>CONTINUOUS_ON_PASTECART</a>; <a s=316>CONTINUOUS_ON_CONST</a>;
+                 <a s=317>CONTINUOUS_ON_ID</a>; <m c=84>PASTECART_IN_PCROSS</m>];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=75>SUBGOAL_THEN</m>
+   <t>`(<m c=9>!</m><v>x</v>. <v>x</v> <m c=5>IN</m> s
+         <m c=12>==&gt;</m> (\<v>y</v>. (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)(<m c=82>pastecart</m> <v>x</v> <v>y</v>))
+             <a s=213>absolutely_integrable_on</a> t) <m c=11>/\</m>
+    (<m c=9>!</m><v>y</v>. <v>y</v> <m c=5>IN</m> t
+         <m c=12>==&gt;</m> (\<v>x</v>. (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)(<m c=82>pastecart</m> <v>x</v> <v>y</v>))
+             <a s=213>absolutely_integrable_on</a> s)`</t>
+  <m c=83>STRIP_ASSUME_TAC</m> <m c=52>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=216>MEASURABLE_BOUNDED_BY_INTEGRABLE_IMP_ABSOLUTELY_INTEGRABLE</a>;
+      <a s=218>CONTINUOUS_IMP_MEASURABLE_ON_LEBESGUE_MEASURABLE_SUBSET</a>;
+      <a s=320>MEASURABLE_IMP_LEBESGUE_MEASURABLE</a>; <a s=321>INTEGRABLE_ON_CONST</a>];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+  <m c=75>SUBGOAL_THEN</m>
+   <t>`(\<v>x</v>. <a s=20>integral</a> t
+          (\<v>y</v>. <a s=211>lift</a>(<a s=215>norm</a>((f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)(<m c=82>pastecart</m> <v>x</v> <v>y</v>)))))
+    <a s=110>integrable_on</a> s`</t>
+  <m c=23>ASSUME_TAC</m> <m c=52>THENL</m>
+   [<m c=35>MATCH_MP_TAC</m> <a s=322>MEASURABLE_BOUNDED_BY_INTEGRABLE_IMP_INTEGRABLE</a> <m c=15>THEN</m>
+    <m c=50>EXISTS_TAC</m> <t>`\<v>x</v>:<m c=66>real</m>^M. <a s=20>integral</a> t (g:<m c=66>real</m>^N-&gt;<m c=66>real</m>^<m c=85>1</m>)`</t> <m c=15>THEN</m>
+    <m c=44>ASM_REWRITE_TAC</m>[<a s=321>INTEGRABLE_ON_CONST</a>] <m c=15>THEN</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+     [<m c=35>MATCH_MP_TAC</m>
+       <a s=218>CONTINUOUS_IMP_MEASURABLE_ON_LEBESGUE_MEASURABLE_SUBSET</a> <m c=15>THEN</m>
+      <m c=26>ASM_SIMP_TAC</m>[<a s=320>MEASURABLE_IMP_LEBESGUE_MEASURABLE</a>] <m c=15>THEN</m>
+      <m c=35>MATCH_MP_TAC</m> <a s=296>CONTINUOUS_ON_INTEGRAL_PARAMETER</a> <m c=15>THEN</m>
+      <m c=20>ASM_SMT_TAC</m>[<a s=325>NORM_LIFT</a>; <a s=326>REAL_ABS_NORM</a>; <a s=327>CONTINUOUS_ON_LIFT_NORM_COMPOSE</a>;
+        <a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>; <a s=328>ABSOLUTELY_INTEGRABLE_NORM</a>];
+      <m c=20>ASM_SMT_TAC</m>[<a s=329>INTEGRAL_NORM_BOUND_INTEGRAL</a>; <a s=325>NORM_LIFT</a>; <a s=326>REAL_ABS_NORM</a>;
+        <a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>; <a s=328>ABSOLUTELY_INTEGRABLE_NORM</a>]];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=75>SUBGOAL_THEN</m>
+   <t>`(\<v>p</v>. if <v>p</v> <m c=5>IN</m> (s:<m c=66>real</m>^M-&gt;<m c=4>bool</m>) <m c=81>PCROSS</m> (t:<m c=66>real</m>^N-&gt;<m c=4>bool</m>)
+         then (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P) <v>p</v> else <a s=263>vec</a> 0)
+    <a s=213>absolutely_integrable_on</a> (:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>)`</t>
+  <m c=23>ASSUME_TAC</m> <m c=52>THENL</m>
+   [<m c=39>W</m>(<m c=30>MP_TAC</m> <m c=40>o</m> <m c=41>PART_MATCH</m> (<m c=42>lhand</m> <m c=40>o</m> <m c=43>rand</m>) <a s=330>FUBINI_TONELLI</a> <m c=40>o</m> snd) <m c=15>THEN</m>
+    <m c=69>ANTS_TAC</m> <m c=52>THENL</m>
+     [<m c=20>ASM_SMT_TAC</m>[<a s=331>MEASURABLE_ON_UNIV</a>;
+       <a s=218>CONTINUOUS_IMP_MEASURABLE_ON_LEBESGUE_MEASURABLE_SUBSET</a>;
+       <a s=332>LEBESGUE_MEASURABLE_PCROSS</a>; <a s=320>MEASURABLE_IMP_LEBESGUE_MEASURABLE</a>];
+      <m c=21>DISCH_THEN</m> <m c=25>SUBST1_TAC</m>] <m c=15>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<m c=84>PASTECART_IN_PCROSS</m>] <m c=15>THEN</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+     [<m c=75>SUBGOAL_THEN</m>
+       <t>`<m c=9>!</m><v>x</v>. (\<v>y</v>. if <v>x</v> <m c=5>IN</m> s <m c=11>/\</m> <v>y</v> <m c=5>IN</m> t
+                 then (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)(<m c=82>pastecart</m> <v>x</v> <v>y</v>)
+                 else <a s=263>vec</a> 0)
+            <a s=213>absolutely_integrable_on</a> (:<m c=66>real</m>^N)`</t>
+       (<k>fun</k> th -&gt; <m c=16>REWRITE_TAC</m>[<a href="#L470">th</a>; <m c=86>EMPTY_GSPEC</m>; <a s=335>NEGLIGIBLE_EMPTY</a>]) <m c=15>THEN</m>
+      <m c=36>X_GEN_TAC</m> <t>`x:<m c=66>real</m>^M`</t> <m c=15>THEN</m> <m c=87>ASM_CASES_TAC</m> <t>`(x:<m c=66>real</m>^M) <m c=5>IN</m> s`</t> <m c=15>THEN</m>
+      <m c=26>ASM_SIMP_TAC</m>[<a s=338>ABSOLUTELY_INTEGRABLE_0</a>;
+        <a s=339>ABSOLUTELY_INTEGRABLE_RESTRICT_UNIV</a>];
+      <m c=75>SUBGOAL_THEN</m>
+       <t>`(\<v>x</v>. <a s=20>integral</a> (:<m c=66>real</m>^N)
+              (\<v>y</v>. <a s=211>lift</a>(<a s=215>norm</a>(if <v>x</v> <m c=5>IN</m> s <m c=11>/\</m> <v>y</v> <m c=5>IN</m> t
+                             then (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)
+                                  (<m c=82>pastecart</m> <v>x</v> <v>y</v>)
+                             else <a s=263>vec</a> 0)))) =
+        (\<v>x</v>. if <v>x</v> <m c=5>IN</m> s
+             then <a s=20>integral</a> t (\<v>y</v>. <a s=211>lift</a>(<a s=215>norm</a>(f(<m c=82>pastecart</m> <v>x</v> <v>y</v>))))
+             else <a s=263>vec</a> 0)`</t>
+      <m c=25>SUBST1_TAC</m> <m c=52>THENL</m>
+       [<m c=16>REWRITE_TAC</m>[<m c=88>FUN_EQ_THM</m>] <m c=15>THEN</m> <m c=36>X_GEN_TAC</m> <t>`x:<m c=66>real</m>^M`</t> <m c=15>THEN</m>
+        <m c=87>ASM_CASES_TAC</m> <t>`(x:<m c=66>real</m>^M) <m c=5>IN</m> s`</t> <m c=15>THEN</m>
+        <m c=44>ASM_REWRITE_TAC</m>[<a s=280>NORM_0</a>; <a s=342>LIFT_NUM</a>; <a s=343>INTEGRAL_0</a>] <m c=15>THEN</m>
+        <m c=89>GEN_REWRITE_TAC</m> <m c=90>RAND_CONV</m> [<m c=34>GSYM</m> <a s=265>INTEGRAL_RESTRICT_UNIV</a>] <m c=15>THEN</m>
+        <m c=91>AP_TERM_TAC</m> <m c=15>THEN</m> <m c=20>ASM_SMT_TAC</m>[<a s=280>NORM_0</a>; <a s=342>LIFT_NUM</a>];
+        <m c=44>ASM_REWRITE_TAC</m>[<a s=266>INTEGRABLE_RESTRICT_UNIV</a>]]];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=75>SUBGOAL_THEN</m>
+   <t>`(<m c=9>!</m><v>x</v>. <a s=20>integral</a> (:<m c=66>real</m>^N)
+          (\<v>y</v>. if <v>x</v> <m c=5>IN</m> s <m c=11>/\</m> <v>y</v> <m c=5>IN</m> t
+               then (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)(<m c=82>pastecart</m> <v>x</v> <v>y</v>)
+               else <a s=263>vec</a> 0) =
+         if <v>x</v> <m c=5>IN</m> s then <a s=20>integral</a> t (\<v>y</v>. f(<m c=82>pastecart</m> <v>x</v> <v>y</v>)) else <a s=263>vec</a> 0) <m c=11>/\</m>
+    (<m c=9>!</m><v>y</v>. <a s=20>integral</a> (:<m c=66>real</m>^M)
+          (\<v>x</v>. if <v>x</v> <m c=5>IN</m> s <m c=11>/\</m> <v>y</v> <m c=5>IN</m> t
+               then (f:<m c=66>real</m>^(M,N)<m c=80>finite_sum</m>-&gt;<m c=66>real</m>^P)(<m c=82>pastecart</m> <v>x</v> <v>y</v>)
+               else <a s=263>vec</a> 0) =
+         if <v>y</v> <m c=5>IN</m> t then <a s=20>integral</a> s (\<v>x</v>. f(<m c=82>pastecart</m> <v>x</v> <v>y</v>)) else <a s=263>vec</a> 0)`</t>
+  <m c=83>STRIP_ASSUME_TAC</m> <m c=52>THENL</m>
+   [<m c=20>ASM_SMT_TAC</m>[<a s=265>INTEGRAL_RESTRICT_UNIV</a>; <a s=343>INTEGRAL_0</a>];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=92>FIRST_X_ASSUM</m>(<k>fun</k> th -&gt;
+    <m c=30>MP_TAC</m>(<m c=93>MATCH_MP</m> <a s=354>FUBINI_INTEGRAL_SWAP</a> <a href="#L505">th</a>) <m c=15>THEN</m>
+    <m c=30>MP_TAC</m>(<m c=94>CONJUNCT2</m>(<m c=93>MATCH_MP</m> <a s=357>FUBINI_ABSOLUTELY_INTEGRABLE_ALT</a> <a href="#L505">th</a>)) <m c=15>THEN</m>
+    <m c=30>MP_TAC</m>(<m c=94>CONJUNCT2</m>(<m c=93>MATCH_MP</m> <a s=358>FUBINI_ABSOLUTELY_INTEGRABLE</a> <a href="#L505">th</a>))) <m c=15>THEN</m>
+  <m c=44>ASM_REWRITE_TAC</m>[<m c=84>PASTECART_IN_PCROSS</m>; <a s=359>HAS_INTEGRAL_RESTRICT_UNIV</a>;
+                  <a s=265>INTEGRAL_RESTRICT_UNIV</a>] <m c=15>THEN</m>
+  <m c=95>MESON_TAC</m>[<a s=362>integrable_on</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Fubini's theorem for a Fourier coefficient on a horocycle: first for the  *)</c>
+<c>(* integral of one translate over the fundamental domain, the product being  *)</c>
+<c>(* the unit interval times the fundamental domain.                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=363>MQI_CONTINUOUS_ON_PCROSS</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>f</v>:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>) <v>x</v> <v>y</v> <v>s</v> <v>t</v>.
+        (\<v>p</v>. <v>f</v> (<m c=96>fstcart</m> <v>p</v>) (<m c=97>sndcart</m> <v>p</v>)) <a s=214>continuous_on</a>
+        (<a s=46>upper_halfplane</a> <m c=81>PCROSS</m> <a s=46>upper_halfplane</a>) <m c=11>/\</m>
+        <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m> <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>y</v> <m c=11>/\</m>
+        <v>t</v> <m c=10>SUBSET</m> <a s=46>upper_halfplane</a>
+        <m c=12>==&gt;</m> (\<v>p</v>:<m c=66>real</m>^(<m c=85>1</m>,2)<m c=80>finite_sum</m>.
+               <v>f</v> (<a s=28>Cx</a>(<a s=312>drop</a>(<m c=96>fstcart</m> <v>p</v>)) <m c=68>+</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a> <v>y</v>)
+                 (<a s=22>fractional_linear</a> <v>x</v> (<m c=97>sndcart</m> <v>p</v>)))
+            <a s=214>continuous_on</a> (<v>s</v> <m c=81>PCROSS</m> <v>t</v>)`</t>,
+  <m c=13>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=30>MP_TAC</m>(<m c=31>ISPECL</m>
+   [<t>`\<v>p</v>:<m c=66>real</m>^(<m c=85>1</m>,2)<m c=80>finite_sum</m>.
+        <m c=82>pastecart</m> (<a s=28>Cx</a>(<a s=312>drop</a>(<m c=96>fstcart</m> <v>p</v>)) <m c=68>+</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a> y)
+                  (<a s=22>fractional_linear</a> x (<m c=97>sndcart</m> <v>p</v>))`</t>;
+    <t>`\<v>p</v>. (f:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>) (<m c=96>fstcart</m> <v>p</v>) (<m c=97>sndcart</m> <v>p</v>)`</t>;
+    <t>`(s:<m c=66>real</m>^<m c=85>1</m>-&gt;<m c=4>bool</m>) <m c=81>PCROSS</m> (t:<a s=16>complex</a>-&gt;<m c=4>bool</m>)`</t>;
+    <t>`<a s=46>upper_halfplane</a> <m c=81>PCROSS</m> <a s=46>upper_halfplane</a>`</t>] <a s=247>CONTINUOUS_ON_COMPOSE_GEN</a>) <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<m c=98>FSTCART_PASTECART</m>; <m c=99>SNDCART_PASTECART</m>] <m c=15>THEN</m>
+  <m c=21>DISCH_THEN</m> <m c=35>MATCH_MP_TAC</m> <m c=15>THEN</m>
+  <m c=44>ASM_REWRITE_TAC</m>[<m c=100>FORALL_IN_PCROSS</m>; <m c=84>PASTECART_IN_PCROSS</m>; <m c=98>FSTCART_PASTECART</m>;
+                  <m c=99>SNDCART_PASTECART</m>] <m c=15>THEN</m>
+  <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+   [<m c=35>MATCH_MP_TAC</m> <a s=315>CONTINUOUS_ON_PASTECART</a> <m c=15>THEN</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+     [<m c=71>SIMP_TAC</m>[<a s=375>CONTINUOUS_ON_ADD</a>; <a s=316>CONTINUOUS_ON_CONST</a>;
+        <a s=376>CONTINUOUS_ON_CX_DROP</a>; <a s=377>LINEAR_CONTINUOUS_ON</a>; <a s=378>LINEAR_FSTCART</a>];
+      <m c=35>MATCH_MP_TAC</m> <a s=247>CONTINUOUS_ON_COMPOSE_GEN</a> <m c=15>THEN</m>
+      <m c=50>EXISTS_TAC</m> <t>`<a s=46>upper_halfplane</a>`</t> <m c=15>THEN</m>
+      <m c=26>ASM_SIMP_TAC</m>[<a s=377>LINEAR_CONTINUOUS_ON</a>; <a s=379>LINEAR_SNDCART</a>;
+        <a s=248>HOLOMORPHIC_ON_IMP_CONTINUOUS_ON</a>; <m c=100>FORALL_IN_PCROSS</m>;
+        <a s=251>HOLOMORPHIC_ON_FRACTIONAL_LINEAR_MODULAR</a>; <m c=99>SNDCART_PASTECART</m>] <m c=15>THEN</m>
+      <m c=101>ASM</m> <m c=102>SET_TAC</m>[]];
+    <m c=20>ASM_SMT_TAC</m>[<a s=230>IN_UPPER_HALFPLANE</a>; <a s=384>IM_ADD</a>; <a s=385>IM_CX</a>; <a s=386>IM_MUL_II</a>; <a s=387>RE_CX</a>;
+      <a s=71>FRACTIONAL_LINEAR_MODULAR_IN_UPPER_HALFPLANE</a>]]);;
+
+<k>let</k> <d s=388>MQI_HOROCYCLE_FUBINI</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m>(<v>f</v>:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>) <v>x</v> <v>n</v> <v>y</v> <v>C</v> <v>a</v> <v>e</v>.
+        (\<v>p</v>. <v>f</v> (<m c=96>fstcart</m> <v>p</v>) (<m c=97>sndcart</m> <v>p</v>)) <a s=214>continuous_on</a>
+        (<a s=46>upper_halfplane</a> <m c=81>PCROSS</m> <a s=46>upper_halfplane</a>) <m c=11>/\</m>
+        <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m> <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>y</v> <m c=11>/\</m> <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>e</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>w</v> <v>z</v>. <a s=29>Im</a> <v>w</v> = <v>y</v> <m c=11>/\</m> <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a>
+               <m c=12>==&gt;</m> <a s=215>norm</a>(<v>f</v> <v>w</v> (<a s=22>fractional_linear</a> <v>x</v> <v>z</v>)) <m c=47>&lt;=</m>
+                   <v>C</v> <m c=33>*</m> <a s=167>exp</a>(<v>a</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=38>-</m> <v>e</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+        <m c=12>==&gt;</m> (\<v>u</v>. <a s=20>integral</a> <a s=21>modular_fundamental_domain</a>
+                   (\<v>z</v>. <v>f</v> (<a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>) <m c=68>+</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a> <v>y</v>) (<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m>
+                        <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)) <m c=33>*</m>
+                 <a s=389>cexp</a>(<m c=103>--</m>(<a s=28>Cx</a>(<m c=45>&amp;</m>2) <m c=33>*</m> <a s=28>Cx</a> <a s=393>pi</a> <m c=33>*</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a>(real_of_int <v>n</v>) <m c=33>*</m>
+                         <a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>))))
+            <a s=110>integrable_on</a> interval[<a s=263>vec</a> 0,<a s=263>vec</a> 1] <m c=11>/\</m>
+            <a s=394>horocycle_coefficient</a>
+             (\<v>w</v>. <a s=20>integral</a> <a s=21>modular_fundamental_domain</a>
+                    (\<v>z</v>. <v>f</v> <v>w</v> (<a s=22>fractional_linear</a> <v>x</v> <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))) <v>n</v> <v>y</v> =
+            <a s=20>integral</a> <a s=21>modular_fundamental_domain</a>
+             (\<v>z</v>. <a s=394>horocycle_coefficient</a> (\<v>w</v>. <v>f</v> <v>w</v> (<a s=22>fractional_linear</a> <v>x</v> <v>z</v>)) <v>n</v> <v>y</v> <m c=6>/</m>
+                  <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))`</t>,
+  <m c=13>REPEAT</m> <m c=14>GEN_TAC</m> <m c=15>THEN</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m> <m c=16>REWRITE_TAC</m>[<a s=395>horocycle_coefficient</a>] <m c=15>THEN</m>
+  <m c=30>MP_TAC</m>(<m c=31>ISPECL</m>
+   [<t>`\<v>p</v>:<m c=66>real</m>^(<m c=85>1</m>,2)<m c=80>finite_sum</m>.
+        ((f:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>) (<a s=28>Cx</a>(<a s=312>drop</a>(<m c=96>fstcart</m> <v>p</v>)) <m c=68>+</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a> y)
+           (<a s=22>fractional_linear</a> x (<m c=97>sndcart</m> <v>p</v>)) <m c=6>/</m>
+         <a s=28>Cx</a>(<a s=29>Im</a>(<m c=97>sndcart</m> <v>p</v>) <m c=7>pow</m> 2)) <m c=33>*</m>
+        <a s=389>cexp</a>(<m c=103>--</m>(<a s=28>Cx</a>(<m c=45>&amp;</m>2) <m c=33>*</m> <a s=28>Cx</a> <a s=393>pi</a> <m c=33>*</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a>(real_of_int n) <m c=33>*</m>
+                <a s=28>Cx</a>(<a s=312>drop</a>(<m c=96>fstcart</m> <v>p</v>))))`</t>;
+    <t>`interval[<a s=263>vec</a> 0:<m c=66>real</m>^<m c=85>1</m>,<a s=263>vec</a> 1]`</t>;
+    <t>`<a s=21>modular_fundamental_domain</a>`</t>;
+    <t>`\<v>z</v>:<a s=16>complex</a>. (<m c=48>abs</m> C <m c=33>*</m> <a s=167>exp</a>(a <m c=7>pow</m> 2 <m c=6>/</m> (<m c=45>&amp;</m>4 <m c=33>*</m> e))) <a s=217>%</a> <a s=211>lift</a>(<a s=212>inv</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))`</t>]
+   <a s=304>MQI_FUBINI</a>) <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<m c=98>FSTCART_PASTECART</m>; <m c=99>SNDCART_PASTECART</m>; <a s=396>MEASURABLE_INTERVAL</a>;
+              <a s=242>LEBESGUE_MEASURABLE_MODULAR_FUNDAMENTAL_DOMAIN</a>] <m c=15>THEN</m>
+  <m c=69>ANTS_TAC</m> <m c=52>THENL</m>
+   [<m c=13>REPEAT</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+     [<m c=35>MATCH_MP_TAC</m> <a s=397>CONTINUOUS_ON_COMPLEX_MUL</a> <m c=15>THEN</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+       [<m c=35>MATCH_MP_TAC</m> <a s=219>CONTINUOUS_ON_COMPLEX_DIV</a> <m c=15>THEN</m> <m c=13>REPEAT</m> <m c=51>CONJ_TAC</m> <m c=52>THENL</m>
+         [<m c=35>MATCH_MP_TAC</m> <a s=363>MQI_CONTINUOUS_ON_PCROSS</a> <m c=15>THEN</m>
+          <m c=44>ASM_REWRITE_TAC</m>[<a s=107>MODULAR_FUNDAMENTAL_DOMAIN_SUBSET_UPPER_HALFPLANE</a>];
+          <m c=16>REWRITE_TAC</m>[<a s=220>CX_POW</a>] <m c=15>THEN</m> <m c=35>MATCH_MP_TAC</m> <a s=221>CONTINUOUS_ON_COMPLEX_POW</a> <m c=15>THEN</m>
+          <m c=75>SUBGOAL_THEN</m>
+           <t>`(\<v>p</v>:<m c=66>real</m>^(<m c=85>1</m>,2)<m c=80>finite_sum</m>. <a s=28>Cx</a>(<a s=29>Im</a>(<m c=97>sndcart</m> <v>p</v>))) =
+            (<a s=28>Cx</a> <m c=104>o</m> <a s=29>Im</a>) <m c=104>o</m> <m c=97>sndcart</m>`</t>
+          <m c=25>SUBST1_TAC</m> <m c=52>THENL</m> [<m c=16>REWRITE_TAC</m>[<m c=62>o_DEF</m>]; <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+          <m c=20>ASM_SMT_TAC</m>[<a s=400>CONTINUOUS_ON_COMPOSE</a>; <a s=377>LINEAR_CONTINUOUS_ON</a>;
+            <a s=379>LINEAR_SNDCART</a>; <a s=226>CONTINUOUS_ON_CX_IM</a>];
+          <m c=16>REWRITE_TAC</m>[<m c=100>FORALL_IN_PCROSS</m>; <m c=99>SNDCART_PASTECART</m>; <a s=227>CX_INJ</a>;
+                      <m c=63>REAL_POW_EQ_0</m>; <m c=105>ARITH_EQ</m>] <m c=15>THEN</m>
+          <m c=20>ASM_SMT_TAC</m>[<a s=230>IN_UPPER_HALFPLANE</a>;
+            <a s=107>MODULAR_FUNDAMENTAL_DOMAIN_SUBSET_UPPER_HALFPLANE</a>]];
+        <m c=20>ASM_SMT_TAC</m>[<m c=62>o_DEF</m>; <a s=400>CONTINUOUS_ON_COMPOSE</a>; <a s=377>LINEAR_CONTINUOUS_ON</a>;
+          <a s=378>LINEAR_FSTCART</a>; <a s=403>CONTINUOUS_ON_CEXP_2PI_II_INT</a>]];
+      <m c=20>ASM_SMT_TAC</m>[<a s=231>INTEGRABLE_CMUL</a>; <a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>;
+        <a s=243>MODULAR_FUNDAMENTAL_DOMAIN_FINITE_AREA</a>];
+      <m c=77>MAP_EVERY</m> <m c=36>X_GEN_TAC</m> [<t>`u:<m c=66>real</m>^<m c=85>1</m>`</t>; <t>`z:<a s=16>complex</a>`</t>] <m c=15>THEN</m> <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+      <m c=16>REWRITE_TAC</m>[<a s=404>COMPLEX_NORM_MUL</a>; <a s=405>NORM_CEXP_2PI_II_INT</a>; <m c=106>REAL_MUL_RID</m>;
+        <a s=233>DROP_CMUL</a>; <a s=234>LIFT_DROP</a>; <a s=235>COMPLEX_NORM_DIV</a>; <a s=236>COMPLEX_NORM_CX</a>; <m c=78>REAL_ABS_POW</m>;
+        <m c=79>REAL_POW2_ABS</m>; <m c=64>real_div</m>] <m c=15>THEN</m> <m c=20>ASM_SMT_TAC</m>[<m c=53>REAL_LE_RMUL</m>; <m c=65>REAL_LE_INV_EQ</m>;
+        <m c=59>REAL_LE_POW_2</m>; <a s=156>MQI_EXP_BOUND</a>; <a s=384>IM_ADD</a>; <a s=385>IM_CX</a>; <a s=386>IM_MUL_II</a>;
+        <a s=387>RE_CX</a>]];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=21>DISCH_THEN</m>(<m c=22>CONJUNCTS_THEN2</m> (<m c=107>LABEL_TAC</m> <g>"S1"</g>) (<m c=22>CONJUNCTS_THEN2</m>
+   (<m c=107>LABEL_TAC</m> <g>"S2"</g>) (<m c=22>CONJUNCTS_THEN2</m> (<m c=107>LABEL_TAC</m> <g>"I1"</g>) (<m c=22>CONJUNCTS_THEN2</m>
+     (<m c=107>LABEL_TAC</m> <g>"I2"</g>) (<m c=107>LABEL_TAC</m> <g>"SW"</g>))))) <m c=15>THEN</m>
+  <m c=75>SUBGOAL_THEN</m>
+   <t>`<m c=9>!</m><v>u</v>. <v>u</v> <m c=5>IN</m> interval[<a s=263>vec</a> 0:<m c=66>real</m>^<m c=85>1</m>,<a s=263>vec</a> 1]
+        <m c=12>==&gt;</m> <a s=20>integral</a> <a s=21>modular_fundamental_domain</a>
+             (\<v>z</v>. ((f:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>) (<a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>) <m c=68>+</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a> y)
+                     (<a s=22>fractional_linear</a> x <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)) <m c=33>*</m>
+                  <a s=389>cexp</a>(<m c=103>--</m>(<a s=28>Cx</a>(<m c=45>&amp;</m>2) <m c=33>*</m> <a s=28>Cx</a> <a s=393>pi</a> <m c=33>*</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a>(real_of_int n) <m c=33>*</m>
+                          <a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>)))) =
+            <a s=20>integral</a> <a s=21>modular_fundamental_domain</a>
+             (\<v>z</v>. f (<a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>) <m c=68>+</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a> y) (<a s=22>fractional_linear</a> x <v>z</v>) <m c=6>/</m>
+                  <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)) <m c=33>*</m>
+            <a s=389>cexp</a>(<m c=103>--</m>(<a s=28>Cx</a>(<m c=45>&amp;</m>2) <m c=33>*</m> <a s=28>Cx</a> <a s=393>pi</a> <m c=33>*</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a>(real_of_int n) <m c=33>*</m> <a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>)))`</t>
+  (<m c=107>LABEL_TAC</m> <g>"K1"</g>) <m c=52>THENL</m>
+   [<m c=36>X_GEN_TAC</m> <t>`u:<m c=66>real</m>^<m c=85>1</m>`</t> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+    <m c=35>MATCH_MP_TAC</m> <a s=410>INTEGRAL_COMPLEX_RMUL</a> <m c=15>THEN</m>
+    <m c=108>REMOVE_THEN</m> <g>"S1"</g> (<m c=30>MP_TAC</m> <m c=40>o</m> <m c=58>SPEC</m> <t>`u:<m c=66>real</m>^<m c=85>1</m>`</t>) <m c=15>THEN</m> <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+    <m c=21>DISCH_THEN</m>(<m c=30>MP_TAC</m> <m c=40>o</m> <m c=93>MATCH_MP</m> <a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>) <m c=15>THEN</m>
+    <m c=16>REWRITE_TAC</m>[<a s=413>INTEGRABLE_COMPLEX_RMUL_EQ</a>; <a s=414>CEXP_NZ</a>];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=75>SUBGOAL_THEN</m>
+   <t>`<m c=9>!</m><v>z</v>. <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a>
+        <m c=12>==&gt;</m> <a s=20>integral</a> (interval[<a s=263>vec</a> 0:<m c=66>real</m>^<m c=85>1</m>,<a s=263>vec</a> 1])
+             (\<v>u</v>. ((f:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>) (<a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>) <m c=68>+</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a> y)
+                     (<a s=22>fractional_linear</a> x <v>z</v>) <m c=6>/</m> <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)) <m c=33>*</m>
+                  <a s=389>cexp</a>(<m c=103>--</m>(<a s=28>Cx</a>(<m c=45>&amp;</m>2) <m c=33>*</m> <a s=28>Cx</a> <a s=393>pi</a> <m c=33>*</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a>(real_of_int n) <m c=33>*</m>
+                          <a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>)))) =
+            <a s=20>integral</a> (interval[<a s=263>vec</a> 0,<a s=263>vec</a> 1])
+             (\<v>u</v>. f (<a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>) <m c=68>+</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a> y) (<a s=22>fractional_linear</a> x <v>z</v>) <m c=33>*</m>
+                  <a s=389>cexp</a>(<m c=103>--</m>(<a s=28>Cx</a>(<m c=45>&amp;</m>2) <m c=33>*</m> <a s=28>Cx</a> <a s=393>pi</a> <m c=33>*</m> <a s=368>ii</a> <m c=33>*</m> <a s=28>Cx</a>(real_of_int n) <m c=33>*</m>
+                          <a s=28>Cx</a>(<a s=312>drop</a> <v>u</v>)))) <m c=6>/</m>
+            <a s=28>Cx</a>(<a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2)`</t>
+  (<m c=107>LABEL_TAC</m> <g>"K2"</g>) <m c=52>THENL</m>
+   [<m c=36>X_GEN_TAC</m> <t>`z:<a s=16>complex</a>`</t> <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+    <m c=75>SUBGOAL_THEN</m> <t>`<m c=45>&amp;</m>0 <m c=46>&lt;</m> <a s=29>Im</a> z`</t> <m c=23>ASSUME_TAC</m> <m c=52>THENL</m>
+     [<m c=109>ASM_MESON_TAC</m>[<a s=230>IN_UPPER_HALFPLANE</a>; <m c=19>SUBSET</m>;
+        <a s=107>MODULAR_FUNDAMENTAL_DOMAIN_SUBSET_UPPER_HALFPLANE</a>];
+      <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+    <m c=108>REMOVE_THEN</m> <g>"S2"</g> (<m c=30>MP_TAC</m> <m c=40>o</m> <m c=58>SPEC</m> <t>`z:<a s=16>complex</a>`</t>) <m c=15>THEN</m> <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m>
+    <m c=21>DISCH_THEN</m>(<m c=30>MP_TAC</m> <m c=40>o</m> <m c=93>MATCH_MP</m> <a s=232>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>) <m c=15>THEN</m>
+    <m c=26>ASM_SIMP_TAC</m>[<a s=126>complex_div</a>; <a s=417>SIMPLE_COMPLEX_ARITH</a> <t>`(a <m c=6>/</m> c) <m c=33>*</m> e = (a <m c=33>*</m> e) <m c=33>*</m> <a s=212>inv</a>
+      c`</t>; <a s=413>INTEGRABLE_COMPLEX_RMUL_EQ</a>; <a s=418>COMPLEX_INV_EQ_0</a>; <a s=227>CX_INJ</a>; <m c=63>REAL_POW_EQ_0</m>;
+      <m c=110>REAL_LT_IMP_NZ</m>; <a s=410>INTEGRAL_COMPLEX_RMUL</a>];
+    <m c=70>ALL_TAC</m>] <m c=15>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=421>INTEGRABLE_EQ</a>; <a s=104>INTEGRAL_EQ</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Fubini's theorem for the integral over the quotient: the Fourier          *)</c>
+<c>(* coefficient of the integral is the integral of the Fourier coefficients.  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=422>MODULAR_QUOTIENT_INTEGRAL_HOROCYCLE_COEFFICIENT</d> = <m c=8>prove</m>
+ (<t>`<m c=9>!</m><v>G</v> (<v>F</v>:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>) <v>n</v> <v>y</v> <v>C</v> <v>a</v> <v>e</v>.
+        <v>G</v> <a s=73>subgroup_of</a> <a s=19>modular_group</a> <m c=11>/\</m>
+        <m c=27>FINITE</m>(<a s=18>group_cosets</a> <a s=19>modular_group</a> <v>G</v>) <m c=11>/\</m>
+        (\<v>p</v>. <v>F</v> (<m c=96>fstcart</m> <v>p</v>) (<m c=97>sndcart</m> <v>p</v>)) <a s=214>continuous_on</a>
+        (<a s=46>upper_halfplane</a> <m c=81>PCROSS</m> <a s=46>upper_halfplane</a>) <m c=11>/\</m>
+        <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>y</v> <m c=11>/\</m> <m c=45>&amp;</m>0 <m c=46>&lt;</m> <v>e</v> <m c=11>/\</m>
+        (<m c=9>!</m><v>w</v> <v>x</v> <v>z</v>. <a s=29>Im</a> <v>w</v> = <v>y</v> <m c=11>/\</m> <v>x</v> <m c=5>IN</m> <a s=43>group_carrier</a> <a s=19>modular_group</a> <m c=11>/\</m>
+                 <v>z</v> <m c=5>IN</m> <a s=21>modular_fundamental_domain</a>
+                 <m c=12>==&gt;</m> <a s=215>norm</a>(<v>F</v> <v>w</v> (<a s=22>fractional_linear</a> <v>x</v> <v>z</v>)) <m c=47>&lt;=</m>
+                     <v>C</v> <m c=33>*</m> <a s=167>exp</a>(<v>a</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=38>-</m> <v>e</v> <m c=33>*</m> <a s=29>Im</a> <v>z</v> <m c=7>pow</m> 2))
+        <m c=12>==&gt;</m> <a s=394>horocycle_coefficient</a>
+              (\<v>w</v>. <a s=11>modular_quotient_integral</a> <v>G</v> (<v>F</v> <v>w</v>)) <v>n</v> <v>y</v> =
+            <a s=11>modular_quotient_integral</a> <v>G</v>
+              (\<v>z</v>. <a s=394>horocycle_coefficient</a> (\<v>w</v>. <v>F</v> <v>w</v> <v>z</v>) <v>n</v> <v>y</v>)`</t>,
+  <m c=77>MAP_EVERY</m> <m c=36>X_GEN_TAC</m>
+   [<t>`G:<m c=3>int</m>^2^2-&gt;<m c=4>bool</m>`</t>; <t>`f:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>`</t>; <t>`n:<m c=3>int</m>`</t>; <t>`y:<m c=66>real</m>`</t>;
+    <t>`C:<m c=66>real</m>`</t>; <t>`a:<m c=66>real</m>`</t>; <t>`e:<m c=66>real</m>`</t>] <m c=15>THEN</m>
+  <m c=29>STRIP_TAC</m> <m c=15>THEN</m>
+  <m c=30>MP_TAC</m>(<m c=111>GEN</m> <t>`c:<m c=3>int</m>^2^2-&gt;<m c=4>bool</m>`</t> (<m c=31>ISPECL</m>
+   [<t>`f:<a s=16>complex</a>-&gt;<a s=16>complex</a>-&gt;<a s=16>complex</a>`</t>; <t>`@<v>x</v>:<m c=3>int</m>^2^2. <v>x</v> <m c=5>IN</m> c`</t>; <t>`n:<m c=3>int</m>`</t>; <t>`y:<m c=66>real</m>`</t>;
+    <t>`C:<m c=66>real</m>`</t>; <t>`a:<m c=66>real</m>`</t>; <t>`e:<m c=66>real</m>`</t>] <a s=388>MQI_HOROCYCLE_FUBINI</a>)) <m c=15>THEN</m>
+  <m c=44>ASM_REWRITE_TAC</m>[] <m c=15>THEN</m> <m c=37>DISCH_TAC</m> <m c=15>THEN</m>
+  <m c=16>REWRITE_TAC</m>[<a s=6>modular_quotient_integral</a>] <m c=15>THEN</m>
+  <m c=89>GEN_REWRITE_TAC</m> <m c=112>LAND_CONV</m> [<a s=395>horocycle_coefficient</a>] <m c=15>THEN</m>
+  <m c=26>ASM_SIMP_TAC</m>[<m c=34>GSYM</m> <a s=154>VSUM_COMPLEX_RMUL</a>] <m c=15>THEN</m>
+  <m c=39>W</m>(<m c=30>MP_TAC</m> <m c=40>o</m> <m c=41>PART_MATCH</m> (<m c=42>lhand</m> <m c=40>o</m> <m c=43>rand</m>) <a s=155>INTEGRAL_VSUM</a> <m c=40>o</m> <m c=42>lhand</m> <m c=40>o</m> snd) <m c=15>THEN</m>
+  <m c=20>ASM_SMT_TAC</m>[<a s=101>VSUM_EQ</a>; <a s=395>horocycle_coefficient</a>; <a s=72>MQI_COSET_SELECT</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[1560,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2888,"../../hol-light/int.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[1553,"modular_group.ml.html"],[2802,"../../hol-light/Multivariate/integration.ml.html"],[2911,"../../hol-light/sets.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2786,"../../hol-light/Multivariate/canal.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2906,"../../hol-light/real.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2805,"../../hol-light/Multivariate/measure.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[1551,"modular_action.ml.html"],[1556,"petersson.ml.html"],[1540,"horocycle_coefficients.ml.html"],[2868,"../../hol-light/class.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2867,"../../hol-light/cart.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2864,"../../hol-light/calc_num.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,38132,3598],[1,1757,225],[2,39841,3823],[3,14,0],[4,103,0],[2,5776,631],[2,27952,2870],[5,150,27],[6,575,19],[4,104,20],[7,31,592],[2,44642,6279],[2,1065,6264],[8,114,75],[3,12,385],[9,1229,1245],[10,7575,1564],[11,108,81],[12,1717,932],[11,422,85],[11,218,84],[2,47507,6189],[13,39,680],[1,1783,261],[2,39867,6154],[3,76,378],[3,58,374],[3,48,372],[7,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[3,79,379],[14,1149,233],[4,110,1],[2,6709,747],[15,907,115],[2,4917,6043],[16,244,70],[2,47585,6201],[13,117,692],[10,30,1525],[2,4771,6041],[16,98,68],[11,182,82],[2,4832,6042],[16,159,69],[10,6731,1562],[2,5985,648],[15,183,16],[2,6320,697],[15,518,65],[2,5936,640],[15,134,8],[2,7614,820],[17,666,55],[10,6730,654],[10,5612,538],[2,47531,4875],[13,63,4],[2,47689,4909],[13,221,38],[2,47584,4886],[13,116,15],[2,27784,2842],[18,1875,62],[11,135,9],[11,315,37],[11,116,7],[11,280,33],[4,123,2],[10,2151,1542],[10,7577,739],[2,6441,711],[15,639,79],[2,6422,707],[15,620,75],[2,6051,664],[15,249,32],[2,6444,712],[15,642,80],[2,6206,685],[15,404,53],[2,7686,841],[17,738,76],[10,21534,1445],[4,132,3],[2,47602,6205],[13,134,696],[2,5154,6048],[16,481,75],[2,6490,721],[15,688,89],[2,6248,690],[15,446,58],[2,4967,581],[16,294,36],[10,23149,1508],[9,1281,179],[9,1314,185],[2,9444,1002],[19,24,2],[12,4565,255],[10,2238,228],[10,6955,686],[11,430,54],[4,150,4],[4,163,5],[12,1714,931],[7,130,572],[20,146,271],[2,29792,6077],[2,44741,6169],[3,68,376],[21,447,126],[2,4637,541],[22,373,43],[3,1525,256],[2,6384,705],[15,582,73],[2,6274,694],[15,472,62],[2,6234,689],[15,432,57],[3,75,8],[3,180,29],[23,3062,319],[4,179,6],[7,122,571],[20,842,281],[1,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[9,2662,1254],[9,1266,176],[3,380,78],[12,2324,141],[4,194,7],[2,96,108],[24,26,6],[2,98,109],[24,28,7],[2,5648,627],[6,447,15],[2,4286,498],[22,22,0],[2,1361,263],[8,410,41],[9,1704,236],[2,7623,824],[17,675,59],[3,1531,257],[12,2398,152],[4,218,8],[7,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[7,78,565],[20,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[25,451,777],[7,75,564],[20,274,273],[2,29920,6079],[2,44686,6161],[26,44818,2800],[7,142,573],[1,1776,259],[2,39860,6152],[2,44753,6170],[1,1723,215],[2,39807,3813],[2,6276,696],[15,474,64],[2,6340,699],[15,538,67],[2,5936,641],[15,134,9],[2,41829,4049],[27,644,137],[25,506,64],[2,41824,4048],[27,639,136],[2,41608,4004],[27,423,92],[25,573,70],[2,42094,4096],[27,909,184],[28,536,31],[28,690,33],[2,41007,3909],[2,41161,3911],[2,43702,4286],[29,557,40],[2,4922,576],[16,249,31],[2,42394,4145],[27,1209,233],[2,41286,3925],[2,43711,4287],[29,566,41],[27,101,13],[4,230,9],[30,6684,770],[9,3807,1269],[3,72,377],[12,9573,939],[31,6521,2543],[9,411,1243],[30,6750,266],[9,80,1240],[30,12223,499],[23,780,91],[3,509,103],[23,787,92],[2,7592,811],[17,644,46],[2,9438,1000],[19,18,0],[23,944,114],[3,481,97],[2,42140,4105],[27,955,193],[11,184,17],[12,2341,144],[12,9576,460],[9,3991,589],[9,3816,550],[3,1031,180],[3,524,106],[1,1782,232],[2,39866,3830],[2,41905,4062],[27,720,150],[4,253,10],[32,534,23],[33,226,5],[4,266,11],[1,1694,266],[2,39778,6278],[34,329,21],[23,1027,130],[2,8933,934],[35,16,0],[32,103,5],[4,276,12],[31,6660,784],[4,295,13],[7,105,570],[20,49,270],[2,29695,6076],[2,44716,6167],[9,2659,1253],[36,52,34],[31,3216,2535],[26,10968,2716],[9,87,1241],[12,11228,530],[12,5391,291],[12,5397,292],[2,6564,732],[15,762,100],[2,5979,646],[15,177,14],[2,7680,838],[17,732,73],[2,47646,4901],[13,178,30],[30,9386,375],[30,9093,341],[11,669,66],[12,9572,459],[9,3979,586],[9,427,93],[9,431,94],[31,3388,445],[26,10982,942],[2,42595,4174],[27,1410,262],[4,321,14],[2,4950,579],[16,277,34],[31,3937,501],[4,347,15],[31,7265,843],[2,6507,724],[15,705,92],[2,6268,693],[15,466,61],[34,506,31],[23,752,88],[2,5994,651],[15,192,19],[2,41819,4047],[27,634,135],[2,42375,4141],[27,1190,229],[4,395,16],[37,177,116],[2,56216,6282],[30,25,767],[37,551,113],[2,56590,6259],[37,180,109],[2,56219,6255],[9,3810,1270],[2,6473,717],[15,671,85],[31,12407,1267],[31,7189,831],[31,7461,860],[37,563,84],[2,56602,5976],[30,9075,337],[30,940,99],[30,6690,264],[2,9475,6266],[19,55,20],[9,4011,594],[9,510,111],[31,12080,1228],[12,9649,473],[12,8258,391],[30,29259,723],[30,6674,262],[30,28363,693],[2,48543,5071],[13,1075,200],[12,4508,248],[2,9082,952],[35,165,18],[12,9621,468],[12,9585,462],[2,8952,937],[35,35,3],[9,3934,575],[12,2301,137],[2,7610,818],[17,662,53],[2,4403,520],[22,139,22],[2,6194,682],[15,392,50],[2,6500,723],[15,698,91],[2,5702,629],[6,501,17],[30,29175,716],[2,4809,559],[16,136,14],[30,29040,711],[30,28875,710],[12,5385,290],[2,11269,1108],[38,981,71],[12,1713,114],[4,519,17],[37,185,110],[2,56224,6256],[37,188,111],[2,56227,6257],[3,61,375],[37,209,35],[2,56248,5927],[37,214,36],[2,56253,5928],[37,553,82],[2,56592,5974],[31,7202,834],[23,907,106],[31,7781,889],[9,4215,631],[9,4221,632],[2,6121,675],[15,319,43],[2,47802,4925],[13,334,54],[3,560,114],[3,552,112],[3,596,121],[3,536,108],[4,554,18],[25,17,774],[7,95,569],[2,44706,6166],[9,2656,1252],[25,1182,781],[34,1010,63],[34,1009,51],[30,123,19],[23,742,86],[2,9439,6051],[19,19,17],[31,7487,864],[2,32160,3337],[39,161,15],[34,676,41],[3,1005,177],[34,664,39],[28,116,22],[2,40587,3900],[2,6046,663],[15,244,31],[23,3069,320],[2,6093,673],[15,291,41],[23,3056,318],[25,238,19],[2,11267,1107],[38,979,70],[3,154,23],[3,936,165],[2,41556,3992],[27,371,80],[12,2424,155],[4,668,19],[2,4975,582],[16,302,37],[2,4409,521],[22,145,23]];window.HOLDOC_SETS=[[1,2],[3,4],[7,8,9,10],[12,13],[14,15],[23,24],[25,26,27],[30,31,32,33,34,35],[37,38],[39,40],[41,42],[44,45],[47,48],[50,51],[52,53],[54,55],[56,57],[60,61],[62,63],[64,65],[66,67],[75,76],[77,78],[79,80],[81,82],[83,84],[85,86],[89,90],[91,92],[93,94],[95,96],[97,98],[102,103],[111,112,113,114,115,116],[117,118],[120,121],[122,123],[124,125],[130,131,132,133,134,135,136],[141,142],[143,144],[145,146],[147,148],[149,150],[152,153],[157,158,159,160],[161,162,163,164,165,166],[168,169,170,171,172],[173,174,175,176],[177,178],[179,180],[181,182],[183,184],[185,186],[188,189],[190,191],[193,194],[195,196,197,198,199,200],[201,202],[203,204],[205,206,207,208],[222,223],[224,225],[228,229],[237,238],[239,240],[245,246],[249,250],[255,256,257,258,259,260],[267,268],[269,270],[271,272],[273,274],[284,285],[287,288],[292,293],[294,295],[298,299],[300,301],[302,303],[305,306],[308,309],[310,311],[313,314],[318,319],[323,324],[333,334],[336,337],[340,341],[344,345],[346,347],[348,349],[350,351],[352,353],[355,356],[360,361],[364,365],[366,367],[369,370],[371,372],[373,374],[380,381],[382,383],[390,391,392],[398,399],[401,402],[406,407],[408,409],[411,412],[415,416],[419,420],[423,424],[425,426]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

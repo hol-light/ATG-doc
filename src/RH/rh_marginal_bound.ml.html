@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_marginal_bound.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_marginal_bound.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_marginal_bound.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (14)</summary><ul class="outline"><li class="k-theorem"><a href="#L74" title="RH_VIEW_RES_KERNEL">RH_VIEW_RES_KERNEL</a></li>
+<li class="k-theorem"><a href="#L90" title="RH_MARGINAL_BOUND_EXPAND_CONGR">RH_MARGINAL_BOUND_EXPAND_CONGR</a></li>
+<li class="k-theorem"><a href="#L97" title="RH_PRICE_COST_SPECIALIZE">RH_PRICE_COST_SPECIALIZE</a></li>
+<li class="k-theorem"><a href="#L140" title="RH_MARGINAL_BOUND_STEP_COST_FORM">RH_MARGINAL_BOUND_STEP_COST_FORM</a></li>
+<li class="k-theorem"><a href="#L155" title="RH_MARGINAL_BOUND_STEP_CANON">RH_MARGINAL_BOUND_STEP_CANON</a></li>
+<li class="k-theorem"><a href="#L162" title="RH_MARGINAL_BOUND_STEP_OUT">RH_MARGINAL_BOUND_STEP_OUT</a></li>
+<li class="k-theorem"><a href="#L192" title="RH_MARGINAL_BOUND_STEP_CANON_FUN">RH_MARGINAL_BOUND_STEP_CANON_FUN</a></li>
+<li class="k-theorem"><a href="#L225" title="RH_MARGINAL_BOUND_STEP_REINDEX_GEN">RH_MARGINAL_BOUND_STEP_REINDEX_GEN</a></li>
+<li class="k-theorem"><a href="#L259" title="RH_MARGINAL_BOUND_KERNEL_STEP_GEN">RH_MARGINAL_BOUND_KERNEL_STEP_GEN</a></li>
+<li class="k-theorem"><a href="#L588" title="RH_MARGINAL_BOUND_AMPLIFYING">RH_MARGINAL_BOUND_AMPLIFYING</a></li>
+<li class="k-theorem"><a href="#L612" title="RH_MARGINAL_BOUND_RING_GROUP_SUM">RH_MARGINAL_BOUND_RING_GROUP_SUM</a></li>
+<li class="k-theorem"><a href="#L618" title="RH_MARGINAL_BOUND_LINEAR">RH_MARGINAL_BOUND_LINEAR</a></li>
+<li class="k-theorem"><a href="#L649" title="RH_MARGINAL_BOUND">RH_MARGINAL_BOUND</a></li>
+<li class="k-theorem"><a href="#L771" title="RH_MARGINAL_BOUND_CENTER">RH_MARGINAL_BOUND_CENTER</a></li></ul></details>
+<details open><summary>Loads (6)</summary><ul><li><a href="rh_marginal_linear_view.ml.html">RH/rh_marginal_linear_view.ml</a></li><li><a href="rh_marginal_kernel.ml.html">RH/rh_marginal_kernel.ml</a></li><li><a href="rh_marginal_interpolation.ml.html">RH/rh_marginal_interpolation.ml</a></li><li><a href="rh_spectral_price_specialization.ml.html">RH/rh_spectral_price_specialization.ml</a></li><li><a href="../Tensor/rh_price_view_restrictions.ml.html">Tensor/rh_price_view_restrictions.ml</a></li><li><a href="rh_label_centered_price.ml.html">RH/rh_label_centered_price.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="rh_marginal_third_read.ml.html">RH/rh_marginal_third_read.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="803"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Pricing the marginal degeneration. A restriction kernel over the ambient  *)</c>
+<c>(* ring (RH_VIEW_RES_KERNEL), the price inequality for polynomial            *)</c>
+<c>(* degeneration after extension of scalars on views                          *)</c>
+<c>(* (RH_PRICE_COST_SPECIALIZE), the cost comparison for a single degeneration *)</c>
+<c>(* with a kernel (RH_MARGINAL_BOUND_KERNEL_STEP_GEN), the marginal bound for *)</c>
+<c>(* scalar fields of characteristic q and the groups of integers modulo q^e   *)</c>
+<c>(* (RH_MARGINAL_BOUND), and its form for centered views                      *)</c>
+<c>(* (RH_MARGINAL_BOUND_CENTER).                                               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (conventions of RH/rh_marginal_linear_view.ml,                   *)</c>
+<c>(* RH/rh_marginal_kernel.ml and Tensor/rh_price_view_cost.ml).               *)</c>
+<c>(* - Prices: value functions P with rh_price k W (rh_triv_av k) P, sites     *)</c>
+<c>(*   real^N with origin vec 0 wherever centers occur. The views have FINITE  *)</c>
+<c>(*   carriers; tensors have values in ring_carrier k on the carrier. The     *)</c>
+<c>(*   tensor 1 is \z. ring_1 k.                                               *)</c>
+<c>(* - The fields of the extension of scalars are rings l:B ring with field l  *)</c>
+<c>(*   and INFINITE (ring_carrier l); ring homomorphisms are sg:A-&gt;B with      *)</c>
+<c>(*   ring_homomorphism (k,l) sg; polynomials as in                           *)</c>
+<c>(*   RH/rh_spectral_price_specialization.ml (poly_ring l (:1), poly_eval).   *)</c>
+<c>(*   Restriction of views is rh_view_res; RH_VIEW_RES_KERNEL is the case     *)</c>
+<c>(*   R = ring_carrier k of RH_VIEW_IRES_KERNEL (pure over k itself).         *)</c>
+<c>(* - RH_MARGINAL_BOUND_KERNEL_STEP_GEN: the kernel is the predicate          *)</c>
+<c>(*   rh_marginal_kernel l Is Js Ys Lz Mz n m center old added poly of        *)</c>
+<c>(*   RH/rh_marginal_kernel.ml, on a label set Ys of any type, matched with   *)</c>
+<c>(*   the finite set Xs:idx-&gt;bool (views need idx-coded labels) by an         *)</c>
+<c>(*   injective decoding dec (IMAGE dec Xs = Ys), with signals L:I-&gt;idx-&gt;H,   *)</c>
+<c>(*   M:J-&gt;idx-&gt;H inducing the same relations as Lz o dec and Mz o dec (H     *)</c>
+<c>(*   need not be finite: the signals take finitely many values on Xs). The   *)</c>
+<c>(*   n-fold multiple of a cost c is rh_bot_sum over the numbers below n of   *)</c>
+<c>(*   the constant c (as in Tensor/rh_price_basic.ml). x maps the carrier of  *)</c>
+<c>(*   V into Xs.                                                              *)</c>
+<c>(* - RH_MARGINAL_BOUND: the group is any idx group g isomorphic to           *)</c>
+<c>(*   integer_mod_group (q EXP e), with prime q and ring_char k = q.          *)</c>
+<c>(* - RH_MARGINAL_BOUND_CENTER: the group has abelian_group g and             *)</c>
+<c>(*   FINITE (group_carrier g); V has a FINITE nonempty carrier; the central  *)</c>
+<c>(*   price is rh_price_center k P (real valued).                             *)</c>
+<c>(* - Internal lemmas. RH_MARGINAL_BOUND_AMPLIFYING passes from the bounds    *)</c>
+<c>(*   between sums of n terms, for all n, to the bound for one term. In the   *)</c>
+<c>(*   proof of RH_MARGINAL_BOUND_KERNEL_STEP_GEN the output layout has atoms  *)</c>
+<c>(*   on canonical representatives of the n-tuples                            *)</c>
+<c>(*   (RH_MARGINAL_BOUND_STEP_CANON, _STEP_CANON_FUN); the format and the     *)</c>
+<c>(*   relation of the graph layout are RH_MARGINAL_BOUND_STEP_OUT; tuples of  *)</c>
+<c>(*   labels are ixpow codes (RH_MARGINAL_BOUND_STEP_REINDEX_GEN); the        *)</c>
+<c>(*   rewriting by RH_PRICE_COST_TPOW, RH_PRICE_COST_TMUL is                  *)</c>
+<c>(*   RH_MARGINAL_BOUND_STEP_COST_FORM. In RH_MARGINAL_BOUND the kernels of   *)</c>
+<c>(*   RH/rh_marginal_interpolation.ml (their labels are int functions, the    *)</c>
+<c>(*   tuples of residues modulo q EXP e over As) are moved to idx-coded       *)</c>
+<c>(*   labels through the isomorphism (RH_MARGINAL_BOUND_LINEAR,               *)</c>
+<c>(*   RH_MARGINAL_BOUND_RING_GROUP_SUM); the algebraic closure is that of     *)</c>
+<c>(*   Library/fieldtheory.ml. RH_MARGINAL_BOUND_EXPAND_CONGR is a congruence  *)</c>
+<c>(*   for rh_view_expand.                                                     *)</c>
+<c>(* The proofs also use RH_PRICE_COE_CENTER and RH_LABEL_CENTERED_PRICE_REP   *)</c>
+<c>(* of RH/rh_label_centered_price.ml.                                         *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 14 of the 15 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_marginal_linear_view.ml.html"><g>"RH/rh_marginal_linear_view.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_marginal_kernel.ml.html"><g>"RH/rh_marginal_kernel.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_marginal_interpolation.ml.html"><g>"RH/rh_marginal_interpolation.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_spectral_price_specialization.ml.html"><g>"RH/rh_spectral_price_specialization.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/rh_price_view_restrictions.ml.html"><g>"Tensor/rh_price_view_restrictions.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_label_centered_price.ml.html"><g>"RH/rh_label_centered_price.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Polynomial specialization on views.                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>RH_VIEW_RES_KERNEL</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>V</v>:(S)<a s=13>view</a>) (<v>V'</v>:(S)<a s=13>view</a>) (<v>L</v>:(S)<a s=14>layout</a>) <v>TT</v> <v>U</v> <v>g</v>.
+        <m c=5>FINITE</m> (<a s=17>rh_view_carrier</a> <v>V</v>) <m c=6>/\</m> <m c=5>FINITE</m> (<a s=17>rh_view_carrier</a> <v>V'</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V</v> <m c=6>/\</m> <v>y</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V'</v>
+               <m c=8>==&gt;</m> <v>TT</v> (<a s=24>ixpair</a> <v>x</v> <v>y</v>) <m c=7>IN</m> <a s=25>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+        <a s=26>rh_view_pure</a> <v>k</v>
+          (<a s=27>rh_view_prod</a> <v>V</v> (<a s=27>rh_view_prod</a> <v>V'</v> (<a s=28>tr_tensor_layout_view</a> <v>L</v>))) <v>g</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v> <v>z</v>. <v>x</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V</v> <m c=6>/\</m> <v>z</v> <m c=7>IN</m> <a s=29>tr_tensor_layout_fmt</a> <v>L</v>
+               <m c=8>==&gt;</m> <v>U</v> (<a s=24>ixpair</a> <v>x</v> <v>z</v>) =
+                   <a s=30>ring_sum</a> <v>k</v> (<a s=17>rh_view_carrier</a> <v>V'</v>)
+                     (\<v>y</v>. <a s=31>ring_mul</a> <v>k</v> (<v>TT</v> (<a s=24>ixpair</a> <v>x</v> <v>y</v>))
+                                     (<v>g</v> (<a s=24>ixpair</a> <v>x</v> (<a s=24>ixpair</a> <v>y</v> <v>z</v>)))))
+        <m c=8>==&gt;</m> <a s=32>rh_view_res</a> <v>k</v> (<a s=27>rh_view_prod</a> <v>V</v> <v>V'</v>) <v>TT</v>
+              (<a s=27>rh_view_prod</a> <v>V</v> (<a s=28>tr_tensor_layout_view</a> <v>L</v>)) <v>U</v>`</t>,
+  <m c=9>ASM_SMT_TAC</m>[<a s=35>rh_view_res</a>; <a s=36>RH_VIEW_IRES_KERNEL</a>; <a s=37>SUBRING_GENERATED_RING_CARRIER</a>]);;
+
+<k>let</k> <d s=38>RH_MARGINAL_BOUND_EXPAND_CONGR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>V</v>:(S)<a s=13>view</a>) <v>TT</v> <v>TT'</v> <v>y</v>.
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V</v> <m c=8>==&gt;</m> <v>TT</v> <v>x</v> = <v>TT'</v> <v>x</v>)
+        <m c=8>==&gt;</m> <a s=39>rh_view_expand</a> <v>k</v> <v>V</v> <v>TT</v> <v>y</v> = <a s=39>rh_view_expand</a> <v>k</v> <v>V</v> <v>TT'</v> <v>y</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<a s=48>rh_view_expand</a>; <a s=49>rh_view_push</a>] <m c=12>THEN</m>
+  <m c=14>MATCH_MP_TAC</m> <a s=52>RING_SUM_EQ</a> <m c=12>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<m c=16>IN_ELIM_THM</m>]);;
+
+<k>let</k> <d s=57>RH_PRICE_COST_SPECIALIZE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>W</v>:(S-&gt;<m c=17>bool</m>)-&gt;<m c=18>real</m>) (<v>P</v>:<a s=62>flex_price</a>)
+    (<v>l</v>:B <a s=12>ring</a>) (<v>sg</v>:A-&gt;B) (<v>V</v>:(S)<a s=13>view</a>) (<v>TT</v>:<a s=63>idx</a>-&gt;A) (<v>V'</v>:(S)<a s=13>view</a>) (<v>U</v>:<a s=63>idx</a>-&gt;A)
+    (<v>f</v>:<a s=63>idx</a>-&gt;(<m c=19>1</m>-&gt;<m c=20>num</m>)-&gt;B).
+     <a s=68>rh_price</a> <v>k</v> <v>W</v> (<a s=69>rh_triv_av</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+     <a s=70>field</a> <v>l</v> <m c=6>/\</m> <m c=21>INFINITE</m> (<a s=25>ring_carrier</a> <v>l</v>) <m c=6>/\</m> <a s=73>ring_homomorphism</a> (<v>k</v>,<v>l</v>) <v>sg</v> <m c=6>/\</m>
+     <m c=5>FINITE</m> (<a s=17>rh_view_carrier</a> <v>V</v>) <m c=6>/\</m> <m c=5>FINITE</m> (<a s=17>rh_view_carrier</a> <v>V'</v>) <m c=6>/\</m>
+     (<m c=4>!</m><v>x</v>. <v>x</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V</v> <m c=8>==&gt;</m> <v>TT</v> <v>x</v> <m c=7>IN</m> <a s=25>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+     (<m c=4>!</m><v>y</v>. <v>y</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V'</v> <m c=8>==&gt;</m> <v>U</v> <v>y</v> <m c=7>IN</m> <a s=25>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+     (<m c=4>!</m><v>y</v>. <v>y</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V'</v>
+          <m c=8>==&gt;</m> <v>f</v> <v>y</v> <m c=7>IN</m> <a s=25>ring_carrier</a> (<a s=74>poly_ring</a> <v>l</v> (:<m c=19>1</m>))) <m c=6>/\</m>
+     (<m c=4>!</m><v>t</v>. <v>t</v> <m c=7>IN</m> <a s=25>ring_carrier</a> <v>l</v> <m c=6>/\</m> <m c=22>~</m>(<v>t</v> = <a s=77>ring_0</a> <v>l</v>)
+          <m c=8>==&gt;</m> <a s=32>rh_view_res</a> <v>l</v> <v>V</v> (\<v>x</v>. <v>sg</v> (<v>TT</v> <v>x</v>)) <v>V'</v>
+                (\<v>y</v>. <a s=78>poly_eval</a> <v>l</v> (<v>f</v> <v>y</v>) <v>t</v>)) <m c=6>/\</m>
+     (<m c=4>!</m><v>y</v>. <v>y</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V'</v>
+          <m c=8>==&gt;</m> <a s=78>poly_eval</a> <v>l</v> (<v>f</v> <v>y</v>) (<a s=77>ring_0</a> <v>l</v>) = <v>sg</v> (<v>U</v> <v>y</v>))
+     <m c=8>==&gt;</m> <a s=79>rh_bot_le</a> (<a s=80>rh_price_cost</a> <v>k</v> <v>P</v> <v>V'</v> <v>U</v>) (<a s=80>rh_price_cost</a> <v>k</v> <v>P</v> <v>V</v> <v>TT</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<a s=83>rh_price_cost</a>] <m c=12>THEN</m>
+  <m c=14>MATCH_MP_TAC</m> <a s=84>RH_PRICE_VAL_SPECIALIZE</a> <m c=12>THEN</m>
+  <m c=24>MAP_EVERY</m> <m c=25>EXISTS_TAC</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`W:(S-&gt;<m c=17>bool</m>)-&gt;<m c=18>real</m>`</t>; <t>`l:B <a s=12>ring</a>`</t>; <t>`sg:A-&gt;B`</t>;
+                        <t>`<a s=39>rh_view_expand</a> (<a s=74>poly_ring</a> (l:B <a s=12>ring</a>) (:<m c=19>1</m>)) (V':(S)<a s=13>view</a>) f`</t>] <m c=12>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[<a s=91>RH_PRICE_VIEW_RESTRICTIONS_EXPAND_IN</a>] <m c=12>THEN</m> <m c=27>CONJ_TAC</m> <m c=28>THENL</m>
+   [<m c=29>X_GEN_TAC</m> <t>`t:B`</t> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=30>FIRST_X_ASSUM</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=33>SPEC</m> <t>`t:B`</t>) <m c=12>THEN</m>
+    <m c=26>ASM_REWRITE_TAC</m>[<a s=35>rh_view_res</a>; <a s=106>rh_view_i_res</a>; <a s=107>TR_TENSOR_LAYOUT_IRES_TOP</a>] <m c=12>THEN</m>
+    <m c=34>SUBGOAL_THEN</m>
+     <t>`(\<v>x</v>. (sg:A-&gt;B) (<a s=39>rh_view_expand</a> (k:A <a s=12>ring</a>) (V:(S)<a s=13>view</a>) TT <v>x</v>)) =
+      <a s=39>rh_view_expand</a> l V (\<v>x</v>. sg (TT <v>x</v>)) <m c=6>/\</m>
+      (\<v>y</v>. <a s=78>poly_eval</a> (l:B <a s=12>ring</a>)
+             (<a s=39>rh_view_expand</a> (<a s=74>poly_ring</a> l (:<m c=19>1</m>)) (V':(S)<a s=13>view</a>) f <v>y</v>) t) =
+      <a s=39>rh_view_expand</a> l V' (\<v>y</v>. <a s=78>poly_eval</a> l (f <v>y</v>) t)`</t>
+      (<k>fun</k> th -&gt; <m c=13>REWRITE_TAC</m>[<a href="#L127">th</a>]) <m c=12>THEN</m>
+    <m c=9>ASM_SMT_TAC</m>[<a s=110>RH_VIEW_EXPAND_HOM</a>; <a s=111>RING_HOMOMORPHISM_POLY_EVAL</a>];
+    <m c=29>X_GEN_TAC</m> <t>`y:<a s=63>idx</a>`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m>
+    <m c=31>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`<a s=74>poly_ring</a> (l:B <a s=12>ring</a>) (:<m c=19>1</m>)`</t>; <t>`l:B <a s=12>ring</a>`</t>;
+                   <t>`\<v>p</v>:(<m c=19>1</m>-&gt;<m c=20>num</m>)-&gt;B. <a s=78>poly_eval</a> (l:B <a s=12>ring</a>) <v>p</v> (<a s=77>ring_0</a> l)`</t>; <t>`V':(S)<a s=13>view</a>`</t>;
+                   <t>`f:<a s=63>idx</a>-&gt;(<m c=19>1</m>-&gt;<m c=20>num</m>)-&gt;B`</t>; <t>`y:<a s=63>idx</a>`</t>] <a s=110>RH_VIEW_EXPAND_HOM</a>) <m c=12>THEN</m>
+    <m c=9>ASM_SMT_TAC</m>[<a s=111>RING_HOMOMORPHISM_POLY_EVAL</a>; <a s=116>RING_0</a>; <a s=110>RH_VIEW_EXPAND_HOM</a>;
+      <a s=38>RH_MARGINAL_BOUND_EXPAND_CONGR</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Pricing a single degeneration.                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=117>RH_MARGINAL_BOUND_STEP_COST_FORM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>P</v>:<a s=62>flex_price</a>) (<v>Va</v>:(S)<a s=13>view</a>) (<v>Vb</v>:(S)<a s=13>view</a>)
+    <v>TA</v> <v>n</v> <v>n'</v>.
+        <a s=118>rh_flex_price</a> <v>k</v> (<a s=69>rh_triv_av</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+        <m c=5>FINITE</m> (<a s=17>rh_view_carrier</a> <v>Va</v>) <m c=6>/\</m> <m c=5>FINITE</m> (<a s=17>rh_view_carrier</a> <v>Vb</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>z</v>. <v>z</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>Va</v> <m c=8>==&gt;</m> <v>TA</v> <v>z</v> <m c=7>IN</m> <a s=25>ring_carrier</a> <v>k</v>)
+        <m c=8>==&gt;</m> <a s=119>rh_bot_add</a> (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n</v>} (\<v>i</v>. <a s=80>rh_price_cost</a> <v>k</v> <v>P</v> <v>Va</v> <v>TA</v>))
+                       (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n'</v>}
+                          (\<v>i</v>. <a s=80>rh_price_cost</a> <v>k</v> <v>P</v> <v>Vb</v> (\<v>z</v>. <a s=127>ring_1</a> <v>k</v>))) =
+            <a s=80>rh_price_cost</a> <v>k</v> <v>P</v> (<a s=27>rh_view_prod</a> (<a s=128>rh_view_pow</a> <v>Va</v> <v>n</v>) (<a s=128>rh_view_pow</a> <v>Vb</v> <v>n'</v>))
+              (<a s=129>tr_tensor_tmul</a> <v>k</v> (<a s=130>tr_tensor_tpow</a> <v>k</v> <v>TA</v> <v>n</v>) (\<v>z</v>. <a s=127>ring_1</a> <v>k</v>))`</t>,
+  <m c=15>ASM_SIMP_TAC</m>[<a s=131>RH_PRICE_COST_TMUL</a>; <a s=132>RH_VIEW_REL_POW</a>; <a s=133>TR_BASIC_FINITE_IXPOW</a>; <a s=134>RING_1</a>; <a s=135>tr_tensor_tpow</a>;
+    <a s=136>TR_TENSOR_TPI_APPLY</a>; <a s=137>RING_PRODUCT</a>; <a s=138>RH_PRICE_COST_TPOW</a>; <a s=139>rh_view_pow</a>; <a s=140>RH_PRICE_COST_PI_ONE</a>;
+    <m c=38>FINITE_NUMSEG_LT</m>]);;
+
+<k>let</k> <d s=143>RH_MARGINAL_BOUND_STEP_CANON</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>h</v>:<a s=63>idx</a>-&gt;C) (<v>D</v>:<a s=63>idx</a>-&gt;<m c=17>bool</m>).
+        <m c=39>?</m><v>can</v>:<a s=63>idx</a>-&gt;<a s=63>idx</a>.
+          (<m c=4>!</m><v>u</v>. <v>u</v> <m c=7>IN</m> <v>D</v> <m c=8>==&gt;</m> <v>can</v> <v>u</v> <m c=7>IN</m> <v>D</v> <m c=6>/\</m> <v>h</v> (<v>can</v> <v>u</v>) = <v>h</v> <v>u</v>) <m c=6>/\</m>
+          (<m c=4>!</m><v>u</v> <v>v</v>. <v>u</v> <m c=7>IN</m> <v>D</v> <m c=6>/\</m> <v>v</v> <m c=7>IN</m> <v>D</v> <m c=8>==&gt;</m> (<v>can</v> <v>u</v> = <v>can</v> <v>v</v> &lt;=&gt; <v>h</v> <v>u</v> = <v>h</v> <v>v</v>))`</t>,
+  <m c=40>MATCH_ACCEPT_TAC</m> <a s=148>RH_LABEL_CENTERED_PRICE_REP</a>);;
+
+<k>let</k> <d s=149>RH_MARGINAL_BOUND_STEP_OUT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>z0</v>:S) (<v>Is</v>:I-&gt;<m c=17>bool</m>) (<v>Js</v>:J-&gt;<m c=17>bool</m>) (<v>s</v>:I-&gt;S) (<v>r</v>:J-&gt;S) <v>X</v>
+    (<v>A</v>:I-&gt;<a s=63>idx</a>-&gt;<m c=17>bool</m>) (<v>B</v>:J-&gt;<a s=63>idx</a>-&gt;<m c=17>bool</m>).
+     <m c=5>FINITE</m> <v>Is</v> <m c=6>/\</m> <m c=5>FINITE</m> <v>Js</v> <m c=6>/\</m> <m c=5>FINITE</m> <v>X</v> <m c=6>/\</m> (<m c=4>!</m><v>i</v>. <m c=5>FINITE</m> (<v>A</v> <v>i</v>)) <m c=6>/\</m>
+     (<m c=4>!</m><v>j</v>. <m c=5>FINITE</m> (<v>B</v> <v>j</v>))
+     <m c=8>==&gt;</m> <a s=29>tr_tensor_layout_fmt</a>
+           (<a s=150>tr_tensor_layout_prod</a> (<a s=151>tr_tensor_layout_atom</a> <v>z0</v> <v>X</v>)
+              (<a s=150>tr_tensor_layout_prod</a>
+                 (<a s=152>tr_tensor_layout_pi</a> <v>Is</v> (\<v>i</v>. <a s=151>tr_tensor_layout_atom</a> (<v>s</v> <v>i</v>) (<v>A</v> <v>i</v>)))
+                 (<a s=152>tr_tensor_layout_pi</a> <v>Js</v> (\<v>j</v>. <a s=151>tr_tensor_layout_atom</a> (<v>r</v> <v>j</v>) (<v>B</v> <v>j</v>))))) =
+         <a s=153>ixprod</a> <v>X</v> (<a s=153>ixprod</a> (<a s=154>ixpi</a> <v>Is</v> <v>A</v>) (<a s=154>ixpi</a> <v>Js</v> <v>B</v>)) <m c=6>/\</m>
+         <m c=4>!</m><v>t</v> <v>p</v> <v>p'</v>.
+           <a s=155>tr_tensor_layout_rel</a>
+             (<a s=150>tr_tensor_layout_prod</a> (<a s=151>tr_tensor_layout_atom</a> <v>z0</v> <v>X</v>)
+                (<a s=150>tr_tensor_layout_prod</a>
+                   (<a s=152>tr_tensor_layout_pi</a> <v>Is</v> (\<v>i</v>. <a s=151>tr_tensor_layout_atom</a> (<v>s</v> <v>i</v>) (<v>A</v> <v>i</v>)))
+                   (<a s=152>tr_tensor_layout_pi</a> <v>Js</v> (\<v>j</v>. <a s=151>tr_tensor_layout_atom</a> (<v>r</v> <v>j</v>) (<v>B</v> <v>j</v>)))))
+             <v>t</v> <v>p</v> <v>p'</v> &lt;=&gt;
+           <v>p</v> <m c=7>IN</m> <a s=153>ixprod</a> <v>X</v> (<a s=153>ixprod</a> (<a s=154>ixpi</a> <v>Is</v> <v>A</v>) (<a s=154>ixpi</a> <v>Js</v> <v>B</v>)) <m c=6>/\</m>
+           <v>p'</v> <m c=7>IN</m> <a s=153>ixprod</a> <v>X</v> (<a s=153>ixprod</a> (<a s=154>ixpi</a> <v>Is</v> <v>A</v>) (<a s=154>ixpi</a> <v>Js</v> <v>B</v>)) <m c=6>/\</m>
+           (<v>t</v> = <v>z0</v> <m c=8>==&gt;</m> <a s=156>ixfst</a> <v>p</v> = <a s=156>ixfst</a> <v>p'</v>) <m c=6>/\</m>
+           (<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> <v>Is</v> <m c=6>/\</m> <v>t</v> = <v>s</v> <v>i</v>
+                <m c=8>==&gt;</m> <a s=157>ixapp</a> <v>Is</v> (<a s=156>ixfst</a> (<a s=158>ixsnd</a> <v>p</v>)) <v>i</v> = <a s=157>ixapp</a> <v>Is</v> (<a s=156>ixfst</a> (<a s=158>ixsnd</a> <v>p'</v>)) <v>i</v>) <m c=6>/\</m>
+           (<m c=4>!</m><v>j</v>. <v>j</v> <m c=7>IN</m> <v>Js</v> <m c=6>/\</m> <v>t</v> = <v>r</v> <v>j</v>
+                <m c=8>==&gt;</m> <a s=157>ixapp</a> <v>Js</v> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> <v>p</v>)) <v>j</v> = <a s=157>ixapp</a> <v>Js</v> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> <v>p'</v>)) <v>j</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=159>TR_TENSOR_LAYOUT_REL_PROD</a>; <a s=160>TR_TENSOR_LAYOUT_REL_PI</a>;
+               <a s=161>TR_TENSOR_LAYOUT_REL_ATOM</a>; <m c=41>ETA_AX</m>] <m c=12>THEN</m>
+  <m c=9>ASM_SMT_TAC</m>[<a s=164>TR_BASIC_IXPROD_FST_SND</a>; <a s=165>TR_BASIC_IXAPP_IN_IXPI</a>]);;
+
+<k>let</k> <d s=166>RH_MARGINAL_BOUND_STEP_CANON_FUN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>Is</v>:I-&gt;<m c=17>bool</m>) (<v>L</v>:I-&gt;<a s=63>idx</a>-&gt;G) (<v>X</v>:<a s=63>idx</a>-&gt;<m c=17>bool</m>) <v>n</v> (<v>c</v>:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>a</v> <v>u</v>.
+     <m c=5>FINITE</m> <v>Is</v> <m c=6>/\</m>
+     (<m c=4>!</m><v>i</v>. (<m c=4>!</m><v>u</v>. <v>u</v> <m c=7>IN</m> <a s=167>ixpow</a> <v>X</v> <v>n</v>
+               <m c=8>==&gt;</m> <v>c</v> <v>i</v> <v>u</v> <m c=7>IN</m> <a s=167>ixpow</a> <v>X</v> <v>n</v> <m c=6>/\</m>
+                   (<m c=4>!</m><v>h</v>. <v>h</v> <m c=37>&lt;</m> <v>n</v> <m c=8>==&gt;</m> <v>L</v> <v>i</v> (<a s=157>ixapp</a> {<v>h</v> | <v>h</v> <m c=37>&lt;</m> <v>n</v>} (<v>c</v> <v>i</v> <v>u</v>) <v>h</v>) =
+                                  <v>L</v> <v>i</v> (<a s=157>ixapp</a> {<v>h</v> | <v>h</v> <m c=37>&lt;</m> <v>n</v>} <v>u</v> <v>h</v>))) <m c=6>/\</m>
+          (<m c=4>!</m><v>u</v> <v>v</v>. <v>u</v> <m c=7>IN</m> <a s=167>ixpow</a> <v>X</v> <v>n</v> <m c=6>/\</m> <v>v</v> <m c=7>IN</m> <a s=167>ixpow</a> <v>X</v> <v>n</v>
+                 <m c=8>==&gt;</m> (<v>c</v> <v>i</v> <v>u</v> = <v>c</v> <v>i</v> <v>v</v> &lt;=&gt;
+                      <m c=4>!</m><v>h</v>. <v>h</v> <m c=37>&lt;</m> <v>n</v> <m c=8>==&gt;</m> <v>L</v> <v>i</v> (<a s=157>ixapp</a> {<v>h</v> | <v>h</v> <m c=37>&lt;</m> <v>n</v>} <v>u</v> <v>h</v>) =
+                                    <v>L</v> <v>i</v> (<a s=157>ixapp</a> {<v>h</v> | <v>h</v> <m c=37>&lt;</m> <v>n</v>} <v>v</v> <v>h</v>)))) <m c=6>/\</m>
+     <v>a</v> <m c=7>IN</m> <a s=154>ixpi</a> <v>Is</v> (\<v>i</v>. <m c=42>IMAGE</m> (<v>c</v> <v>i</v>) (<a s=167>ixpow</a> <v>X</v> <v>n</v>)) <m c=6>/\</m> <v>u</v> <m c=7>IN</m> <a s=167>ixpow</a> <v>X</v> <v>n</v>
+     <m c=8>==&gt;</m> ((<m c=4>!</m><v>i</v> <v>h</v>. <v>i</v> <m c=7>IN</m> <v>Is</v> <m c=6>/\</m> <v>h</v> <m c=37>&lt;</m> <v>n</v>
+                 <m c=8>==&gt;</m> <v>L</v> <v>i</v> (<a s=157>ixapp</a> {<v>h</v> | <v>h</v> <m c=37>&lt;</m> <v>n</v>} <v>u</v> <v>h</v>) =
+                     <v>L</v> <v>i</v> (<a s=157>ixapp</a> {<v>h</v> | <v>h</v> <m c=37>&lt;</m> <v>n</v>} (<a s=157>ixapp</a> <v>Is</v> <v>a</v> <v>i</v>) <v>h</v>)) &lt;=&gt;
+          <v>a</v> = <a s=170>ixfun</a> <v>Is</v> (\<v>i</v>. <v>c</v> <v>i</v> <v>u</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=43>DISCH_THEN</m>(<m c=44>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m> (<m c=44>CONJUNCTS_THEN2</m> (<m c=46>LABEL_TAC</m> <g>"c"</g>)
+    <m c=47>STRIP_ASSUME_TAC</m>)) <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> Is <m c=8>==&gt;</m> <m c=39>?</m><v>v</v>. <v>v</v> <m c=7>IN</m> <a s=167>ixpow</a> X n <m c=6>/\</m> <a s=157>ixapp</a> Is a <v>i</v> = (c:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v> <v>v</v>`</t>
+  (<m c=46>LABEL_TAC</m> <g>"av"</g>) <m c=28>THENL</m>
+   [<m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=31>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`Is:I-&gt;<m c=17>bool</m>`</t>; <t>`\<v>i</v>. <m c=42>IMAGE</m> ((c:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v>) (<a s=167>ixpow</a> X n)`</t>;
+                   <t>`a:<a s=63>idx</a>`</t>; <t>`i:I`</t>] <a s=165>TR_BASIC_IXAPP_IN_IXPI</a>) <m c=12>THEN</m>
+    <m c=26>ASM_REWRITE_TAC</m>[<m c=48>IN_IMAGE</m>] <m c=12>THEN</m> <m c=49>MESON_TAC</m>[];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=51>EQ_TAC</m> <m c=28>THENL</m>
+   [<m c=35>DISCH_TAC</m> <m c=12>THEN</m> <m c=14>MATCH_MP_TAC</m>(<m c=52>ISPEC</m> <t>`Is:I-&gt;<m c=17>bool</m>`</t> <a s=191>TR_BASIC_IXPI_EXT</a>) <m c=12>THEN</m>
+    <m c=24>MAP_EVERY</m> <m c=25>EXISTS_TAC</m> [<t>`\<v>i</v>. <m c=42>IMAGE</m> ((c:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v>) (<a s=167>ixpow</a> X n)`</t>;
+                          <t>`\<v>i</v>. <m c=42>IMAGE</m> ((c:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v>) (<a s=167>ixpow</a> X n)`</t>] <m c=12>THEN</m>
+    <m c=9>ASM_SMT_TAC</m>[<a s=192>TR_BASIC_IXFUN_IN_IXPI</a>; <a s=193>TR_BASIC_IXAPP_IXFUN</a>; <m c=53>FUN_IN_IMAGE</m>];
+    <m c=9>ASM_SMT_TAC</m>[<a s=193>TR_BASIC_IXAPP_IXFUN</a>]]);;
+
+<k>let</k> <d s=196>RH_MARGINAL_BOUND_STEP_REINDEX_GEN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>l</v>:B <a s=12>ring</a>) (<v>X</v>:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (<v>Ys</v>:Y-&gt;<m c=17>bool</m>) (<v>dec</v>:<a s=63>idx</a>-&gt;Y) <v>m</v> (<v>K</v>:(<m c=20>num</m>-&gt;Y)-&gt;B).
+        <m c=42>IMAGE</m> <v>dec</v> <v>X</v> = <v>Ys</v> <m c=6>/\</m> (<m c=4>!</m><v>v</v> <v>w</v>. <v>v</v> <m c=7>IN</m> <v>X</v> <m c=6>/\</m> <v>w</v> <m c=7>IN</m> <v>X</v> <m c=6>/\</m> <v>dec</v> <v>v</v> = <v>dec</v> <v>w</v> <m c=8>==&gt;</m> <v>v</v> = <v>w</v>)
+        <m c=8>==&gt;</m> <a s=30>ring_sum</a> <v>l</v> (<m c=54>cartesian_product</m> {h | h <m c=37>&lt;</m> <v>m</v>} (\<v>h</v>. <v>Ys</v>)) <v>K</v> =
+            <a s=30>ring_sum</a> <v>l</v> (<a s=167>ixpow</a> <v>X</v> <v>m</v>)
+              (\<v>y</v>. <v>K</v> (<m c=55>RESTRICTION</m> {h | h <m c=37>&lt;</m> <v>m</v>} (\<v>h</v>. <v>dec</v> (<a s=157>ixapp</a> {<v>h</v> | <v>h</v> <m c=37>&lt;</m> <v>m</v>} <v>y</v> <v>h</v>))))`</t>,
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=54>cartesian_product</m> {h | h <m c=37>&lt;</m> m} (\<v>h</v>. Ys) =
+    <m c=42>IMAGE</m> (\<v>y</v>. <m c=55>RESTRICTION</m> {h | h <m c=37>&lt;</m> m} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v> | <v>h</v> <m c=37>&lt;</m> m} <v>y</v> <v>h</v>)))
+          (<a s=167>ixpow</a> X m)`</t>
+  <m c=56>SUBST1_TAC</m> <m c=28>THENL</m>
+   [<m c=13>REWRITE_TAC</m>[<m c=57>EXTENSION</m>; <m c=48>IN_IMAGE</m>] <m c=12>THEN</m> <m c=29>X_GEN_TAC</m> <t>`z:<m c=20>num</m>-&gt;Y`</t> <m c=12>THEN</m> <m c=51>EQ_TAC</m> <m c=28>THENL</m>
+     [<m c=13>REWRITE_TAC</m>[<m c=58>cartesian_product</m>; <m c=16>IN_ELIM_THM</m>; <m c=59>EXTENSIONAL</m>] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+      <m c=25>EXISTS_TAC</m> <t>`<a s=170>ixfun</a> {h:<m c=20>num</m> | h <m c=37>&lt;</m> m} (\<v>h</v>. @<v>v</v>. <v>v</v> <m c=7>IN</m> X <m c=6>/\</m> (dec:<a s=63>idx</a>-&gt;Y) <v>v</v> = (z:<m c=20>num</m>-&gt;Y) <v>h</v>)`</t> <m c=12>THEN</m>
+      <m c=34>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>h</v>:<m c=20>num</m>. <v>h</v> <m c=37>&lt;</m> m <m c=8>==&gt;</m> (@<v>v</v>. <v>v</v> <m c=7>IN</m> X <m c=6>/\</m> (dec:<a s=63>idx</a>-&gt;Y) <v>v</v> = (z:<m c=20>num</m>-&gt;Y) <v>h</v>) <m c=7>IN</m> X <m c=6>/\</m>
+                                  dec (@<v>v</v>. <v>v</v> <m c=7>IN</m> X <m c=6>/\</m> dec <v>v</v> = z <v>h</v>) = z <v>h</v>`</t>
+      <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+       [<m c=9>ASM_SMT_TAC</m>[<m c=48>IN_IMAGE</m>];
+        <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+      <m c=9>ASM_SMT_TAC</m>[<m c=60>FUN_EQ_THM</m>; <m c=61>RESTRICTION</m>; <a s=213>TR_TENSOR_PRICE_POWER_IXAPP_IXFUN</a>;
+        <a s=214>TR_TENSOR_PRICE_POWER_IXFUN_IN_IXPOW</a>];
+      <m c=9>ASM_SMT_TAC</m>[<m c=62>RESTRICTION_IN_CARTESIAN_PRODUCT</m>; <m c=53>FUN_IN_IMAGE</m>;
+        <a s=217>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>]];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=63>W</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=64>PART_MATCH</m> (<m c=65>lhand</m> <m c=32>o</m> <m c=66>rand</m>) <a s=226>RING_SUM_IMAGE</a> <m c=32>o</m> <m c=65>lhand</m> <m c=32>o</m> snd) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m> <m c=28>THENL</m>
+   [<m c=24>MAP_EVERY</m> <m c=29>X_GEN_TAC</m> [<t>`y:<a s=63>idx</a>`</t>; <t>`y':<a s=63>idx</a>`</t>] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=14>MATCH_MP_TAC</m>(<m c=36>ISPECL</m> [<t>`{h:<m c=20>num</m> | h <m c=37>&lt;</m> m}`</t>; <t>`\<v>h</v>:<m c=20>num</m>. (X:<a s=63>idx</a>-&gt;<m c=17>bool</m>)`</t>;
+                         <t>`\<v>h</v>:<m c=20>num</m>. (X:<a s=63>idx</a>-&gt;<m c=17>bool</m>)`</t>] <a s=191>TR_BASIC_IXPI_EXT</a>) <m c=12>THEN</m>
+    <m c=13>REWRITE_TAC</m>[<m c=38>FINITE_NUMSEG_LT</m>; <m c=16>IN_ELIM_THM</m>] <m c=12>THEN</m>
+    <m c=9>ASM_SMT_TAC</m>[<a s=229>ixpow</a>; <a s=217>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>; <m c=61>RESTRICTION</m>];
+    <m c=43>DISCH_THEN</m> <m c=56>SUBST1_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<m c=68>o_DEF</m>]]);;
+
+<k>let</k> <d s=232>RH_MARGINAL_BOUND_KERNEL_STEP_GEN</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>l</v>:B <a s=12>ring</a>) (<v>Is</v>:I-&gt;<m c=17>bool</m>) (<v>Js</v>:J-&gt;<m c=17>bool</m>) (<v>Ys</v>:Y-&gt;<m c=17>bool</m>)
+    (<v>Lz</v>:I-&gt;Y-&gt;G) (<v>Mz</v>:J-&gt;Y-&gt;G) <v>n</v> <v>m</v> <v>center</v> <v>old</v> <v>added</v> <v>poly</v>
+    (<v>k</v>:A <a s=12>ring</a>) (<v>W</v>:(<m c=18>real</m>^N-&gt;<m c=17>bool</m>)-&gt;<m c=18>real</m>)
+    (<v>P</v>:(<m c=18>real</m>^N)<a s=14>layout</a>-&gt;(<a s=63>idx</a>-&gt;A)-&gt;<m c=18>real</m> <m c=69>option</m>) (<v>sg</v>:A-&gt;B)
+    (<v>Xs</v>:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (<v>dec</v>:<a s=63>idx</a>-&gt;Y) (<v>L</v>:I-&gt;<a s=63>idx</a>-&gt;H) (<v>M</v>:J-&gt;<a s=63>idx</a>-&gt;H)
+    (<v>s</v>:I-&gt;<m c=18>real</m>^N) (<v>r</v>:J-&gt;<m c=18>real</m>^N) (<v>V</v>:(<m c=18>real</m>^N)<a s=13>view</a>) (<v>TT</v>:<a s=63>idx</a>-&gt;A) (<v>x</v>:<a s=63>idx</a>-&gt;<a s=63>idx</a>).
+     <a s=235>rh_marginal_kernel</a> <v>l</v> <v>Is</v> <v>Js</v> <v>Ys</v> <v>Lz</v> <v>Mz</v> <v>n</v> <v>m</v> <v>center</v> <v>old</v> <v>added</v> <v>poly</v> <m c=6>/\</m>
+     <m c=21>INFINITE</m> (<a s=25>ring_carrier</a> <v>l</v>) <m c=6>/\</m>
+     <a s=68>rh_price</a> <v>k</v> <v>W</v> (<a s=69>rh_triv_av</a> <v>k</v>) <v>P</v> <m c=6>/\</m> <a s=73>ring_homomorphism</a> (<v>k</v>,<v>l</v>) <v>sg</v> <m c=6>/\</m>
+     <m c=5>FINITE</m> <v>Xs</v> <m c=6>/\</m> <m c=42>IMAGE</m> <v>dec</v> <v>Xs</v> = <v>Ys</v> <m c=6>/\</m>
+     (<m c=4>!</m><v>v</v> <v>w</v>. <v>v</v> <m c=7>IN</m> <v>Xs</v> <m c=6>/\</m> <v>w</v> <m c=7>IN</m> <v>Xs</v> <m c=6>/\</m> <v>dec</v> <v>v</v> = <v>dec</v> <v>w</v> <m c=8>==&gt;</m> <v>v</v> = <v>w</v>) <m c=6>/\</m>
+     (<m c=4>!</m><v>i</v> <v>v</v> <v>w</v>. <v>i</v> <m c=7>IN</m> <v>Is</v> <m c=6>/\</m> <v>v</v> <m c=7>IN</m> <v>Xs</v> <m c=6>/\</m> <v>w</v> <m c=7>IN</m> <v>Xs</v>
+              <m c=8>==&gt;</m> (<v>L</v> <v>i</v> <v>v</v> = <v>L</v> <v>i</v> <v>w</v> &lt;=&gt; <v>Lz</v> <v>i</v> (<v>dec</v> <v>v</v>) = <v>Lz</v> <v>i</v> (<v>dec</v> <v>w</v>))) <m c=6>/\</m>
+     (<m c=4>!</m><v>j</v> <v>v</v> <v>w</v>. <v>j</v> <m c=7>IN</m> <v>Js</v> <m c=6>/\</m> <v>v</v> <m c=7>IN</m> <v>Xs</v> <m c=6>/\</m> <v>w</v> <m c=7>IN</m> <v>Xs</v>
+              <m c=8>==&gt;</m> (<v>M</v> <v>j</v> <v>v</v> = <v>M</v> <v>j</v> <v>w</v> &lt;=&gt; <v>Mz</v> <v>j</v> (<v>dec</v> <v>v</v>) = <v>Mz</v> <v>j</v> (<v>dec</v> <v>w</v>))) <m c=6>/\</m>
+     <m c=5>FINITE</m> (<a s=17>rh_view_carrier</a> <v>V</v>) <m c=6>/\</m>
+     (<m c=4>!</m><v>y</v>. <v>y</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V</v> <m c=8>==&gt;</m> <v>TT</v> <v>y</v> <m c=7>IN</m> <a s=25>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+     (<m c=4>!</m><v>y</v>. <v>y</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V</v> <m c=8>==&gt;</m> <v>x</v> <v>y</v> <m c=7>IN</m> <v>Xs</v>) <m c=6>/\</m>
+     <a s=236>rh_view_has</a> <v>V</v> (<a s=237>vec</a> 0) <v>x</v> <m c=6>/\</m>
+     <a s=238>rh_view_le</a>
+       (<a s=239>rh_view_comap</a> (<a s=17>rh_view_carrier</a> <v>V</v>) (<a s=240>rh_marginal_observe</a> <v>Xs</v> <v>Is</v> <v>s</v> <v>L</v>) <v>x</v>) <v>V</v>
+     <m c=8>==&gt;</m> <a s=79>rh_bot_le</a>
+           (<a s=119>rh_bot_add</a>
+              (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n</v>}
+                 (\<v>i</v>. <a s=80>rh_price_cost</a> <v>k</v> <v>P</v>
+                        (<a s=241>rh_view_sup</a> <v>V</v>
+                           (<a s=239>rh_view_comap</a> (<a s=17>rh_view_carrier</a> <v>V</v>)
+                              (<a s=240>rh_marginal_observe</a> <v>Xs</v> <v>Js</v> <v>r</v> <v>M</v>) <v>x</v>)) <v>TT</v>))
+              (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n</v>}
+                 (\<v>i</v>. <a s=80>rh_price_cost</a> <v>k</v> <v>P</v>
+                        (<a s=242>rh_view_center</a> (<a s=240>rh_marginal_observe</a> <v>Xs</v> <v>Is</v> <v>s</v> <v>L</v>))
+                        (\<v>z</v>. <a s=127>ring_1</a> <v>k</v>))))
+           (<a s=119>rh_bot_add</a>
+              (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n</v>} (\<v>i</v>. <a s=80>rh_price_cost</a> <v>k</v> <v>P</v> <v>V</v> <v>TT</v>))
+              (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>m</v>}
+                 (\<v>i</v>. <a s=80>rh_price_cost</a> <v>k</v> <v>P</v>
+                        (<a s=242>rh_view_center</a>
+                           (<a s=241>rh_view_sup</a> (<a s=240>rh_marginal_observe</a> <v>Xs</v> <v>Is</v> <v>s</v> <v>L</v>)
+                                        (<a s=240>rh_marginal_observe</a> <v>Xs</v> <v>Js</v> <v>r</v> <v>M</v>)))
+                        (\<v>z</v>. <a s=127>ring_1</a> <v>k</v>))))`</t>,
+  <k>let</k> HAS_DECOMP_TAC =
+    <m c=13>REWRITE_TAC</m>[<a s=243>rh_view_has</a>] <m c=12>THEN</m>
+  <m c=24>MAP_EVERY</m> <m c=29>X_GEN_TAC</m> [<t>`w:<a s=63>idx</a>`</t>; <t>`w':<a s=63>idx</a>`</t>] <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=244>RH_VIEW_REL_PROD</a>; <a s=245>TR_TENSOR_LAYOUT_REL_VIEW</a>] <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"orel"</g> (<k>fun</k> th -&gt; <m c=13>REWRITE_TAC</m>[<a href="#L304">th</a>]) <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=132>RH_VIEW_REL_POW</a>; <a s=248>RH_VIEW_REL_CENTER</a>; <a s=249>RH_VIEW_REL_SUP</a>] <m c=12>THEN</m>
+  <m c=71>SIMP_TAC</m>[<a s=252>RH_MARGINAL_OBSERVE_REL</a>; <m c=72>ASSUME</m> <t>`<m c=5>FINITE</m> (Is:I-&gt;<m c=17>bool</m>)`</t>;
+           <m c=72>ASSUME</m> <t>`<m c=5>FINITE</m> (Js:J-&gt;<m c=17>bool</m>)`</t>] <m c=12>THEN</m>
+  <m c=11>STRIP_TAC</m> <k>in</k>
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=73>UNDISCH_THEN</m>
+   <t>`<m c=4>!</m><v>v</v> <v>w</v>. <v>v</v> <m c=7>IN</m> Xs <m c=6>/\</m> <v>w</v> <m c=7>IN</m> Xs <m c=6>/\</m> (dec:<a s=63>idx</a>-&gt;Y) <v>v</v> = dec <v>w</v> <m c=8>==&gt;</m> <v>v</v> = <v>w</v>`</t>
+   (<k>fun</k> decinj -&gt;
+  ((<m c=74>FIRST_ASSUM</m>(<m c=45>ASSUME_TAC</m> <m c=32>o</m> <m c=75>MATCH_MP</m> <a s=261>RH_PRICE_FLEX_PRICE</a>) <m c=12>THEN</m>
+  <m c=74>FIRST_ASSUM</m>(<m c=46>LABEL_TAC</m> <g>"kern"</g> <m c=32>o</m> <m c=76>GEN_REWRITE_RULE</m> <m c=77>I</m> [<a s=266>rh_marginal_kernel</a>]) <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<a s=70>field</a> (l:B <a s=12>ring</a>) <m c=6>/\</m> <m c=5>FINITE</m> (Is:I-&gt;<m c=17>bool</m>) <m c=6>/\</m> <m c=5>FINITE</m> (Js:J-&gt;<m c=17>bool</m>)`</t>
+  <m c=47>STRIP_ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=70>USE_THEN</m> <g>"kern"</g> (<k>fun</k> th -&gt; <m c=13>REWRITE_TAC</m>[<a href="#L317">th</a>]); <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=30>FIRST_X_ASSUM</m>(<m c=46>LABEL_TAC</m> <g>"relM"</g> <m c=32>o</m> <m c=78>check</m> (<k>fun</k> th -&gt;
+    <m c=79>free_in</m> <t>`M:J-&gt;<a s=63>idx</a>-&gt;H`</t> (<m c=80>concl</m> <a href="#L318">th</a>))) <m c=12>THEN</m>
+  <m c=30>FIRST_X_ASSUM</m>(<m c=46>LABEL_TAC</m> <g>"relL"</g> <m c=32>o</m> <m c=78>check</m> (<k>fun</k> th -&gt;
+    <m c=81>is_forall</m> (<m c=80>concl</m> <a href="#L320">th</a>) &amp;&amp; <m c=79>free_in</m> <t>`L:I-&gt;<a s=63>idx</a>-&gt;H`</t> (<m c=80>concl</m> <a href="#L320">th</a>))) <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>v</v>. <v>v</v> <m c=7>IN</m> Xs <m c=8>==&gt;</m> (dec:<a s=63>idx</a>-&gt;Y) <v>v</v> <m c=7>IN</m> Ys`</t> (<m c=46>LABEL_TAC</m> <g>"decin"</g>) <m c=28>THENL</m>
+   [<m c=82>UNDISCH_TAC</m> <t>`<m c=42>IMAGE</m> (dec:<a s=63>idx</a>-&gt;Y) Xs = Ys`</t> <m c=12>THEN</m> <m c=43>DISCH_THEN</m>(<m c=56>SUBST1_TAC</m> <m c=32>o</m> <m c=83>SYM</m>) <m c=12>THEN</m>
+    <m c=13>REWRITE_TAC</m>[<m c=53>FUN_IN_IMAGE</m>]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=17>rh_view_carrier</a> (<a s=240>rh_marginal_observe</a> Xs (Is:I-&gt;<m c=17>bool</m>) (s:I-&gt;<m c=18>real</m>^N) (L:I-&gt;<a s=63>idx</a>-&gt;H)) = Xs <m c=6>/\</m>
+    <a s=17>rh_view_carrier</a> (<a s=240>rh_marginal_observe</a> Xs (Js:J-&gt;<m c=17>bool</m>) (r:J-&gt;<m c=18>real</m>^N) (M:J-&gt;<a s=63>idx</a>-&gt;H)) = Xs`</t>
+  <m c=47>STRIP_ASSUME_TAC</m> <m c=28>THENL</m> [<m c=15>ASM_SIMP_TAC</m>[<a s=252>RH_MARGINAL_OBSERVE_REL</a>]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=17>rh_view_carrier</a> (<a s=241>rh_view_sup</a> V (<a s=239>rh_view_comap</a> (<a s=17>rh_view_carrier</a> V)
+       (<a s=240>rh_marginal_observe</a> Xs (Js:J-&gt;<m c=17>bool</m>) (r:J-&gt;<m c=18>real</m>^N) (M:J-&gt;<a s=63>idx</a>-&gt;H)) x)) =
+    <a s=17>rh_view_carrier</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)`</t>
+  <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=26>ASM_REWRITE_TAC</m>[<a s=249>RH_VIEW_REL_SUP</a>; <a s=279>RH_VIEW_REL_COMAP</a>] <m c=12>THEN</m> <m c=84>ASM</m> <m c=85>SET_TAC</m>[]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=117>RH_MARGINAL_BOUND_STEP_COST_FORM</a>; <a s=248>RH_VIEW_REL_CENTER</a>; <a s=249>RH_VIEW_REL_SUP</a>;
+               <m c=86>INTER_IDEMPOT</m>]) <m c=12>THEN</m>
+(<m c=31>MP_TAC</m>(<m c=87>GEN</m> <t>`i:I`</t> (<m c=36>ISPECL</m>
+    [<t>`\<v>u</v>:<a s=63>idx</a>. <m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (L:I-&gt;<a s=63>idx</a>-&gt;H) i (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} <v>u</v> <v>h</v>))`</t>;
+     <t>`(<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t>] <a s=143>RH_MARGINAL_BOUND_STEP_CANON</a>)) <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<m c=88>SKOLEM_THM</m>; <m c=89>RESTRICTION_EXTENSION</m>; <m c=16>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <m c=43>DISCH_THEN</m>(<m c=90>X_CHOOSE_THEN</m> <t>`canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>`</t> (<m c=46>LABEL_TAC</m> <g>"cL"</g>)) <m c=12>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=87>GEN</m> <t>`j:J`</t> (<m c=36>ISPECL</m>
+    [<t>`\<v>u</v>:<a s=63>idx</a>. <m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (M:J-&gt;<a s=63>idx</a>-&gt;H) j (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} <v>u</v> <v>h</v>))`</t>;
+     <t>`(<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t>] <a s=143>RH_MARGINAL_BOUND_STEP_CANON</a>)) <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<m c=88>SKOLEM_THM</m>; <m c=89>RESTRICTION_EXTENSION</m>; <m c=16>IN_ELIM_THM</m>] <m c=12>THEN</m>
+  <m c=43>DISCH_THEN</m>(<m c=90>X_CHOOSE_THEN</m> <t>`canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>`</t> (<m c=46>LABEL_TAC</m> <g>"cM"</g>))) <m c=12>THEN</m>
+(<m c=34>SUBGOAL_THEN</m> <t>`<m c=5>FINITE</m> (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n) <m c=6>/\</m> <m c=5>FINITE</m> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)) n)`</t> <m c=47>STRIP_ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=15>ASM_SIMP_TAC</m>[<a s=133>TR_BASIC_FINITE_IXPOW</a>]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=91>BETA_RULE</m>(<m c=36>ISPECL</m>
+    [<t>`<a s=237>vec</a> 0:<m c=18>real</m>^N`</t>; <t>`Is:I-&gt;<m c=17>bool</m>`</t>; <t>`Js:J-&gt;<m c=17>bool</m>`</t>; <t>`s:I-&gt;<m c=18>real</m>^N`</t>; <t>`r:J-&gt;<m c=18>real</m>^N`</t>; <t>`(<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t>;
+     <t>`\<v>i</v>. <m c=42>IMAGE</m> ((canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v>) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t>; <t>`\<v>j</v>. <m c=42>IMAGE</m> ((canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>j</v>) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t>]
+    <a s=149>RH_MARGINAL_BOUND_STEP_OUT</a>)) <m c=12>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<m c=92>FINITE_IMAGE</m>] <m c=12>THEN</m>
+  <m c=43>DISCH_THEN</m>(<m c=44>CONJUNCTS_THEN2</m> (<m c=46>LABEL_TAC</m> <g>"ofmt"</g>) (<m c=46>LABEL_TAC</m> <g>"orel"</g>)) <m c=12>THEN</m>
+  <m c=93>ABBREV_TAC</m>
+   <t>`Lo = <a s=150>tr_tensor_layout_prod</a> (<a s=151>tr_tensor_layout_atom</a> (<a s=237>vec</a> 0:<m c=18>real</m>^N) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n))
+          (<a s=150>tr_tensor_layout_prod</a>
+             (<a s=152>tr_tensor_layout_pi</a> (Is:I-&gt;<m c=17>bool</m>)
+                (\<v>i</v>. <a s=151>tr_tensor_layout_atom</a> ((s:I-&gt;<m c=18>real</m>^N) <v>i</v>)
+                       (<m c=42>IMAGE</m> ((canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v>) (<a s=167>ixpow</a> Xs n))))
+             (<a s=152>tr_tensor_layout_pi</a> (Js:J-&gt;<m c=17>bool</m>)
+                (\<v>j</v>. <a s=151>tr_tensor_layout_atom</a> ((r:J-&gt;<m c=18>real</m>^N) <v>j</v>)
+                       (<m c=42>IMAGE</m> ((canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>j</v>) (<a s=167>ixpow</a> Xs n)))))`</t>) <m c=12>THEN</m>
+(<m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>e</v>. <v>e</v> <m c=7>IN</m> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)) n) <m c=8>==&gt;</m> (<a s=170>ixfun</a> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} <v>e</v> <v>h</v>))) <m c=7>IN</m> (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t>
+  (<m c=46>LABEL_TAC</m> <g>"xe"</g>) <m c=28>THENL</m>
+   [<m c=15>ASM_SIMP_TAC</m>[<a s=214>TR_TENSOR_PRICE_POWER_IXFUN_IN_IXPOW</a>; <a s=217>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`(<m c=4>!</m><v>z</v>. <a s=130>tr_tensor_tpow</a> (k:A <a s=12>ring</a>) (TT:<a s=63>idx</a>-&gt;A) n <v>z</v> <m c=7>IN</m> <a s=25>ring_carrier</a> k) <m c=6>/\</m>
+    (<m c=4>!</m><v>z</v>. <a s=129>tr_tensor_tmul</a> k (<a s=130>tr_tensor_tpow</a> k TT n) (\<v>z</v>. <a s=127>ring_1</a> k) <v>z</v> <m c=7>IN</m> <a s=25>ring_carrier</a> k)`</t>
+  <m c=47>STRIP_ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=71>SIMP_TAC</m>[<a s=300>TR_TENSOR_TMUL_APPLY</a>; <a s=301>TR_TENSOR_TPOW_APPLY</a>; <a s=302>RING_MUL</a>; <a s=134>RING_1</a>; <a s=137>RING_PRODUCT</a>];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=93>ABBREV_TAC</m>
+   <t>`gm = \<v>z</v>:<a s=63>idx</a>. <a s=24>ixpair</a> (<a s=156>ixfst</a> <v>z</v>) (<a s=24>ixpair</a> (<a s=158>ixsnd</a> <v>z</v>) (<a s=24>ixpair</a>
+           (<a s=170>ixfun</a> (Is:I-&gt;<m c=17>bool</m>) (\<v>i</v>. (canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v> (<a s=158>ixsnd</a> <v>z</v>)))
+           (<a s=170>ixfun</a> (Js:J-&gt;<m c=17>bool</m>) (\<v>j</v>. (canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>j</v>
+              (<a s=170>ixfun</a> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n}
+                 (\<v>h</v>. (x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=156>ixfst</a> <v>z</v>) <v>h</v>)))))))`</t> <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>w</v>. <v>w</v> <m c=7>IN</m> <a s=153>ixprod</a> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)) n) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)
+        <m c=8>==&gt;</m> (gm:<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>w</v> <m c=7>IN</m>
+            <a s=153>ixprod</a> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> V) n)
+              (<a s=153>ixprod</a> (<a s=167>ixpow</a> Xs n)
+                 (<a s=153>ixprod</a> (<a s=154>ixpi</a> (Is:I-&gt;<m c=17>bool</m>) (\<v>i</v>. <m c=42>IMAGE</m> ((canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v>) (<a s=167>ixpow</a> Xs n)))
+                         (<a s=154>ixpi</a> (Js:J-&gt;<m c=17>bool</m>) (\<v>j</v>. <m c=42>IMAGE</m> ((canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>j</v>) (<a s=167>ixpow</a> Xs n)))))`</t>
+  (<m c=46>LABEL_TAC</m> <g>"gin"</g>) <m c=28>THENL</m>
+   [<m c=94>EXPAND_TAC</m> <g>"gm"</g> <m c=12>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<a s=305>TR_BASIC_FORALL_IN_IXPROD</a>; <a s=306>TR_BASIC_IXPAIR</a>;
+      <a s=307>TR_BASIC_IXPAIR_IN_IXPROD</a>; <a s=192>TR_BASIC_IXFUN_IN_IXPI</a>; <m c=53>FUN_IN_IMAGE</m>];
+    <m c=50>ALL_TAC</m>]) <m c=12>THEN</m>
+(<m c=95>TRANS_TAC</m> <a s=310>RH_BOT_LE_TRANS</a> <t>`<a s=80>rh_price_cost</a> k (P:(<m c=18>real</m>^N)<a s=14>layout</a>-&gt;(<a s=63>idx</a>-&gt;A)-&gt;<m c=18>real</m> <m c=69>option</m>) (<a s=27>rh_view_prod</a>
+   (<a s=128>rh_view_pow</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>) n) (<a s=28>tr_tensor_layout_view</a> (Lo:(<m c=18>real</m>^N)<a s=14>layout</a>))) (<a s=311>rh_view_push</a> k
+   (<a s=153>ixprod</a> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> V) n) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)) (gm:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=129>tr_tensor_tmul</a>
+   (k:A <a s=12>ring</a>) (<a s=130>tr_tensor_tpow</a> k (TT:<a s=63>idx</a>-&gt;A) n) (\<v>z</v>. <a s=127>ring_1</a> k)))`</t> <m c=12>THEN</m>
+  <m c=27>CONJ_TAC</m>)) <m c=28>THENL</m>
+ [((<m c=63>W</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=64>PART_MATCH</m> (<m c=66>rand</m> <m c=32>o</m> <m c=66>rand</m>)
+      (<m c=36>ISPECL</m> [<t>`k:A <a s=12>ring</a>`</t>; <t>`<a s=69>rh_triv_av</a> (k:A <a s=12>ring</a>)`</t>] <a s=312>RH_PRICE_COST_COMAP</a>) <m c=32>o</m> <m c=66>rand</m> <m c=32>o</m> snd) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m>)) <m c=28>THENL</m>
+ [(<m c=13>REWRITE_TAC</m>[<a s=244>RH_VIEW_REL_PROD</a>; <a s=132>RH_VIEW_REL_POW</a>; <a s=245>TR_TENSOR_LAYOUT_REL_VIEW</a>] <m c=12>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=313>TR_BASIC_FINITE_IXPROD</a>; <a s=314>TR_TENSOR_LAYOUT_FINITE</a>]);
+  (<m c=43>DISCH_THEN</m>(<m c=56>SUBST1_TAC</m> <m c=32>o</m> <m c=83>SYM</m>) <m c=12>THEN</m> <m c=14>MATCH_MP_TAC</m> <a s=315>RH_PRICE_COST_MONO</a> <m c=12>THEN</m>
+  <m c=25>EXISTS_TAC</m> <t>`<a s=69>rh_triv_av</a> (k:A <a s=12>ring</a>)`</t> <m c=12>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<a s=313>TR_BASIC_FINITE_IXPROD</a>;
+    <a s=316>RH_PRICE_VIEW_API_COMAP_CARRIER</a>; <a s=244>RH_VIEW_REL_PROD</a>; <a s=132>RH_VIEW_REL_POW</a>; <a s=248>RH_VIEW_REL_CENTER</a>;
+    <a s=245>TR_TENSOR_LAYOUT_REL_VIEW</a>]) <m c=12>THEN</m>
+(<m c=13>REWRITE_TAC</m>[<a s=317>rh_view_le</a>; <a s=279>RH_VIEW_REL_COMAP</a>; <m c=96>IMP_CONJ</m>; <m c=97>RIGHT_FORALL_IMP_THM</m>] <m c=12>THEN</m>
+ <m c=29>X_GEN_TAC</m> <t>`t:<m c=18>real</m>^N`</t> <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=305>TR_BASIC_FORALL_IN_IXPROD</a>] <m c=12>THEN</m>
+  <m c=24>MAP_EVERY</m> <m c=29>X_GEN_TAC</m> [<t>`e:<a s=63>idx</a>`</t>; <t>`u:<a s=63>idx</a>`</t>] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=24>MAP_EVERY</m> <m c=29>X_GEN_TAC</m> [<t>`e':<a s=63>idx</a>`</t>; <t>`u':<a s=63>idx</a>`</t>] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=94>EXPAND_TAC</m> <g>"gm"</g> <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=306>TR_BASIC_IXPAIR</a>; <a s=322>RH_VIEW_REL_PROD_PAIR</a>; <a s=245>TR_TENSOR_LAYOUT_REL_VIEW</a>] <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"orel"</g> (<k>fun</k> th -&gt; <m c=13>REWRITE_TAC</m>[<a href="#L412">th</a>]) <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=306>TR_BASIC_IXPAIR</a>]) <m c=12>THEN</m>
+<m c=15>ASM_SIMP_TAC</m>[<a s=193>TR_BASIC_IXAPP_IXFUN</a>; <a s=132>RH_VIEW_REL_POW</a>; <a s=249>RH_VIEW_REL_SUP</a>; <a s=279>RH_VIEW_REL_COMAP</a>;
+  <a s=248>RH_VIEW_REL_CENTER</a>; <a s=252>RH_MARGINAL_OBSERVE_REL</a>; <a s=213>TR_TENSOR_PRICE_POWER_IXAPP_IXFUN</a>;
+  <a s=217>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>]];
+  ((<m c=70>USE_THEN</m> <g>"kern"</g> (<k>fun</k> th -&gt; <k>let</k> ths = <m c=98>CONJUNCTS</m> <a href="#L417">th</a> <k>in</k>
+     <m c=46>LABEL_TAC</m> <g>"kc"</g> (<m c=99>el</m> 4 <a href="#L417">ths</a>) <m c=12>THEN</m> <m c=46>LABEL_TAC</m> <g>"ko"</g> (<m c=99>el</m> 5 <a href="#L417">ths</a>) <m c=12>THEN</m>
+     <m c=46>LABEL_TAC</m> <g>"ka"</g> (<m c=99>el</m> 6 <a href="#L417">ths</a>) <m c=12>THEN</m> <m c=46>LABEL_TAC</m> <g>"kp"</g> (<m c=99>el</m> 7 <a href="#L417">ths</a>) <m c=12>THEN</m>
+     <m c=46>LABEL_TAC</m> <g>"keval"</g> (<m c=99>el</m> 8 <a href="#L417">ths</a>) <m c=12>THEN</m> <m c=46>LABEL_TAC</m> <g>"kzero"</g> (<m c=99>el</m> 9 <a href="#L417">ths</a>)) <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>a</v>. <v>a</v> <m c=7>IN</m> <a s=25>ring_carrier</a> k <m c=8>==&gt;</m> (sg:A-&gt;B) <v>a</v> <m c=7>IN</m> <a s=25>ring_carrier</a> l`</t>
+  (<m c=46>LABEL_TAC</m> <g>"sgc"</g>) <m c=28>THENL</m>
+   [<m c=82>UNDISCH_TAC</m> <t>`<a s=73>ring_homomorphism</a> (k:A <a s=12>ring</a>,l:B <a s=12>ring</a>) sg`</t> <m c=12>THEN</m>
+    <m c=71>SIMP_TAC</m>[<a s=327>ring_homomorphism</a>; <m c=100>SUBSET</m>; <m c=101>FORALL_IN_IMAGE</m>];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>MATCH_MP_TAC</m> <a s=57>RH_PRICE_COST_SPECIALIZE</a> <m c=12>THEN</m>
+  <m c=24>MAP_EVERY</m> <m c=25>EXISTS_TAC</m> [<t>`W:(<m c=18>real</m>^N-&gt;<m c=17>bool</m>)-&gt;<m c=18>real</m>`</t>; <t>`l:B <a s=12>ring</a>`</t>; <t>`sg:A-&gt;B`</t>; <t>`(\<v>y</v>. <a s=31>ring_mul</a> (<a s=74>poly_ring</a> (l:B <a s=12>ring</a>) (:<m c=19>1</m>)) (<a s=332>poly_const</a> l ((sg:A-&gt;B) (<a s=130>tr_tensor_tpow</a> k (TT:<a s=63>idx</a>-&gt;A) n (<a s=156>ixfst</a> <v>y</v>)))) ((poly:(<m c=20>num</m>-&gt;Y)-&gt;(<m c=20>num</m>-&gt;Y)-&gt;(I-&gt;<m c=20>num</m>-&gt;G)-&gt;(J-&gt;<m c=20>num</m>-&gt;G)-&gt;(<m c=19>1</m>-&gt;<m c=20>num</m>)-&gt;B) (<m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) ((x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=156>ixfst</a> <v>y</v>) <v>h</v>)))) (<m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=156>ixfst</a> (<a s=158>ixsnd</a> <v>y</v>)) <v>h</v>))) (\<v>i</v> <v>h</v>. (Lz:I-&gt;Y-&gt;G) <v>i</v> ((dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=157>ixapp</a> (Is:I-&gt;<m c=17>bool</m>) (<a s=156>ixfst</a> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> <v>y</v>))) <v>i</v>) <v>h</v>))) (\<v>j</v> <v>h</v>. (Mz:J-&gt;Y-&gt;G) <v>j</v> ((dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=157>ixapp</a> (Js:J-&gt;<m c=17>bool</m>) (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> <v>y</v>))) <v>j</v>) <v>h</v>)))))`</t>] <m c=12>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=10>REPEAT</m> <m c=27>CONJ_TAC</m>)) <m c=28>THENL</m>
+ [(<m c=15>ASM_SIMP_TAC</m>[<a s=244>RH_VIEW_REL_PROD</a>; <a s=132>RH_VIEW_REL_POW</a>; <a s=248>RH_VIEW_REL_CENTER</a>; <a s=249>RH_VIEW_REL_SUP</a>;
+     <m c=86>INTER_IDEMPOT</m>; <a s=313>TR_BASIC_FINITE_IXPROD</a>; <a s=133>TR_BASIC_FINITE_IXPOW</a>]);
+  (<m c=13>REWRITE_TAC</m>[<a s=244>RH_VIEW_REL_PROD</a>; <a s=132>RH_VIEW_REL_POW</a>; <a s=245>TR_TENSOR_LAYOUT_REL_VIEW</a>] <m c=12>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=313>TR_BASIC_FINITE_IXPROD</a>; <a s=314>TR_TENSOR_LAYOUT_FINITE</a>]);
+  (<m c=13>REWRITE_TAC</m>[<a s=49>rh_view_push</a>; <a s=333>RING_SUM</a>]);
+  (<m c=15>ASM_SIMP_TAC</m>[<a s=302>RING_MUL</a>; <a s=334>POLY_CONST</a>]);
+  ((<m c=29>X_GEN_TAC</m> <t>`t:B`</t> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=14>MATCH_MP_TAC</m> <a s=7>RH_VIEW_RES_KERNEL</a> <m c=12>THEN</m> <m c=25>EXISTS_TAC</m> <t>`(\<v>w</v>. <a s=31>ring_mul</a> (l:B <a s=12>ring</a>) ((center:B-&gt;(<m c=20>num</m>-&gt;Y)-&gt;(<m c=20>num</m>-&gt;Y)-&gt;(<m c=20>num</m>-&gt;Y)-&gt;B) (t:B) (<m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) ((x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=156>ixfst</a> <v>w</v>) <v>h</v>)))) (<m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> m} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> m} (<a s=156>ixfst</a> (<a s=158>ixsnd</a> <v>w</v>)) <v>h</v>))) (<m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=156>ixfst</a> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> <v>w</v>))) <v>h</v>)))) (<a s=31>ring_mul</a> l (<a s=335>ring_product</a> l (Is:I-&gt;<m c=17>bool</m>) (\<v>i</v>. ((old:B-&gt;(<m c=20>num</m>-&gt;G)-&gt;(<m c=20>num</m>-&gt;G)-&gt;(<m c=20>num</m>-&gt;G)-&gt;B) (t:B) ((Lz:I-&gt;Y-&gt;G) <v>i</v> <m c=102>o</m> (<m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) ((x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=156>ixfst</a> <v>w</v>) <v>h</v>))))) (Lz <v>i</v> <m c=102>o</m> (<m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> m} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> m} (<a s=156>ixfst</a> (<a s=158>ixsnd</a> <v>w</v>)) <v>h</v>)))) (\<v>h</v>. (Lz:I-&gt;Y-&gt;G) <v>i</v> ((dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=157>ixapp</a> (Is:I-&gt;<m c=17>bool</m>) (<a s=156>ixfst</a> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> <v>w</v>)))) <v>i</v>) <v>h</v>)))))) (<a s=335>ring_product</a> l (Js:J-&gt;<m c=17>bool</m>) (\<v>j</v>. ((added:B-&gt;(<m c=20>num</m>-&gt;G)-&gt;(<m c=20>num</m>-&gt;G)-&gt;B) (t:B) ((Mz:J-&gt;Y-&gt;G) <v>j</v> <m c=102>o</m> (<m c=55>RESTRICTION</m> {h:<m c=20>num</m> | h <m c=37>&lt;</m> m} (\<v>h</v>. (dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> m} (<a s=156>ixfst</a> (<a s=158>ixsnd</a> <v>w</v>)) <v>h</v>)))) (\<v>h</v>. (Mz:J-&gt;Y-&gt;G) <v>j</v> ((dec:<a s=63>idx</a>-&gt;Y) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} (<a s=157>ixapp</a> (Js:J-&gt;<m c=17>bool</m>) (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> (<a s=158>ixsnd</a> <v>w</v>)))) <v>j</v>) <v>h</v>))))))))`</t> <m c=12>THEN</m>
+  <m c=10>REPEAT</m> <m c=27>CONJ_TAC</m>)) <m c=28>THENL</m>
+ [(<m c=15>ASM_SIMP_TAC</m>[<a s=132>RH_VIEW_REL_POW</a>; <a s=133>TR_BASIC_FINITE_IXPOW</a>]);
+  (<m c=15>ASM_SIMP_TAC</m>[<a s=132>RH_VIEW_REL_POW</a>; <a s=248>RH_VIEW_REL_CENTER</a>; <a s=249>RH_VIEW_REL_SUP</a>; <m c=86>INTER_IDEMPOT</m>;
+     <a s=133>TR_BASIC_FINITE_IXPOW</a>]);
+  (<m c=15>ASM_SIMP_TAC</m>[]);
+  ((<m c=14>MATCH_MP_TAC</m> <a s=338>RH_VIEW_PURE_MUL</a> <m c=12>THEN</m> <m c=27>CONJ_TAC</m> <m c=28>THENL</m>
+   [<m c=14>MATCH_MP_TAC</m> <a s=339>RH_VIEW_HAS_PURE</a> <m c=12>THEN</m> <m c=25>EXISTS_TAC</m> <t>`<a s=237>vec</a> 0:<m c=18>real</m>^N`</t> <m c=12>THEN</m>
+    <m c=27>CONJ_TAC</m> <m c=28>THENL</m>
+     [<m c=50>ALL_TAC</m>;
+      <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=70>USE_THEN</m> <g>"kc"</g> <m c=14>MATCH_MP_TAC</m> <m c=12>THEN</m>
+      <m c=26>ASM_REWRITE_TAC</m>[]];
+    <m c=14>MATCH_MP_TAC</m> <a s=338>RH_VIEW_PURE_MUL</a> <m c=12>THEN</m> <m c=27>CONJ_TAC</m> <m c=12>THEN</m>
+    <m c=14>MATCH_MP_TAC</m> <a s=340>RH_VIEW_PURE_PROD</a> <m c=12>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[] <m c=28>THENL</m>
+     [<m c=29>X_GEN_TAC</m> <t>`i:I`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m> <m c=14>MATCH_MP_TAC</m> <a s=339>RH_VIEW_HAS_PURE</a> <m c=12>THEN</m>
+      <m c=25>EXISTS_TAC</m> <t>`(s:I-&gt;<m c=18>real</m>^N) i`</t> <m c=12>THEN</m> <m c=27>CONJ_TAC</m> <m c=28>THENL</m>
+       [<m c=50>ALL_TAC</m>;
+        <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=70>USE_THEN</m> <g>"ko"</g> <m c=14>MATCH_MP_TAC</m> <m c=12>THEN</m>
+        <m c=26>ASM_REWRITE_TAC</m>[]];
+      <m c=29>X_GEN_TAC</m> <t>`j:J`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m> <m c=14>MATCH_MP_TAC</m> <a s=339>RH_VIEW_HAS_PURE</a> <m c=12>THEN</m>
+      <m c=25>EXISTS_TAC</m> <t>`(r:J-&gt;<m c=18>real</m>^N) j`</t> <m c=12>THEN</m> <m c=27>CONJ_TAC</m> <m c=28>THENL</m>
+       [<m c=50>ALL_TAC</m>;
+        <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=70>USE_THEN</m> <g>"ka"</g> <m c=14>MATCH_MP_TAC</m> <m c=12>THEN</m>
+        <m c=26>ASM_REWRITE_TAC</m>[]]]])) <m c=28>THENL</m>
+ [<a href="#L300">HAS_DECOMP_TAC</a> <m c=12>THEN</m> <m c=103>AP_THM_TAC</m> <m c=12>THEN</m> <m c=104>BINOP_TAC</m> <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<m c=89>RESTRICTION_EXTENSION</m>; <m c=16>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=29>X_GEN_TAC</m> <t>`h:<m c=20>num</m>`</t> <m c=12>THEN</m>
+  <m c=35>DISCH_TAC</m> <m c=12>THEN</m> <m c=105>AP_TERM_TAC</m> <m c=28>THENL</m>
+   [<m c=14>MATCH_MP_TAC</m>(<m c=106>REWRITE_RULE</m>[<a s=243>rh_view_has</a>]
+      (<m c=72>ASSUME</m> <t>`<a s=236>rh_view_has</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>) (<a s=237>vec</a> 0) (x:<a s=63>idx</a>-&gt;<a s=63>idx</a>)`</t>)) <m c=12>THEN</m>
+    <m c=15>ASM_SIMP_TAC</m>[];
+    <m c=15>ASM_SIMP_TAC</m>[]];
+  (<m c=34>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>a</v> <v>b</v> <v>i</v>. <a s=349>rh_view_rel</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>) ((s:I-&gt;<m c=18>real</m>^N) <v>i</v>) <v>a</v> <v>b</v> <m c=6>/\</m> <v>i</v> <m c=7>IN</m> Is
+                       <m c=8>==&gt;</m> (L:I-&gt;<a s=63>idx</a>-&gt;H) <v>i</v> (x <v>a</v>) = L <v>i</v> (x <v>b</v>)`</t> (<m c=46>LABEL_TAC</m> <g>"hold2"</g>) <m c=28>THENL</m>
+   [<m c=31>MP_TAC</m>(<m c=107>SIMP_RULE</m>[<a s=317>rh_view_le</a>; <a s=279>RH_VIEW_REL_COMAP</a>; <a s=252>RH_MARGINAL_OBSERVE_REL</a>;
+                     <m c=72>ASSUME</m> <t>`<m c=5>FINITE</m> (Is:I-&gt;<m c=17>bool</m>)`</t>]
+      (<m c=72>ASSUME</m> <t>`<a s=238>rh_view_le</a> (<a s=239>rh_view_comap</a> (<a s=17>rh_view_carrier</a> V)
+         (<a s=240>rh_marginal_observe</a> Xs (Is:I-&gt;<m c=17>bool</m>) (s:I-&gt;<m c=18>real</m>^N) (L:I-&gt;<a s=63>idx</a>-&gt;H)) x)
+         (V:(<m c=18>real</m>^N)<a s=13>view</a>)`</t>)) <m c=12>THEN</m>
+    <m c=49>MESON_TAC</m>[];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <a href="#L300">HAS_DECOMP_TAC</a> <m c=12>THEN</m> <m c=108>MK_COMB_TAC</m> <m c=28>THENL</m> [<m c=50>ALL_TAC</m>; <m c=15>ASM_SIMP_TAC</m>[]] <m c=12>THEN</m> <m c=104>BINOP_TAC</m> <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<m c=60>FUN_EQ_THM</m>; <m c=109>o_THM</m>; <m c=61>RESTRICTION</m>; <m c=16>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=29>X_GEN_TAC</m> <t>`h:<m c=20>num</m>`</t> <m c=12>THEN</m>
+  <m c=110>COND_CASES_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"relL"</g> (<k>fun</k> th -&gt; <m c=63>W</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=64>PART_MATCH</m> (<m c=66>rand</m> <m c=32>o</m> <m c=66>rand</m>) <a href="#L479">th</a> <m c=32>o</m> snd)) <m c=28>THENL</m>
+   [<m c=67>ANTS_TAC</m> <m c=28>THENL</m>
+     [<m c=15>ASM_SIMP_TAC</m>[<a s=217>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>];
+      <m c=43>DISCH_THEN</m>(<m c=56>SUBST1_TAC</m> <m c=32>o</m> <m c=83>SYM</m>)] <m c=12>THEN</m>
+    <m c=70>USE_THEN</m> <g>"hold2"</g> <m c=14>MATCH_MP_TAC</m> <m c=12>THEN</m> <m c=15>ASM_SIMP_TAC</m>[];
+    <m c=67>ANTS_TAC</m> <m c=28>THENL</m> [<m c=15>ASM_SIMP_TAC</m>[]; <m c=43>DISCH_THEN</m>(<m c=56>SUBST1_TAC</m> <m c=32>o</m> <m c=83>SYM</m>)] <m c=12>THEN</m>
+    <m c=111>REMOVE_THEN</m> <g>"relL"</g> (<m c=112>K</m> <m c=50>ALL_TAC</m>) <m c=12>THEN</m> <m c=15>ASM_SIMP_TAC</m>[]]);
+  (<a href="#L300">HAS_DECOMP_TAC</a> <m c=12>THEN</m> <m c=104>BINOP_TAC</m> <m c=28>THENL</m> [<m c=50>ALL_TAC</m>; <m c=15>ASM_SIMP_TAC</m>[]] <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<m c=60>FUN_EQ_THM</m>; <m c=109>o_THM</m>; <m c=61>RESTRICTION</m>; <m c=16>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=29>X_GEN_TAC</m> <t>`h:<m c=20>num</m>`</t> <m c=12>THEN</m>
+  <m c=110>COND_CASES_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"relM"</g> (<k>fun</k> th -&gt; <m c=63>W</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=64>PART_MATCH</m> (<m c=66>rand</m> <m c=32>o</m> <m c=66>rand</m>) <a href="#L489">th</a> <m c=32>o</m> snd)) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m> <m c=28>THENL</m> [<m c=15>ASM_SIMP_TAC</m>[]; <m c=43>DISCH_THEN</m>(<m c=56>SUBST1_TAC</m> <m c=32>o</m> <m c=83>SYM</m>)] <m c=12>THEN</m>
+  <m c=111>REMOVE_THEN</m> <g>"relM"</g> (<m c=112>K</m> <m c=50>ALL_TAC</m>) <m c=12>THEN</m> <m c=15>ASM_SIMP_TAC</m>[])];
+  (<m c=24>MAP_EVERY</m> <m c=29>X_GEN_TAC</m> [<t>`e:<a s=63>idx</a>`</t>; <t>`z:<a s=63>idx</a>`</t>] <m c=12>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[<a s=132>RH_VIEW_REL_POW</a>; <a s=248>RH_VIEW_REL_CENTER</a>; <a s=249>RH_VIEW_REL_SUP</a>; <m c=86>INTER_IDEMPOT</m>] <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"ofmt"</g> (<k>fun</k> th -&gt; <m c=13>REWRITE_TAC</m>[<a href="#L494">th</a>]) <m c=12>THEN</m>
+  <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=306>TR_BASIC_IXPAIR</a>; <a s=300>TR_TENSOR_TMUL_APPLY</a>; <a s=362>POLY_RING_CLAUSES</a>]) <m c=12>THEN</m>
+(<m c=15>ASM_SIMP_TAC</m>[<a s=363>RING_MUL_RID</a>; <a s=364>POLY_EVAL_MUL</a>; <a s=365>RING_POLYNOMIAL_CONST</a>; <a s=366>RING_POLYNOMIAL</a>;
+               <a s=367>POLY_EVAL_CONST</a>] <m c=12>THEN</m>
+  <m c=74>FIRST_ASSUM</m>(<m c=47>STRIP_ASSUME_TAC</m> <m c=32>o</m> <m c=75>MATCH_MP</m> <a s=164>TR_BASIC_IXPROD_FST_SND</a> <m c=32>o</m>
+    <m c=78>check</m> (<k>fun</k> th -&gt; <k>try</k> <m c=65>lhand</m>(<m c=80>concl</m> <a href="#L500">th</a>) = <t>`z:<a s=63>idx</a>`</t> <k>with</k> _ -&gt; <k>false</k>)) <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"keval"</g> (<k>fun</k> th -&gt; <m c=63>W</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=64>PART_MATCH</m> (<m c=65>lhand</m> <m c=32>o</m> <m c=66>rand</m>) <a href="#L501">th</a> <m c=32>o</m> <m c=66>rand</m> <m c=32>o</m> <m c=65>lhand</m> <m c=32>o</m> snd)) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m> <m c=28>THENL</m>
+   [<m c=15>ASM_SIMP_TAC</m>[<m c=61>RESTRICTION</m>; <m c=16>IN_ELIM_THM</m>; <a s=217>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>];
+    <m c=43>DISCH_THEN</m> <m c=56>SUBST1_TAC</m>] <m c=12>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`l:B <a s=12>ring</a>`</t>; <t>`Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t>; <t>`Ys:Y-&gt;<m c=17>bool</m>`</t>; <t>`dec:<a s=63>idx</a>-&gt;Y`</t>; <t>`m:<m c=20>num</m>`</t>]
+    <a s=196>RH_MARGINAL_BOUND_STEP_REINDEX_GEN</a>) <m c=12>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[<a href="#L312">decinj</a>] <m c=12>THEN</m> <m c=43>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=13>REWRITE_TAC</m>[<a href="#L507">th</a>])) <m c=12>THEN</m>
+(<m c=63>W</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=64>PART_MATCH</m> (<m c=65>lhand</m> <m c=32>o</m> <m c=66>rand</m>) <a s=368>RING_SUM_LMUL</a> <m c=32>o</m> <m c=66>rand</m> <m c=32>o</m> snd) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m> <m c=28>THENL</m>
+   [<m c=15>ASM_SIMP_TAC</m>[<a s=133>TR_BASIC_FINITE_IXPOW</a>; <a s=302>RING_MUL</a>; <a s=137>RING_PRODUCT</a>];
+    <m c=43>DISCH_THEN</m> <m c=56>SUBST1_TAC</m> <m c=12>THEN</m> <m c=113>REFL_TAC</m>])];
+  (<m c=13>REWRITE_TAC</m>[<a s=244>RH_VIEW_REL_PROD</a>; <a s=132>RH_VIEW_REL_POW</a>; <a s=245>TR_TENSOR_LAYOUT_REL_VIEW</a>] <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"ofmt"</g> (<k>fun</k> th -&gt; <m c=13>REWRITE_TAC</m>[<a href="#L513">th</a>]) <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=305>TR_BASIC_FORALL_IN_IXPROD</a>; <m c=96>IMP_CONJ</m>; <m c=97>RIGHT_FORALL_IMP_THM</m>] <m c=12>THEN</m>
+  <m c=29>X_GEN_TAC</m> <t>`e:<a s=63>idx</a>`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m> <m c=29>X_GEN_TAC</m> <t>`u:<a s=63>idx</a>`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=29>X_GEN_TAC</m> <t>`a:<a s=63>idx</a>`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m> <m c=29>X_GEN_TAC</m> <t>`b:<a s=63>idx</a>`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=306>TR_BASIC_IXPAIR</a>; <a s=362>POLY_RING_CLAUSES</a>]) <m c=12>THEN</m>
+(<m c=15>ASM_SIMP_TAC</m>[<a s=364>POLY_EVAL_MUL</a>; <a s=365>RING_POLYNOMIAL_CONST</a>; <a s=366>RING_POLYNOMIAL</a>; <a s=367>POLY_EVAL_CONST</a>;
+               <a s=116>RING_0</a>] <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"kzero"</g> (<k>fun</k> th -&gt; <m c=63>W</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=64>PART_MATCH</m> (<m c=65>lhand</m> <m c=32>o</m> <m c=66>rand</m>) <a href="#L520">th</a> <m c=32>o</m> <m c=66>rand</m> <m c=32>o</m> <m c=65>lhand</m> <m c=32>o</m> snd)) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m> <m c=28>THENL</m>
+   [<m c=15>ASM_SIMP_TAC</m>[<m c=61>RESTRICTION</m>; <m c=16>IN_ELIM_THM</m>; <a s=217>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>];
+    <m c=43>DISCH_THEN</m> <m c=56>SUBST1_TAC</m>] <m c=12>THEN</m>
+  <m c=71>SIMP_TAC</m>[<m c=61>RESTRICTION</m>; <m c=16>IN_ELIM_THM</m>]) <m c=12>THEN</m>
+(<m c=34>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>i</v>. <v>i</v> <m c=7>IN</m> (Is:I-&gt;<m c=17>bool</m>) <m c=8>==&gt;</m> <a s=157>ixapp</a> Is a <v>i</v> <m c=7>IN</m> (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t> <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=31>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`Is:I-&gt;<m c=17>bool</m>`</t>; <t>`\<v>i</v>. <m c=42>IMAGE</m> ((canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v>) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t>; <t>`a:<a s=63>idx</a>`</t>; <t>`i:I`</t>]
+      <a s=165>TR_BASIC_IXAPP_IN_IXPI</a>) <m c=12>THEN</m>
+    <m c=26>ASM_REWRITE_TAC</m>[<m c=48>IN_IMAGE</m>] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+    <m c=70>USE_THEN</m> <g>"cL"</g> (<k>fun</k> th -&gt; <m c=15>ASM_SIMP_TAC</m>[<a href="#L530">th</a>]);
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>j</v>. <v>j</v> <m c=7>IN</m> (Js:J-&gt;<m c=17>bool</m>) <m c=8>==&gt;</m> <a s=157>ixapp</a> Js b <v>j</v> <m c=7>IN</m> (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t> <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=31>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`Js:J-&gt;<m c=17>bool</m>`</t>; <t>`\<v>j</v>. <m c=42>IMAGE</m> ((canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>j</v>) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)`</t>; <t>`b:<a s=63>idx</a>`</t>; <t>`j:J`</t>]
+      <a s=165>TR_BASIC_IXAPP_IN_IXPI</a>) <m c=12>THEN</m>
+    <m c=26>ASM_REWRITE_TAC</m>[<m c=48>IN_IMAGE</m>] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+    <m c=70>USE_THEN</m> <g>"cM"</g> (<k>fun</k> th -&gt; <m c=15>ASM_SIMP_TAC</m>[<a href="#L537">th</a>]);
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=111>REMOVE_THEN</m> <g>"relL"</g> (<k>fun</k> thl -&gt; <m c=111>REMOVE_THEN</m> <g>"relM"</g> (<k>fun</k> thm -&gt;
+    <m c=15>ASM_SIMP_TAC</m>[<m c=114>GSYM</m> <a href="#L539">thl</a>; <m c=114>GSYM</m> <a href="#L539">thm</a>; <a s=217>TR_TENSOR_PRICE_POWER_IXPOW_APP</a>]))) <m c=12>THEN</m>
+(<m c=31>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`Is:I-&gt;<m c=17>bool</m>`</t>; <t>`L:I-&gt;<a s=63>idx</a>-&gt;H`</t>; <t>`Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t>; <t>`n:<m c=20>num</m>`</t>;
+                 <t>`canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>`</t>; <t>`a:<a s=63>idx</a>`</t>; <t>`u:<a s=63>idx</a>`</t>] <a s=166>RH_MARGINAL_BOUND_STEP_CANON_FUN</a>) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m> <m c=28>THENL</m> [<m c=26>ASM_REWRITE_TAC</m>[]; <m c=43>DISCH_THEN</m> <m c=56>SUBST1_TAC</m>] <m c=12>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`Js:J-&gt;<m c=17>bool</m>`</t>; <t>`M:J-&gt;<a s=63>idx</a>-&gt;H`</t>; <t>`Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t>; <t>`n:<m c=20>num</m>`</t>;
+                 <t>`canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>`</t>; <t>`b:<a s=63>idx</a>`</t>; <t>`(<a s=170>ixfun</a> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} e <v>h</v>)))`</t>] <a s=166>RH_MARGINAL_BOUND_STEP_CANON_FUN</a>) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m> <m c=28>THENL</m>
+   [<m c=26>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=70>USE_THEN</m> <g>"xe"</g> <m c=14>MATCH_MP_TAC</m> <m c=12>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[];
+    <m c=71>SIMP_TAC</m>[<a s=213>TR_TENSOR_PRICE_POWER_IXAPP_IXFUN</a>] <m c=12>THEN</m> <m c=43>DISCH_THEN</m> <m c=56>SUBST1_TAC</m>]) <m c=12>THEN</m>
+(<m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>w</v>. <v>w</v> <m c=7>IN</m> (<a s=153>ixprod</a> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)) n) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n))
+        <m c=8>==&gt;</m> ((gm:<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>w</v> = <a s=24>ixpair</a> e (<a s=24>ixpair</a> u (<a s=24>ixpair</a> a b)) &lt;=&gt;
+             <v>w</v> = <a s=24>ixpair</a> e u <m c=6>/\</m> a = <a s=170>ixfun</a> Is (\<v>i</v>. (canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v> u) <m c=6>/\</m>
+             b = <a s=170>ixfun</a> Js (\<v>j</v>. (canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>j</v> (<a s=170>ixfun</a> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} e <v>h</v>)))))`</t>
+  (<m c=46>LABEL_TAC</m> <g>"geq"</g>) <m c=28>THENL</m>
+   [<m c=94>EXPAND_TAC</m> <g>"gm"</g> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<a s=305>TR_BASIC_FORALL_IN_IXPROD</a>; <a s=306>TR_BASIC_IXPAIR</a>] <m c=12>THEN</m>
+    <m c=49>MESON_TAC</m>[];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=311>rh_view_push</a> k (<a s=153>ixprod</a> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)) n) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n))
+      (gm:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=129>tr_tensor_tmul</a> (k:A <a s=12>ring</a>) (<a s=130>tr_tensor_tpow</a> k (TT:<a s=63>idx</a>-&gt;A) n) (\<v>z</v>. <a s=127>ring_1</a> k))
+      (<a s=24>ixpair</a> e (<a s=24>ixpair</a> u (<a s=24>ixpair</a> a b))) =
+    if a = <a s=170>ixfun</a> Is (\<v>i</v>. (canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v> u) <m c=6>/\</m>
+       b = <a s=170>ixfun</a> Js (\<v>j</v>. (canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>j</v> (<a s=170>ixfun</a> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} e <v>h</v>))))
+    then <a s=130>tr_tensor_tpow</a> k (TT:<a s=63>idx</a>-&gt;A) n e else <a s=77>ring_0</a> k`</t>
+  <m c=56>SUBST1_TAC</m> <m c=28>THENL</m>
+   [<m c=13>REWRITE_TAC</m>[<a s=373>RH_VIEW_PUSH_APPLY</a>] <m c=12>THEN</m>
+    <m c=95>TRANS_TAC</m> <m c=115>EQ_TRANS</m>
+     <t>`<a s=30>ring_sum</a> k (<a s=153>ixprod</a> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)) n) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n)) (\<v>w</v>. if <v>w</v> = <a s=24>ixpair</a> e u
+                          then (if a = <a s=170>ixfun</a> Is (\<v>i</v>. (canL:I-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v> u) <m c=6>/\</m>
+                                   b = <a s=170>ixfun</a> Js (\<v>j</v>. (canM:J-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>j</v> (<a s=170>ixfun</a> {h:<m c=20>num</m> | h <m c=37>&lt;</m> n} (\<v>h</v>. (x:<a s=63>idx</a>-&gt;<a s=63>idx</a>) (<a s=157>ixapp</a> {<v>h</v>:<m c=20>num</m> | <v>h</v> <m c=37>&lt;</m> n} e <v>h</v>))))
+                                then <a s=130>tr_tensor_tpow</a> k (TT:<a s=63>idx</a>-&gt;A) n e else <a s=77>ring_0</a> k)
+                          else <a s=77>ring_0</a> k)`</t> <m c=12>THEN</m>
+    <m c=27>CONJ_TAC</m> <m c=28>THENL</m>
+     [<m c=14>MATCH_MP_TAC</m> <a s=52>RING_SUM_EQ</a> <m c=12>THEN</m> <m c=29>X_GEN_TAC</m> <t>`w:<a s=63>idx</a>`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m>
+      <m c=70>USE_THEN</m> <g>"geq"</g> (<k>fun</k> th -&gt; <m c=13>REWRITE_TAC</m>[<m c=75>MATCH_MP</m> <a href="#L575">th</a> (<m c=72>ASSUME</m> <t>`(w:<a s=63>idx</a>) <m c=7>IN</m> (<a s=153>ixprod</a> (<a s=167>ixpow</a> (<a s=17>rh_view_carrier</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)) n) (<a s=167>ixpow</a> (Xs:<a s=63>idx</a>-&gt;<m c=17>bool</m>) n))`</t>)]) <m c=12>THEN</m>
+      <m c=116>ASM_CASES_TAC</m> <t>`w = <a s=24>ixpair</a> e u`</t> <m c=12>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+      <m c=110>COND_CASES_TAC</m> <m c=12>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<a s=300>TR_TENSOR_TMUL_APPLY</a>; <a s=363>RING_MUL_RID</a>];
+      <m c=26>ASM_REWRITE_TAC</m>[<a s=378>RING_SUM_DELTA</a>; <a s=307>TR_BASIC_IXPAIR_IN_IXPROD</a>] <m c=12>THEN</m>
+      <m c=110>COND_CASES_TAC</m> <m c=12>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[<a s=116>RING_0</a>]];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=110>COND_CASES_TAC</m> <m c=12>THEN</m> <m c=15>ASM_SIMP_TAC</m>[<a s=363>RING_MUL_RID</a>; <a s=379>RING_MUL_RZERO</a>] <m c=12>THEN</m>
+  <m c=9>ASM_SMT_TAC</m>[<a s=380>RING_HOMOMORPHISM_0</a>])]]));;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The marginal bound.                                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=381>RH_MARGINAL_BOUND_AMPLIFYING</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>x</v> <v>y</v> <v>u</v> <v>v</v> <v>c</v>.
+     (<m c=4>!</m><v>n</v>. <m c=22>~</m>(<v>n</v> = 0)
+          <m c=8>==&gt;</m> <a s=79>rh_bot_le</a>
+                (<a s=119>rh_bot_add</a> (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n</v>} (\<v>i</v>. <v>y</v>))
+                            (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n</v>} (\<v>i</v>. SOME <v>u</v>)))
+                (<a s=119>rh_bot_add</a> (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n</v>} (\<v>i</v>. <v>x</v>))
+                            (<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> <v>n</v> <m c=117>+</m> <v>c</v>} (\<v>i</v>. SOME <v>v</v>))))
+     <m c=8>==&gt;</m> <a s=79>rh_bot_le</a> <v>y</v> (<a s=119>rh_bot_add</a> <v>x</v> (SOME(<v>v</v> <m c=118>-</m> <v>u</v>)))`</t>,
+  <m c=13>REWRITE_TAC</m>[<m c=119>FORALL_OPTION_THM</m>; <a s=397>RH_BOT_LE</a>; <a s=398>RH_SOFT_BOT_NSMUL_SOME</a>;
+              <a s=399>RH_BOT_ADD</a>] <m c=12>THEN</m>
+  <m c=10>REPEAT</m> <m c=27>CONJ_TAC</m> <m c=12>THEN</m> <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=28>THENL</m>
+   [<m c=43>DISCH_THEN</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=33>SPEC</m> <t>`1`</t>) <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<m c=120>ARITH_EQ</m>] <m c=12>THEN</m>
+    <m c=34>SUBGOAL_THEN</m> <t>`<a s=120>rh_bot_sum</a> {i | i <m c=37>&lt;</m> 1} (\<v>i</v>:<m c=20>num</m>. NONE:<m c=18>real</m> <m c=69>option</m>) = NONE`</t>
+    <m c=56>SUBST1_TAC</m> <m c=28>THENL</m>
+     [<m c=13>REWRITE_TAC</m>[<a s=402>RH_BOT_SUM_EQ_NONE</a>; <m c=16>IN_ELIM_THM</m>] <m c=12>THEN</m> <m c=25>EXISTS_TAC</m> <t>`0`</t> <m c=12>THEN</m>
+      <m c=121>ARITH_TAC</m>;
+      <m c=13>REWRITE_TAC</m>[<a s=399>RH_BOT_ADD</a>; <a s=397>RH_BOT_LE</a>]];
+    <m c=35>DISCH_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<m c=114>GSYM</m> <m c=122>REAL_NOT_LT</m>] <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m>
+    <m c=31>MP_TAC</m>(<m c=33>SPEC</m> <t>`(<m c=123>abs</m>(<m c=124>&amp;</m>c <m c=125>*</m> v) <m c=117>+</m> <m c=124>&amp;</m>1) <m c=126>/</m> (a' <m c=118>-</m> a <m c=118>-</m> (v <m c=118>-</m> u))`</t> <m c=127>REAL_ARCH_SIMPLE</m>) <m c=12>THEN</m>
+    <m c=43>DISCH_THEN</m>(<m c=128>X_CHOOSE_TAC</m> <t>`N:<m c=20>num</m>`</t>) <m c=12>THEN</m>
+    <m c=30>FIRST_X_ASSUM</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=33>SPEC</m> <t>`N <m c=117>+</m> 1`</t>) <m c=12>THEN</m>
+    <m c=9>ASM_SMT_TAC</m>[<m c=129>REAL_LE_LDIV_EQ</m>]]);;
+
+<k>let</k> <d s=430>RH_MARGINAL_BOUND_RING_GROUP_SUM</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>N</v> (<v>s</v>:K-&gt;<m c=17>bool</m>) (<v>h</v>:K-&gt;<m c=130>int</m>).
+        <m c=22>~</m>(<v>N</v> = 0) <m c=6>/\</m> <m c=5>FINITE</m> <v>s</v>
+        <m c=8>==&gt;</m> <a s=30>ring_sum</a> (<a s=433>integer_mod_ring</a> <v>N</v>) <v>s</v> <v>h</v> = <a s=434>group_sum</a> (<a s=435>integer_mod_group</a> <v>N</v>) <v>s</v> <v>h</v>`</t>,
+  <m c=71>SIMP_TAC</m>[<m c=114>GSYM</m> <a s=436>RING_ADDITIVE_GROUP_INTEGER_MOD_RING</a>; <a s=437>GROUP_SUM_RING_ADDITIVE_GROUP</a>]);;
+
+<k>let</k> <d s=438>RH_MARGINAL_BOUND_LINEAR</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>g</v>:<a s=63>idx</a> <a s=439>group</a>) <v>N</v> (<v>zf</v>:<m c=130>int</m>-&gt;<a s=63>idx</a>) <v>zb</v> (<v>As</v>:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (<v>c</v>:<a s=63>idx</a>-&gt;<m c=130>int</m>) <v>v</v>.
+     <m c=22>~</m>(<v>N</v> = 0) <m c=6>/\</m> <m c=5>FINITE</m> <v>As</v> <m c=6>/\</m>
+     <a s=440>group_isomorphisms</a> (<a s=435>integer_mod_group</a> <v>N</v>,<v>g</v>) (<v>zf</v>,<v>zb</v>) <m c=6>/\</m>
+     <v>v</v> <m c=7>IN</m> <a s=154>ixpi</a> <v>As</v> (\<v>a</v>. <a s=441>group_carrier</a> <v>g</v>)
+     <m c=8>==&gt;</m> <a s=434>group_sum</a> <v>g</v> <v>As</v> (\<v>a</v>. <a s=442>group_zpow</a> <v>g</v> (<a s=157>ixapp</a> <v>As</v> <v>v</v> <v>a</v>) (<v>c</v> <v>a</v>)) =
+         <v>zf</v> (<a s=30>ring_sum</a> (<a s=433>integer_mod_ring</a> <v>N</v>) <v>As</v>
+                (\<v>a</v>. <a s=31>ring_mul</a> (<a s=433>integer_mod_ring</a> <v>N</v>)
+                       (<a s=443>ring_of_int</a> (<a s=433>integer_mod_ring</a> <v>N</v>) (<v>c</v> <v>a</v>))
+                       (<m c=55>RESTRICTION</m> <v>As</v> (\<v>a</v>. <v>zb</v> (<a s=157>ixapp</a> <v>As</v> <v>v</v> <v>a</v>)) <v>a</v>)))`</t>,
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m> <m c=71>SIMP_TAC</m>[<a s=430>RH_MARGINAL_BOUND_RING_GROUP_SUM</a>;
+    <m c=114>GSYM</m> <a s=436>RING_ADDITIVE_GROUP_INTEGER_MOD_RING</a>; <a s=444>group_isomorphisms</a>] <m c=12>THEN</m>
+  <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=74>FIRST_ASSUM</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=75>MATCH_MP</m> (<m c=131>ONCE_REWRITE_RULE</m>
+    [<m c=132>TAUT</m> <t>`a <m c=6>/\</m> b <m c=6>/\</m> c <m c=8>==&gt;</m> d &lt;=&gt; b <m c=8>==&gt;</m> a <m c=6>/\</m> c <m c=8>==&gt;</m> d`</t>] <a s=165>TR_BASIC_IXAPP_IN_IXPI</a>)) <m c=12>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>a</v>. <v>a</v> <m c=7>IN</m> (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>)
+        <m c=8>==&gt;</m> (zb:<a s=63>idx</a>-&gt;<m c=130>int</m>) (<a s=157>ixapp</a> As v <v>a</v>) <m c=7>IN</m> <a s=25>ring_carrier</a> (<a s=433>integer_mod_ring</a> N)`</t>
+  <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=82>UNDISCH_TAC</m>
+     <t>`<a s=451>group_homomorphism</a> (g,<a s=452>ring_additive_group</a> (<a s=433>integer_mod_ring</a> N)) (zb:<a s=63>idx</a>-&gt;<m c=130>int</m>)`</t> <m c=12>THEN</m>
+    <m c=15>ASM_SIMP_TAC</m>[<a s=453>group_homomorphism</a>; <m c=100>SUBSET</m>; <m c=101>FORALL_IN_IMAGE</m>; <a s=454>RING_ADDITIVE_GROUP</a>];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=74>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=63>W</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=64>PART_MATCH</m> (<m c=65>lhand</m> <m c=32>o</m> <m c=66>rand</m>) (<m c=75>MATCH_MP</m>
+    (<m c=131>ONCE_REWRITE_RULE</m>[<m c=96>IMP_CONJ</m>] <a s=455>GROUP_SUM_HOMOMORPHIC_IMAGE</a>) <a href="#L642">th</a>) <m c=32>o</m> <m c=66>rand</m> <m c=32>o</m> snd)) <m c=12>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<m c=133>FINITE_RESTRICT</m>; <a s=454>RING_ADDITIVE_GROUP</a>; <a s=302>RING_MUL</a>; <a s=458>RING_OF_INT</a>;
+               <m c=61>RESTRICTION</m>] <m c=12>THEN</m>
+  <m c=9>ASM_SMT_TAC</m>[<a s=459>GROUP_SUM_EQ</a>; <m c=109>o_THM</m>; <a s=460>GROUP_ZPOW_RING_ADDITIVE_GROUP</a>;
+    <a s=461>GROUP_HOMOMORPHISM_ZPOW</a>; <a s=454>RING_ADDITIVE_GROUP</a>]);;
+
+<k>let</k> <d s=462>RH_MARGINAL_BOUND</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>W</v>:(<m c=18>real</m>^N-&gt;<m c=17>bool</m>)-&gt;<m c=18>real</m>)
+    (<v>P</v>:(<m c=18>real</m>^N)<a s=14>layout</a>-&gt;(<a s=63>idx</a>-&gt;A)-&gt;<m c=18>real</m> <m c=69>option</m>) <v>q</v> <v>e</v> (<v>g</v>:<a s=63>idx</a> <a s=439>group</a>).
+     <a s=68>rh_price</a> <v>k</v> <v>W</v> (<a s=69>rh_triv_av</a> <v>k</v>) <v>P</v> <m c=6>/\</m> <m c=134>prime</m> <v>q</v> <m c=6>/\</m> ring_char <v>k</v> = <v>q</v> <m c=6>/\</m>
+     <a s=435>integer_mod_group</a> (<v>q</v> <m c=135>EXP</m> <v>e</v>) <a s=467>isomorphic_group</a> <v>g</v>
+     <m c=8>==&gt;</m> <a s=468>rh_marginal_bound</a> <v>k</v> <v>P</v> <v>g</v>`</t>,
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<a s=469>rh_marginal_bound</a>] <m c=12>THEN</m>
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=470>rh_marginal_linear_view</a>] <m c=12>THEN</m>
+  <m c=93>ABBREV_TAC</m> <t>`Xg = <a s=154>ixpi</a> (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (\<v>a</v>. <a s=441>group_carrier</a> (g:<a s=63>idx</a> <a s=439>group</a>))`</t> <m c=12>THEN</m>
+  <m c=43>DISCH_THEN</m>(<m c=44>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m> (<m c=44>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m>
+   (<m c=44>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m> (<m c=44>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m>
+   (<m c=44>CONJUNCTS_THEN2</m>
+     (<m c=90>X_CHOOSE_THEN</m> <t>`J:<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t> (<m c=90>X_CHOOSE_THEN</m> <t>`s:<a s=63>idx</a>-&gt;<m c=18>real</m>^N`</t>
+       (<m c=90>X_CHOOSE_THEN</m> <t>`L:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>`</t> (<m c=44>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m>
+         (<m c=44>CONJUNCTS_THEN2</m> (<m c=128>X_CHOOSE_TAC</m> <t>`cL:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<m c=130>int</m>`</t> <m c=32>o</m>
+            <m c=106>REWRITE_RULE</m>[<m c=136>RIGHT_IMP_EXISTS_THM</m>; <m c=88>SKOLEM_THM</m>]) (<m c=46>LABEL_TAC</m> <g>"U"</g>))))))
+   (<m c=44>CONJUNCTS_THEN2</m>
+     (<m c=90>X_CHOOSE_THEN</m> <t>`J':<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t> (<m c=90>X_CHOOSE_THEN</m> <t>`r:<a s=63>idx</a>-&gt;<m c=18>real</m>^N`</t>
+       (<m c=90>X_CHOOSE_THEN</m> <t>`M:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>`</t> (<m c=44>CONJUNCTS_THEN2</m> <m c=45>ASSUME_TAC</m>
+         (<m c=44>CONJUNCTS_THEN2</m> (<m c=128>X_CHOOSE_TAC</m> <t>`cM:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<m c=130>int</m>`</t> <m c=32>o</m>
+            <m c=106>REWRITE_RULE</m>[<m c=136>RIGHT_IMP_EXISTS_THM</m>; <m c=88>SKOLEM_THM</m>]) (<m c=46>LABEL_TAC</m> <g>"U'"</g>))))))
+     <m c=47>STRIP_ASSUME_TAC</m>)))))) <m c=12>THEN</m>
+  <m c=24>MAP_EVERY</m> (<k>fun</k> s -&gt; <m c=111>REMOVE_THEN</m> <a href="#L672">s</a> <m c=137>SUBST_ALL_TAC</m>) [<g>"U"</g>; <g>"U'"</g>] <m c=12>THEN</m>
+  <m c=30>FIRST_X_ASSUM</m>(<m c=90>X_CHOOSE_THEN</m> <t>`zf:<m c=130>int</m>-&gt;<a s=63>idx</a>`</t> (<m c=90>X_CHOOSE_THEN</m> <t>`zb:<a s=63>idx</a>-&gt;<m c=130>int</m>`</t>
+     (<k>fun</k> th -&gt; <m c=45>ASSUME_TAC</m> <a href="#L674">th</a> <m c=12>THEN</m> <m c=47>STRIP_ASSUME_TAC</m>(<m c=106>REWRITE_RULE</m>
+        [<a s=444>group_isomorphisms</a>; <a s=453>group_homomorphism</a>; <m c=100>SUBSET</m>; <m c=101>FORALL_IN_IMAGE</m>] <a href="#L674">th</a>))) <m c=32>o</m>
+    <m c=106>REWRITE_RULE</m>[<a s=475>isomorphic_group</a>; <a s=476>group_isomorphism</a>]) <m c=12>THEN</m>
+  <m c=74>FIRST_ASSUM</m>(<m c=45>ASSUME_TAC</m> <m c=32>o</m> <m c=75>MATCH_MP</m> <a s=261>RH_PRICE_FLEX_PRICE</a>) <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=22>~</m>((q <m c=135>EXP</m> e) = 0)`</t> <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=9>ASM_SMT_TAC</m>[<m c=138>EXP_EQ_0</m>; <a s=479>PRIME_IMP_NZ</a>]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=25>ring_carrier</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e)) =
+    <a s=441>group_carrier</a> (<a s=435>integer_mod_group</a> (q <m c=135>EXP</m> e))`</t>
+  <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=15>ASM_SIMP_TAC</m>[<a s=480>INTEGER_MOD_RING</a>; <a s=481>INTEGER_MOD_GROUP</a>; <m c=139>LE_1</m>]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=5>FINITE</m> (<a s=441>group_carrier</a> (g:<a s=63>idx</a> <a s=439>group</a>))`</t> <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=9>ASM_SMT_TAC</m>[<a s=484>ISOMORPHIC_GROUP_FINITENESS</a>; <a s=485>FINITE_INTEGER_MOD_GROUP</a>;
+     <a s=486>GROUP_ISOMORPHISM_IMP_ISOMORPHIC</a>; <a s=476>group_isomorphism</a>];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=5>FINITE</m> (Xg:<a s=63>idx</a>-&gt;<m c=17>bool</m>) <m c=6>/\</m> <m c=22>~</m>(Xg = {})`</t> <m c=47>STRIP_ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=94>EXPAND_TAC</m> <g>"Xg"</g> <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<m c=114>GSYM</m> <m c=140>MEMBER_NOT_EMPTY</m>] <m c=12>THEN</m> <m c=27>CONJ_TAC</m> <m c=28>THENL</m>
+     [<m c=15>ASM_SIMP_TAC</m>[<a s=489>TR_BASIC_FINITE_IXPI</a>];
+      <m c=25>EXISTS_TAC</m> <t>`<a s=170>ixfun</a> (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (\<v>a</v>. <a s=490>group_id</a> (g:<a s=63>idx</a> <a s=439>group</a>))`</t> <m c=12>THEN</m>
+      <m c=15>ASM_SIMP_TAC</m>[<a s=192>TR_BASIC_IXFUN_IN_IXPI</a>; <a s=491>GROUP_ID</a>]];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<a s=70>field</a> (k:A <a s=12>ring</a>)`</t> <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=9>ASM_SMT_TAC</m>[<a s=492>RH_FLEX_PRICE_FIELD</a>]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=141>SPEC_ALL</m> <a s=495>EXISTS_ALGEBRAIC_CLOSURE</a>) <m c=12>THEN</m> <m c=26>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=43>DISCH_THEN</m>(<m c=90>X_CHOOSE_THEN</m> <t>`kc:(A#<m c=20>num</m>) <a s=12>ring</a>`</t> (<m c=90>X_CHOOSE_THEN</m> <t>`j:A-&gt;A#<m c=20>num</m>`</t> <m c=31>MP_TAC</m>)) <m c=12>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=496>algebraic_closure</a>; <a s=497>algebraic_extension</a>; <a s=498>field_extension</a>] <m c=12>THEN</m>
+  <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m> <t>`<m c=21>INFINITE</m> (<a s=25>ring_carrier</a> (kc:(A#<m c=20>num</m>) <a s=12>ring</a>)) <m c=6>/\</m>
+                <a s=73>ring_homomorphism</a> (k:A <a s=12>ring</a>,kc) j <m c=6>/\</m> ring_char kc = q`</t>
+  <m c=47>STRIP_ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=9>ASM_SMT_TAC</m>[<a s=499>ALGEBRAICALLY_CLOSED_FIELD_IMP_INFINITE</a>; <a s=500>RING_MONOMORPHISM_IMP_HOMOMORPHISM</a>;
+     <a s=501>RING_CHAR_MONOMORPHIC_IMAGE</a>];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=93>ABBREV_TAC</m>
+   <t>`Lz = \<v>i</v> (<v>w</v>:<a s=63>idx</a>-&gt;<m c=130>int</m>).
+           <a s=30>ring_sum</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e)) (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>)
+             (\<v>a</v>. <a s=31>ring_mul</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e))
+                    (<a s=443>ring_of_int</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e))
+                       ((cL:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<m c=130>int</m>) <v>i</v> <v>a</v>)) (<v>w</v> <v>a</v>))`</t> <m c=12>THEN</m>
+  <m c=93>ABBREV_TAC</m>
+   <t>`Mz = \<v>i</v> (<v>w</v>:<a s=63>idx</a>-&gt;<m c=130>int</m>).
+           <a s=30>ring_sum</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e)) (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>)
+             (\<v>a</v>. <a s=31>ring_mul</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e))
+                    (<a s=443>ring_of_int</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e))
+                       ((cM:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<m c=130>int</m>) <v>i</v> <v>a</v>)) (<v>w</v> <v>a</v>))`</t> <m c=12>THEN</m>
+  <m c=93>ABBREV_TAC</m>
+   <t>`dec = \<v>v</v>:<a s=63>idx</a>. <m c=55>RESTRICTION</m> (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (\<v>a</v>. (zb:<a s=63>idx</a>-&gt;<m c=130>int</m>) (<a s=157>ixapp</a> As <v>v</v> <v>a</v>))`</t> <m c=12>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=36>ISPECL</m> [<t>`q:<m c=20>num</m>`</t>; <t>`e:<m c=20>num</m>`</t>; <t>`kc:(A#<m c=20>num</m>) <a s=12>ring</a>`</t>; <t>`As:<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t>;
+                 <t>`J:<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t>; <t>`J':<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t>; <t>`Lz:<a s=63>idx</a>-&gt;(<a s=63>idx</a>-&gt;<m c=130>int</m>)-&gt;<m c=130>int</m>`</t>;
+                 <t>`Mz:<a s=63>idx</a>-&gt;(<a s=63>idx</a>-&gt;<m c=130>int</m>)-&gt;<m c=130>int</m>`</t>] <a s=502>RH_MARGINAL_KERNELS</a>) <m c=12>THEN</m>
+  <m c=67>ANTS_TAC</m> <m c=28>THENL</m>
+   [<m c=26>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=24>MAP_EVERY</m> <m c=94>EXPAND_TAC</m> [<g>"Lz"</g>; <g>"Mz"</g>] <m c=12>THEN</m>
+    <m c=27>CONJ_TAC</m> <m c=12>THEN</m> <m c=29>X_GEN_TAC</m> <t>`i:<a s=63>idx</a>`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=28>THENL</m>
+     [<m c=25>EXISTS_TAC</m> <t>`(cL:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<m c=130>int</m>) i`</t>; <m c=25>EXISTS_TAC</m> <t>`(cM:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<m c=130>int</m>) i`</t>] <m c=12>THEN</m>
+    <m c=13>REWRITE_TAC</m>[];
+    <m c=43>DISCH_THEN</m>(<m c=90>X_CHOOSE_THEN</m> <t>`cst:<m c=20>num</m>`</t> (<m c=46>LABEL_TAC</m> <g>"kfam"</g>))] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>a</v> <v>v</v>. <v>a</v> <m c=7>IN</m> (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>) <m c=6>/\</m> <v>v</v> <m c=7>IN</m> Xg <m c=8>==&gt;</m> <a s=157>ixapp</a> As <v>v</v> <v>a</v> <m c=7>IN</m> <a s=441>group_carrier</a> (g:<a s=63>idx</a> <a s=439>group</a>)`</t>
+  <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=9>ASM_SMT_TAC</m>[<a s=165>TR_BASIC_IXAPP_IN_IXPI</a>]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=42>IMAGE</m> (dec:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<m c=130>int</m>) Xg =
+    <m c=54>cartesian_product</m> (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (\<v>a</v>. <a s=25>ring_carrier</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e)))`</t>
+  <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=24>MAP_EVERY</m> <m c=94>EXPAND_TAC</m> [<g>"dec"</g>; <g>"Xg"</g>] <m c=12>THEN</m> <m c=13>REWRITE_TAC</m>[<m c=57>EXTENSION</m>; <m c=48>IN_IMAGE</m>] <m c=12>THEN</m>
+    <m c=29>X_GEN_TAC</m> <t>`w:<a s=63>idx</a>-&gt;<m c=130>int</m>`</t> <m c=12>THEN</m> <m c=51>EQ_TAC</m> <m c=28>THENL</m>
+     [<m c=9>ASM_SMT_TAC</m>[<m c=62>RESTRICTION_IN_CARTESIAN_PRODUCT</m>];
+      <m c=13>REWRITE_TAC</m>[<m c=58>cartesian_product</m>; <m c=16>IN_ELIM_THM</m>; <m c=59>EXTENSIONAL</m>] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+      <m c=25>EXISTS_TAC</m> <t>`<a s=170>ixfun</a> (As:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (\<v>a</v>. (zf:<m c=130>int</m>-&gt;<a s=63>idx</a>) (w <v>a</v>))`</t> <m c=12>THEN</m>
+      <m c=9>ASM_SMT_TAC</m>[<a s=192>TR_BASIC_IXFUN_IN_IXPI</a>; <m c=60>FUN_EQ_THM</m>; <m c=61>RESTRICTION</m>; <a s=193>TR_BASIC_IXAPP_IXFUN</a>]];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>z</v> <v>z'</v>. <v>z</v> <m c=7>IN</m> <a s=25>ring_carrier</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e)) <m c=6>/\</m>
+           <v>z'</v> <m c=7>IN</m> <a s=25>ring_carrier</a> (<a s=433>integer_mod_ring</a> (q <m c=135>EXP</m> e))
+           <m c=8>==&gt;</m> ((zf:<m c=130>int</m>-&gt;<a s=63>idx</a>) <v>z</v> = zf <v>z'</v> &lt;=&gt; <v>z</v> = <v>z'</v>)`</t>
+  <m c=45>ASSUME_TAC</m> <m c=28>THENL</m> [<m c=9>ASM_SMT_TAC</m>[]; <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`(<m c=4>!</m><v>i</v> <v>v</v> <v>w</v>. <v>i</v> <m c=7>IN</m> J <m c=6>/\</m> <v>v</v> <m c=7>IN</m> Xg <m c=6>/\</m> <v>w</v> <m c=7>IN</m> Xg
+             <m c=8>==&gt;</m> ((L:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v> <v>v</v> = L <v>i</v> <v>w</v> &lt;=&gt;
+                  (Lz:<a s=63>idx</a>-&gt;(<a s=63>idx</a>-&gt;<m c=130>int</m>)-&gt;<m c=130>int</m>) <v>i</v> (dec <v>v</v>) = Lz <v>i</v> (dec <v>w</v>))) <m c=6>/\</m>
+    (<m c=4>!</m><v>i</v> <v>v</v> <v>w</v>. <v>i</v> <m c=7>IN</m> J' <m c=6>/\</m> <v>v</v> <m c=7>IN</m> Xg <m c=6>/\</m> <v>w</v> <m c=7>IN</m> Xg
+             <m c=8>==&gt;</m> ((M:<a s=63>idx</a>-&gt;<a s=63>idx</a>-&gt;<a s=63>idx</a>) <v>i</v> <v>v</v> = M <v>i</v> <v>w</v> &lt;=&gt;
+                  (Mz:<a s=63>idx</a>-&gt;(<a s=63>idx</a>-&gt;<m c=130>int</m>)-&gt;<m c=130>int</m>) <v>i</v> (dec <v>v</v>) = Mz <v>i</v> (dec <v>w</v>)))`</t>
+  <m c=47>STRIP_ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=24>MAP_EVERY</m> <m c=94>EXPAND_TAC</m> [<g>"Lz"</g>; <g>"Mz"</g>; <g>"dec"</g>] <m c=12>THEN</m>
+    <m c=15>ASM_SIMP_TAC</m>[<a s=438>RH_MARGINAL_BOUND_LINEAR</a>; <a s=333>RING_SUM</a>];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>MATCH_MP_TAC</m> <a s=381>RH_MARGINAL_BOUND_AMPLIFYING</a> <m c=12>THEN</m> <m c=25>EXISTS_TAC</m> <t>`cst:<m c=20>num</m>`</t> <m c=12>THEN</m>
+  <m c=29>X_GEN_TAC</m> <t>`n:<m c=20>num</m>`</t> <m c=12>THEN</m> <m c=35>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=70>USE_THEN</m> <g>"kfam"</g> (<k>fun</k> th -&gt;
+    <m c=47>STRIP_ASSUME_TAC</m>(<m c=142>MP</m> (<m c=33>SPEC</m> <t>`n:<m c=20>num</m>`</t> <a href="#L763">th</a>) (<m c=72>ASSUME</m> <t>`<m c=22>~</m>(n = 0)`</t>))) <m c=12>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<a s=505>RH_PRICE_COE_CENTER</a>; <a s=252>RH_MARGINAL_OBSERVE_REL</a>; <a s=249>RH_VIEW_REL_SUP</a>;
+               <m c=86>INTER_IDEMPOT</m>] <m c=12>THEN</m>
+  <m c=74>FIRST_ASSUM</m>(<m c=14>MATCH_MP_TAC</m> <m c=32>o</m> <m c=75>MATCH_MP</m>
+    (<m c=131>ONCE_REWRITE_RULE</m>[<m c=96>IMP_CONJ</m>] <a s=232>RH_MARGINAL_BOUND_KERNEL_STEP_GEN</a>)) <m c=12>THEN</m>
+  <m c=9>ASM_SMT_TAC</m>[<m c=89>RESTRICTION_EXTENSION</m>; <a s=191>TR_BASIC_IXPI_EXT</a>]);;
+
+<k>let</k> <d s=506>RH_MARGINAL_BOUND_CENTER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>W</v>:(<m c=18>real</m>^N-&gt;<m c=17>bool</m>)-&gt;<m c=18>real</m>)
+    (<v>P</v>:(<m c=18>real</m>^N)<a s=14>layout</a>-&gt;(<a s=63>idx</a>-&gt;A)-&gt;<m c=18>real</m> <m c=69>option</m>) (<v>g</v>:<a s=63>idx</a> <a s=439>group</a>)
+    (<v>V</v>:(<m c=18>real</m>^N)<a s=13>view</a>) (<v>As</v>:<a s=63>idx</a>-&gt;<m c=17>bool</m>) (<v>x</v>:<a s=63>idx</a>-&gt;<a s=63>idx</a>)
+    (<v>U</v>:(<m c=18>real</m>^N)<a s=13>view</a>) (<v>U'</v>:(<m c=18>real</m>^N)<a s=13>view</a>).
+     <a s=68>rh_price</a> <v>k</v> <v>W</v> (<a s=69>rh_triv_av</a> <v>k</v>) <v>P</v> <m c=6>/\</m>
+     <a s=507>abelian_group</a> <v>g</v> <m c=6>/\</m> <m c=5>FINITE</m> (<a s=441>group_carrier</a> <v>g</v>) <m c=6>/\</m>
+     <m c=5>FINITE</m> (<a s=17>rh_view_carrier</a> <v>V</v>) <m c=6>/\</m> <m c=22>~</m>(<a s=17>rh_view_carrier</a> <v>V</v> = {}) <m c=6>/\</m> <m c=5>FINITE</m> <v>As</v> <m c=6>/\</m>
+     (<m c=4>!</m><v>y</v>. <v>y</v> <m c=7>IN</m> <a s=17>rh_view_carrier</a> <v>V</v> <m c=8>==&gt;</m> <v>x</v> <v>y</v> <m c=7>IN</m> <a s=154>ixpi</a> <v>As</v> (\<v>a</v>. <a s=441>group_carrier</a> <v>g</v>)) <m c=6>/\</m>
+     <a s=468>rh_marginal_bound</a> <v>k</v> <v>P</v> <v>g</v> <m c=6>/\</m>
+     <a s=508>rh_marginal_linear_view</a> <v>g</v> <v>As</v> <v>U</v> <m c=6>/\</m> <a s=508>rh_marginal_linear_view</a> <v>g</v> <v>As</v> <v>U'</v> <m c=6>/\</m>
+     <a s=238>rh_view_le</a> (<a s=239>rh_view_comap</a> (<a s=17>rh_view_carrier</a> <v>V</v>) <v>U</v> <v>x</v>) (<a s=242>rh_view_center</a> <v>V</v>)
+     <m c=8>==&gt;</m> <a s=509>rh_price_center</a> <v>k</v> <v>P</v>
+           (<a s=241>rh_view_sup</a> <v>V</v> (<a s=239>rh_view_comap</a> (<a s=17>rh_view_carrier</a> <v>V</v>) <v>U'</v> <v>x</v>)) <m c=118>-</m>
+         <a s=509>rh_price_center</a> <v>k</v> <v>P</v> <v>V</v>
+         <m c=143>&lt;=</m> <a s=509>rh_price_center</a> <v>k</v> <v>P</v> (<a s=241>rh_view_sup</a> <v>U</v> <v>U'</v>) <m c=118>-</m> <a s=509>rh_price_center</a> <v>k</v> <v>P</v> <v>U</v>`</t>,
+  <m c=10>REPEAT</m> <m c=23>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=74>FIRST_ASSUM</m>(<m c=45>ASSUME_TAC</m> <m c=32>o</m> <m c=75>MATCH_MP</m> <a s=261>RH_PRICE_FLEX_PRICE</a>) <m c=12>THEN</m>
+  <m c=34>SUBGOAL_THEN</m>
+   <t>`<a s=17>rh_view_carrier</a> (<a s=241>rh_view_sup</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)
+      (<a s=239>rh_view_comap</a> (<a s=17>rh_view_carrier</a> V) (U':(<m c=18>real</m>^N)<a s=13>view</a>) (x:<a s=63>idx</a>-&gt;<a s=63>idx</a>))) =
+    <a s=17>rh_view_carrier</a> V`</t>
+  <m c=45>ASSUME_TAC</m> <m c=28>THENL</m>
+   [<m c=13>REWRITE_TAC</m>[<a s=249>RH_VIEW_REL_SUP</a>; <a s=279>RH_VIEW_REL_COMAP</a>] <m c=12>THEN</m>
+    <m c=9>ASM_SMT_TAC</m>[<a s=515>RH_MARGINAL_LINEAR_VIEW_CARRIER</a>];
+    <m c=50>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=15>ASM_SIMP_TAC</m>[<m c=144>REAL_ARITH</m> <t>`a <m c=118>-</m> b <m c=143>&lt;=</m> c:<m c=18>real</m> &lt;=&gt; a <m c=143>&lt;=</m> b <m c=117>+</m> c`</t>; <m c=114>GSYM</m> <a s=397>RH_BOT_LE</a>; <m c=114>GSYM</m> <a s=399>RH_BOT_ADD</a>;
+    <a s=505>RH_PRICE_COE_CENTER</a>; <a s=522>RH_VIEW_CENTER_SUP_LEFT</a>] <m c=12>THEN</m>
+  <m c=30>FIRST_X_ASSUM</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=76>GEN_REWRITE_RULE</m> <m c=77>I</m> [<a s=469>rh_marginal_bound</a>]) <m c=12>THEN</m>
+  <m c=43>DISCH_THEN</m>(<m c=31>MP_TAC</m> <m c=32>o</m> <m c=145>SPECL</m> [<t>`<a s=242>rh_view_center</a> (V:(<m c=18>real</m>^N)<a s=13>view</a>)`</t>;
+    <t>`\<v>z</v>:<a s=63>idx</a>. <a s=127>ring_1</a> (k:A <a s=12>ring</a>)`</t>; <t>`As:<a s=63>idx</a>-&gt;<m c=17>bool</m>`</t>; <t>`x:<a s=63>idx</a>-&gt;<a s=63>idx</a>`</t>;
+    <t>`U:(<m c=18>real</m>^N)<a s=13>view</a>`</t>; <t>`U':(<m c=18>real</m>^N)<a s=13>view</a>`</t>]) <m c=12>THEN</m>
+  <m c=26>ASM_REWRITE_TAC</m>[<a s=248>RH_VIEW_REL_CENTER</a>; <a s=525>RH_VIEW_HAS_CENTER_ZERO</a>; <a s=134>RING_1</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1940,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2540,"../Tensor/tr_tensor_layout.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2342,"../Tensor/rh_price_view_expansion.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2345,"../Tensor/rh_price_view_restrictions.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2340,"../Tensor/rh_price_view_cost.ml.html"],[2261,"rh_spectral_price_specialization.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2323,"../Tensor/rh_price_i_res_api.ml.html"],[2344,"../Tensor/rh_price_view_push.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2338,"../Tensor/rh_price_view_api.ml.html"],[1930,"rh_label_centered_price.ml.html"],[2868,"../../hol-light/class.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2545,"../Tensor/tr_tensor_price_power.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2886,"../../hol-light/ind_types.ml.html"],[1942,"rh_marginal_kernel.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[1943,"rh_marginal_linear_view.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2343,"../Tensor/rh_price_view_pure.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2335,"../Tensor/rh_price_soft.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2906,"../../hol-light/real.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2780,"../../hol-light/Library/ring_groups.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[1941,"rh_marginal_interpolation.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2339,"../Tensor/rh_price_view_basic.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,74,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,37,2976],[8,62,76],[9,87,87],[0,47602,6205],[10,134,696],[8,66,55],[0,4771,6041],[6,98,68],[0,47507,6189],[10,39,680],[0,4832,6042],[6,159,69],[11,97,110],[7,45,2851],[8,430,74],[8,369,71],[8,439,75],[9,91,63],[7,859,2863],[7,65,2856],[12,161,21],[0,27784,2842],[13,1875,62],[12,160,13],[14,399,17],[7,3777,413],[4,90,1],[12,151,19],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,7614,820],[15,666,55],[12,150,11],[12,59,0],[0,6384,705],[5,582,73],[7,1148,149],[0,7686,841],[15,738,76],[0,47531,4875],[10,63,4],[4,97,2],[0,1065,6264],[16,114,75],[3,1694,266],[0,39778,6278],[17,332,89],[11,80,129],[0,9475,6266],[18,55,20],[0,29258,6269],[19,62,38],[17,362,85],[17,314,83],[7,5587,2882],[0,47606,6206],[10,138,697],[7,6357,2883],[7,24780,2955],[0,5102,6047],[6,429,74],[7,49,2852],[7,30017,2964],[17,92,72],[20,30,2],[0,6320,697],[5,518,65],[20,29,0],[21,45,1],[0,5994,651],[5,192,19],[0,6276,696],[5,474,64],[0,7623,824],[15,675,59],[14,266,14],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[0,6274,694],[5,472,62],[0,6500,723],[5,698,91],[0,6248,690],[5,446,58],[0,98,109],[22,28,7],[0,4922,576],[6,249,31],[12,154,12],[23,113,4],[0,6507,724],[5,705,92],[24,374,29],[7,30102,2233],[0,6234,689],[5,432,57],[0,4967,581],[6,294,36],[7,92,10],[4,140,3],[17,335,84],[17,100,74],[17,109,76],[25,78,565],[26,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[7,53,2853],[8,413,73],[9,465,81],[9,473,83],[27,367,25],[8,415,50],[11,278,42],[7,96,11],[9,472,47],[9,483,49],[7,1882,186],[27,443,27],[8,412,49],[27,461,29],[0,51064,5352],[10,3596,481],[4,155,4],[0,4999,6044],[6,326,71],[0,6376,704],[5,574,72],[28,295,19],[4,162,5],[9,229,68],[9,202,66],[9,271,69],[11,106,113],[11,169,116],[9,94,64],[11,100,111],[11,166,115],[11,103,112],[9,235,23],[9,276,26],[9,205,19],[0,8933,934],[29,16,0],[11,123,13],[11,198,28],[4,192,6],[11,276,117],[0,47613,6207],[10,145,698],[11,163,114],[0,6441,711],[5,639,79],[0,6422,707],[5,620,75],[0,6051,664],[5,249,32],[0,6046,663],[5,244,31],[0,6473,717],[5,671,85],[0,47693,4910],[10,225,39],[0,11269,1108],[30,981,71],[0,5979,646],[5,177,14],[0,6253,691],[5,451,59],[0,4959,580],[6,286,35],[11,206,30],[11,193,27],[11,176,24],[0,48525,5068],[10,1057,197],[4,225,7],[0,50531,6221],[10,3063,712],[0,50444,6220],[10,2976,711],[0,6206,685],[5,404,53],[0,47513,4872],[10,45,1],[0,50530,5298],[10,3062,427],[0,50413,5275],[10,2945,404],[0,8952,937],[29,35,3],[0,50443,5281],[10,2975,410],[31,105,5],[31,100,4],[0,50547,5301],[10,3079,430],[31,95,3],[0,96,108],[22,26,6],[0,5648,627],[32,447,15],[0,4286,498],[33,22,0],[0,1361,263],[16,410,41],[7,1309,160],[0,6564,732],[5,762,100],[11,275,41],[0,9438,1000],[18,18,0],[4,259,8],[0,35876,6272],[34,972,91],[35,37,1],[8,161,59],[36,87,1241],[8,169,61],[8,323,69],[37,55,6],[8,206,63],[8,308,68],[8,160,17],[8,374,45],[8,442,53],[0,6087,672],[5,285,40],[8,311,39],[8,210,28],[0,7680,838],[15,732,73],[37,58,1],[0,1492,279],[16,541,57],[0,6495,722],[5,693,90],[0,6075,670],[5,273,38],[0,5702,629],[32,501,17],[17,499,57],[0,7588,809],[15,640,44],[0,90,105],[22,20,3],[35,36,0],[0,165,122],[22,95,20],[0,1895,323],[38,246,26],[0,1443,274],[16,492,52],[0,1979,339],[38,330,42],[0,6260,692],[5,458,60],[0,4330,505],[33,66,7],[8,327,41],[0,6121,675],[5,319,43],[0,47802,4925],[10,334,54],[0,48032,4967],[10,564,96],[0,4975,582],[6,302,37],[0,9335,991],[29,418,57],[0,50466,5287],[10,2998,416],[0,6444,712],[5,642,80],[0,4635,540],[33,371,42],[0,48975,5131],[10,1507,260],[0,7696,844],[15,748,79],[9,476,48],[9,491,50],[7,114,15],[0,7714,845],[15,766,80],[11,128,14],[11,108,10],[11,119,12],[0,6405,706],[5,603,74],[17,135,10],[12,60,14],[27,145,8],[11,149,18],[9,101,6],[27,119,5],[27,139,7],[8,168,19],[39,91,14],[0,7819,860],[39,329,53],[0,8057,899],[8,387,46],[0,4825,561],[6,152,16],[0,137,117],[22,67,15],[7,6356,641],[0,47584,4886],[10,116,15],[0,47721,4916],[10,253,45],[7,24198,2946],[7,889,126],[7,25194,1909],[7,1852,2864],[0,9439,6051],[18,19,17],[40,102,6],[40,83,4],[40,133,7],[0,6198,683],[5,396,51],[0,6202,684],[5,400,52],[0,6194,682],[5,392,50],[0,7592,811],[15,644,46],[8,69,56],[0,7674,835],[15,726,70],[0,6185,681],[5,383,49],[0,9444,1002],[18,24,2],[0,9322,990],[29,405,56],[0,6093,673],[5,291,41],[0,92,106],[22,22,4],[7,24978,1882],[7,174,25],[7,30055,2228],[7,24309,1823],[7,25058,1890],[7,30036,2225],[7,1188,152],[0,6168,679],[5,366,47],[0,4637,541],[33,373,43],[24,102,4],[39,33,4],[0,7761,850],[0,9082,952],[29,165,18],[7,1159,150],[7,315,47],[7,6506,661],[4,588,9],[25,105,570],[26,49,270],[0,29695,6076],[0,44716,6167],[36,2659,1253],[41,52,34],[25,122,571],[26,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[36,2662,1254],[0,35882,3421],[34,978,45],[17,119,7],[42,221,30],[17,152,14],[0,32160,3337],[43,161,15],[17,202,23],[25,2190,493],[0,46801,4801],[44,66,12],[0,40537,3890],[25,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[25,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[25,130,572],[26,146,271],[0,29792,6077],[0,44741,6169],[45,68,376],[46,447,126],[3,1783,261],[0,39867,6154],[45,76,378],[0,42595,4174],[47,1410,262],[0,6275,695],[5,473,63],[0,42102,4097],[47,917,185],[4,612,10],[25,31,592],[0,44642,6279],[7,23052,2932],[48,1190,1540],[48,13726,1577],[49,712,39],[49,72,4],[4,618,11],[48,26,1587],[48,3508,1552],[48,30,1525],[48,487,1534],[7,508,2861],[48,3507,345],[0,7596,813],[15,648,48],[0,9088,953],[0,9288,986],[29,171,19],[29,371,52],[48,3485,1548],[49,44,47],[48,3484,341],[49,47,1],[48,3582,351],[0,48905,5121],[10,1437,250],[7,517,78],[48,1199,143],[49,702,38],[48,3747,371],[4,649,12],[25,2621,590],[0,47232,6187],[26,219,272],[0,29865,6078],[48,4969,1555],[37,117,8],[37,116,5],[37,73,2],[0,9219,973],[29,302,39],[0,6209,686],[5,407,54],[48,4968,491],[48,3514,346],[26,222,35],[0,29868,3058],[50,741,135],[7,23061,1670],[48,13733,1142],[26,464,79],[0,30110,3102],[48,5367,525],[48,13926,1162],[48,4971,492],[0,47842,4930],[10,374,59],[11,255,39],[48,33,1526],[48,41,5],[17,406,48],[0,4950,579],[6,277,34],[51,17910,683],[51,17906,682],[51,5007,290],[51,1717,134],[51,8995,468],[7,6817,687],[7,7566,773],[52,334,13],[0,4836,564],[6,163,19],[28,80,3],[4,771,13],[48,646,1535],[37,74,7],[20,35,3],[25,75,564],[26,274,273],[0,29920,6079],[0,44686,6161],[53,44818,2800],[37,106,4],[44,536,31],[44,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[54,557,40],[55,319,44],[0,4936,577],[6,263,32],[55,297,39]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[15,16],[18,19],[20,21],[22,23],[33,34],[40,41],[42,43],[44,45],[46,47],[50,51],[53,54],[55,56],[58,59],[60,61],[64,65],[66,67],[71,72],[75,76],[81,82],[85,86],[87,88],[89,90],[92,93],[94,95],[96,97],[98,99],[100,101],[102,103],[104,105],[108,109],[112,113],[114,115],[121,122,123,124,125,126],[141,142],[144,145],[146,147],[162,163],[168,169],[171,172],[173,174],[175,176],[177,178],[179,180],[181,182],[183,184],[185,186],[187,188],[189,190],[194,195],[197,198],[199,200],[201,202],[203,204],[205,206],[207,208],[209,210],[211,212],[215,216],[218,219],[220,221],[222,223],[224,225],[227,228],[230,231],[233,234],[246,247],[250,251],[253,254],[255,256],[257,258],[259,260],[262,263],[264,265],[267,268],[269,270],[271,272],[273,274],[275,276],[277,278],[280,281],[282,283],[284,285],[286,287],[288,289],[290,291],[292,293],[294,295],[296,297],[298,299],[303,304],[308,309],[318,319],[320,321],[323,324],[325,326],[328,329],[330,331],[336,337],[341,342],[343,344],[345,346],[347,348],[350,351],[352,353],[354,355],[356,357],[358,359],[360,361],[369,370],[371,372],[374,375],[376,377],[382,383,384,385,386,387],[388,389,390,391,392,393,394],[395,396],[400,401],[403,404],[405,406],[407,408,409,410],[411,412,413,414],[415,416,417,418,419,420],[421,422,423],[424,425],[426,427],[428,429],[431,432],[445,446],[447,448,449,450],[456,457],[463,464],[465,466],[471,472],[473,474],[477,478],[482,483],[487,488],[493,494],[503,504],[510,511,512,513,514],[516,517,518,519,520,521],[523,524]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

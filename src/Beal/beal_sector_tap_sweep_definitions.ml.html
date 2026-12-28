@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_sector_tap_sweep_definitions.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_sector_tap_sweep_definitions.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_sector_tap_sweep_definitions.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (13)</summary><ul class="outline"><li class="k-definition"><a href="#L91" title="beal_stap_residual_rank">beal_stap_residual_rank</a></li>
+<li class="k-constant"><a href="#L92" title="beal_stap_residual_rank">beal_stap_residual_rank</a></li>
+<li class="k-definition"><a href="#L96" title="beal_stap_residual_lo">beal_stap_residual_lo</a></li>
+<li class="k-constant"><a href="#L97" title="beal_stap_residual_lo">beal_stap_residual_lo</a></li>
+<li class="k-theorem"><a href="#L101" title="BEAL_STAP_RESIDUAL_MK">BEAL_STAP_RESIDUAL_MK</a></li>
+<li class="k-definition"><a href="#L109" title="beal_stap_residual">beal_stap_residual</a></li>
+<li class="k-constant"><a href="#L110" title="beal_stap_residual">beal_stap_residual</a></li>
+<li class="k-theorem"><a href="#L129" title="BEAL_STAP_RESIDUAL_DIAG">BEAL_STAP_RESIDUAL_DIAG</a></li>
+<li class="k-theorem"><a href="#L136" title="BEAL_STAP_RESIDUAL_TRI">BEAL_STAP_RESIDUAL_TRI</a></li>
+<li class="k-theorem"><a href="#L146" title="BEAL_STAP_RESIDUAL_NONNEG">BEAL_STAP_RESIDUAL_NONNEG</a></li>
+<li class="k-theorem"><a href="#L153" title="BEAL_STAP_RESIDUAL_NORM_SQ">BEAL_STAP_RESIDUAL_NORM_SQ</a></li>
+<li class="k-definition"><a href="#L175" title="beal_stap_sweep_entropy">beal_stap_sweep_entropy</a></li>
+<li class="k-constant"><a href="#L176" title="beal_stap_sweep_entropy">beal_stap_sweep_entropy</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_sector_tap.ml.html">Beal/beal_sector_tap.ml</a></li></ul></details>
+<details><summary>Loaded by (4)</summary><ul><li><a href="beal_calibration_sweep_noise.ml.html">Beal/beal_calibration_sweep_noise.ml</a></li><li><a href="beal_sector_tap_sweep.ml.html">Beal/beal_sector_tap_sweep.ml</a></li><li><a href="beal_sector_tap_sweep_raise.ml.html">Beal/beal_sector_tap_sweep_raise.ml</a></li><li><a href="beal_sector_tap_sweep_recover.ml.html">Beal/beal_sector_tap_sweep_recover.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="211"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The residual length certificate of a square matrix B of integers of a     *)</c>
+<c>(* number field (beal_stap_residual: for every complex embedding a           *)</c>
+<c>(* unipotent lower triangular operation lo, in an order of the rows given    *)</c>
+<c>(* by rank and compatible with the depths h, such that the rows of           *)</c>
+<c>(* lo * sigma(B), weighted by the input log-widths w, have log-length at     *)</c>
+<c>(* most len), and the sweep entropy bound with slack d                       *)</c>
+<c>(* (beal_stap_sweep_entropy: the price of raising the exact sector taps of   *)</c>
+<c>(* the rows of B f from the depth t of the inputs to the depths h, in terms  *)</c>
+<c>(* of the residual lengths).                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_stap_residual k A B h w len r      r is a certificate              *)</c>
+<c>(*     r = (rank,lo) : (M-&gt;num)#((K-&gt;complex)-&gt;M-&gt;M-&gt;complex)                *)</c>
+<c>(*   beal_stap_residual_rank r               the rank of r                   *)</c>
+<c>(*   beal_stap_residual_lo r                 the operations lo of r          *)</c>
+<c>(*   BEAL_STAP_RESIDUAL_MK                   the accessors of a pair         *)</c>
+<c>(*   BEAL_STAP_RESIDUAL_DIAG, _TRI, _NONNEG, _NORM_SQ                        *)</c>
+<c>(*                                           the four conditions             *)</c>
+<c>(*   beal_stap_sweep_entropy (:A) (:I) k d   the sweep entropy bound         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - The number field is k:K ring (number_field k is a hypothesis of the     *)</c>
+<c>(*   theorems, not part of the definitions); its integers are ring_carrier   *)</c>
+<c>(*   (ring_of_integers k) with the operations of k.                          *)</c>
+<c>(* - The index set is a finite set A:M-&gt;bool of any type M in                *)</c>
+<c>(*   beal_stap_residual and in the theorems about it (as J in                *)</c>
+<c>(*   Beal/beal_sector_tap_box.ml, Beal/beal_sector_tap_casting.ml); FINITE A *)</c>
+<c>(*   is a hypothesis of the theorems. The matrix is B:M-&gt;M-&gt;K, not           *)</c>
+<c>(*   normalized (as in Beal/beal_probe_calculus_tap_matrix.ml and            *)</c>
+<c>(*   Beal/beal_calibration_support_matrix.ml), with integral entries on A as *)</c>
+<c>(*   a hypothesis of the theorems; h, w:M-&gt;real are used on A.               *)</c>
+<c>(* - The embedding sigma is sg:K-&gt;complex. In the conditions of              *)</c>
+<c>(*   beal_stap_residual, in the hypotheses for all sg and in the sums over   *)</c>
+<c>(*   sg it ranges over complex_embeddings k (ANT/complex_embeddings.ml: the  *)</c>
+<c>(*   ring homomorphisms k -&gt; complex_ring, normalized outside the carrier; a *)</c>
+<c>(*   finite set of [k:Q] elements for a number field).                       *)</c>
+<c>(*   len:(K-&gt;complex)-&gt;M-&gt;real, and lo sg is a function M-&gt;M-&gt;complex; 1 and *)</c>
+<c>(*   0 are Cx(&amp;1), Cx(&amp;0); the complex sum is vsum, the norm is norm.        *)</c>
+<c>(* - A certificate has data (rank, lo) and four conditions over the          *)</c>
+<c>(*   parameters B, h, w, len: the data is the pair r = (rank,lo), read by    *)</c>
+<c>(*   the accessors beal_stap_residual_rank, beal_stap_residual_lo, and       *)</c>
+<c>(*   beal_stap_residual k A B h w len r is the conjunction of the four       *)</c>
+<c>(*   conditions, each restricted to sg in complex_embeddings k and to        *)</c>
+<c>(*   indices in A. The typing of the parameters (FINITE A, B integral on A)  *)</c>
+<c>(*   is not part of the predicate. The entry (a,b) of lo sg * sg(B) is       *)</c>
+<c>(*   vsum A (\c. lo sg a c * sg (B c b)). The four conditions have the very  *)</c>
+<c>(*   form of the conditions BEAL_CAL_SWEEP_DATA_VALID_DIAG, _TRI, _NORM_SQ   *)</c>
+<c>(*   and _LEN of beal_cal_sweep_data_valid                                   *)</c>
+<c>(*   (Beal/beal_calibration_sweep_definitions.ml), from which                *)</c>
+<c>(*   BEAL_CAL_SWEEP_DATA_RESIDUAL of Beal/beal_calibration_sweep_noise.ml    *)</c>
+<c>(*   builds a certificate.                                                   *)</c>
+<c>(* - The conditions of beal_stap_residual are for sg in complex_embeddings k *)</c>
+<c>(*   only (every ring homomorphism k -&gt; complex_ring agrees on the carrier   *)</c>
+<c>(*   with an element of complex_embeddings k:                                *)</c>
+<c>(*   COMPLEX_EMBEDDINGS_RESTRICTION).                                        *)</c>
+<c>(* - beal_stap_sweep_entropy: the series are the L:beal_series of the two    *)</c>
+<c>(*   types A (fields of the laboratories) and I (index type), which are      *)</c>
+<c>(*   phantom arguments (:A) (:I) of the constant (a definition cannot        *)</c>
+<c>(*   quantify over types; the pattern of abc_cost_bonus (:A) in ABC and of   *)</c>
+<c>(*   beal_lm_bose_laws_ask_seed in Beal/beal_bose.ml); the finite index sets *)</c>
+<c>(*   are the finite sets A:idx-&gt;bool; the environments are the E:beal_env    *)</c>
+<c>(*   with finite nonempty carrier. Inside the definition the letter A is the *)</c>
+<c>(*   index set (the type variable A occurs in the type of L only).           *)</c>
+<c>(*   The hypothesis on the filter of L is                                    *)</c>
+<c>(*   ~beal_countable_inter_filter (FST L); f:idx-&gt;idx-&gt;K with f a x an       *)</c>
+<c>(*   integer for a IN A and x in the carrier of E; the supremum over a in A  *)</c>
+<c>(*   of readings R a is beal_pc_read_fsup L (\i. E) A R; the taps are        *)</c>
+<c>(*   beal_pc_read_tap_mod; the matrix product is                             *)</c>
+<c>(*   ring_sum k A (\b. ring_mul k (B a b) (f b x)); a bound by a constant e  *)</c>
+<c>(*   is beal_pc_read_bound .. (\i. e).                                       *)</c>
+<c>(* Inputs: Beal/beal_sector_tap.ml (through it the definitions of sector     *)</c>
+<c>(* taps and the laws of the probe calculus), ANT/complex_embeddings.ml       *)</c>
+<c>(* (complex_embeddings).                                                     *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 9 of the 10 theorems of this file are kept.   *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_sector_tap.ml.html"><g>"Beal/beal_sector_tap.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The residual length certificate.                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The rank: specifies the earlier rows *)</c>
+<k>let</k> <d s=7>beal_stap_residual_rank</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_stap_residual_rank</d>
+    (r:(M-&gt;<m c=4>num</m>)#((K-&gt;<a s=15>complex</a>)-&gt;M-&gt;M-&gt;<a s=15>complex</a>)) = <m c=5>FST</m> r`</t>;;
+
+<c>(* The lower-triangular operations furnishing small residuals *)</c>
+<k>let</k> <d s=18>beal_stap_residual_lo</d> = <m c=3>new_definition</m>
+ <t>`<d s=19>beal_stap_residual_lo</d>
+    (r:(M-&gt;<m c=4>num</m>)#((K-&gt;<a s=15>complex</a>)-&gt;M-&gt;M-&gt;<a s=15>complex</a>)) = <m c=6>SND</m> r`</t>;;
+
+<c>(* The accessors of a pair *)</c>
+<k>let</k> <d s=22>BEAL_STAP_RESIDUAL_MK</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>rk</v>:M-&gt;<m c=4>num</m>) (<v>lo</v>:(K-&gt;<a s=15>complex</a>)-&gt;M-&gt;M-&gt;<a s=15>complex</a>).
+        <a s=12>beal_stap_residual_rank</a> (<v>rk</v>,<v>lo</v>) = <v>rk</v> <m c=9>/\</m>
+        <a s=19>beal_stap_residual_lo</a> (<v>rk</v>,<v>lo</v>) = <v>lo</v>`</t>,
+  <m c=10>REWRITE_TAC</m>[<a s=7>beal_stap_residual_rank</a>; <a s=18>beal_stap_residual_lo</a>]);;
+
+<c>(* A residual length certificate: the conjunction of the four conditions     *)</c>
+<c>(* (BEAL_STAP_RESIDUAL_DIAG, _TRI, _NONNEG, _NORM_SQ below)                  *)</c>
+<k>let</k> <d s=31>beal_stap_residual</d> = <m c=3>new_definition</m>
+ <t>`<d s=32>beal_stap_residual</d> (k:K <a s=33>ring</a>) (A:M-&gt;<m c=11>bool</m>) (B:M-&gt;M-&gt;K)
+                     (h:M-&gt;<m c=12>real</m>) (w:M-&gt;<m c=12>real</m>) (len:(K-&gt;<a s=15>complex</a>)-&gt;M-&gt;<m c=12>real</m>)
+                     (r:(M-&gt;<m c=4>num</m>)#((K-&gt;<a s=15>complex</a>)-&gt;M-&gt;M-&gt;<a s=15>complex</a>)) &lt;=&gt;
+    (<m c=8>!</m><v>sg</v> <v>a</v>. <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> k <m c=9>/\</m> <v>a</v> <m c=13>IN</m> A
+            <m c=14>==&gt;</m> <a s=19>beal_stap_residual_lo</a> r <v>sg</v> <v>a</v> <v>a</v> = <a s=43>Cx</a>(<m c=15>&amp;</m>1)) <m c=9>/\</m>
+    (<m c=8>!</m><v>sg</v> <v>a</v> <v>b</v>. <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> k <m c=9>/\</m> <v>a</v> <m c=13>IN</m> A <m c=9>/\</m> <v>b</v> <m c=13>IN</m> A <m c=9>/\</m>
+              <m c=16>~</m>(<a s=19>beal_stap_residual_lo</a> r <v>sg</v> <v>a</v> <v>b</v> = <a s=43>Cx</a>(<m c=15>&amp;</m>0))
+              <m c=14>==&gt;</m> <v>a</v> = <v>b</v> <m c=17>\/</m>
+                  <a s=12>beal_stap_residual_rank</a> r <v>b</v> <m c=18>&lt;</m> <a s=12>beal_stap_residual_rank</a> r <v>a</v> <m c=9>/\</m>
+                  h <v>a</v> <m c=19>&lt;=</m> h <v>b</v>) <m c=9>/\</m>
+    (<m c=8>!</m><v>sg</v> <v>a</v>. <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> k <m c=9>/\</m> <v>a</v> <m c=13>IN</m> A <m c=14>==&gt;</m> <m c=15>&amp;</m>0 <m c=19>&lt;=</m> len <v>sg</v> <v>a</v>) <m c=9>/\</m>
+    (<m c=8>!</m><v>sg</v> <v>a</v>. <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> k <m c=9>/\</m> <v>a</v> <m c=13>IN</m> A
+            <m c=14>==&gt;</m> <m c=20>sum</m> A
+                  (\<v>b</v>. <a s=65>norm</a>(<a s=66>vsum</a> A
+                              (\<v>c</v>. <a s=19>beal_stap_residual_lo</a> r <v>sg</v> <v>a</v> <v>c</v> <m c=21>*</m>
+                                   <v>sg</v> (B <v>c</v> <v>b</v>))) <m c=22>pow</m> 2 <m c=21>*</m>
+                       <a s=79>exp</a>(<m c=15>&amp;</m>2 <m c=21>*</m> w <v>b</v>)) <m c=19>&lt;=</m>
+                <a s=79>exp</a>(<m c=15>&amp;</m>2 <m c=21>*</m> len <v>sg</v> <v>a</v>))`</t>;;
+
+<k>let</k> <d s=80>BEAL_STAP_RESIDUAL_DIAG</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:K <a s=33>ring</a>) (<v>A</v>:M-&gt;<m c=11>bool</m>) <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <v>sg</v> <v>a</v>.
+        <a s=32>beal_stap_residual</a> <v>k</v> <v>A</v> <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <m c=9>/\</m>
+        <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> <v>k</v> <m c=9>/\</m> <v>a</v> <m c=13>IN</m> <v>A</v>
+        <m c=14>==&gt;</m> <a s=19>beal_stap_residual_lo</a> <v>r</v> <v>sg</v> <v>a</v> <v>a</v> = <a s=43>Cx</a>(<m c=15>&amp;</m>1)`</t>,
+  <m c=23>ASM_SMT_TAC</m>[<a s=31>beal_stap_residual</a>]);;
+
+<k>let</k> <d s=83>BEAL_STAP_RESIDUAL_TRI</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:K <a s=33>ring</a>) (<v>A</v>:M-&gt;<m c=11>bool</m>) <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <v>sg</v> <v>a</v> <v>b</v>.
+        <a s=32>beal_stap_residual</a> <v>k</v> <v>A</v> <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <m c=9>/\</m>
+        <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> <v>k</v> <m c=9>/\</m> <v>a</v> <m c=13>IN</m> <v>A</v> <m c=9>/\</m> <v>b</v> <m c=13>IN</m> <v>A</v> <m c=9>/\</m>
+        <m c=16>~</m>(<a s=19>beal_stap_residual_lo</a> <v>r</v> <v>sg</v> <v>a</v> <v>b</v> = <a s=43>Cx</a>(<m c=15>&amp;</m>0))
+        <m c=14>==&gt;</m> <v>a</v> = <v>b</v> <m c=17>\/</m>
+            <a s=12>beal_stap_residual_rank</a> <v>r</v> <v>b</v> <m c=18>&lt;</m> <a s=12>beal_stap_residual_rank</a> <v>r</v> <v>a</v> <m c=9>/\</m>
+            <v>h</v> <v>a</v> <m c=19>&lt;=</m> <v>h</v> <v>b</v>`</t>,
+  <m c=24>ASM_SIMP_TAC</m>[<a s=31>beal_stap_residual</a>]);;
+
+<k>let</k> <d s=86>BEAL_STAP_RESIDUAL_NONNEG</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:K <a s=33>ring</a>) (<v>A</v>:M-&gt;<m c=11>bool</m>) <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <v>sg</v> <v>a</v>.
+        <a s=32>beal_stap_residual</a> <v>k</v> <v>A</v> <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <m c=9>/\</m>
+        <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> <v>k</v> <m c=9>/\</m> <v>a</v> <m c=13>IN</m> <v>A</v>
+        <m c=14>==&gt;</m> <m c=15>&amp;</m>0 <m c=19>&lt;=</m> <v>len</v> <v>sg</v> <v>a</v>`</t>,
+  <m c=23>ASM_SMT_TAC</m>[<a s=31>beal_stap_residual</a>]);;
+
+<k>let</k> <d s=87>BEAL_STAP_RESIDUAL_NORM_SQ</d> = <m c=7>prove</m>
+ (<t>`<m c=8>!</m>(<v>k</v>:K <a s=33>ring</a>) (<v>A</v>:M-&gt;<m c=11>bool</m>) <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <v>sg</v> <v>a</v>.
+        <a s=32>beal_stap_residual</a> <v>k</v> <v>A</v> <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <m c=9>/\</m>
+        <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> <v>k</v> <m c=9>/\</m> <v>a</v> <m c=13>IN</m> <v>A</v>
+        <m c=14>==&gt;</m> <m c=20>sum</m> <v>A</v>
+              (\<v>b</v>. <a s=65>norm</a>(<a s=66>vsum</a> <v>A</v>
+                          (\<v>c</v>. <a s=19>beal_stap_residual_lo</a> <v>r</v> <v>sg</v> <v>a</v> <v>c</v> <m c=21>*</m>
+                               <v>sg</v> (<v>B</v> <v>c</v> <v>b</v>))) <m c=22>pow</m> 2 <m c=21>*</m>
+                   <a s=79>exp</a>(<m c=15>&amp;</m>2 <m c=21>*</m> <v>w</v> <v>b</v>)) <m c=19>&lt;=</m>
+            <a s=79>exp</a>(<m c=15>&amp;</m>2 <m c=21>*</m> <v>len</v> <v>sg</v> <v>a</v>)`</t>,
+  <m c=23>ASM_SMT_TAC</m>[<a s=31>beal_stap_residual</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The sweep entropy bound.                                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The sweep entropy bound with slack parameter d (sufficiently large        *)</c>
+<c>(* depending only on the number field). w are input log-widths, len are      *)</c>
+<c>(* residual log-length bounds for extracting rows at each embedding after    *)</c>
+<c>(* seeing earlier rows. The cost bound has the main term predicted by        *)</c>
+<c>(* residual lengths, plus d^2 per row per unit of raising and an             *)</c>
+<c>(* exponentially small fee. The types of the series are phantom arguments.   *)</c>
+<k>let</k> <d s=88>beal_stap_sweep_entropy</d> = <m c=3>new_definition</m>
+ <t>`<d s=89>beal_stap_sweep_entropy</d> (aty:A-&gt;<m c=11>bool</m>) (ity:I-&gt;<m c=11>bool</m>) (k:K <a s=33>ring</a>) (d:<m c=12>real</m>) &lt;=&gt;
+    <m c=8>!</m>(<v>L</v>:<a s=90>beal_series</a>) (<v>A</v>:<a s=91>idx</a>-&gt;<m c=11>bool</m>) (<v>B</v>:<a s=91>idx</a>-&gt;<a s=91>idx</a>-&gt;K) <v>h</v> <v>w</v> <v>len</v> <v>r</v> <v>c</v>
+     (<v>t</v>:<m c=12>real</m>) (<v>H</v>:<m c=12>real</m>) (<v>R</v>:<m c=12>real</m>) <v>E</v> (<v>f</v>:<a s=91>idx</a>-&gt;<a s=91>idx</a>-&gt;K).
+        <a s=92>beal_pc_series</a> <v>L</v> <m c=9>/\</m> <m c=16>~</m><a s=93>beal_countable_inter_filter</a> (<m c=5>FST</m> <v>L</v>) <m c=9>/\</m>
+        <m c=25>FINITE</m> <v>A</v> <m c=9>/\</m>
+        (<m c=8>!</m><v>a</v> <v>b</v>. <v>a</v> <m c=13>IN</m> <v>A</v> <m c=9>/\</m> <v>b</v> <m c=13>IN</m> <v>A</v>
+               <m c=14>==&gt;</m> <v>B</v> <v>a</v> <v>b</v> <m c=13>IN</m> <a s=96>ring_carrier</a> (<a s=97>ring_of_integers</a> k)) <m c=9>/\</m>
+        <a s=32>beal_stap_residual</a> k <v>A</v> <v>B</v> <v>h</v> <v>w</v> <v>len</v> <v>r</v> <m c=9>/\</m>
+        <a s=98>beal_cone_sector_hi</a> (<a s=99>beal_cut_i</a> <v>c</v>) <m c=26>-</m>
+        <a s=107>beal_cone_sector_lo</a> (<a s=99>beal_cut_i</a> <v>c</v>) <m c=19>&lt;=</m> <m c=15>&amp;</m>2 <m c=9>/\</m>
+        <m c=15>&amp;</m>0 <m c=19>&lt;=</m> <v>t</v> <m c=9>/\</m> <v>t</v> <m c=19>&lt;=</m> <v>H</v> <m c=9>/\</m>
+        (<m c=8>!</m><v>a</v>. <v>a</v> <m c=13>IN</m> <v>A</v> <m c=14>==&gt;</m> <v>t</v> <m c=19>&lt;=</m> <v>h</v> <v>a</v> <m c=9>/\</m> <v>h</v> <v>a</v> <m c=19>&lt;=</m> <v>H</v>) <m c=9>/\</m>
+        d <m c=19>&lt;=</m> <v>R</v> <m c=9>/\</m>
+        (<m c=8>!</m><v>a</v>. <v>a</v> <m c=13>IN</m> <v>A</v> <m c=14>==&gt;</m> <m c=15>&amp;</m>0 <m c=19>&lt;=</m> <v>w</v> <v>a</v> <m c=9>/\</m> <v>w</v> <v>a</v> <m c=19>&lt;=</m> <v>R</v>) <m c=9>/\</m>
+        <m c=25>FINITE</m> (<a s=108>beal_cone_env_carrier</a> <v>E</v>) <m c=9>/\</m>
+        <m c=16>~</m>(<a s=108>beal_cone_env_carrier</a> <v>E</v> = {}) <m c=9>/\</m>
+        (<m c=8>!</m><v>a</v> <v>x</v>. <v>a</v> <m c=13>IN</m> <v>A</v> <m c=9>/\</m> <v>x</v> <m c=13>IN</m> <a s=108>beal_cone_env_carrier</a> <v>E</v>
+               <m c=14>==&gt;</m> <v>f</v> <v>a</v> <v>x</v> <m c=13>IN</m> <a s=96>ring_carrier</a> (<a s=97>ring_of_integers</a> k)) <m c=9>/\</m>
+        (<m c=8>!</m><v>a</v>. <v>a</v> <m c=13>IN</m> <v>A</v> <m c=14>==&gt;</m> <a s=109>beal_cone_env_typed</a> <v>E</v> (<a s=99>beal_cut_i</a> <v>c</v>) (<v>f</v> <v>a</v>)) <m c=9>/\</m>
+        (<m c=8>!</m><v>sg</v> <v>a</v> <v>x</v>. <v>sg</v> <m c=13>IN</m> <a s=40>complex_embeddings</a> k <m c=9>/\</m> <v>a</v> <m c=13>IN</m> <v>A</v> <m c=9>/\</m>
+                  <v>x</v> <m c=13>IN</m> <a s=108>beal_cone_env_carrier</a> <v>E</v>
+                  <m c=14>==&gt;</m> <a s=65>norm</a>(<v>sg</v> (<v>f</v> <v>a</v> <v>x</v>)) <m c=19>&lt;=</m> <a s=79>exp</a>(<v>w</v> <v>a</v> <m c=27>+</m> d))
+        <m c=14>==&gt;</m> <a s=116>beal_pc_read_bound</a> <v>L</v> (\<v>i</v>. <v>E</v>)
+              (<a s=117>beal_pc_read_fsup</a> <v>L</v> (\<v>i</v>. <v>E</v>) <v>A</v>
+                 (\<v>a</v>. <a s=118>beal_pc_read_tap_mod</a> <v>L</v> k <v>E</v> <v>c</v> (<v>h</v> <v>a</v>) 0
+                        (\<v>x</v>. <a s=119>ring_sum</a> k <v>A</v>
+                               (\<v>b</v>. <a s=120>ring_mul</a> k (<v>B</v> <v>a</v> <v>b</v>) (<v>f</v> <v>b</v> <v>x</v>)))))
+              (<a s=117>beal_pc_read_fsup</a> <v>L</v> (\<v>i</v>. <v>E</v>) <v>A</v>
+                 (\<v>a</v>. <a s=118>beal_pc_read_tap_mod</a> <v>L</v> k <v>E</v> <v>c</v> <v>t</v> 0 (<v>f</v> <v>a</v>)))
+              (\<v>i</v>. <a s=121>beal_cone_sector_mass</a> (<a s=122>beal_cut_j</a> <v>c</v>) <m c=21>*</m>
+                   <m c=20>sum</m> <v>A</v> (\<v>a</v>. (<v>h</v> <v>a</v> <m c=26>-</m> <v>t</v>) <m c=21>*</m>
+                              (<m c=20>sum</m> (<a s=40>complex_embeddings</a> k) (\<v>sg</v>. <v>len</v> <v>sg</v> <v>a</v>) <m c=27>+</m>
+                               d <m c=22>pow</m> 2)) <m c=27>+</m>
+                   <m c=15>&amp;</m>(<m c=28>CARD</m> <v>A</v>) <m c=21>*</m> (d <m c=21>*</m> <v>H</v> <m c=21>*</m> <v>R</v> <m c=21>*</m> <a s=79>exp</a>(<m c=29>--</m>d <m c=30>/</m> <m c=15>&amp;</m>4)))`</t>;;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[868,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2594,"../../hol-light/ANT/complex_embeddings.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2913,"../../hol-light/smt.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[613,"beal_lib_countable.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[388,"beal_cone_sector.ml.html"],[397,"beal_cut.ml.html"],[375,"beal_cone_environment.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[859,"beal_sector_tap_definitions.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,91,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,92,9],[0,29258,6269],[7,62,38],[8,12,385],[0,27870,6065],[5,68,70],[4,96,1],[4,97,10],[0,27873,6066],[5,71,71],[4,101,2],[0,6709,747],[9,907,115],[0,4917,6043],[10,244,70],[0,4771,6041],[10,98,68],[0,7614,820],[11,666,55],[4,109,3],[4,110,11],[12,37,2976],[0,1065,6264],[13,114,75],[3,1694,266],[0,39778,6278],[0,47507,6189],[14,39,680],[15,102,22],[0,4832,6042],[10,159,69],[8,58,374],[16,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,5102,6047],[10,429,74],[0,5046,6045],[10,373,72],[16,78,565],[17,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[16,75,564],[17,274,273],[0,29920,6079],[0,44686,6161],[18,44818,2800],[0,54918,6250],[19,2070,351],[20,411,1243],[20,1229,1245],[16,130,572],[17,146,271],[0,29792,6077],[0,44741,6169],[8,68,376],[21,447,126],[16,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[8,79,379],[22,1149,233],[23,451,777],[4,129,4],[0,27784,2842],[24,1875,62],[4,136,5],[0,7686,841],[11,738,76],[4,146,6],[4,153,7],[4,175,8],[4,176,12],[25,50,22],[26,80,129],[25,58,13],[27,60,6],[0,47602,6205],[14,134,696],[12,45,2851],[28,100,68],[29,81,44],[30,46,11],[16,122,571],[17,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[20,2662,1254],[29,78,43],[31,149,81],[31,666,91],[16,105,570],[17,49,270],[0,29695,6076],[0,44716,6167],[20,2659,1253],[32,52,34],[33,328,95],[33,292,89],[34,211,17],[12,859,2863],[12,65,2856],[29,214,56],[30,49,12],[0,49485,6215],[14,2017,706],[16,95,569],[0,44706,6166],[20,2656,1252],[3,1783,261],[0,39867,6154],[8,76,378]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[13,14],[16,17],[20,21],[23,24],[25,26],[27,28],[29,30],[34,35],[36,37],[38,39],[41,42],[44,45,46,47],[48,49],[50,51],[52,53,54,55,56,57],[58,59,60,61,62],[63,64],[67,68,69,70,71,72],[73,74,75,76,77,78],[81,82],[84,85],[94,95],[100,101,102,103,104,105,106],[110,111,112,113,114,115],[123,124],[125,126,127],[128,129,130]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

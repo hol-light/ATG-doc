@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_gauss_interpolate.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_gauss_interpolate.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_gauss_interpolate.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (10)</summary><ul class="outline"><li class="k-theorem"><a href="#L73" title="BEAL_GAUSS_INTERPOLATE_FIELD_LEMMA">BEAL_GAUSS_INTERPOLATE_FIELD_LEMMA</a></li>
+<li class="k-theorem"><a href="#L82" title="BEAL_GAUSS_DET_ROW">BEAL_GAUSS_DET_ROW</a></li>
+<li class="k-theorem"><a href="#L103" title="BEAL_GAUSS_INTERPOLATE_DET_LE">BEAL_GAUSS_INTERPOLATE_DET_LE</a></li>
+<li class="k-theorem"><a href="#L134" title="BEAL_GAUSS_INTERPOLATE_UPDATE">BEAL_GAUSS_INTERPOLATE_UPDATE</a></li>
+<li class="k-theorem"><a href="#L143" title="BEAL_GAUSS_INTERPOLATE_SEED">BEAL_GAUSS_INTERPOLATE_SEED</a></li>
+<li class="k-theorem"><a href="#L201" title="BEAL_GAUSS_INTERPOLATE_INV">BEAL_GAUSS_INTERPOLATE_INV</a></li>
+<li class="k-theorem"><a href="#L207" title="BEAL_GAUSS_MATRIX">BEAL_GAUSS_MATRIX</a></li>
+<li class="k-theorem"><a href="#L297" title="BEAL_GAUSS_INTERPOLATE_SUM_MEMBER">BEAL_GAUSS_INTERPOLATE_SUM_MEMBER</a></li>
+<li class="k-theorem"><a href="#L306" title="BEAL_GAUSS_INTERPOLATE_RECON">BEAL_GAUSS_INTERPOLATE_RECON</a></li>
+<li class="k-theorem"><a href="#L329" title="BEAL_GAUSS_ORTHOGONAL_INTERPOLATE">BEAL_GAUSS_ORTHOGONAL_INTERPOLATE</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_gauss_generic.ml.html">Beal/beal_gauss_generic.ml</a></li><li><a href="beal_gauss_lift.ml.html">Beal/beal_gauss_lift.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_gauss_extend.ml.html">Beal/beal_gauss_extend.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="489"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Interpolation along orthogonal points: the price of a coefficient tensor  *)</c>
+<c>(* of a polynomial tensor is bounded by the limit of the prices of its       *)</c>
+<c>(* evaluations at points along which the monomials are orthogonal. The       *)</c>
+<c>(* coefficients are recovered from finitely many evaluations by inverting a  *)</c>
+<c>(* matrix of monomial values chosen with almost maximal determinant.         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The file has no definition.                                               *)</c>
+<c>(*   BEAL_GAUSS_DET_ROW       the determinant after replacing one row        *)</c>
+<c>(*   BEAL_GAUSS_MATRIX        a matrix with rows in S whose inverse has      *)</c>
+<c>(*                            entries bounded by t / r                       *)</c>
+<c>(*   BEAL_GAUSS_ORTHOGONAL_INTERPOLATE                                       *)</c>
+<c>(*                            the interpolation                              *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Matrices (as in Beal/beal_degree_action.ml): the index set of           *)</c>
+<c>(*   BEAL_GAUSS_DET_ROW and BEAL_GAUSS_MATRIX is a finite set s:N-&gt;bool of   *)</c>
+<c>(*   any type N; a matrix is M:N-&gt;N-&gt;A with M IN rmatrix k s s               *)</c>
+<c>(*   (Library/rmatrix.ml), a vector is a function with values in the carrier *)</c>
+<c>(*   on s (in rvector k s when it is a row of a matrix); the determinant is  *)</c>
+<c>(*   ring_det k s M, invertibility is ring_unit k, the inverse is            *)</c>
+<c>(*   rmatrix_inv k s M, and M with the row d replaced by x is                *)</c>
+<c>(*   \i. if i = d then x else M i.                                           *)</c>
+<c>(* - BEAL_GAUSS_MATRIX: the set S of vectors is a set of elements of         *)</c>
+<c>(*   rvector k s (S SUBSET rvector k s), so that the rows M j of a matrix of *)</c>
+<c>(*   rmatrix k s s can be members of S; the sums are ring_sum k s. v is an   *)</c>
+<c>(*   absolute value on the field k (not necessarily ultrametric):            *)</c>
+<c>(*   absolute_value k v.                                                     *)</c>
+<c>(* - BEAL_GAUSS_ORTHOGONAL_INTERPOLATE: orthogonality, polynomials,          *)</c>
+<c>(*   coefficient tensors as in Beal/beal_gauss_generic.ml and                *)</c>
+<c>(*   Beal/beal_gauss_lift.ml. The plane price is its value function Q with   *)</c>
+<c>(*   rh_plane_price k v Q (the letter P is the polynomial tensor); the       *)</c>
+<c>(*   evaluation of the polynomial tensor at x i is                           *)</c>
+<c>(*   \z. poly_evaluate k (P z) (x i); the net u is not trivial               *)</c>
+<c>(*   (~trivial_limit u) and the limit is ---&gt;; the finite sets s and D as in *)</c>
+<c>(*   BEAL_GAUSS_GOOD_LOWER (Beal/beal_gauss_lift.ml); the logarithm of the   *)</c>
+<c>(*   size of D is log (&amp;(CARD D)), D being nonempty (it contains d).         *)</c>
+<c>(* - The typing of the points x is the eventual typing inside                *)</c>
+<c>(*   beal_gauss_orthogonal.                                                  *)</c>
+<c>(* - Typing is explicit: field k; the vectors and the functions a of the     *)</c>
+<c>(*   hypothesis of BEAL_GAUSS_MATRIX are in the carrier.                     *)</c>
+<c>(* Proofs. BEAL_GAUSS_DET_ROW: by the cofactor expansion of the replaced row *)</c>
+<c>(* (RING_DET_ROW_COFACTOR_EXPANSION) and the entries of the inverse.         *)</c>
+<c>(* BEAL_GAUSS_MATRIX: a matrix with rows in S and nonzero determinant by     *)</c>
+<c>(* exchanging rows (BEAL_GAUSS_INTERPOLATE_SEED), then one whose determinant *)</c>
+<c>(* is within the factor t of the supremum; the bound of a determinant by its *)</c>
+<c>(* entries is BEAL_GAUSS_INTERPOLATE_DET_LE (number of permutations times    *)</c>
+<c>(* C^n), proved from the definition of ring_det.                             *)</c>
+<c>(* BEAL_GAUSS_ORTHOGONAL_INTERPOLATE: BEAL_GAUSS_EXPAND,                     *)</c>
+<c>(* RH_PRICE_VAL_SUM_LE, RH_FLEX_PRICE_VAL_SMUL; the coefficients are         *)</c>
+<c>(* recovered by cancelling the matrix against its inverse                    *)</c>
+<c>(* (RMATRIX_MUL_LINV_CANCEL) in BEAL_GAUSS_INTERPOLATE_RECON.                *)</c>
+<c>(* Lemmas: BEAL_GAUSS_INTERPOLATE_FIELD_LEMMA, _DET_LE, _UPDATE,             *)</c>
+<c>(* _SEED, _INV, _SUM_MEMBER, _RECON.                                         *)</c>
+<c>(* Inputs: Beal/beal_gauss_generic.ml, Beal/beal_gauss_lift.ml;              *)</c>
+<c>(* Tensor/rh_price_sum.ml through the prelude; Library/rmatrix.ml,           *)</c>
+<c>(* Library/ring_det.ml.                                                      *)</c>
+<c>(* Used in Beal/beal_gauss_extend.ml (BEAL_GAUSS_EXTEND_EXTENDING: the       *)</c>
+<c>(* condition BEAL_GAUSS_GOOD_LOWER of beal_gauss_good).                      *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_gauss_generic.ml.html"><g>"Beal/beal_gauss_generic.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_gauss_lift.ml.html"><g>"Beal/beal_gauss_lift.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* A field identity for the entries of the inverse *)</c>
+<k>let</k> <d s=7>BEAL_GAUSS_INTERPOLATE_FIELD_LEMMA</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>f</v> (<v>a</v>:A) <v>b</v> <v>c</v>.
+        <a s=12>field</a> <v>f</v> <m c=5>/\</m> <v>a</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>f</v> <m c=5>/\</m> <v>b</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>f</v> <m c=5>/\</m>
+        <v>c</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>f</v> <m c=5>/\</m> <m c=7>~</m>(<v>c</v> = <a s=20>ring_0</a> <v>f</v>)
+        <m c=8>==&gt;</m> <a s=23>ring_mul</a> <v>f</v> (<a s=23>ring_mul</a> <v>f</v> <v>a</v> (<a s=23>ring_mul</a> <v>f</v> (<a s=24>ring_inv</a> <v>f</v> <v>c</v>) <v>b</v>)) <v>c</v> =
+            <a s=23>ring_mul</a> <v>f</v> <v>a</v> <v>b</v>`</t>,
+  <a s=25>FIELD_TAC</a>);;
+
+<c>(* The determinant after replacing one row *)</c>
+<k>let</k> <d s=26>BEAL_GAUSS_DET_ROW</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=27>ring</a>) (<v>s</v>:N-&gt;<m c=9>bool</m>) <v>M</v> <v>d</v> <v>x</v>.
+        <a s=12>field</a> <v>k</v> <m c=5>/\</m> <m c=10>FINITE</m> <v>s</v> <m c=5>/\</m> <v>M</v> <m c=6>IN</m> <a s=32>rmatrix</a> <v>k</v> <v>s</v> <v>s</v> <m c=5>/\</m>
+        <a s=33>ring_unit</a> <v>k</v> (<a s=34>ring_det</a> <v>k</v> <v>s</v> <v>M</v>) <m c=5>/\</m>
+        <v>d</v> <m c=6>IN</m> <v>s</v> <m c=5>/\</m> (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> <v>s</v> <m c=8>==&gt;</m> <v>x</v> <v>j</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>k</v>)
+        <m c=8>==&gt;</m> <a s=34>ring_det</a> <v>k</v> <v>s</v> (\<v>i</v>. if <v>i</v> = <v>d</v> then <v>x</v> else <v>M</v> <v>i</v>) =
+            <a s=23>ring_mul</a> <v>k</v>
+              (<a s=35>ring_sum</a> <v>k</v> <v>s</v> (\<v>j</v>. <a s=23>ring_mul</a> <v>k</v> (<v>x</v> <v>j</v>) (<a s=36>rmatrix_inv</a> <v>k</v> <v>s</v> <v>M</v> <v>j</v> <v>d</v>)))
+              (<a s=34>ring_det</a> <v>k</v> <v>s</v> <v>M</v>)`</t>,
+  <m c=11>REPEAT</m> <m c=12>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=14>TRANS_TAC</m> <m c=15>EQ_TRANS</m>
+   <t>`<a s=34>ring_det</a> k s (\<v>i</v> <v>j</v>. if <v>i</v> = d then (x:N-&gt;A) <v>j</v> else M <v>i</v> <v>j</v>)`</t> <m c=13>THEN</m>
+  <m c=16>CONJ_TAC</m> <m c=17>THENL</m>
+   [<m c=18>MATCH_MP_TAC</m> <a s=53>RING_DET_EQ</a> <m c=13>THEN</m> <m c=19>ASM_SMT_TAC</m>[];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=60>RING_DET_ROW_COFACTOR_EXPANSION</a>] <m c=13>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=61>RING_SUM_RMUL</a>; <a s=62>RING_MUL</a>; <a s=63>RMATRIX_INV_COMPONENT</a>; <a s=64>RING_INV</a>;
+    <a s=65>RING_COFACTOR</a>; <a s=66>RING_SUM_EQ</a>; <a s=7>BEAL_GAUSS_INTERPOLATE_FIELD_LEMMA</a>; <a s=67>FIELD_UNIT</a>]);;
+
+<c>(* The bound of a determinant by its entries: the number of permutations of  *)</c>
+<c>(* the index set times C^n                                                   *)</c>
+<k>let</k> <d s=68>BEAL_GAUSS_INTERPOLATE_DET_LE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=27>ring</a>) <v>v</v> (<v>s</v>:N-&gt;<m c=9>bool</m>) <v>M</v> <v>C</v>.
+        <a s=12>field</a> <v>k</v> <m c=5>/\</m> <a s=69>absolute_value</a> <v>k</v> <v>v</v> <m c=5>/\</m> <m c=10>FINITE</m> <v>s</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=6>IN</m> <v>s</v> <m c=5>/\</m> <v>j</v> <m c=6>IN</m> <v>s</v>
+               <m c=8>==&gt;</m> <v>M</v> <v>i</v> <v>j</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>k</v> <m c=5>/\</m> <v>v</v> (<v>M</v> <v>i</v> <v>j</v>) <m c=22>&lt;=</m> <v>C</v>)
+        <m c=8>==&gt;</m> <v>v</v> (<a s=34>ring_det</a> <v>k</v> <v>s</v> <v>M</v>) <m c=22>&lt;=</m>
+            <m c=23>&amp;</m>(<m c=24>CARD</m> {p:N-&gt;N | p <a s=81>permutes</a> <v>s</v>}) <m c=25>*</m> <v>C</v> <m c=26>pow</m> (<m c=24>CARD</m> <v>s</v>)`</t>,
+  <m c=11>REPEAT</m> <m c=12>STRIP_TAC</m> <m c=13>THEN</m> <m c=27>REWRITE_TAC</m>[<a s=96>ring_det</a>] <m c=13>THEN</m>
+  <m c=14>TRANS_TAC</m> <m c=28>REAL_LE_TRANS</m> <t>`<m c=29>sum</m> {p:N-&gt;N | p <a s=81>permutes</a> s} (\<v>p</v>. (v:A-&gt;<m c=30>real</m>) (<a s=23>ring_mul</a>
+    k (<a s=103>ring_sign</a> k <v>p</v>) (<a s=104>ring_product</a> k s (\<v>i</v>. (M:N-&gt;N-&gt;A) <v>i</v> (<v>p</v> <v>i</v>)))))`</t> <m c=13>THEN</m>
+  <m c=16>CONJ_TAC</m> <m c=17>THENL</m>
+   [<m c=31>MP_TAC</m>(<m c=32>ISPECL</m>
+     [<t>`k:A <a s=27>ring</a>`</t>; <t>`v:A-&gt;<m c=30>real</m>`</t>;
+      <t>`\<v>p</v>:N-&gt;N. <a s=23>ring_mul</a> k (<a s=103>ring_sign</a> k <v>p</v>)
+                  (<a s=104>ring_product</a> k s (\<v>i</v>. (M:N-&gt;N-&gt;A) <v>i</v> (<v>p</v> <v>i</v>)))`</t>;
+      <t>`{p:N-&gt;N | p <a s=81>permutes</a> s}`</t>] <a s=109>ABSOLUTE_VALUE_RING_SUM</a>) <m c=13>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=110>FINITE_PERMUTATIONS</a>; <a s=62>RING_MUL</a>; <a s=111>RING_SIGN</a>; <a s=112>RING_PRODUCT</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <m c=33>SUM_BOUND</m> <m c=13>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<a s=110>FINITE_PERMUTATIONS</a>] <m c=13>THEN</m>
+  <m c=34>X_GEN_TAC</m> <t>`p:N-&gt;N`</t> <m c=13>THEN</m> <m c=27>REWRITE_TAC</m>[<m c=35>IN_ELIM_THM</m>] <m c=13>THEN</m> <m c=36>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>i</v>:N. <v>i</v> <m c=6>IN</m> s <m c=8>==&gt;</m> (p:N-&gt;N) <v>i</v> <m c=6>IN</m> s`</t> <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=39>ASM_MESON_TAC</m>[<a s=127>PERMUTES_IN_IMAGE</a>]; <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`(v:A-&gt;<m c=30>real</m>) (<a s=103>ring_sign</a> k (p:N-&gt;N)) = <m c=23>&amp;</m>1`</t> <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=128>ring_sign</a>; <a s=129>ABSOLUTE_VALUE_NEG</a>; <a s=130>RING_1</a>; <a s=131>ABSOLUTE_VALUE_1</a>;
+     <a s=132>FIELD_NONTRIVIAL</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=133>ABSOLUTE_VALUE_MUL</a>; <a s=111>RING_SIGN</a>; <a s=112>RING_PRODUCT</a>; <m c=40>REAL_MUL_LID</m>;
+    <a s=136>ABSOLUTE_VALUE_RING_PRODUCT</a>; <a s=132>FIELD_NONTRIVIAL</a>; <a s=137>PRODUCT_CONST</a>; <a s=138>PRODUCT_LE</a>;
+    <a s=139>ABSOLUTE_VALUE_POS</a>]);;
+
+<c>(* A matrix with one row replaced by a typed vector *)</c>
+<k>let</k> <d s=140>BEAL_GAUSS_INTERPOLATE_UPDATE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=27>ring</a>) (<v>s</v>:N-&gt;<m c=9>bool</m>) <v>M</v> <v>j</v> <v>x</v>.
+        <v>M</v> <m c=6>IN</m> <a s=32>rmatrix</a> <v>k</v> <v>s</v> <v>s</v> <m c=5>/\</m> <v>x</v> <m c=6>IN</m> <a s=141>rvector</a> <v>k</v> <v>s</v> <m c=5>/\</m> <v>j</v> <m c=6>IN</m> <v>s</v>
+        <m c=8>==&gt;</m> (\<v>i</v>. if <v>i</v> = <v>j</v> then <v>x</v> else <v>M</v> <v>i</v>) <m c=6>IN</m> <a s=32>rmatrix</a> <v>k</v> <v>s</v> <v>s</v>`</t>,
+  <m c=27>REWRITE_TAC</m>[<a s=142>IN_RMATRIX</a>; <a s=143>IN_RVECTOR</a>; <m c=41>EXTENSIONAL</m>; <m c=35>IN_ELIM_THM</m>] <m c=13>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[]);;
+
+<c>(* The seed in the proof of BEAL_GAUSS_MATRIX: a matrix with unit            *)</c>
+<c>(* determinant whose rows of a given finite set are in S                     *)</c>
+<k>let</k> <d s=146>BEAL_GAUSS_INTERPOLATE_SEED</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=27>ring</a>) <v>v</v> (<v>s</v>:N-&gt;<m c=9>bool</m>) <v>S</v> <v>r</v>.
+        <a s=12>field</a> <v>k</v> <m c=5>/\</m> <a s=69>absolute_value</a> <v>k</v> <v>v</v> <m c=5>/\</m> <m c=10>FINITE</m> <v>s</v> <m c=5>/\</m>
+        <v>S</v> <m c=42>SUBSET</m> <a s=141>rvector</a> <v>k</v> <v>s</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>d</v>. <v>d</v> <m c=6>IN</m> <v>s</v> <m c=8>==&gt;</m> <m c=23>&amp;</m>0 <m c=43>&lt;</m> <v>r</v> <v>d</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>a</v> <v>d</v> <v>c</v>. (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> <v>s</v> <m c=8>==&gt;</m> <v>a</v> <v>j</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>k</v>) <m c=5>/\</m> <v>d</v> <m c=6>IN</m> <v>s</v> <m c=5>/\</m>
+                 <v>c</v> <m c=43>&lt;</m> <v>r</v> <v>d</v> <m c=25>*</m> <v>v</v> (<v>a</v> <v>d</v>)
+                 <m c=8>==&gt;</m> <m c=44>?</m><v>x</v>. <v>x</v> <m c=6>IN</m> <v>S</v> <m c=5>/\</m>
+                         <v>c</v> <m c=43>&lt;</m> <v>v</v> (<a s=35>ring_sum</a> <v>k</v> <v>s</v> (\<v>j</v>. <a s=23>ring_mul</a> <v>k</v> (<v>x</v> <v>j</v>) (<v>a</v> <v>j</v>))))
+        <m c=8>==&gt;</m> <m c=4>!</m><v>s'</v>. <m c=10>FINITE</m> <v>s'</v>
+                 <m c=8>==&gt;</m> <v>s'</v> <m c=42>SUBSET</m> <v>s</v>
+                     <m c=8>==&gt;</m> <m c=44>?</m><v>M</v>. <v>M</v> <m c=6>IN</m> <a s=32>rmatrix</a> <v>k</v> <v>s</v> <v>s</v> <m c=5>/\</m>
+                             <a s=33>ring_unit</a> <v>k</v> (<a s=34>ring_det</a> <v>k</v> <v>s</v> <v>M</v>) <m c=5>/\</m>
+                             (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> <v>s'</v> <m c=8>==&gt;</m> <v>M</v> <v>j</v> <m c=6>IN</m> <v>S</v>)`</t>,
+  <m c=11>REPEAT</m> <m c=45>GEN_TAC</m> <m c=13>THEN</m> <m c=12>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <m c=46>FINITE_INDUCT_STRONG</m> <m c=13>THEN</m> <m c=16>CONJ_TAC</m> <m c=17>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=161>RMATRIX_1</a>; <a s=162>RING_DET_RMATRIX_1</a>; <a s=163>RING_UNIT_1</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=47>MAP_EVERY</m> <m c=34>X_GEN_TAC</m> [<t>`j:N`</t>; <t>`s':N-&gt;<m c=9>bool</m>`</t>] <m c=13>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=48>INSERT_SUBSET</m>] <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<m c=50>CONJUNCTS_THEN2</m> <m c=31>MP_TAC</m> <m c=51>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=12>STRIP_TAC</m> <m c=13>THEN</m> <m c=31>MP_TAC</m> <a href="#L164">th</a>) <m c=13>THEN</m> <m c=52>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<m c=53>X_CHOOSE_THEN</m> <t>`M:N-&gt;N-&gt;A`</t> <m c=51>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>i</v> <v>l</v>. <v>i</v> <m c=6>IN</m> s <m c=5>/\</m> <v>l</v> <m c=6>IN</m> s
+          <m c=8>==&gt;</m> (M:N-&gt;N-&gt;A) <v>i</v> <v>l</v> <m c=6>IN</m> <a s=17>ring_carrier</a> k <m c=5>/\</m>
+              <a s=36>rmatrix_inv</a> k s M <v>i</v> <v>l</v> <m c=6>IN</m> <a s=17>ring_carrier</a> k`</t>
+  <m c=51>STRIP_ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=178>RMATRIX_INV</a>; <a s=142>IN_RMATRIX</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`<m c=44>?</m><v>d</v>:N. <v>d</v> <m c=6>IN</m> s <m c=5>/\</m> <m c=7>~</m>(<a s=36>rmatrix_inv</a> k s (M:N-&gt;N-&gt;A) <v>d</v> j = <a s=20>ring_0</a> k)`</t>
+   (<m c=53>X_CHOOSE_THEN</m> <t>`d:N`</t> <m c=51>STRIP_ASSUME_TAC</m>)
+  <m c=17>THENL</m>
+   [<m c=27>REWRITE_TAC</m>[<m c=54>MESON</m>[] <t>`(<m c=44>?</m><v>d</v>:N. P <v>d</v> <m c=5>/\</m> <m c=7>~</m>Q <v>d</v>) &lt;=&gt; <m c=7>~</m>(<m c=4>!</m><v>d</v>. P <v>d</v> <m c=8>==&gt;</m> Q <v>d</v>)`</t>] <m c=13>THEN</m>
+    <m c=36>DISCH_TAC</m> <m c=13>THEN</m>
+    <m c=31>MP_TAC</m>(<m c=32>ISPECL</m> [<t>`k:A <a s=27>ring</a>`</t>; <t>`s:N-&gt;<m c=9>bool</m>`</t>; <t>`M:N-&gt;N-&gt;A`</t>] <a s=181>RMATRIX_MUL_RINV</a>) <m c=13>THEN</m>
+    <m c=52>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+    <m c=49>DISCH_THEN</m>(<m c=31>MP_TAC</m> <m c=55>o</m> <m c=56>C</m> <m c=57>AP_THM</m> <t>`j:N`</t> <m c=55>o</m> <m c=56>C</m> <m c=57>AP_THM</m> <t>`j:N`</t>) <m c=13>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=188>RMATRIX_MUL_COMPONENT</a>; <a s=189>RMATRIX_1_COMPONENT</a>; <a s=132>FIELD_NONTRIVIAL</a>;
+      <a s=190>RING_SUM_EQ_0</a>; <a s=191>RING_MUL_RZERO</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=58>FIRST_X_ASSUM</m>(<m c=31>MP_TAC</m> <m c=55>o</m> <m c=59>SPECL</m>
+   [<t>`\<v>d'</v>:N. <a s=36>rmatrix_inv</a> k s (M:N-&gt;N-&gt;A) <v>d'</v> j`</t>; <t>`d:N`</t>; <t>`<m c=23>&amp;</m>0`</t>]) <m c=13>THEN</m>
+  <m c=27>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=60>ANTS_TAC</m> <m c=17>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<m c=61>REAL_LT_MUL</m>; <a s=200>ABSOLUTE_VALUE_POS_LT</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<m c=53>X_CHOOSE_THEN</m> <t>`x:N-&gt;A`</t> <m c=51>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`(x:N-&gt;A) <m c=6>IN</m> <a s=141>rvector</a> k s`</t> <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=62>ASM</m> <m c=63>SET_TAC</m>[]; <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>l</v>:N. <v>l</v> <m c=6>IN</m> s <m c=8>==&gt;</m> (x:N-&gt;A) <v>l</v> <m c=6>IN</m> <a s=17>ring_carrier</a> k`</t> <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=64>UNDISCH_TAC</m> <t>`(x:N-&gt;A) <m c=6>IN</m> <a s=141>rvector</a> k s`</t> <m c=13>THEN</m> <m c=65>SIMP_TAC</m>[<a s=143>IN_RVECTOR</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=66>EXISTS_TAC</m> <t>`\<v>i</v>:N. if <v>i</v> = j then (x:N-&gt;A) else M <v>i</v>`</t> <m c=13>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=140>BEAL_GAUSS_INTERPOLATE_UPDATE</a>; <a s=26>BEAL_GAUSS_DET_ROW</a>] <m c=13>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=67>FIELD_UNIT</a>; <a s=62>RING_MUL</a>; <a s=211>RING_SUM</a>; <a s=212>INTEGRAL_DOMAIN_MUL_EQ_0</a>;
+    <a s=213>FIELD_IMP_INTEGRAL_DOMAIN</a>; <a s=214>ABSOLUTE_VALUE_0</a>]);;
+
+<c>(* The entries of the inverse matrix are in the carrier *)</c>
+<k>let</k> <d s=215>BEAL_GAUSS_INTERPOLATE_INV</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=27>ring</a>) (<v>s</v>:N-&gt;<m c=9>bool</m>) <v>M</v> <v>i</v> <v>j</v>.
+        <v>i</v> <m c=6>IN</m> <v>s</v> <m c=5>/\</m> <v>j</v> <m c=6>IN</m> <v>s</v> <m c=8>==&gt;</m> <a s=36>rmatrix_inv</a> <v>k</v> <v>s</v> <v>M</v> <v>i</v> <v>j</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>k</v>`</t>,
+  <m c=19>ASM_SMT_TAC</m>[<a s=178>RMATRIX_INV</a>; <a s=142>IN_RMATRIX</a>]);;
+
+<c>(* A matrix with rows in S whose inverse has entries bounded by t / r        *)</c>
+<k>let</k> <d s=216>BEAL_GAUSS_MATRIX</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=27>ring</a>) <v>v</v> (<v>s</v>:N-&gt;<m c=9>bool</m>) <v>S</v> <v>r</v> <v>C</v> <v>t</v>.
+        <a s=12>field</a> <v>k</v> <m c=5>/\</m> <a s=69>absolute_value</a> <v>k</v> <v>v</v> <m c=5>/\</m> <m c=10>FINITE</m> <v>s</v> <m c=5>/\</m>
+        <v>S</v> <m c=42>SUBSET</m> <a s=141>rvector</a> <v>k</v> <v>s</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>d</v>. <v>d</v> <m c=6>IN</m> <v>s</v> <m c=8>==&gt;</m> <m c=23>&amp;</m>0 <m c=43>&lt;</m> <v>r</v> <v>d</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>x</v> <v>d</v>. <v>x</v> <m c=6>IN</m> <v>S</v> <m c=5>/\</m> <v>d</v> <m c=6>IN</m> <v>s</v> <m c=8>==&gt;</m> <v>v</v> (<v>x</v> <v>d</v>) <m c=22>&lt;=</m> <v>C</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>a</v> <v>d</v> <v>c</v>. (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> <v>s</v> <m c=8>==&gt;</m> <v>a</v> <v>j</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>k</v>) <m c=5>/\</m> <v>d</v> <m c=6>IN</m> <v>s</v> <m c=5>/\</m>
+                 <v>c</v> <m c=43>&lt;</m> <v>r</v> <v>d</v> <m c=25>*</m> <v>v</v> (<v>a</v> <v>d</v>)
+                 <m c=8>==&gt;</m> <m c=44>?</m><v>x</v>. <v>x</v> <m c=6>IN</m> <v>S</v> <m c=5>/\</m>
+                         <v>c</v> <m c=43>&lt;</m> <v>v</v> (<a s=35>ring_sum</a> <v>k</v> <v>s</v> (\<v>j</v>. <a s=23>ring_mul</a> <v>k</v> (<v>x</v> <v>j</v>) (<v>a</v> <v>j</v>)))) <m c=5>/\</m>
+        <m c=23>&amp;</m>1 <m c=43>&lt;</m> <v>t</v>
+        <m c=8>==&gt;</m> <m c=44>?</m><v>M</v>. <v>M</v> <m c=6>IN</m> <a s=32>rmatrix</a> <v>k</v> <v>s</v> <v>s</v> <m c=5>/\</m> (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> <v>s</v> <m c=8>==&gt;</m> <v>M</v> <v>j</v> <m c=6>IN</m> <v>S</v>) <m c=5>/\</m>
+                <a s=33>ring_unit</a> <v>k</v> (<a s=34>ring_det</a> <v>k</v> <v>s</v> <v>M</v>) <m c=5>/\</m>
+                <m c=4>!</m><v>d</v> <v>j</v>. <v>d</v> <m c=6>IN</m> <v>s</v> <m c=5>/\</m> <v>j</v> <m c=6>IN</m> <v>s</v>
+                      <m c=8>==&gt;</m> <v>r</v> <v>d</v> <m c=25>*</m> <v>v</v> (<a s=36>rmatrix_inv</a> <v>k</v> <v>s</v> <v>M</v> <v>d</v> <v>j</v>) <m c=22>&lt;=</m> <v>t</v>`</t>,
+  <m c=11>REPEAT</m> <m c=45>GEN_TAC</m> <m c=13>THEN</m> <m c=67>INTRO_TAC</m> <g>"fld av fin sub rpos bnd dom t1"</g> <m c=13>THEN</m>
+  <m c=68>ABBREV_TAC</m>
+   <t>`R = {(v:A-&gt;<m c=30>real</m>) (<a s=34>ring_det</a> k s M) | M |
+         M <m c=6>IN</m> <a s=32>rmatrix</a> k s s <m c=5>/\</m> (<m c=4>!</m><v>j</v>:N. <v>j</v> <m c=6>IN</m> s <m c=8>==&gt;</m> M <v>j</v> <m c=6>IN</m> S)}`</t> <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>y</v>. <v>y</v> <m c=6>IN</m> R <m c=8>==&gt;</m> <v>y</v> <m c=22>&lt;=</m> <m c=23>&amp;</m>(<m c=24>CARD</m> {p:N-&gt;N | p <a s=81>permutes</a> s}) <m c=25>*</m> C <m c=26>pow</m> (<m c=24>CARD</m> s)`</t>
+  <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=69>EXPAND_TAC</m> <g>"R"</g> <m c=13>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<m c=70>FORALL_IN_GSPEC</m>;
+      <a s=68>BEAL_GAUSS_INTERPOLATE_DET_LE</a>; <a s=142>IN_RMATRIX</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=71>SPEC_ALL</m> <a s=146>BEAL_GAUSS_INTERPOLATE_SEED</a>) <m c=13>THEN</m>
+  <m c=52>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<m c=31>MP_TAC</m> <m c=55>o</m> <m c=72>SPEC</m> <t>`s:N-&gt;<m c=9>bool</m>`</t>) <m c=13>THEN</m> <m c=52>ASM_REWRITE_TAC</m>[<m c=73>SUBSET_REFL</m>] <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<m c=53>X_CHOOSE_THEN</m> <t>`M0:N-&gt;N-&gt;A`</t> <m c=51>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`(v:A-&gt;<m c=30>real</m>) (<a s=34>ring_det</a> k s (M0:N-&gt;N-&gt;A)) <m c=6>IN</m> R <m c=5>/\</m>
+    <m c=23>&amp;</m>0 <m c=43>&lt;</m> v (<a s=34>ring_det</a> k s M0)`</t>
+  <m c=51>STRIP_ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=16>CONJ_TAC</m> <m c=17>THENL</m>
+     [<m c=69>EXPAND_TAC</m> <g>"R"</g> <m c=13>THEN</m> <m c=19>ASM_SMT_TAC</m>[];
+      <m c=19>ASM_SMT_TAC</m>[<a s=200>ABSOLUTE_VALUE_POS_LT</a>; <a s=67>FIELD_UNIT</a>]];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=74>ISPEC</m> <t>`R:<m c=30>real</m>-&gt;<m c=9>bool</m>`</t> <m c=75>SUP</m>) <m c=13>THEN</m>
+  <m c=60>ANTS_TAC</m> <m c=17>THENL</m>
+   [<m c=16>CONJ_TAC</m> <m c=17>THENL</m> [<m c=62>ASM</m> <m c=63>SET_TAC</m>[]; <m c=19>ASM_SMT_TAC</m>[]]; <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=68>ABBREV_TAC</m> <t>`sg = <m c=76>sup</m> (R:<m c=30>real</m>-&gt;<m c=9>bool</m>)`</t> <m c=13>THEN</m> <m c=67>INTRO_TAC</m> <g>"ub least"</g> <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`<m c=23>&amp;</m>0 <m c=43>&lt;</m> sg <m c=5>/\</m> <m c=23>&amp;</m>0 <m c=43>&lt;</m> t`</t> <m c=51>STRIP_ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`<m c=44>?</m><v>y</v>. <v>y</v> <m c=6>IN</m> R <m c=5>/\</m> sg <m c=77>/</m> t <m c=43>&lt;</m> <v>y</v>`</t> <m c=31>MP_TAC</m> <m c=17>THENL</m>
+   [<m c=27>REWRITE_TAC</m>[<m c=54>MESON</m>[<m c=78>REAL_NOT_LE</m>]
+     <t>`(<m c=44>?</m><v>y</v>:<m c=30>real</m>. <v>y</v> <m c=6>IN</m> R <m c=5>/\</m> a <m c=43>&lt;</m> <v>y</v>) &lt;=&gt; <m c=7>~</m>(<m c=4>!</m><v>y</v>. <v>y</v> <m c=6>IN</m> R <m c=8>==&gt;</m> <v>y</v> <m c=22>&lt;=</m> a)`</t>] <m c=13>THEN</m>
+    <m c=36>DISCH_TAC</m> <m c=13>THEN</m>
+    <m c=79>REMOVE_THEN</m> <g>"least"</g> (<m c=31>MP_TAC</m> <m c=55>o</m> <m c=72>SPEC</m> <t>`sg <m c=77>/</m> t`</t>) <m c=13>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<m c=78>REAL_NOT_LE</m>; <m c=80>REAL_LT_LDIV_EQ</m>] <m c=13>THEN</m>
+    <m c=18>MATCH_MP_TAC</m>(<m c=81>REAL_ARITH</m> <t>`<m c=23>&amp;</m>0 <m c=43>&lt;</m> x <m c=25>*</m> (t <m c=82>-</m> <m c=23>&amp;</m>1) <m c=8>==&gt;</m> x <m c=43>&lt;</m> x <m c=25>*</m> t`</t>) <m c=13>THEN</m>
+    <m c=18>MATCH_MP_TAC</m> <m c=61>REAL_LT_MUL</m> <m c=13>THEN</m> <m c=83>ASM_REAL_ARITH_TAC</m>;
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=69>EXPAND_TAC</m> <g>"R"</g> <m c=13>THEN</m> <m c=27>REWRITE_TAC</m>[<m c=84>EXISTS_IN_GSPEC</m>] <m c=13>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <m c=85>MONO_EXISTS</m> <m c=13>THEN</m> <m c=34>X_GEN_TAC</m> <t>`M:N-&gt;N-&gt;A`</t> <m c=13>THEN</m> <m c=12>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=52>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`<a s=33>ring_unit</a> k (<a s=34>ring_det</a> k s (M:N-&gt;N-&gt;A))`</t> <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=67>FIELD_UNIT</a>; <a s=265>RING_DET</a>; <a s=214>ABSOLUTE_VALUE_0</a>; <m c=86>REAL_LT_DIV</m>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[] <m c=13>THEN</m>
+  <m c=11>REPEAT</m> <m c=45>GEN_TAC</m> <m c=13>THEN</m> <m c=12>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=87>GSYM</m> <m c=88>REAL_NOT_LT</m>] <m c=13>THEN</m> <m c=36>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<m c=44>?</m><v>x</v>:N-&gt;A. <v>x</v> <m c=6>IN</m> S <m c=5>/\</m>
+             t <m c=43>&lt;</m> v (<a s=35>ring_sum</a> k s
+                     (\<v>l</v>. <a s=23>ring_mul</a> k (<v>x</v> <v>l</v>) (<a s=36>rmatrix_inv</a> k s (M:N-&gt;N-&gt;A) <v>l</v> j)))`</t>
+   (<m c=53>X_CHOOSE_THEN</m> <t>`x:N-&gt;A`</t> <m c=51>STRIP_ASSUME_TAC</m>)
+  <m c=17>THENL</m>
+   [<m c=21>ASM_SIMP_TAC</m>[<a s=215>BEAL_GAUSS_INTERPOLATE_INV</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`(x:N-&gt;A) <m c=6>IN</m> <a s=141>rvector</a> k s`</t> <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=62>ASM</m> <m c=63>SET_TAC</m>[]; <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`<m c=4>!</m><v>l</v>:N. <v>l</v> <m c=6>IN</m> s <m c=8>==&gt;</m> (x:N-&gt;A) <v>l</v> <m c=6>IN</m> <a s=17>ring_carrier</a> k`</t> <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=64>UNDISCH_TAC</m> <t>`(x:N-&gt;A) <m c=6>IN</m> <a s=141>rvector</a> k s`</t> <m c=13>THEN</m> <m c=65>SIMP_TAC</m>[<a s=143>IN_RVECTOR</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`(v:A-&gt;<m c=30>real</m>) (<a s=34>ring_det</a> k s (\<v>i</v>:N. if <v>i</v> = j then (x:N-&gt;A) else M <v>i</v>)) <m c=22>&lt;=</m> sg`</t>
+  <m c=31>MP_TAC</m> <m c=17>THENL</m>
+   [<m c=89>USE_THEN</m> <g>"ub"</g> <m c=18>MATCH_MP_TAC</m> <m c=13>THEN</m> <m c=69>EXPAND_TAC</m> <g>"R"</g> <m c=13>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<m c=35>IN_ELIM_THM</m>] <m c=13>THEN</m>
+    <m c=66>EXISTS_TAC</m> <t>`\<v>i</v>:N. if <v>i</v> = j then (x:N-&gt;A) else M <v>i</v>`</t> <m c=13>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=140>BEAL_GAUSS_INTERPOLATE_UPDATE</a>] <m c=13>THEN</m>
+    <m c=19>ASM_SMT_TAC</m>[];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=26>BEAL_GAUSS_DET_ROW</a>; <a s=133>ABSOLUTE_VALUE_MUL</a>; <a s=211>RING_SUM</a>; <a s=265>RING_DET</a>;
+    <m c=78>REAL_NOT_LE</m>] <m c=13>THEN</m>
+  <m c=14>TRANS_TAC</m> <m c=90>REAL_LT_TRANS</m> <t>`t <m c=25>*</m> (v:A-&gt;<m c=30>real</m>) (<a s=34>ring_det</a> k s (M:N-&gt;N-&gt;A))`</t> <m c=13>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<m c=91>REAL_DIV_LMUL</m>; <m c=92>REAL_LT_RMUL</m>; <m c=86>REAL_LT_DIV</m>]);;
+
+<c>(* A term of a sum of nonnegative reals *)</c>
+<k>let</k> <d s=280>BEAL_GAUSS_INTERPOLATE_SUM_MEMBER</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>D</v>:T-&gt;<m c=9>bool</m>) <v>f</v> <v>t</v>.
+        <m c=10>FINITE</m> <v>D</v> <m c=5>/\</m> <v>t</v> <m c=6>IN</m> <v>D</v> <m c=5>/\</m> (<m c=4>!</m><v>t</v>. <v>t</v> <m c=6>IN</m> <v>D</v> <m c=8>==&gt;</m> <m c=23>&amp;</m>0 <m c=22>&lt;=</m> <v>f</v> <v>t</v>)
+        <m c=8>==&gt;</m> <v>f</v> <v>t</v> <m c=22>&lt;=</m> <m c=29>sum</m> <v>D</v> <v>f</v>`</t>,
+  <m c=19>ASM_SMT_TAC</m>[<m c=93>SUM_DELETE</m>; <m c=94>SUM_POS_LE</m>]);;
+
+<c>(* A vector is recovered from its image under an invertible matrix (by       *)</c>
+<c>(* RMATRIX_MUL_LINV_CANCEL at the matrix whose columns are the vector; for   *)</c>
+<c>(* BEAL_GAUSS_ORTHOGONAL_INTERPOLATE)                                        *)</c>
+<k>let</k> <d s=285>BEAL_GAUSS_INTERPOLATE_RECON</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=27>ring</a>) (<v>D</v>:N-&gt;<m c=9>bool</m>) <v>M</v> <v>c</v> <v>g</v> <v>d</v>.
+        <m c=10>FINITE</m> <v>D</v> <m c=5>/\</m> <v>M</v> <m c=6>IN</m> <a s=32>rmatrix</a> <v>k</v> <v>D</v> <v>D</v> <m c=5>/\</m> <a s=33>ring_unit</a> <v>k</v> (<a s=34>ring_det</a> <v>k</v> <v>D</v> <v>M</v>) <m c=5>/\</m>
+        <v>d</v> <m c=6>IN</m> <v>D</v> <m c=5>/\</m> (<m c=4>!</m><v>t</v>. <v>t</v> <m c=6>IN</m> <v>D</v> <m c=8>==&gt;</m> <v>c</v> <v>t</v> <m c=6>IN</m> <a s=17>ring_carrier</a> <v>k</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> <v>D</v>
+             <m c=8>==&gt;</m> <v>g</v> <v>j</v> = <a s=35>ring_sum</a> <v>k</v> <v>D</v> (\<v>t</v>. <a s=23>ring_mul</a> <v>k</v> (<v>M</v> <v>j</v> <v>t</v>) (<v>c</v> <v>t</v>)))
+        <m c=8>==&gt;</m> <a s=35>ring_sum</a> <v>k</v> <v>D</v> (\<v>j</v>. <a s=23>ring_mul</a> <v>k</v> (<a s=36>rmatrix_inv</a> <v>k</v> <v>D</v> <v>M</v> <v>d</v> <v>j</v>) (<v>g</v> <v>j</v>)) = <v>c</v> <v>d</v>`</t>,
+  <m c=11>REPEAT</m> <m c=12>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=32>ISPECL</m>
+   [<t>`k:A <a s=27>ring</a>`</t>; <t>`D:N-&gt;<m c=9>bool</m>`</t>; <t>`D:N-&gt;<m c=9>bool</m>`</t>; <t>`M:N-&gt;N-&gt;A`</t>;
+    <t>`<m c=95>RESTRICTION</m> D (\<v>i</v>:N. <m c=95>RESTRICTION</m> D (\<v>j</v>:N. (c:N-&gt;A) <v>i</v>))`</t>]
+   <a s=288>RMATRIX_MUL_LINV_CANCEL</a>) <m c=13>THEN</m>
+  <m c=52>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=60>ANTS_TAC</m> <m c=17>THENL</m>
+   [<m c=21>ASM_SIMP_TAC</m>[<a s=142>IN_RMATRIX</a>; <m c=96>REWRITE_RULE</m>[<m c=97>IN</m>] <m c=98>RESTRICTION_IN_EXTENSIONAL</m>;
+                 <m c=99>RESTRICTION</m>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<m c=31>MP_TAC</m> <m c=55>o</m> <m c=56>C</m> <m c=57>AP_THM</m> <t>`d:N`</t> <m c=55>o</m> <m c=56>C</m> <m c=57>AP_THM</m> <t>`d:N`</t>) <m c=13>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=188>RMATRIX_MUL_COMPONENT</a>; <m c=99>RESTRICTION</m>] <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<m c=100>SUBST1_TAC</m> <m c=55>o</m> <m c=101>SYM</m>) <m c=13>THEN</m> <m c=18>MATCH_MP_TAC</m> <a s=66>RING_SUM_EQ</a> <m c=13>THEN</m>
+  <m c=34>X_GEN_TAC</m> <t>`j:N`</t> <m c=13>THEN</m> <m c=36>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[] <m c=13>THEN</m> <m c=102>AP_TERM_TAC</m> <m c=13>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <a s=66>RING_SUM_EQ</a> <m c=13>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<m c=99>RESTRICTION</m>]);;
+
+<k>let</k> <d s=303>BEAL_GAUSS_ORTHOGONAL_INTERPOLATE</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=27>ring</a>) (<v>nu</v>:V-&gt;<m c=9>bool</m>) <v>v</v> (<v>u</v>:(I)<a s=304>net</a>) <v>x</v> <v>w</v>
+    (<v>Q</v>:<a s=305>plane_price</a>) <v>L</v> <v>s</v>
+    (<v>P</v>:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>D</v> <v>d</v> <v>b</v>.
+        <a s=309>beal_gauss_orthogonal</a> <v>k</v> <v>nu</v> <v>v</v> <v>u</v> <v>x</v> <v>w</v> <m c=5>/\</m> <m c=7>~</m><a s=310>trivial_limit</a> <v>u</v> <m c=5>/\</m>
+        <a s=311>rh_plane_price</a> <v>k</v> <v>v</v> <v>Q</v> <m c=5>/\</m>
+        <m c=10>FINITE</m> <v>s</v> <m c=5>/\</m> <m c=7>~</m>(<v>s</v> = {}) <m c=5>/\</m> <a s=312>tr_tensor_layout_supp</a> <v>L</v> <m c=42>SUBSET</m> <v>s</v> <m c=5>/\</m>
+        (<m c=4>!</m><v>z</v>. <v>z</v> <m c=6>IN</m> <a s=313>tr_tensor_layout_fmt</a> <v>L</v>
+             <m c=8>==&gt;</m> <v>P</v> <v>z</v> <m c=6>IN</m> <a s=17>ring_carrier</a> (<a s=314>poly_ring</a> <v>k</v> <v>nu</v>)) <m c=5>/\</m>
+        <m c=10>FINITE</m> <v>D</v> <m c=5>/\</m> (<m c=4>!</m><v>t</v>. <v>t</v> <m c=6>IN</m> <v>D</v> <m c=8>==&gt;</m> <a s=315>monomial</a> <v>nu</v> <v>t</v>) <m c=5>/\</m>
+        (<m c=4>!</m><v>z</v> <v>t</v>. <v>z</v> <m c=6>IN</m> <a s=313>tr_tensor_layout_fmt</a> <v>L</v> <m c=5>/\</m> <m c=7>~</m>(<v>P</v> <v>z</v> <v>t</v> = <a s=20>ring_0</a> <v>k</v>)
+               <m c=8>==&gt;</m> <v>t</v> <m c=6>IN</m> <v>D</v>) <m c=5>/\</m>
+        (<m c=44>?</m><v>z</v>. <v>z</v> <m c=6>IN</m> <a s=313>tr_tensor_layout_fmt</a> <v>L</v> <m c=5>/\</m>
+             <m c=7>~</m>(<a s=316>beal_gauss_coeff</a> <v>P</v> <v>d</v> <v>z</v> = <a s=20>ring_0</a> <v>k</v>)) <m c=5>/\</m>
+        ((\<v>i</v>. <a s=317>rh_flex_price_real</a> <v>Q</v> <v>L</v> (\<v>z</v>. <a s=318>poly_evaluate</a> <v>k</v> (<v>P</v> <v>z</v>) (<v>x</v> <v>i</v>))) <a s=319>---&gt;</a>
+         <v>b</v>) <v>u</v>
+        <m c=8>==&gt;</m> <a s=317>rh_flex_price_real</a> <v>Q</v> <v>L</v> (<a s=316>beal_gauss_coeff</a> <v>P</v> <v>d</v>) <m c=104>+</m>
+            <a s=326>beal_gauss_wt</a> <v>d</v> <v>w</v> <m c=22>&lt;=</m>
+            <v>b</v> <m c=104>+</m> <a s=327>tr_tensor_flat_width</a> <v>s</v> <m c=25>*</m> <a s=328>log</a> (<m c=23>&amp;</m>(<m c=24>CARD</m> <v>D</v>))`</t>,
+  <m c=11>REPEAT</m> <m c=45>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=67>INTRO_TAC</m> <g>"orth ntriv plane fins sne supp typP finD monD suppP ex lim"</g> <m c=13>THEN</m>
+  <m c=79>REMOVE_THEN</m> <g>"ex"</g> (<m c=53>X_CHOOSE_THEN</m> <t>`z0:<a s=306>idx</a>`</t> <m c=51>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=105>RULE_ASSUM_TAC</m>(<m c=96>REWRITE_RULE</m>[<a s=331>BEAL_GAUSS_COEFF_APPLY</a>]) <m c=13>THEN</m>
+  <m c=89>USE_THEN</m> <g>"orth"</g> (<k>fun</k> th -&gt;
+    <k>let</k> th' = <m c=106>GEN_REWRITE_RULE</m> <m c=107>I</m> [<a s=336>beal_gauss_orthogonal</a>] <a href="#L352">th</a> <k>in</k>
+    <m c=108>LABEL_TAC</m> <g>"typ"</g> (<m c=109>CONJUNCT1</m> <a href="#L353">th'</a>) <m c=13>THEN</m>
+    <m c=108>LABEL_TAC</m> <g>"monlim"</g> (<m c=109>CONJUNCT1</m>(<m c=110>CONJUNCT2</m>(<m c=110>CONJUNCT2</m> <a href="#L353">th'</a>))) <m c=13>THEN</m>
+    <m c=108>LABEL_TAC</m> <g>"dom"</g> (<m c=110>CONJUNCT2</m>(<m c=110>CONJUNCT2</m>(<m c=110>CONJUNCT2</m> <a href="#L353">th'</a>)))) <m c=13>THEN</m>
+  <m c=89>USE_THEN</m> <g>"plane"</g> (<m c=51>STRIP_ASSUME_TAC</m> <m c=55>o</m> <m c=111>MATCH_MP</m> <a s=345>RH_PLANE_PRICE_SETTING</a>) <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>z</v> <v>t</v>. <v>z</v> <m c=6>IN</m> <a s=313>tr_tensor_layout_fmt</a> (L:(<m c=30>real</m>^2)<a s=346>layout</a>)
+          <m c=8>==&gt;</m> (P:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>z</v> <v>t</v> <m c=6>IN</m> <a s=17>ring_carrier</a> k`</t>
+  <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=19>ASM_SMT_TAC</m>[<a s=347>POLY_MONOMIAL_IN_CARRIER</a>]; <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=68>ABBREV_TAC</m>
+   <t>`Cb = <m c=29>sum</m> (D:(V-&gt;<m c=103>num</m>)-&gt;<m c=9>bool</m>) (\<v>t</v>. <a s=348>exp</a> (<a s=326>beal_gauss_wt</a> <v>t</v> (w:V-&gt;<m c=30>real</m>))) <m c=104>+</m> <m c=23>&amp;</m>1`</t> <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<a s=349>eventually</a>
+     (\<v>i</v>:I. <m c=4>!</m><v>t</v>. <v>t</v> <m c=6>IN</m> D
+                <m c=8>==&gt;</m> (v:A-&gt;<m c=30>real</m>) (<a s=350>beal_gauss_mon</a> k <v>t</v> ((x:I-&gt;V-&gt;A) <v>i</v>)) <m c=22>&lt;=</m> Cb) u`</t>
+  <m c=38>ASSUME_TAC</m> <m c=17>THENL</m>
+   [<m c=18>MATCH_MP_TAC</m> <a s=351>RH_PRICE_LIMIT_FORALL</a> <m c=13>THEN</m> <m c=52>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+    <m c=34>X_GEN_TAC</m> <t>`t:V-&gt;<m c=103>num</m>`</t> <m c=13>THEN</m> <m c=36>DISCH_TAC</m> <m c=13>THEN</m>
+    <m c=89>USE_THEN</m> <g>"monlim"</g> (<m c=31>MP_TAC</m> <m c=55>o</m> <m c=72>SPEC</m> <t>`t:V-&gt;<m c=103>num</m>`</t>) <m c=13>THEN</m>
+    <m c=60>ANTS_TAC</m> <m c=17>THENL</m> [<m c=21>ASM_SIMP_TAC</m>[]; <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+    <m c=27>REWRITE_TAC</m>[<a s=352>tendsto_real</a>] <m c=13>THEN</m> <m c=49>DISCH_THEN</m>(<m c=31>MP_TAC</m> <m c=55>o</m> <m c=72>SPEC</m> <t>`<m c=23>&amp;</m>1`</t>) <m c=13>THEN</m>
+    <m c=19>ASM_SMT_TAC</m>[<a s=353>EVENTUALLY_MONO</a>;
+      <a s=280>BEAL_GAUSS_INTERPOLATE_SUM_MEMBER</a>; <a s=354>REAL_EXP_POS_LE</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=18>MATCH_MP_TAC</m> <a s=355>RH_PRICE_JOINT_EPS</a> <m c=13>THEN</m>
+  <m c=34>X_GEN_TAC</m> <t>`e:<m c=30>real</m>`</t> <m c=13>THEN</m> <m c=36>DISCH_TAC</m> <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<a s=349>eventually</a>
+     (\<v>i</v>:I. (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> nu <m c=8>==&gt;</m> (x:I-&gt;V-&gt;A) <v>i</v> <v>j</v> <m c=6>IN</m> <a s=17>ring_carrier</a> k) <m c=5>/\</m>
+            (<m c=4>!</m><v>t</v>. <v>t</v> <m c=6>IN</m> D <m c=8>==&gt;</m> (v:A-&gt;<m c=30>real</m>) (<a s=350>beal_gauss_mon</a> k <v>t</v> (x <v>i</v>)) <m c=22>&lt;=</m> Cb) <m c=5>/\</m>
+            <a s=317>rh_flex_price_real</a> (Q:<a s=305>plane_price</a>) L
+              (\<v>z</v>. <a s=318>poly_evaluate</a> k ((P:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>z</v>) (x <v>i</v>)) <m c=22>&lt;=</m>
+            b <m c=104>+</m> e <m c=77>/</m> <m c=23>&amp;</m>2) u`</t>
+  (<m c=108>LABEL_TAC</m> <g>"ev"</g>) <m c=17>THENL</m>
+   [<m c=27>REWRITE_TAC</m>[<a s=356>EVENTUALLY_AND</a>] <m c=13>THEN</m> <m c=19>ASM_SMT_TAC</m>[<a s=352>tendsto_real</a>; <a s=357>REAL_HALF</a>;
+     <a s=353>EVENTUALLY_MONO</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=68>ABBREV_TAC</m>
+   <t>`S = {<m c=95>RESTRICTION</m> D (\<v>t</v>:V-&gt;<m c=103>num</m>. <a s=350>beal_gauss_mon</a> k <v>t</v> ((x:I-&gt;V-&gt;A) i)) | i |
+         (<m c=4>!</m><v>j</v>. <v>j</v> <m c=6>IN</m> nu <m c=8>==&gt;</m> x i <v>j</v> <m c=6>IN</m> <a s=17>ring_carrier</a> k) <m c=5>/\</m>
+         (<m c=4>!</m><v>t</v>. <v>t</v> <m c=6>IN</m> D <m c=8>==&gt;</m> (v:A-&gt;<m c=30>real</m>) (<a s=350>beal_gauss_mon</a> k <v>t</v> (x i)) <m c=22>&lt;=</m> Cb) <m c=5>/\</m>
+         <a s=317>rh_flex_price_real</a> (Q:<a s=305>plane_price</a>) L
+           (\<v>z</v>. <a s=318>poly_evaluate</a> k ((P:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>z</v>) (x i)) <m c=22>&lt;=</m>
+         b <m c=104>+</m> e <m c=77>/</m> <m c=23>&amp;</m>2}`</t> <m c=13>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=32>ISPECL</m>
+   [<t>`k:A <a s=27>ring</a>`</t>; <t>`v:A-&gt;<m c=30>real</m>`</t>; <t>`D:(V-&gt;<m c=103>num</m>)-&gt;<m c=9>bool</m>`</t>; <t>`S:((V-&gt;<m c=103>num</m>)-&gt;A)-&gt;<m c=9>bool</m>`</t>;
+    <t>`\<v>t</v>:V-&gt;<m c=103>num</m>. <a s=348>exp</a> (<a s=326>beal_gauss_wt</a> <v>t</v> (w:V-&gt;<m c=30>real</m>))`</t>; <t>`Cb:<m c=30>real</m>`</t>;
+    <t>`<a s=348>exp</a> (e <m c=77>/</m> <m c=23>&amp;</m>2)`</t>] <a s=216>BEAL_GAUSS_MATRIX</a>) <m c=13>THEN</m>
+  <m c=27>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=60>ANTS_TAC</m> <m c=17>THENL</m>
+   [<m c=52>ASM_REWRITE_TAC</m>[<a s=358>REAL_EXP_POS_LT</a>] <m c=13>THEN</m> <m c=11>REPEAT</m> <m c=16>CONJ_TAC</m> <m c=17>THENL</m>
+     [<m c=69>EXPAND_TAC</m> <g>"S"</g> <m c=13>THEN</m>
+      <m c=65>SIMP_TAC</m>[<m c=112>SUBSET</m>; <m c=70>FORALL_IN_GSPEC</m>; <a s=143>IN_RVECTOR</a>;
+        <m c=96>REWRITE_RULE</m>[<m c=97>IN</m>] <m c=98>RESTRICTION_IN_EXTENSIONAL</m>; <m c=99>RESTRICTION</m>; <a s=361>BEAL_GAUSS_MON</a>];
+      <m c=69>EXPAND_TAC</m> <g>"S"</g> <m c=13>THEN</m>
+      <m c=65>SIMP_TAC</m>[<m c=113>IMP_CONJ</m>; <m c=114>RIGHT_FORALL_IMP_THM</m>; <m c=70>FORALL_IN_GSPEC</m>; <m c=99>RESTRICTION</m>];
+      <m c=47>MAP_EVERY</m> <m c=34>X_GEN_TAC</m> [<t>`a:(V-&gt;<m c=103>num</m>)-&gt;A`</t>; <t>`d1:V-&gt;<m c=103>num</m>`</t>; <t>`c:<m c=30>real</m>`</t>] <m c=13>THEN</m>
+      <m c=12>STRIP_TAC</m> <m c=13>THEN</m>
+      <m c=89>USE_THEN</m> <g>"dom"</g> (<m c=31>MP_TAC</m> <m c=55>o</m> <m c=59>SPECL</m>
+       [<t>`D:(V-&gt;<m c=103>num</m>)-&gt;<m c=9>bool</m>`</t>; <t>`a:(V-&gt;<m c=103>num</m>)-&gt;A`</t>; <t>`d1:V-&gt;<m c=103>num</m>`</t>; <t>`c:<m c=30>real</m>`</t>]) <m c=13>THEN</m>
+      <m c=60>ANTS_TAC</m> <m c=17>THENL</m> [<m c=52>ASM_REWRITE_TAC</m>[]; <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+      <m c=89>USE_THEN</m> <g>"ev"</g> <m c=31>MP_TAC</m> <m c=13>THEN</m>
+      <m c=27>REWRITE_TAC</m>[<m c=115>IMP_IMP</m>; <m c=87>GSYM</m> <a s=356>EVENTUALLY_AND</a>] <m c=13>THEN</m>
+      <m c=49>DISCH_THEN</m>(<m c=31>MP_TAC</m> <m c=55>o</m> <m c=111>MATCH_MP</m> <a s=368>EVENTUALLY_HAPPENS</a>) <m c=13>THEN</m>
+      <m c=52>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m>
+      <m c=49>DISCH_THEN</m>(<m c=53>X_CHOOSE_THEN</m> <t>`i:I`</t> <m c=51>STRIP_ASSUME_TAC</m>) <m c=13>THEN</m>
+      <m c=66>EXISTS_TAC</m>
+       <t>`<m c=95>RESTRICTION</m> D (\<v>t</v>:V-&gt;<m c=103>num</m>. <a s=350>beal_gauss_mon</a> k <v>t</v> ((x:I-&gt;V-&gt;A) i))`</t> <m c=13>THEN</m>
+      <m c=16>CONJ_TAC</m> <m c=17>THENL</m>
+       [<m c=69>EXPAND_TAC</m> <g>"S"</g> <m c=13>THEN</m> <m c=19>ASM_SMT_TAC</m>[];
+        <m c=58>FIRST_X_ASSUM</m>(<m c=18>MATCH_MP_TAC</m> <m c=55>o</m> <m c=111>MATCH_MP</m>
+          (<m c=81>REAL_ARITH</m> <t>`c <m c=43>&lt;</m> x <m c=8>==&gt;</m> x = y <m c=8>==&gt;</m> c <m c=43>&lt;</m> y`</t>)) <m c=13>THEN</m>
+        <m c=102>AP_TERM_TAC</m> <m c=13>THEN</m> <m c=18>MATCH_MP_TAC</m> <a s=66>RING_SUM_EQ</a> <m c=13>THEN</m>
+        <m c=65>SIMP_TAC</m>[<m c=99>RESTRICTION</m>]];
+      <m c=18>MATCH_MP_TAC</m> <a s=369>REAL_EXP_LT_1</a> <m c=13>THEN</m> <m c=83>ASM_REAL_ARITH_TAC</m>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=67>INTRO_TAC</m> <g>"@M. Mmat MS Mdet Minv"</g> <m c=13>THEN</m>
+  <m c=89>USE_THEN</m> <g>"MS"</g> <m c=31>MP_TAC</m> <m c=13>THEN</m> <m c=69>EXPAND_TAC</m> <g>"S"</g> <m c=13>THEN</m>
+  <m c=27>REWRITE_TAC</m>[<m c=35>IN_ELIM_THM</m>; <m c=116>RIGHT_IMP_EXISTS_THM</m>; <m c=117>SKOLEM_THM</m>] <m c=13>THEN</m>
+  <m c=49>DISCH_THEN</m>(<m c=53>X_CHOOSE_THEN</m> <t>`isel:(V-&gt;<m c=103>num</m>)-&gt;I`</t> (<m c=108>LABEL_TAC</m> <g>"rows"</g>)) <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>j</v> <v>z</v>. <v>j</v> <m c=6>IN</m> D <m c=5>/\</m> <v>z</v> <m c=6>IN</m> <a s=313>tr_tensor_layout_fmt</a> (L:(<m c=30>real</m>^2)<a s=346>layout</a>)
+          <m c=8>==&gt;</m> <a s=318>poly_evaluate</a> k ((P:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>z</v>) ((x:I-&gt;V-&gt;A) (isel <v>j</v>)) =
+              <a s=35>ring_sum</a> k D (\<v>t</v>. <a s=23>ring_mul</a> k ((M:(V-&gt;<m c=103>num</m>)-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>j</v> <v>t</v>)
+                                           (P <v>z</v> <v>t</v>))`</t>
+  (<m c=108>LABEL_TAC</m> <g>"expand"</g>) <m c=17>THENL</m>
+   [<m c=11>REPEAT</m> <m c=12>STRIP_TAC</m> <m c=13>THEN</m> <m c=27>REWRITE_TAC</m>[<a s=374>poly_evaluate</a>] <m c=13>THEN</m>
+    <m c=31>MP_TAC</m>(<m c=32>ISPECL</m>
+     [<t>`k:A <a s=27>ring</a>`</t>; <t>`k:A <a s=27>ring</a>`</t>; <t>`nu:V-&gt;<m c=9>bool</m>`</t>; <t>`(P:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) z`</t>;
+      <t>`D:(V-&gt;<m c=103>num</m>)-&gt;<m c=9>bool</m>`</t>; <t>`<m c=118>I</m>:A-&gt;A`</t>; <t>`(x:I-&gt;V-&gt;A) (isel (j:V-&gt;<m c=103>num</m>))`</t>]
+     <a s=377>BEAL_GAUSS_EXPAND</a>) <m c=13>THEN</m>
+    <m c=60>ANTS_TAC</m> <m c=17>THENL</m>
+     [<m c=21>ASM_SIMP_TAC</m>[<m c=119>I_DEF</m>; <a s=380>RING_HOMOMORPHISM_ID</a>];
+      <m c=49>DISCH_THEN</m> <m c=100>SUBST1_TAC</m>] <m c=13>THEN</m>
+    <m c=18>MATCH_MP_TAC</m> <a s=66>RING_SUM_EQ</a> <m c=13>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<m c=120>I_THM</m>; <m c=99>RESTRICTION</m>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>z</v>. <v>z</v> <m c=6>IN</m> <a s=313>tr_tensor_layout_fmt</a> (L:(<m c=30>real</m>^2)<a s=346>layout</a>)
+        <m c=8>==&gt;</m> (P:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>z</v> d =
+            <a s=35>ring_sum</a> k D
+              (\<v>j</v>. <a s=23>ring_mul</a> k (<a s=36>rmatrix_inv</a> k D (M:(V-&gt;<m c=103>num</m>)-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) d <v>j</v>)
+                     (<a s=318>poly_evaluate</a> k (P <v>z</v>) ((x:I-&gt;V-&gt;A) (isel <v>j</v>))))`</t>
+  (<m c=108>LABEL_TAC</m> <g>"recon"</g>) <m c=17>THENL</m>
+   [<m c=34>X_GEN_TAC</m> <t>`z1:<a s=306>idx</a>`</t> <m c=13>THEN</m> <m c=36>DISCH_TAC</m> <m c=13>THEN</m> <m c=121>CONV_TAC</m> <m c=122>SYM_CONV</m> <m c=13>THEN</m>
+    <m c=18>MATCH_MP_TAC</m> <a s=285>BEAL_GAUSS_INTERPOLATE_RECON</a> <m c=13>THEN</m> <m c=21>ASM_SIMP_TAC</m>[];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=79>REMOVE_THEN</m> <g>"expand"</g> (<m c=123>K</m> <m c=20>ALL_TAC</m>) <m c=13>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=32>ISPECL</m>
+   [<t>`k:A <a s=27>ring</a>`</t>; <t>`<a s=327>tr_tensor_flat_width</a>`</t>; <t>`v:A-&gt;<m c=30>real</m>`</t>;
+    <t>`Q:<a s=305>plane_price</a>`</t>; <t>`D:(V-&gt;<m c=103>num</m>)-&gt;<m c=9>bool</m>`</t>; <t>`s:<m c=30>real</m>^2-&gt;<m c=9>bool</m>`</t>; <t>`L:(<m c=30>real</m>^2)<a s=346>layout</a>`</t>;
+    <t>`\(<v>j</v>:V-&gt;<m c=103>num</m>) (<v>z</v>:<a s=306>idx</a>).
+        <a s=23>ring_mul</a> k (<a s=36>rmatrix_inv</a> k D (M:(V-&gt;<m c=103>num</m>)-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) d <v>j</v>)
+          (<a s=318>poly_evaluate</a> k ((P:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>z</v>) ((x:I-&gt;V-&gt;A) (isel <v>j</v>)))`</t>;
+    <t>`SOME ((e <m c=77>/</m> <m c=23>&amp;</m>2 <m c=82>-</m> <a s=326>beal_gauss_wt</a> d (w:V-&gt;<m c=30>real</m>)) <m c=104>+</m> (b <m c=104>+</m> e <m c=77>/</m> <m c=23>&amp;</m>2))`</t>]
+   <a s=389>RH_PRICE_VAL_SUM_LE</a>) <m c=13>THEN</m>
+  <m c=27>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=60>ANTS_TAC</m> <m c=17>THENL</m>
+   [<m c=52>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=16>CONJ_TAC</m> <m c=17>THENL</m>
+     [<m c=19>ASM_SMT_TAC</m>[<a s=62>RING_MUL</a>; <a s=390>POLY_EVALUATE</a>; <a s=215>BEAL_GAUSS_INTERPOLATE_INV</a>];
+      <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+    <m c=34>X_GEN_TAC</m> <t>`j:V-&gt;<m c=103>num</m>`</t> <m c=13>THEN</m> <m c=36>DISCH_TAC</m> <m c=13>THEN</m>
+    <m c=31>MP_TAC</m>(<m c=32>ISPECL</m> [<t>`k:A <a s=27>ring</a>`</t>; <t>`v:A-&gt;<m c=30>real</m>`</t>; <t>`Q:<a s=305>plane_price</a>`</t>;
+      <t>`L:(<m c=30>real</m>^2)<a s=346>layout</a>`</t>;
+      <t>`<a s=36>rmatrix_inv</a> k D (M:(V-&gt;<m c=103>num</m>)-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) d j`</t>;
+      <t>`\<v>z</v>:<a s=306>idx</a>. <a s=318>poly_evaluate</a> k ((P:<a s=306>idx</a>-&gt;(V-&gt;<m c=103>num</m>)-&gt;A) <v>z</v>)
+                              ((x:I-&gt;V-&gt;A) (isel (j:V-&gt;<m c=103>num</m>)))`</t>]
+     <a s=391>RH_FLEX_PRICE_VAL_SMUL</a>) <m c=13>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=390>POLY_EVALUATE</a>; <a s=215>BEAL_GAUSS_INTERPOLATE_INV</a>] <m c=13>THEN</m>
+    <m c=19>ASM_SMT_TAC</m>[<a s=392>RH_BOT_ADD</a>; <a s=393>RH_BOT_LE_ADD2</a>; <a s=394>RH_LOG_BOT_EXP</a>; <a s=395>RH_LOG_BOT_MONO</a>;
+      <a s=139>ABSOLUTE_VALUE_POS</a>; <a s=396>REAL_EXP_SUB</a>; <m c=124>REAL_LE_RDIV_EQ</m>; <a s=358>REAL_EXP_POS_LT</a>;
+      <a s=215>BEAL_GAUSS_INTERPOLATE_INV</a>; <a s=399>RH_BOT_LE_TRANS</a>; <a s=400>RH_FLEX_PRICE_VAL_LE_REAL</a>;
+      <a s=401>RH_BOT_LE</a>];
+    <m c=20>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=19>ASM_SMT_TAC</m>[<a s=402>RH_FLEX_PRICE_CONGR</a>; <a s=331>BEAL_GAUSS_COEFF_APPLY</a>;
+    <a s=403>RH_FLEX_PRICE_VAL_EQ_REAL</a>; <a s=392>RH_BOT_ADD</a>; <a s=401>RH_BOT_LE</a>;
+    <a s=404>RH_PRICE_SUM_RLOG_CARD_LEMMA</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[495,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1502,"../Library/rmatrix.ml.html"],[2779,"../../hol-light/Library/ring_det.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2609,"../../hol-light/ANT/dedekind_absolute.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2773,"../../hol-light/Library/permutations.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2777,"../../hol-light/Library/products.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2906,"../../hol-light/real.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2900,"../../hol-light/nums.ml.html"],[493,"beal_gauss_generic.ml.html"],[2540,"../Tensor/tr_tensor_layout.ml.html"],[496,"beal_gauss_lift.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[501,"beal_gauss_monomial.ml.html"],[2535,"../Tensor/tr_tensor_flat_defs.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2329,"../Tensor/rh_price_limit.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2325,"../Tensor/rh_price_joint_coupling.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2868,"../../hol-light/class.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2336,"../Tensor/rh_price_sum.ml.html"],[2335,"../Tensor/rh_price_soft.ml.html"],[2299,"../Tensor/rh_price_basic.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,73,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,5587,2882],[0,4771,6041],[6,98,68],[0,47507,6189],[8,39,680],[7,45,2851],[0,5102,6047],[6,429,74],[7,49,2852],[0,4832,6042],[6,159,69],[7,65,2856],[7,2439,2872],[7,41138,2607],[4,82,1],[7,37,2976],[0,1065,6264],[9,114,75],[0,47602,6205],[8,134,696],[10,64,146],[7,2426,2869],[11,45,312],[7,859,2863],[10,789,161],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,5936,640],[5,134,8],[0,6405,706],[5,603,74],[12,33,4],[0,7761,850],[0,6340,699],[5,538,67],[0,5936,641],[5,134,9],[0,6384,705],[5,582,73],[11,174,17],[0,27784,2842],[13,1875,62],[0,5979,646],[5,177,14],[0,7686,841],[14,738,76],[11,1046,47],[7,1201,153],[7,114,15],[10,794,96],[7,2487,241],[11,1035,45],[7,1148,149],[7,5827,610],[4,103,2],[15,101,48],[16,75,564],[17,274,273],[0,29920,6079],[0,44686,6161],[18,44818,2800],[16,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,49485,6215],[8,2017,706],[19,8,160],[16,130,572],[17,146,271],[0,29792,6077],[0,44741,6169],[20,68,376],[21,447,126],[16,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[20,79,379],[22,1149,233],[0,7614,820],[14,666,55],[11,44,1],[3,1723,215],[0,39807,3813],[0,54918,6250],[23,2070,351],[3,1694,266],[0,39778,6278],[11,41,311],[7,1852,2864],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[15,276,18],[19,420,55],[11,50,2],[7,1882,186],[0,55180,5800],[23,2332,249],[0,6274,694],[5,472,62],[0,47531,4875],[8,63,4],[0,6234,689],[5,432,57],[0,6507,724],[5,705,92],[0,6051,664],[5,249,32],[0,11267,1107],[24,979,70],[19,139,22],[11,40,0],[15,187,11],[7,96,11],[15,174,10],[7,5605,587],[15,162,8],[3,1721,211],[0,39805,3809],[15,938,40],[25,836,125],[25,797,118],[15,141,4],[4,134,3],[10,996,164],[10,119,12],[10,998,116],[0,50413,5275],[8,2945,404],[4,143,4],[0,47585,6201],[8,117,692],[16,78,565],[17,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[0,4999,6044],[6,326,71],[0,6320,697],[5,518,65],[0,48742,5101],[8,1274,230],[10,256,33],[10,737,89],[7,2667,263],[0,5994,651],[5,192,19],[0,48210,5004],[8,742,133],[0,6441,711],[5,639,79],[0,6422,707],[5,620,75],[0,6473,717],[5,671,85],[0,7623,824],[14,675,59],[0,6444,712],[5,642,80],[10,802,97],[0,11275,1109],[24,987,72],[10,807,98],[0,98,109],[26,28,7],[0,94,107],[26,24,5],[0,4326,504],[27,62,6],[10,220,27],[10,190,22],[7,1088,143],[7,315,47],[0,6500,723],[5,698,91],[0,4936,577],[6,263,32],[0,6564,732],[5,762,100],[0,41278,3924],[28,93,12],[15,152,6],[0,6121,675],[5,319,43],[0,47802,4925],[8,334,54],[0,6260,692],[5,458,60],[0,7680,838],[14,732,73],[0,6276,696],[5,474,64],[7,889,126],[7,5635,592],[7,5941,618],[15,158,7],[4,201,5],[4,207,6],[12,418,69],[0,8146,915],[0,7696,844],[14,748,79],[0,7714,845],[14,766,80],[0,47729,4918],[8,261,47],[0,4950,579],[6,277,34],[0,4922,576],[6,249,31],[0,47870,4935],[8,402,64],[0,4959,580],[6,286,35],[0,52361,5484],[8,4893,613],[0,52353,6236],[8,4885,727],[3,1783,261],[0,39867,6154],[20,76,378],[0,41340,3938],[28,155,26],[0,6093,673],[5,291,41],[0,42114,4099],[28,929,187],[29,536,31],[29,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[30,557,40],[16,122,571],[17,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[31,2662,1254],[0,43762,4289],[30,617,43],[0,47742,4919],[8,274,48],[12,366,63],[0,8094,909],[11,170,16],[0,42345,4135],[28,1160,223],[0,4637,541],[27,373,43],[29,66,12],[0,40537,3890],[0,6087,672],[5,285,40],[29,36,5],[0,40507,3883],[0,41940,4070],[28,755,158],[0,41838,4051],[28,653,139],[4,297,7],[0,55116,5789],[23,2268,238],[0,55075,5785],[23,2227,234],[4,306,8],[0,50444,6220],[8,2976,711],[10,954,111],[0,7592,811],[14,644,46],[0,47506,4871],[8,38,0],[0,50462,5286],[8,2994,415],[0,50443,5281],[8,2975,410],[0,6206,685],[5,404,53],[0,4330,505],[27,66,7],[0,6194,682],[5,392,50],[4,329,9],[18,10763,2807],[32,380,90],[33,80,129],[0,29258,6269],[34,62,38],[35,252,18],[18,10839,2715],[32,389,87],[36,404,76],[36,91,63],[7,24780,2955],[7,23720,2942],[37,65,8],[32,377,86],[7,29685,2963],[18,22175,2758],[16,105,570],[17,49,270],[0,29695,6076],[0,44716,6167],[31,2659,1253],[38,52,34],[39,63,15],[40,32,1],[41,954,780],[0,6078,671],[5,276,39],[37,68,1],[0,7588,809],[14,640,44],[0,90,105],[26,20,3],[35,251,4],[0,6046,663],[5,244,31],[0,4797,558],[6,124,13],[0,4809,559],[6,136,14],[0,5702,629],[42,501,17],[32,607,68],[36,87,87],[7,25053,1889],[41,451,777],[18,10833,2714],[39,98,16],[43,108,6],[44,90,11],[18,10873,926],[41,506,64],[45,52,3],[18,10879,927],[46,65,9],[41,511,65],[0,47584,4886],[8,116,15],[39,102,5],[12,91,14],[0,7819,860],[12,329,53],[0,8057,899],[12,95,15],[0,7823,861],[18,10865,924],[41,559,67],[0,9219,973],[47,302,39],[0,9335,991],[47,418,57],[7,29684,2194],[0,9442,6052],[48,22,18],[39,207,14],[0,9441,1001],[48,21,1],[7,6840,691],[0,9456,1004],[48,36,4],[0,6152,678],[5,350,46],[0,4597,537],[27,333,39],[0,92,106],[26,22,4],[49,335,15],[7,29687,2195],[32,432,52],[32,152,14],[32,170,18],[50,131,13],[50,148,17],[41,498,62],[0,42094,4096],[28,909,184],[32,135,10],[51,88,5],[32,119,7],[32,486,56],[51,76,4],[49,331,14]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[13,14],[15,16],[18,19],[21,22],[28,29],[30,31],[37,38],[39,40],[41,42],[43,44],[45,46],[47,48],[49,50],[51,52],[54,55],[56,57],[58,59],[70,71,72,73,74],[75,76,77,78],[79,80],[82,83,84,85,86,87],[88,89,90,91,92,93],[94,95],[97,98],[99,100],[101,102],[105,106],[107,108],[113,114],[115,116],[117,118],[119,120],[121,122],[123,124],[125,126],[134,135],[144,145],[147,148],[149,150,151,152,153,154],[155,156],[157,158],[159,160],[164,165],[166,167],[168,169],[170,171],[172,173],[174,175],[176,177],[179,180],[182,183],[184,185],[186,187],[192,193],[194,195],[196,197],[198,199],[201,202],[203,204],[205,206],[207,208],[209,210],[217,218],[219,220],[221,222],[223,224],[225,226],[227,228],[229,230],[231,232],[233,234],[235,236],[237,238,239],[240,241],[242,243],[244,245],[246,247,248,249,250,251],[252,253,254,255,256,257,258],[259,260],[261,262],[263,264],[266,267],[268,269],[270,271],[272,273],[274,275],[276,277],[278,279],[281,282],[283,284],[286,287],[289,290],[291,292],[293,294],[295,296],[297,298],[299,300],[301,302],[307,308],[320,321,322,323,324,325],[329,330],[332,333],[334,335],[337,338],[339,340],[341,342],[343,344],[359,360],[362,363],[364,365],[366,367],[370,371],[372,373],[375,376],[378,379],[381,382],[383,384],[385,386],[387,388],[397,398]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+HOLDOC.defs(1297,[["theorem","HAAR_MEASURE_RESTRICT_OPEN_SUBGROUP","|- !(G:A group) (top:A topology) (m:A measure_space) (h:A->bool).\n     haar_measure G top m /\\ h subgroup_of G /\\ open_in top h\n     ==> haar_measure (subgroup_generated G h) (subtopology top h)\n                      (restrict_measure m h)","FLT/haaropensub.ml:19"]]);

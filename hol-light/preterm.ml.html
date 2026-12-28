@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HOL Light: preterm.ml — ATG</title>
+<link rel="stylesheet" href="../static/style.css">
+</head>
+<body data-root="..">
+<header>
+<a class="home" href="../index.html">ATG</a>
+<span class="path">HOL Light: preterm.ml</span> <a class="upstream" href="https://github.com/jrh13/hol-light/blob/c5a0d88b2d138039a37a7656c879bacaaab98c5c/preterm.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (22)</summary><ul class="outline"><li class="k-value"><a href="#L18" title="ignore_constant_varstruct">ignore_constant_varstruct</a></li>
+<li class="k-value"><a href="#L25" title="type_invention_warning">type_invention_warning</a></li>
+<li class="k-value"><a href="#L27" title="type_invention_error">type_invention_error</a></li>
+<li class="k-value"><a href="#L33" title="the_implicit_types">the_implicit_types</a></li>
+<li class="k-value"><a href="#L39" title="make_overloadable">make_overloadable</a></li>
+<li class="k-value"><a href="#L45" title="remove_interface">remove_interface</a></li>
+<li class="k-value"><a href="#L49" title="reduce_interface">reduce_interface</a></li>
+<li class="k-value"><a href="#L53" title="override_interface">override_interface</a></li>
+<li class="k-value"><a href="#L58" title="overload_interface">overload_interface</a></li>
+<li class="k-value"><a href="#L67" title="prioritize_overload">prioritize_overload</a></li>
+<li class="k-value"><a href="#L81" title="new_type_abbrev">new_type_abbrev</a></li>
+<li class="k-value"><a href="#L81" title="remove_type_abbrev">remove_type_abbrev</a></li>
+<li class="k-value"><a href="#L81" title="type_abbrevs">type_abbrevs</a></li>
+<li class="k-value"><a href="#L96" title="hide_constant">hide_constant</a></li>
+<li class="k-value"><a href="#L96" title="is_hidden">is_hidden</a></li>
+<li class="k-value"><a href="#L96" title="unhide_constant">unhide_constant</a></li>
+<li class="k-value"><a href="#L115" title="dpty">dpty</a></li>
+<li class="k-value"><a href="#L121" title="pretype_of_type">pretype_of_type</a></li>
+<li class="k-value"><a href="#L140" title="preterm_of_term">preterm_of_term</a></li>
+<li class="k-value"><a href="#L157" title="retypecheck">retypecheck</a></li>
+<li class="k-value"><a href="#L157" title="term_of_preterm">term_of_preterm</a></li>
+<li class="k-value"><a href="#L157" title="type_of_pretype">type_of_pretype</a></li></ul></details>
+<details><summary>Loads (0)</summary><ul></ul></details>
+<details><summary>Loaded by (0)</summary><ul></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="492"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Preterms and pretypes; typechecking; translation to types and terms.      *)</c>
+<c>(*                                                                           *)</c>
+<c>(*       John Harrison, University of Cambridge Computer Laboratory          *)</c>
+<c>(*                                                                           *)</c>
+<c>(*            (c) Copyright, University of Cambridge 1998                    *)</c>
+<c>(*              (c) Copyright, John Harrison 1998-2007                       *)</c>
+<c>(*                 (c) Copyright, Marco Maggesi 2012                         *)</c>
+<c>(*               (c) Copyright, Vincent Aravantinos 2012                     *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <g>"printer.ml"</g>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Flag to say whether to treat varstruct "\const. bod" as variable.         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=1>ignore_constant_varstruct</d> = ref <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Flags controlling the treatment of invented type variables in quotations. *)</c>
+<c>(* It can be treated as an error, result in a warning, or neither of those.  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=2>type_invention_warning</d> = ref <k>true</k>;;
+
+<k>let</k> <d s=3>type_invention_error</d> = ref <k>false</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Implicit types or type schemes for non-constants.                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=4>the_implicit_types</d> = ref ([]:(string*hol_type)list);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Overloading and interface mapping.                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=5>make_overloadable</d> s gty =
+  <k>if</k> <m c=0>can</m> (<m c=1>assoc</m> <a href="#L39">s</a>) (!<m c=2>the_overload_skeletons</m>)
+  <k>then</k> <k>if</k> <m c=1>assoc</m> <a href="#L39">s</a> (!<m c=2>the_overload_skeletons</m>) = <a href="#L39">gty</a> <k>then</k> ()
+       <k>else</k> failwith <g>"make_overloadable: differs from existing skeleton"</g>
+  <k>else</k> <m c=2>the_overload_skeletons</m> := (<a href="#L39">s</a>,<a href="#L39">gty</a>)::(!<m c=2>the_overload_skeletons</m>);;
+
+<k>let</k> <d s=12>remove_interface</d> sym =
+  <k>let</k> interface = <m c=3>filter</m> ((&lt;&gt;)<a href="#L45">sym</a> <m c=4>o</m> fst) (!<m c=5>the_interface</m>) <k>in</k>
+  <m c=5>the_interface</m> := <a href="#L46">interface</a>;;
+
+<k>let</k> <d s=19>reduce_interface</d> (sym,tm) =
+  <k>let</k> namty = <k>try</k> <m c=6>dest_const</m> <a href="#L49">tm</a> <k>with</k> Failure _ -&gt; <m c=7>dest_var</m> <a href="#L49">tm</a> <k>in</k>
+  <m c=5>the_interface</m> := <m c=3>filter</m> ((&lt;&gt;) (<a href="#L49">sym</a>,<a href="#L50">namty</a>)) (!<m c=5>the_interface</m>);;
+
+<k>let</k> <d s=24>override_interface</d> (sym,tm) =
+  <k>let</k> namty = <k>try</k> <m c=6>dest_const</m> <a href="#L53">tm</a> <k>with</k> Failure _ -&gt; <m c=7>dest_var</m> <a href="#L53">tm</a> <k>in</k>
+  <k>let</k> interface = <m c=3>filter</m> ((&lt;&gt;)<a href="#L53">sym</a> <m c=4>o</m> fst) (!<m c=5>the_interface</m>) <k>in</k>
+  <m c=5>the_interface</m> := (<a href="#L53">sym</a>,<a href="#L54">namty</a>)::<a href="#L55">interface</a>;;
+
+<k>let</k> <d s=25>overload_interface</d> (sym,tm) =
+  <k>let</k> gty = <k>try</k> <m c=1>assoc</m> <a href="#L58">sym</a> (!<m c=2>the_overload_skeletons</m>) <k>with</k> Failure _ -&gt;
+            failwith (<g>"symbol \""</g>^<a href="#L58">sym</a>^<g>"\" is not overloadable"</g>) <k>in</k>
+  <k>let</k> (name,ty) <k>as</k> namty = <k>try</k> <m c=6>dest_const</m> <a href="#L58">tm</a> <k>with</k> Failure _ -&gt; <m c=7>dest_var</m> <a href="#L58">tm</a> <k>in</k>
+  <k>if</k> not (<m c=0>can</m> (<m c=8>type_match</m> <a href="#L59">gty</a> <a href="#L61">ty</a>) [])
+  <k>then</k> failwith <g>"Not an instance of type skeleton"</g> <k>else</k>
+  <k>let</k> interface = <m c=3>filter</m> ((&lt;&gt;) (<a href="#L58">sym</a>,<a href="#L61">namty</a>)) (!<m c=5>the_interface</m>) <k>in</k>
+  <m c=5>the_interface</m> := (<a href="#L58">sym</a>,<a href="#L61">namty</a>)::<a href="#L64">interface</a>;;
+
+<k>let</k> <d s=28>prioritize_overload</d> ty =
+  <m c=9>do_list</m>
+   (<k>fun</k> (s,gty) -&gt;
+      <k>try</k> <k>let</k> _,(n,t) = <m c=10>find</m>
+            (<k>fun</k> (s',(n,t)) -&gt; <a href="#L71">s'</a> = <a href="#L69">s</a> &amp;&amp; <m c=11>mem</m> <a href="#L67">ty</a> (<m c=12>map</m> fst (<m c=8>type_match</m> <a href="#L69">gty</a> <a href="#L71">t</a> [])))
+            (!<m c=5>the_interface</m>) <k>in</k>
+          <m c=13>overload_interface</m>(<a href="#L69">s</a>,<m c=14>mk_var</m>(n,t))
+      <k>with</k> Failure _ -&gt; ())
+   (!<m c=2>the_overload_skeletons</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Type abbreviations.                                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=40>new_type_abbrev</d>,<d s=41>remove_type_abbrev</d>,<d s=42>type_abbrevs</d> =
+  <k>let</k> the_type_abbreviations = ref ([]:(string*hol_type)list) <k>in</k>
+  <k>let</k> remove_type_abbrev s =
+    <a href="#L82">the_type_abbreviations</a> :=
+      <m c=3>filter</m> (<k>fun</k> (s',_) -&gt; <a href="#L85">s'</a> &lt;&gt; <a href="#L83">s</a>) (!<a href="#L82">the_type_abbreviations</a>) <k>in</k>
+  <k>let</k> new_type_abbrev(s,ty) =
+    (<a href="#L83">remove_type_abbrev</a> <a href="#L86">s</a>;
+     <a href="#L82">the_type_abbreviations</a> := <m c=15>merge</m>(&lt;) [<a href="#L86">s</a>,<a href="#L86">ty</a>] (!<a href="#L82">the_type_abbreviations</a>)) <k>in</k>
+  <k>let</k> type_abbrevs() = !<a href="#L82">the_type_abbreviations</a> <k>in</k>
+  <a href="#L86">new_type_abbrev</a>,<a href="#L83">remove_type_abbrev</a>,<a href="#L89">type_abbrevs</a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Handle constant hiding.                                                   *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=45>hide_constant</d>,<d s=46>unhide_constant</d>,<d s=47>is_hidden</d> =
+  <k>let</k> hcs = ref ([]:string list) <k>in</k>
+  <k>let</k> hide_constant c = <a href="#L97">hcs</a> := <m c=16>union</m> [<a href="#L98">c</a>] (!<a href="#L97">hcs</a>)
+  <k>and</k> unhide_constant c = <a href="#L97">hcs</a> := <m c=17>subtract</m> (!<a href="#L97">hcs</a>) [<a href="#L99">c</a>]
+  <k>and</k> is_hidden c = <m c=11>mem</m> <a href="#L100">c</a> (!<a href="#L97">hcs</a>) <k>in</k>
+  <a href="#L98">hide_constant</a>,<a href="#L99">unhide_constant</a>,<a href="#L100">is_hidden</a>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The type of pretypes.                                                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>type</k> pretype = Utv <k>of</k> string                   <c>(* User type variable         *)</c>
+             | Ptycon <k>of</k> string * pretype list <c>(* Type constructor           *)</c>
+             | Stv <k>of</k> int;;                    <c>(* System type variable       *)</c>
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Dummy pretype for the parser to stick in before a proper typing pass.     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=52>dpty</d> = Ptycon(<g>""</g>,[]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Convert type to pretype.                                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <k>rec</k> <d s=53>pretype_of_type</d> ty =
+  <k>match</k> <a href="#L121">ty</a> <k>with</k>
+    Tyvar s -&gt; Utv <a href="#L123">s</a>
+  | Tyapp(con,args) -&gt; Ptycon(<a href="#L124">con</a>,<m c=12>map</m> <m c=18>pretype_of_type</m> <a href="#L124">args</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Preterm syntax.                                                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>type</k> preterm = Varp <k>of</k> string * pretype       <c>(* Variable           - v      *)</c>
+             | Constp <k>of</k> string * pretype     <c>(* Constant           - c      *)</c>
+             | Combp <k>of</k> preterm * preterm     <c>(* Combination        - f x    *)</c>
+             | Absp <k>of</k> preterm * preterm      <c>(* Lambda-abstraction - \x. t  *)</c>
+             | Typing <k>of</k> preterm * pretype;;  <c>(* Type constraint    - t : ty *)</c>
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Convert term to preterm.                                                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <k>rec</k> <d s=55>preterm_of_term</d> tm =
+  <k>try</k> <k>let</k> n,ty = <m c=7>dest_var</m> <a href="#L140">tm</a> <k>in</k>
+      Varp(<a href="#L141">n</a>,<m c=18>pretype_of_type</m> ty)
+  <k>with</k> Failure _ -&gt; <k>try</k>
+      <k>let</k> n,ty = <m c=6>dest_const</m> <a href="#L140">tm</a> <k>in</k>
+      Constp(<a href="#L144">n</a>,<m c=18>pretype_of_type</m> ty)
+  <k>with</k> Failure _ -&gt; <k>try</k>
+      <k>let</k> v,bod = <m c=19>dest_abs</m> <a href="#L140">tm</a> <k>in</k>
+      Absp(<m c=20>preterm_of_term</m> <a href="#L147">v</a>,<m c=20>preterm_of_term</m> bod)
+  <k>with</k> Failure _ -&gt;
+      <k>let</k> l,r = <m c=21>dest_comb</m> <a href="#L140">tm</a> <k>in</k>
+      Combp(<m c=20>preterm_of_term</m> <a href="#L150">l</a>,<m c=20>preterm_of_term</m> <m c=22>r</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Main pretype-&gt;type, preterm-&gt;term and retypechecking functions.           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=63>type_of_pretype</d>,<d s=64>term_of_preterm</d>,<d s=65>retypecheck</d> =
+  <k>let</k> tyv_num = ref 0 <k>in</k>
+  <k>let</k> new_type_var() = <k>let</k> n = !<a href="#L158">tyv_num</a> <k>in</k> (<a href="#L158">tyv_num</a> := <a href="#L159">n</a> + 1; Stv(<a href="#L159">n</a>)) <k>in</k>
+
+  <k>let</k> pmk_cv(s,pty) =
+    <k>if</k> <m c=0>can</m> <m c=23>get_const_type</m> <a href="#L161">s</a> <k>then</k> Constp(<a href="#L161">s</a>,<a href="#L161">pty</a>)
+    <k>else</k> Varp(<a href="#L161">s</a>,<a href="#L161">pty</a>) <k>in</k>
+
+  <k>let</k> pmk_numeral =
+    <k>let</k> num_pty = Ptycon(<g>"num"</g>,[]) <k>in</k>
+    <k>let</k> NUMERAL = Constp(<g>"NUMERAL"</g>,Ptycon(<g>"fun"</g>,[<a href="#L166">num_pty</a>; <a href="#L166">num_pty</a>]))
+    <k>and</k> BIT0 = Constp(<g>"BIT0"</g>,Ptycon(<g>"fun"</g>,[<a href="#L166">num_pty</a>; <a href="#L166">num_pty</a>]))
+    <k>and</k> BIT1 = Constp(<g>"BIT1"</g>,Ptycon(<g>"fun"</g>,[<a href="#L166">num_pty</a>; <a href="#L166">num_pty</a>]))
+    <k>and</k> t_0 = Constp(<g>"_0"</g>,<a href="#L166">num_pty</a>) <k>in</k>
+    <k>let</k> <k>rec</k> pmk_numeral(n) =
+      <k>if</k> <a href="#L171">n</a> <a s=68>=/</a> <m c=24>num_0</m> <k>then</k> <a href="#L170">t_0</a> <k>else</k>
+      <k>let</k> m = <a s=71>quo_num</a> <a href="#L171">n</a> (<m c=25>num_2</m>) <k>and</k> b = <a s=74>mod_num</a> <a href="#L171">n</a> (<m c=25>num_2</m>) <k>in</k>
+      <k>let</k> op = <k>if</k> <a href="#L173">b</a> <a s=68>=/</a> <m c=24>num_0</m> <k>then</k> <a href="#L168">BIT0</a> <k>else</k> <a href="#L169">BIT1</a> <k>in</k>
+      Combp(<a href="#L174">op</a>,<a href="#L171">pmk_numeral</a>(<a href="#L173">m</a>)) <k>in</k>
+    <k>fun</k> n -&gt; Combp(<a href="#L167">NUMERAL</a>,<a href="#L171">pmk_numeral</a> <a href="#L176">n</a>) <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Pretype substitution for a pretype resulting from translation of type.  *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> <k>rec</k> pretype_subst th ty =
+    <k>match</k> <a href="#L182">ty</a> <k>with</k>
+      Ptycon(tycon,args) -&gt; <a href="#L184">Ptycon</a>(<a href="#L184">tycon</a>,<m c=12>map</m> (<a href="#L182">pretype_subst</a> <a href="#L182">th</a>) <a href="#L184">args</a>)
+    | Utv v -&gt; <m c=26>rev_assocd</m> <a href="#L182">ty</a> <a href="#L182">th</a> <a href="#L182">ty</a>
+    | _ -&gt; failwith <g>"pretype_subst: Unexpected form of pretype"</g> <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Convert type to pretype with new Stvs for all type variables.           *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> pretype_instance ty =
+    <k>let</k> gty = <m c=18>pretype_of_type</m> <a href="#L192">ty</a>
+    <k>and</k> tyvs = <m c=12>map</m> <m c=18>pretype_of_type</m> (<m c=27>tyvars</m> <a href="#L192">ty</a>) <k>in</k>
+    <k>let</k> subs = <m c=12>map</m> (<k>fun</k> tv -&gt; <a href="#L159">new_type_var</a>(),<a href="#L195">tv</a>) <a href="#L194">tyvs</a> <k>in</k>
+    <a href="#L182">pretype_subst</a> <a href="#L195">subs</a> <a href="#L193">gty</a> <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Get a new instance of a constant's generic type modulo interface.       *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> get_generic_type cname =
+    <k>match</k> <m c=3>filter</m> ((=) <a href="#L202">cname</a> <m c=4>o</m> fst) (!<m c=5>the_interface</m>) <k>with</k>
+      [_,(c,ty)] -&gt; <a href="#L204">ty</a>
+    | _::_::_ -&gt; <m c=1>assoc</m> <a href="#L202">cname</a> (!<m c=2>the_overload_skeletons</m>)
+    | [] -&gt; <m c=23>get_const_type</m> <a href="#L202">cname</a> <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Get the implicit generic type of a variable.                            *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> get_var_type vname =
+    <m c=1>assoc</m> <a href="#L212">vname</a> !<m c=28>the_implicit_types</m> <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Unravel unifications and apply them to a type.                          *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> <k>rec</k> solve env pty =
+    <k>match</k> <a href="#L219">pty</a> <k>with</k>
+      Ptycon(f,args) -&gt; <a href="#L221">Ptycon</a>(<a href="#L221">f</a>,<m c=12>map</m> (<a href="#L219">solve</a> <a href="#L219">env</a>) <a href="#L221">args</a>)
+    | Stv(i) -&gt; <k>if</k> <m c=29>defined</m> <a href="#L219">env</a> <a href="#L222">i</a> <k>then</k> <a href="#L219">solve</a> <a href="#L219">env</a> (<m c=30>apply</m> <a href="#L219">env</a> <a href="#L222">i</a>) <k>else</k> <a href="#L219">pty</a>
+    | _ -&gt; <a href="#L219">pty</a> <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Functions for display of preterms and pretypes, by converting them      *)</c>
+  <c>(* to terms and types then re-using standard printing functions.           *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> free_stvs =
+    <k>let</k> <k>rec</k> free_stvs = <k>function</k>
+    |Stv n -&gt; [<a href="#L232">n</a>]
+    |Utv _ -&gt; []
+    |Ptycon(_,args) -&gt; <m c=31>flat</m> (<m c=12>map</m> <a href="#L231">free_stvs</a> <a href="#L234">args</a>)
+    <k>in</k>
+    <m c=32>setify</m> <m c=4>o</m> <a href="#L231">free_stvs</a>
+  <k>in</k>
+
+  <k>let</k> string_of_pretype stvs =
+    <k>let</k> <k>rec</k> type_of_pretype' ns = <k>function</k>
+      |Stv n -&gt; <m c=33>mk_vartype</m> (<k>if</k> <m c=11>mem</m> <a href="#L241">n</a> <a href="#L240">ns</a> <k>then</k> <g>"?"</g> ^ string_of_int <a href="#L241">n</a> <k>else</k> <g>"_"</g>)
+      |Utv v -&gt; <m c=33>mk_vartype</m> <a href="#L242">v</a>
+      |Ptycon(con,args) -&gt; <m c=34>mk_type</m>(<a href="#L243">con</a>,<m c=12>map</m> (<a href="#L240">type_of_pretype'</a> <a href="#L240">ns</a>) <a href="#L243">args</a>)
+    <k>in</k>
+    <m c=35>string_of_type</m> <m c=4>o</m> <a href="#L240">type_of_pretype'</a> <a href="#L239">stvs</a>
+  <k>in</k>
+
+  <k>let</k> string_of_preterm =
+    <k>let</k> <k>rec</k> untyped_t_of_pt = <k>function</k>
+      |Varp(s,pty) -&gt; <m c=14>mk_var</m>(<a href="#L250">s</a>,<m c=36>aty</m>)
+      |Constp(s,pty) -&gt; <m c=37>mk_mconst</m>(<a href="#L251">s</a>,<m c=23>get_const_type</m> <a href="#L251">s</a>)
+      |Combp(l,r) -&gt; <m c=38>mk_comb</m>(<a href="#L249">untyped_t_of_pt</a> <a href="#L252">l</a>,<a href="#L249">untyped_t_of_pt</a> <a href="#L252">r</a>)
+      |Absp(v,bod) -&gt; <m c=39>mk_gabs</m>(<a href="#L249">untyped_t_of_pt</a> <a href="#L253">v</a>,<a href="#L249">untyped_t_of_pt</a> <a href="#L253">bod</a>)
+      |Typing(ptm,pty) -&gt; <a href="#L249">untyped_t_of_pt</a> <a href="#L254">ptm</a>
+    <k>in</k>
+    <m c=40>string_of_term</m> <m c=4>o</m> <a href="#L249">untyped_t_of_pt</a>
+  <k>in</k>
+
+  <k>let</k> string_of_ty_error env = <k>function</k>
+    |None -&gt;
+        <g>"unify: types cannot be unified "</g>
+        ^ <g>"(you should not see this message, please report)"</g>
+    |Some(t,ty1,ty2) -&gt;
+        <k>let</k> ty1 = <a href="#L219">solve</a> <a href="#L259">env</a> <a href="#L263">ty1</a> <k>and</k> ty2 = <a href="#L219">solve</a> <a href="#L259">env</a> <a href="#L263">ty2</a> <k>in</k>
+        <k>let</k> sty1 = <a href="#L239">string_of_pretype</a> (<a href="#L230">free_stvs</a> <a href="#L264">ty2</a>) <a href="#L264">ty1</a> <k>in</k>
+        <k>let</k> sty2 = <a href="#L239">string_of_pretype</a> (<a href="#L230">free_stvs</a> <a href="#L264">ty1</a>) <a href="#L264">ty2</a> <k>in</k>
+        <k>let</k> default_msg s =
+          <g>" "</g> ^ <a href="#L267">s</a> ^ <g>" cannot have type "</g> ^ <a href="#L265">sty1</a> ^ <g>" and "</g> ^ <a href="#L266">sty2</a>
+          ^ <g>" simultaneously"</g>
+        <k>in</k>
+        <k>match</k> <a href="#L263">t</a> <k>with</k>
+        |Constp(s,_) -&gt;
+            <g>" "</g> ^ <a href="#L272">s</a> ^ <g>" has type "</g> ^ <m c=35>string_of_type</m> (<m c=23>get_const_type</m> <a href="#L272">s</a>) ^ <g>", "</g>
+            ^ <g>"it cannot be used with type "</g> ^ <a href="#L266">sty2</a>
+        |Varp(s,_) -&gt; <a href="#L267">default_msg</a> <a href="#L275">s</a>
+        |t -&gt; <a href="#L267">default_msg</a> (<a href="#L248">string_of_preterm</a> <a href="#L276">t</a>)
+  <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Unification of types                                                    *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> <k>rec</k> istrivial ptm env x = <k>function</k>
+    |Stv y -&gt;
+        <a href="#L284">y</a> = <a href="#L283">x</a> || <m c=29>defined</m> <a href="#L283">env</a> <a href="#L284">y</a> &amp;&amp; <a href="#L283">istrivial</a> <a href="#L283">ptm</a> <a href="#L283">env</a> <a href="#L283">x</a> (<m c=30>apply</m> <a href="#L283">env</a> <a href="#L284">y</a>)
+    |Ptycon(f,args) <k>when</k> <m c=41>exists</m> (<a href="#L283">istrivial</a> <a href="#L283">ptm</a> <a href="#L283">env</a> <a href="#L283">x</a>) args -&gt;
+        failwith (<a href="#L259">string_of_ty_error</a> <a href="#L283">env</a> <a href="#L283">ptm</a>)
+    |(Ptycon _ | Utv _) -&gt; <k>false</k>
+  <k>in</k>
+
+  <k>let</k> unify ptm env ty1 ty2 =
+    <k>let</k> <k>rec</k> unify env = <k>function</k>
+    |[] -&gt; <a href="#L292">env</a>
+    |(ty1,ty2,_)::oth <k>when</k> <a href="#L291">ty1</a> = <a href="#L291">ty2</a> -&gt; <a href="#L292">unify</a> <a href="#L292">env</a> <a href="#L294">oth</a>
+    |(Ptycon(f,fargs),Ptycon(g,gargs),ptm)::oth -&gt;
+        <k>if</k> <a href="#L295">f</a> = <a href="#L295">g</a> &amp;&amp; <m c=42>length</m> <a href="#L295">fargs</a> = <m c=42>length</m> <a href="#L295">gargs</a>
+        <k>then</k> <a href="#L292">unify</a> <a href="#L292">env</a> (<m c=43>map2</m> (<k>fun</k> x y -&gt; <a href="#L297">x</a>,<a href="#L297">y</a>,<a href="#L295">ptm</a>) <a href="#L295">fargs</a> <a href="#L295">gargs</a> @ <a href="#L295">oth</a>)
+        <k>else</k> failwith (<a href="#L259">string_of_ty_error</a> <a href="#L292">env</a> <a href="#L295">ptm</a>)
+    |(Stv x,t,ptm)::oth -&gt;
+        <k>if</k> <m c=29>defined</m> <a href="#L292">env</a> <a href="#L299">x</a> <k>then</k> <a href="#L292">unify</a> <a href="#L292">env</a> ((<m c=30>apply</m> <a href="#L292">env</a> <a href="#L299">x</a>,<a href="#L299">t</a>,<a href="#L299">ptm</a>)::<a href="#L299">oth</a>)
+        <k>else</k> <a href="#L292">unify</a> (<k>if</k> <a href="#L283">istrivial</a> <a href="#L299">ptm</a> <a href="#L292">env</a> <a href="#L299">x</a> <a href="#L299">t</a> <k>then</k> <a href="#L292">env</a> <k>else</k> (<a href="#L299">x</a><m c=44>|-&gt;</m><a href="#L299">t</a>) <a href="#L292">env</a>) <a href="#L299">oth</a>
+    |(t,Stv x,ptm)::oth -&gt; <a href="#L292">unify</a> <a href="#L292">env</a> ((<a href="#L302">Stv</a> <a href="#L302">x</a>,<a href="#L302">t</a>,<a href="#L302">ptm</a>)::<a href="#L302">oth</a>)
+    |(_,_,ptm)::oth -&gt; failwith (<a href="#L259">string_of_ty_error</a> <a href="#L292">env</a> <a href="#L303">ptm</a>)
+    <k>in</k>
+    <a href="#L292">unify</a> <a href="#L291">env</a> [<a href="#L291">ty1</a>,<a href="#L291">ty2</a>,<k>match</k> <a href="#L303">ptm</a> <k>with</k> None -&gt; <a href="#L305">None</a> | Some t -&gt; <a href="#L305">Some</a>(<a href="#L305">t</a>,<a href="#L291">ty1</a>,<a href="#L291">ty2</a>)]
+  <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Names in a varstruct that "typify" would otherwise read as constants.   *)</c>
+  <c>(* A binder may legitimately shadow a constant of that name, so these are  *)</c>
+  <c>(* forced to be treated as bound variables when typing it (see Absp).      *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> <k>rec</k> varstruct_consts (ptm:preterm) : string list =
+    <k>match</k> <a href="#L314">ptm</a> <k>with</k>
+    | Varp(s,_) -&gt;                       <c>(* same test as "typify" uses below *)</c>
+        <k>if</k> not(<m c=45>is_hidden</m> <a href="#L316">s</a>) &amp;&amp; <m c=0>can</m> <a href="#L202">get_generic_type</a> <a href="#L316">s</a> <k>then</k> [<a href="#L316">s</a>] <k>else</k> []
+    | Typing(t,_) -&gt; <a href="#L314">varstruct_consts</a> <a href="#L318">t</a>  <c>(* annotated binder "(c:ty)"        *)</c>
+    | Combp(Combp(Varp(<g>","</g>,_),l),r) -&gt;   <c>(* tuple varstruct "(c,y)"          *)</c>
+        <m c=16>union</m> (<a href="#L314">varstruct_consts</a> <a href="#L319">l</a>) (<a href="#L314">varstruct_consts</a> <a href="#L319">r</a>)
+    | _ -&gt; [] <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Attempt to attach a given type to a term, performing unifications.      *)</c>
+  <c>(* Here "venv" maps the names of the bound variables in scope to their     *)</c>
+  <c>(* pretypes, and "uenv" holds the unifications of system type variables    *)</c>
+  <c>(* accumulated so far. The returned "venv" holds only the *new* bindings.  *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> <k>rec</k> typify (ty:pretype)
+                 ((ptm:preterm),(venv:(string*pretype)list),
+                  (uenv:(int,pretype)func)) =
+    <k>match</k> <a href="#L331">ptm</a> <k>with</k>
+    |Varp(s,_) <k>when</k> <m c=0>can</m> (<m c=1>assoc</m> s) <a href="#L331">venv</a> -&gt;
+        <k>let</k> ty' = <m c=1>assoc</m> <a href="#L334">s</a> <a href="#L331">venv</a> <k>in</k>
+        <a href="#L334">Varp</a>(<a href="#L334">s</a>,<a href="#L335">ty'</a>),[],<a href="#L291">unify</a> (Some <a href="#L331">ptm</a>) <a href="#L332">uenv</a> <a href="#L335">ty'</a> <a href="#L330">ty</a>
+    |Varp(s,_) <k>when</k> <m c=0>can</m> <m c=46>num_of_string</m> s -&gt;
+        <k>let</k> t = <a href="#L165">pmk_numeral</a>(<m c=46>num_of_string</m> <a href="#L337">s</a>) <k>in</k>
+        <k>let</k> ty' = Ptycon(<g>"num"</g>,[]) <k>in</k>
+        <a href="#L338">t</a>,[],<a href="#L291">unify</a> (Some <a href="#L331">ptm</a>) <a href="#L332">uenv</a> <a href="#L339">ty'</a> <a href="#L330">ty</a>
+    |Varp(s,_) -&gt;
+        <m c=47>warn</m> (<a href="#L341">s</a> &lt;&gt; <g>""</g> &amp;&amp; <m c=48>isnum</m> <a href="#L341">s</a>) <g>"Non-numeral begins with a digit"</g>;
+          <k>if</k> not(<m c=45>is_hidden</m> <a href="#L341">s</a>) &amp;&amp; <m c=0>can</m> <a href="#L202">get_generic_type</a> <a href="#L341">s</a> <k>then</k>
+            <k>let</k> pty = <a href="#L192">pretype_instance</a>(<a href="#L202">get_generic_type</a> <a href="#L341">s</a>) <k>in</k>
+            <k>let</k> ptm = Constp(<a href="#L341">s</a>,<a href="#L344">pty</a>) <k>in</k>
+            <a href="#L345">ptm</a>,[],<a href="#L291">unify</a> (Some <a href="#L345">ptm</a>) <a href="#L332">uenv</a> <a href="#L344">pty</a> <a href="#L330">ty</a>
+          <k>else</k>
+            <k>let</k> ptm = <a href="#L341">Varp</a>(<a href="#L341">s</a>,<a href="#L330">ty</a>) <k>in</k>
+            <k>if</k> not(<m c=0>can</m> <a href="#L212">get_var_type</a> <a href="#L341">s</a>) <k>then</k> <a href="#L348">ptm</a>,[<a href="#L341">s</a>,<a href="#L330">ty</a>],<a href="#L332">uenv</a>
+            <k>else</k>
+              <k>let</k> pty = <a href="#L192">pretype_instance</a>(<a href="#L212">get_var_type</a> <a href="#L341">s</a>) <k>in</k>
+              <a href="#L348">ptm</a>,[<a href="#L341">s</a>,<a href="#L330">ty</a>],<a href="#L291">unify</a> (Some <a href="#L348">ptm</a>) <a href="#L332">uenv</a> <a href="#L351">pty</a> <a href="#L330">ty</a>
+    |Combp(f,x) -&gt;
+        <k>let</k> ty'' = <a href="#L159">new_type_var</a>() <k>in</k>
+        <k>let</k> ty' = Ptycon(<g>"fun"</g>,[<a href="#L354">ty''</a>;<a href="#L330">ty</a>]) <k>in</k>
+        <k>let</k> f',venv1,uenv1 = <a href="#L330">typify</a> <a href="#L355">ty'</a> (<a href="#L353">f</a>,<a href="#L331">venv</a>,<a href="#L332">uenv</a>) <k>in</k>
+        <k>let</k> x',venv2,uenv2 = <a href="#L330">typify</a> <a href="#L354">ty''</a> (<a href="#L353">x</a>,venv1@<a href="#L331">venv</a>,uenv1) <k>in</k>
+        <a href="#L353">Combp</a>(<a href="#L356">f'</a>,<a href="#L357">x'</a>),(venv1@venv2),uenv2
+    |Typing(tm,pty) -&gt; <a href="#L330">typify</a> <a href="#L330">ty</a> (<a href="#L359">tm</a>,<a href="#L331">venv</a>,<a href="#L291">unify</a> (Some <a href="#L359">tm</a>) <a href="#L332">uenv</a> <a href="#L330">ty</a> <a href="#L359">pty</a>)
+    |Absp(v,bod) -&gt;
+        <k>let</k> ty',ty'' =
+          <k>match</k> <a href="#L330">ty</a> <k>with</k>
+          |Ptycon(<g>"fun"</g>,[ty';ty'']) -&gt; <a href="#L363">ty'</a>,<a href="#L363">ty''</a>
+          |_ -&gt; <a href="#L159">new_type_var</a>(),<a href="#L159">new_type_var</a>()
+        <k>in</k>
+        <k>let</k> ty''' = Ptycon(<g>"fun"</g>,[<a href="#L361">ty'</a>;<a href="#L354">ty''</a>]) <k>in</k>
+        <k>let</k> uenv0 = <a href="#L291">unify</a> (Some <a href="#L348">ptm</a>) <a href="#L332">uenv</a> <a href="#L366">ty'''</a> <a href="#L330">ty</a> <k>in</k>
+        <k>let</k> v',venv1,uenv1 =
+          <c>(* Pre-bind the constant-named binders, so that typing the         *)</c>
+          <c>(* varstruct sees them as variables rather than constants.         *)</c>
+          <k>let</k> cseed:(string*pretype)list =
+            <k>if</k> !<m c=49>ignore_constant_varstruct</m>
+            <k>then</k> <m c=12>map</m> (<k>fun</k> s -&gt; <a href="#L373">s</a>,<a href="#L159">new_type_var</a>()) (<a href="#L314">varstruct_consts</a> v)
+            <k>else</k> [] <k>in</k>
+          <k>let</k> v',venv1,uenv1 = <a href="#L330">typify</a> <a href="#L361">ty'</a> (v,<a href="#L371">cseed</a>,<a href="#L367">uenv0</a>) <k>in</k>
+          <c>(* Re-add cseed: typify omits names already in its venv, but the   *)</c>
+          <c>(* body below must still see them as bound variables.              *)</c>
+          <a href="#L375">v'</a>,<a href="#L371">cseed</a>@<a href="#L368">venv1</a>,<a href="#L368">uenv1</a>
+        <k>in</k>
+        <k>let</k> bod',venv2,uenv2 = <a href="#L330">typify</a> <a href="#L354">ty''</a> (bod,venv1@<a href="#L331">venv</a>,uenv1) <k>in</k>
+        Absp(<a href="#L368">v'</a>,<a href="#L380">bod'</a>),venv2,uenv2
+    |_ -&gt; failwith <g>"typify: unexpected constant at this stage"</g>
+  <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Further specialize type constraints by resolving overloadings.          *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> <k>rec</k> resolve_interface ptm cont env =
+    <k>match</k> <a href="#L389">ptm</a> <k>with</k>
+      Combp(f,x) -&gt; <a href="#L389">resolve_interface</a> <a href="#L391">f</a> (<a href="#L389">resolve_interface</a> <a href="#L391">x</a> <a href="#L389">cont</a>) <a href="#L389">env</a>
+    | Absp(v,bod) -&gt; <a href="#L389">resolve_interface</a> <a href="#L392">v</a> (<a href="#L389">resolve_interface</a> <a href="#L392">bod</a> <a href="#L389">cont</a>) <a href="#L389">env</a>
+    | Varp(_,_) -&gt; <a href="#L389">cont</a> <a href="#L389">env</a>
+    | Constp(s,ty) -&gt;
+          <k>let</k> maps = <m c=3>filter</m> (<k>fun</k> (s',_) -&gt; <a href="#L395">s'</a> = <a href="#L394">s</a>) (!<m c=5>the_interface</m>) <k>in</k>
+          <k>if</k> <a href="#L395">maps</a> = [] <k>then</k> <a href="#L389">cont</a> <a href="#L389">env</a> <k>else</k>
+          <m c=50>tryfind</m> (<k>fun</k> (_,(_,ty')) -&gt;
+            <k>let</k> ty' = <a href="#L192">pretype_instance</a> <a href="#L397">ty'</a> <k>in</k>
+            <a href="#L389">cont</a>(<a href="#L291">unify</a> (Some <a href="#L389">ptm</a>) <a href="#L389">env</a> <a href="#L398">ty'</a> <a href="#L394">ty</a>)) <a href="#L395">maps</a>
+  <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Hence apply throughout a preterm.                                       *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> <k>rec</k> solve_preterm env ptm =
+    <k>match</k> <a href="#L406">ptm</a> <k>with</k>
+      Varp(s,ty) -&gt; <a href="#L408">Varp</a>(<a href="#L408">s</a>,<a href="#L219">solve</a> <a href="#L406">env</a> <a href="#L408">ty</a>)
+    | Combp(f,x) -&gt; <a href="#L409">Combp</a>(<a href="#L406">solve_preterm</a> <a href="#L406">env</a> <a href="#L409">f</a>,<a href="#L406">solve_preterm</a> <a href="#L406">env</a> <a href="#L409">x</a>)
+    | Absp(v,bod) -&gt; <a href="#L410">Absp</a>(<a href="#L406">solve_preterm</a> <a href="#L406">env</a> <a href="#L410">v</a>,<a href="#L406">solve_preterm</a> <a href="#L406">env</a> <a href="#L410">bod</a>)
+    | Constp(s,ty) -&gt; <k>let</k> tys = <a href="#L219">solve</a> <a href="#L406">env</a> <a href="#L411">ty</a> <k>in</k>
+          <k>try</k> <k>let</k> _,(c',_) = <m c=10>find</m>
+                (<k>fun</k> (s',(c',ty')) -&gt;
+                   <a href="#L411">s</a> = <a href="#L413">s'</a> &amp;&amp; <m c=0>can</m> (<a href="#L291">unify</a> None <a href="#L406">env</a> (<a href="#L192">pretype_instance</a> <a href="#L413">ty'</a>)) <a href="#L411">ty</a>)
+                (!<m c=5>the_interface</m>) <k>in</k>
+              <a href="#L161">pmk_cv</a>(c',<a href="#L411">tys</a>)
+          <k>with</k> Failure _ -&gt; Constp(s,<a href="#L411">tys</a>)
+  <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Pretype -&gt; type conversion. The base function returns a flag if a       *)</c>
+  <c>(* system type variable was translated to real type variable.              *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> <k>rec</k> type_of_pretype_base (ty:pretype): hol_type * bool =
+    <k>match</k> <a href="#L425">ty</a> <k>with</k>
+      Stv n -&gt; <k>let</k> s = <g>"?"</g>^(string_of_int <a href="#L427">n</a>) <k>in</k>
+               (<m c=33>mk_vartype</m>(<a href="#L427">s</a>), <k>true</k>)
+    | Utv(v) -&gt; (<m c=33>mk_vartype</m>(<a href="#L429">v</a>), <k>false</k>)
+    | Ptycon(con,args) -&gt;
+      <k>let</k> args',translated = <m c=51>unzip</m> (<m c=12>map</m> <a href="#L425">type_of_pretype_base</a> <a href="#L430">args</a>) <k>in</k>
+      <k>let</k> translated = List.fold_left (||) <k>false</k> translated <k>in</k>
+      (<m c=34>mk_type</m>(<a href="#L430">con</a>,<a href="#L431">args'</a>), <a href="#L432">translated</a>) <k>in</k>
+
+  <k>let</k> type_of_pretype (ty:pretype): hol_type =
+    fst (<a href="#L425">type_of_pretype_base</a> <a href="#L435">ty</a>) <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Maps preterms to terms.                                                 *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> term_of_preterm =
+    <k>let</k> stvs_translated_terms:string list ref = ref [] <k>in</k>
+    <k>let</k> <k>rec</k> term_of_preterm (ptm:preterm): term =
+      <k>match</k> <a href="#L444">ptm</a> <k>with</k>
+        Varp(s,pty) -&gt;
+          <k>let</k> ty, translated = <a href="#L425">type_of_pretype_base</a> <a href="#L446">pty</a> <k>in</k>
+          <k>let</k> v = <m c=14>mk_var</m>(<a href="#L446">s</a>,<a href="#L447">ty</a>) <k>in</k>
+          <k>let</k> _ =
+            <k>if</k> <a href="#L432">translated</a> &amp;&amp; not (<m c=41>exists</m> (<k>fun</k> s' -&gt; <a href="#L446">s</a> = <a href="#L450">s'</a>)
+                             !<a href="#L443">stvs_translated_terms</a>)
+            <k>then</k> <a href="#L443">stvs_translated_terms</a> := <a href="#L446">s</a>::!<a href="#L443">stvs_translated_terms</a>
+            <k>else</k> () <k>in</k> <a href="#L448">v</a>
+      | Constp(s,pty) -&gt;
+          <k>let</k> ty, translated = <a href="#L425">type_of_pretype_base</a> <a href="#L454">pty</a> <k>in</k>
+          <k>let</k> c = <m c=37>mk_mconst</m>(<a href="#L454">s</a>,<a href="#L455">ty</a>) <k>in</k>
+          <k>let</k> _ =
+            <k>if</k> <a href="#L432">translated</a> &amp;&amp; not (<m c=41>exists</m> (<k>fun</k> s' -&gt; <a href="#L454">s</a> = <a href="#L458">s'</a>)
+                             !<a href="#L443">stvs_translated_terms</a>)
+            <k>then</k> <a href="#L443">stvs_translated_terms</a> := <a href="#L454">s</a>::!<a href="#L443">stvs_translated_terms</a>
+            <k>else</k> () <k>in</k> <a href="#L456">c</a>
+      | Combp(l,r) -&gt; <m c=38>mk_comb</m>(<a href="#L444">term_of_preterm</a> <a href="#L462">l</a>,<a href="#L444">term_of_preterm</a> <a href="#L462">r</a>)
+      | Absp(v,bod) -&gt; <m c=39>mk_gabs</m>(<a href="#L444">term_of_preterm</a> <a href="#L463">v</a>,<a href="#L444">term_of_preterm</a> <a href="#L463">bod</a>)
+      | Typing(ptm,pty) -&gt; <a href="#L444">term_of_preterm</a> <a href="#L464">ptm</a> <k>in</k>
+    <k>let</k> report_type_invention () =
+      <k>if</k> !<a href="#L443">stvs_translated_terms</a> &lt;&gt; [] <k>then</k>
+        <k>if</k> !<m c=52>type_invention_error</m>
+        <k>then</k> failwith
+            (<g>"typechecking error (cannot infer type of variables): "</g> ^
+             String.concat <g>", "</g> !<a href="#L443">stvs_translated_terms</a>)
+        <k>else</k> <m c=47>warn</m> !<m c=53>type_invention_warning</m> <g>"inventing type variables"</g> <k>in</k>
+    <k>fun</k> ptm -&gt; <a href="#L443">stvs_translated_terms</a> := [];
+               <k>let</k> tm = <a href="#L444">term_of_preterm</a> <a href="#L472">ptm</a> <k>in</k>
+               <a href="#L465">report_type_invention</a> (); <a href="#L473">tm</a> <k>in</k>
+
+  <c>(* ----------------------------------------------------------------------- *)</c>
+  <c>(* Overall typechecker: initial typecheck plus overload resolution pass.   *)</c>
+  <c>(* ----------------------------------------------------------------------- *)</c>
+
+  <k>let</k> retypecheck venv ptm =
+    <k>let</k> ty = <a href="#L159">new_type_var</a>() <k>in</k>
+    <k>let</k> ptm',_,env =
+      <k>try</k> <a href="#L330">typify</a> <a href="#L481">ty</a> (<a href="#L480">ptm</a>,<a href="#L480">venv</a>,<m c=54>undefined</m>)
+      <k>with</k> Failure e -&gt; failwith
+       (<g>"typechecking error (initial type assignment):"</g> ^ <a href="#L484">e</a>) <k>in</k>
+    <k>let</k> env' =
+      <k>try</k> <a href="#L389">resolve_interface</a> <a href="#L482">ptm'</a> (<k>fun</k> e -&gt; <a href="#L487">e</a>) env
+      <k>with</k> Failure _ -&gt; failwith <g>"typechecking error (overload resolution)"</g> <k>in</k>
+    <k>let</k> ptm'' = <a href="#L406">solve_preterm</a> <a href="#L486">env'</a> <a href="#L482">ptm'</a> <k>in</k>
+    <a href="#L489">ptm''</a> <k>in</k>
+
+  <a href="#L435">type_of_pretype</a>,<a href="#L442">term_of_preterm</a>,<a href="#L480">retypecheck</a>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"hol_loader.ml.html"],[2903,""],[2881,"hol_lib_inlined.ml.html"],[2891,"lib.ml.html"],[2904,"printer.ml.html"],[2874,"fusion.ml.html"],[2860,"basics.ml.html"],[2915,"tactics.ml.html"],[2861,"bignum_zarith.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,18,0],[1,25,1],[1,27,2],[1,33,3],[1,39,4],[2,163,121],[3,93,19],[2,368,158],[3,298,56],[2,2493,401],[4,101,24],[1,45,5],[2,285,140],[3,215,38],[2,98,109],[3,28,7],[2,2491,400],[4,99,23],[1,49,6],[2,1233,251],[5,282,29],[2,1230,250],[5,279,28],[1,53,7],[1,58,8],[2,1845,318],[6,196,21],[1,67,9],[2,406,163],[3,336,61],[2,305,143],[3,235,41],[2,344,150],[3,274,48],[2,118,114],[3,48,12],[2,3231,459],[2,1208,246],[5,257,24],[1,81,10],[1,81,11],[1,81,12],[2,576,191],[3,506,89],[1,96,13],[1,96,14],[1,96,15],[2,352,152],[3,282,50],[2,358,155],[3,288,53],[1,115,16],[1,121,17],[2,3294,468],[1,140,18],[2,1239,253],[5,288,31],[2,3313,469],[2,1236,252],[5,285,30],[2,6738,752],[7,936,120],[1,157,19],[1,157,20],[1,157,21],[2,1170,239],[5,219,17],[8,122,34],[2,465,170],[3,395,68],[8,79,25],[2,467,172],[3,397,70],[8,53,20],[2,557,189],[3,487,87],[2,1127,233],[5,176,11],[2,3206,454],[2,708,206],[3,638,104],[2,704,204],[3,634,102],[2,315,145],[3,245,43],[2,437,166],[3,367,64],[2,1099,228],[5,148,6],[2,1092,227],[5,141,5],[2,3140,447],[4,748,70],[2,1148,236],[5,197,14],[2,1858,319],[6,209,22],[2,1220,249],[5,269,27],[2,2051,359],[6,402,62],[2,3141,448],[4,749,71],[2,275,138],[3,205,36],[2,280,139],[3,210,37],[2,147,119],[3,77,17],[2,749,208],[3,679,106],[2,3269,466],[2,889,219],[8,91,29],[3,819,117],[2,513,183],[3,443,81],[2,2410,382],[4,18,5],[2,3191,451],[2,310,144],[3,240,42],[2,388,161],[3,318,59],[2,3200,453],[2,3198,452],[2,619,195],[3,549,93]];window.HOLDOC_SETS=[[6,7],[8,9],[10,11],[13,14],[15,16],[17,18],[20,21],[22,23],[26,27],[29,30],[31,32],[33,34],[35,36],[25,37],[38,39],[43,44],[48,49],[50,51],[53,54],[56,57],[55,58],[59,60],[61,62],[66,67],[69,70],[72,73],[75,76],[77,78],[4,79],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[92,93],[94,95],[96,97],[98,99],[100,101],[102,103],[104,105],[106,107],[108,109],[110,111],[47,112],[113,114,115],[116,117],[118,119],[1,120],[121,122],[123,124],[3,125],[2,126],[127,128]];</script>
+<script src="../static/app.js"></script>
+</body>
+</html>

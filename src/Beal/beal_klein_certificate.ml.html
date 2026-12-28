@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_klein_certificate.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_klein_certificate.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_klein_certificate.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (16)</summary><ul class="outline"><li class="k-definition"><a href="#L53" title="beal_klein_elimination_select">beal_klein_elimination_select</a></li>
+<li class="k-constant"><a href="#L54" title="beal_klein_elimination_select">beal_klein_elimination_select</a></li>
+<li class="k-definition"><a href="#L66" title="beal_klein_elimination_test">beal_klein_elimination_test</a></li>
+<li class="k-constant"><a href="#L67" title="beal_klein_elimination_test">beal_klein_elimination_test</a></li>
+<li class="k-definition"><a href="#L76" title="beal_klein_elimination_good">beal_klein_elimination_good</a></li>
+<li class="k-constant"><a href="#L77" title="beal_klein_elimination_good">beal_klein_elimination_good</a></li>
+<li class="k-definition"><a href="#L87" title="beal_klein_elimination_basis">beal_klein_elimination_basis</a></li>
+<li class="k-constant"><a href="#L88" title="beal_klein_elimination_basis">beal_klein_elimination_basis</a></li>
+<li class="k-definition"><a href="#L100" title="beal_klein_elimination_blocked">beal_klein_elimination_blocked</a></li>
+<li class="k-constant"><a href="#L101" title="beal_klein_elimination_blocked">beal_klein_elimination_blocked</a></li>
+<li class="k-definition"><a href="#L111" title="beal_klein_elimination_obstruction">beal_klein_elimination_obstruction</a></li>
+<li class="k-constant"><a href="#L112" title="beal_klein_elimination_obstruction">beal_klein_elimination_obstruction</a></li>
+<li class="k-definition"><a href="#L121" title="beal_klein_elimination_box">beal_klein_elimination_box</a></li>
+<li class="k-constant"><a href="#L122" title="beal_klein_elimination_box">beal_klein_elimination_box</a></li>
+<li class="k-definition"><a href="#L133" title="beal_klein_elimination_certified">beal_klein_elimination_certified</a></li>
+<li class="k-constant"><a href="#L134" title="beal_klein_elimination_certified">beal_klein_elimination_certified</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_klein_definitions.ml.html">Beal/beal_klein_definitions.ml</a></li><li><a href="beal_klein_frame.ml.html">Beal/beal_klein_frame.ml</a></li><li><a href="beal_klein_params.ml.html">Beal/beal_klein_params.ml</a></li></ul></details>
+<details><summary>Loaded by (3)</summary><ul><li><a href="beal_klein_conclude.ml.html">Beal/beal_klein_conclude.ml</a></li><li><a href="beal_klein_verify.ml.html">Beal/beal_klein_verify.ml</a></li><li><a href="beal_klein_verify_lemmas.ml.html">Beal/beal_klein_verify_lemmas.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="141"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Definitions only (no theorem).                                            *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Beal's conjecture, signature (3,4,7): the certificates that eliminate     *)</c>
+<c>(* candidate tuples of invariants.                                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* For a candidate a = (q,h,t,j) the chart is a pair (A,d): the integral     *)</c>
+<c>(* tensor A of a frame at a vector with invariants a, and its volume d &lt;&gt; 0: *)</c>
+<c>(*   main frame (v, k, w)  with d = m = h^3 + 2 q t,   if m &lt;&gt; 0;            *)</c>
+<c>(*   main frame (v, k, l)  with d = j,                 if m = 0 and j &lt;&gt; 0;  *)</c>
+<c>(*   side frame (v, w, l)  with d = n,                 otherwise.            *)</c>
+<c>(* beal_klein_elimination_test (A,d) z r s says that on the vector z / r in  *)</c>
+<c>(* chart coordinates the values K / s, h / s, T / s are integers. A          *)</c>
+<c>(* candidate is eliminated by one of three kinds of certificate:             *)</c>
+<c>(*   good p z          a prime p &gt;= 5, p &lt;&gt; 7, such that K, h, T of z are    *)</c>
+<c>(*                     divisible by p but z / p fails the test (it           *)</c>
+<c>(*                     contradicts the good prime criterion);                *)</c>
+<c>(*   obstruction tr p n d  a triple tr = (P,r) of vectors (the columns of    *)</c>
+<c>(*                     P / r in chart coordinates) that would belong to      *)</c>
+<c>(*                     Gamma, of volume n / d with p dividing n and not d,   *)</c>
+<c>(*                     and blocked at the prime p;                           *)</c>
+<c>(*   box tr b          a triple of volume 1 / d blocked at 2 and 3 whose     *)</c>
+<c>(*                     tensor is the model of the box b (reduction to the    *)</c>
+<c>(*                     box search).                                          *)</c>
+<c>(* Soundness is in Beal/beal_klein_conclude.ml; the data and the check of    *)</c>
+<c>(* the 2491 candidates in Beal/beal_klein_verify.ml (a computation).         *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding. The tests are stated as propositions about integers:            *)</c>
+<c>(* - a chart is a pair (A,d), a triple a pair (P,r);                         *)</c>
+<c>(* - divisibility is a divides b of the integers (0 divides b iff b = 0),    *)</c>
+<c>(*   primality is prime p, the tests for zero and for equal tensors are      *)</c>
+<c>(*   ~(x = &amp;0) and equality;                                                 *)</c>
+<c>(* - beal_klein_elimination_certified a says that the volume of the chart    *)</c>
+<c>(*   is not zero and some certificate of one of the three kinds is accepted  *)</c>
+<c>(*   (for a box certificate the box is any member of the list                *)</c>
+<c>(*   beal_klein_boxes);                                                      *)</c>
+<c>(* - that every candidate is certified has no constant: it is the statement  *)</c>
+<c>(*   of the theorem BEAL_KLEIN_VERIFY_CERTIFIED (Beal/beal_klein_verify.ml). *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Priority: int.                                                            *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_definitions.ml.html"><g>"Beal/beal_klein_definitions.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_frame.ml.html"><g>"Beal/beal_klein_frame.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_klein_params.ml.html"><g>"Beal/beal_klein_params.ml"</g></a>;;
+
+<m c=0>prioritize_num</m>();;
+<m c=1>prioritize_int</m>();;
+
+<c>(* The frame coordinate chart of a candidate tuple.                          *)</c>
+
+<k>let</k> <d s=5>beal_klein_elimination_select</d> = <m c=2>new_definition</m>
+ <t>`<d s=10>beal_klein_elimination_select</d> ((q,h,t,j):<a s=11>beal_klein_iinvdata</a>) =
+        if <m c=3>~</m>(<a s=14>beal_klein_iinvdata_m</a> (q,h,t,j) = <m c=4>&amp;</m>0)
+        then (<a s=19>beal_klein_iinvdata_mainform</a> (q,h,t,j) (<m c=4>&amp;</m>1)
+          (<m c=4>&amp;</m>0),<a s=14>beal_klein_iinvdata_m</a> (q,h,t,j))
+        else if <m c=3>~</m>(j = <m c=4>&amp;</m>0)
+        then (<a s=19>beal_klein_iinvdata_mainform</a> (q,h,t,j) (<m c=4>&amp;</m>0) (<m c=4>&amp;</m>1),j)
+        else (<a s=20>beal_klein_iinvdata_sideform</a> (q,h,t,j),<a s=21>beal_klein_iinvdata_n</a>
+          (q,h,t,j))`</t>;;
+
+<c>(* Test: on z / r in chart coordinates, are K / s, h / s, T / s all          *)</c>
+<c>(* integral?                                                                 *)</c>
+
+<k>let</k> <d s=22>beal_klein_elimination_test</d> = <m c=2>new_definition</m>
+ <t>`<d s=23>beal_klein_elimination_test</d> ((A,d):<a s=24>beal_klein_iform</a>#<m c=5>int</m>) (z:<a s=27>beal_klein_ivec</a>)
+   (r:<m c=5>int</m>) (s:<m c=5>int</m>) &lt;=&gt;
+        (r <m c=6>pow</m> 4 <m c=7>*</m> s) <m c=8>divides</m> (<m c=9>--</m> <m c=4>&amp;</m>3 <m c=7>*</m> <a s=47>beal_klein_iform_q</a> A z) <m c=10>/\</m>
+        (d <m c=6>pow</m> 2 <m c=7>*</m> r <m c=6>pow</m> 6 <m c=7>*</m> s) <m c=8>divides</m> (<a s=50>beal_klein_iform_h</a> A z) <m c=10>/\</m>
+        (<m c=4>&amp;</m>9 <m c=7>*</m> d <m c=6>pow</m> 6 <m c=7>*</m> r <m c=6>pow</m> 14 <m c=7>*</m> s) <m c=8>divides</m> (<m c=4>&amp;</m>12 <m c=7>*</m> <a s=51>beal_klein_iform_t9</a> A
+          z)`</t>;;
+
+<c>(* Obstruction using a good prime, away from 2, 3 and 7.                     *)</c>
+
+<k>let</k> <d s=52>beal_klein_elimination_good</d> = <m c=2>new_definition</m>
+ <t>`<d s=53>beal_klein_elimination_good</d> (c:<a s=24>beal_klein_iform</a>#<m c=5>int</m>) (p:<m c=11>num</m>)
+   (z:<a s=27>beal_klein_ivec</a>) &lt;=&gt;
+        <m c=12>prime</m> p <m c=10>/\</m> 5 <m c=13>&lt;=</m> p <m c=10>/\</m> <m c=3>~</m>(p = 7) <m c=10>/\</m>
+        <a s=23>beal_klein_elimination_test</a> c z (<m c=4>&amp;</m>1) (<m c=4>&amp;</m>p) <m c=10>/\</m>
+          <m c=3>~</m>(<a s=23>beal_klein_elimination_test</a> c z (<m c=4>&amp;</m>p) (<m c=4>&amp;</m>1))`</t>;;
+
+<c>(* A triple of vectors is given by the columns of P / r in chart             *)</c>
+<c>(* coordinates. Test that the columns would belong to Gamma and have a given *)</c>
+<c>(* volume n / d.                                                             *)</c>
+
+<k>let</k> <d s=63>beal_klein_elimination_basis</d> = <m c=2>new_definition</m>
+ <t>`<d s=64>beal_klein_elimination_basis</d> ((A,dc):<a s=24>beal_klein_iform</a>#<m c=5>int</m>)
+   (((a,b,c),r):<a s=65>beal_klein_imat</a>#<m c=5>int</m>)
+                               (n:<m c=5>int</m>) (d:<m c=5>int</m>) &lt;=&gt;
+        <m c=3>~</m>(r = <m c=4>&amp;</m>0) <m c=10>/\</m>
+        dc <m c=7>*</m> <a s=66>beal_klein_imat_det</a> (a,b,c) <m c=7>*</m> d = r <m c=6>pow</m> 3 <m c=7>*</m> n <m c=10>/\</m>
+        <a s=23>beal_klein_elimination_test</a> (A,dc) a r (<m c=4>&amp;</m>1) <m c=10>/\</m>
+        <a s=23>beal_klein_elimination_test</a> (A,dc) b r (<m c=4>&amp;</m>1) <m c=10>/\</m>
+        <a s=23>beal_klein_elimination_test</a> (A,dc) c r (<m c=4>&amp;</m>1)`</t>;;
+
+<c>(* For a prime p, all nonzero combinations of the columns modulo p fail the  *)</c>
+<c>(* test after division by p.                                                 *)</c>
+
+<k>let</k> <d s=67>beal_klein_elimination_blocked</d> = <m c=2>new_definition</m>
+ <t>`<d s=68>beal_klein_elimination_blocked</d> (c:<a s=24>beal_klein_iform</a>#<m c=5>int</m>)
+   ((P,r):<a s=65>beal_klein_imat</a>#<m c=5>int</m>) (p:<m c=11>num</m>) &lt;=&gt;
+        <m c=14>!</m><v>x</v> <v>y</v> <v>z</v>:<m c=11>num</m>.
+            <v>x</v> <m c=15>&lt;</m> p <m c=10>/\</m> <v>y</v> <m c=15>&lt;</m> p <m c=10>/\</m> <v>z</v> <m c=15>&lt;</m> p <m c=10>/\</m> <m c=3>~</m>(<v>x</v> = 0 <m c=10>/\</m> <v>y</v> = 0 <m c=10>/\</m> <v>z</v> = 0)
+            <m c=16>==&gt;</m> <m c=3>~</m>(<a s=23>beal_klein_elimination_test</a> c (<a s=79>beal_klein_imat_mulvec</a> P
+              (<m c=4>&amp;</m><v>x</v>,<m c=4>&amp;</m><v>y</v>,<m c=4>&amp;</m><v>z</v>)) (r <m c=7>*</m> <m c=4>&amp;</m>p) (<m c=4>&amp;</m>1))`</t>;;
+
+<c>(* Obstruction to the existence of a triple of volume one: a triple with     *)</c>
+<c>(* volume divisible by p that is blocked at p.                               *)</c>
+
+<k>let</k> <d s=80>beal_klein_elimination_obstruction</d> = <m c=2>new_definition</m>
+ <t>`<d s=81>beal_klein_elimination_obstruction</d> (c:<a s=24>beal_klein_iform</a>#<m c=5>int</m>)
+   (tr:<a s=65>beal_klein_imat</a>#<m c=5>int</m>)
+                                (p:<m c=11>num</m>) (n:<m c=5>int</m>) (d:<m c=5>int</m>) &lt;=&gt;
+        <m c=12>prime</m> p <m c=10>/\</m> <m c=3>~</m>(n = <m c=4>&amp;</m>0) <m c=10>/\</m> <m c=4>&amp;</m>p <m c=8>divides</m> n <m c=10>/\</m> <m c=3>~</m>(<m c=4>&amp;</m>p <m c=8>divides</m> d) <m c=10>/\</m>
+        <a s=64>beal_klein_elimination_basis</a> c tr n d <m c=10>/\</m>
+          <a s=68>beal_klein_elimination_blocked</a> c tr p`</t>;;
+
+<c>(* Reduction to one of the models for the final box search.                  *)</c>
+
+<k>let</k> <d s=82>beal_klein_elimination_box</d> = <m c=2>new_definition</m>
+ <t>`<d s=83>beal_klein_elimination_box</d> ((A,dc):<a s=24>beal_klein_iform</a>#<m c=5>int</m>)
+   ((P,r):<a s=65>beal_klein_imat</a>#<m c=5>int</m>)
+        ((Ab,g,d):<a s=24>beal_klein_iform</a>#<m c=5>int</m>#<m c=5>int</m>) &lt;=&gt;
+        <a s=64>beal_klein_elimination_basis</a> (A,dc) (P,r) (<m c=4>&amp;</m>1) d <m c=10>/\</m>
+        <a s=68>beal_klein_elimination_blocked</a> (A,dc) (P,r) 2 <m c=10>/\</m>
+          <a s=68>beal_klein_elimination_blocked</a> (A,dc) (P,r) 3 <m c=10>/\</m>
+        <a s=84>beal_klein_iform_scale</a> g (<a s=85>beal_klein_iform_pull</a> A P) =
+          <a s=84>beal_klein_iform_scale</a> (r <m c=6>pow</m> 4) Ab`</t>;;
+
+<c>(* Some certificate is accepted for the candidate a.                         *)</c>
+
+<k>let</k> <d s=86>beal_klein_elimination_certified</d> = <m c=2>new_definition</m>
+ <t>`<d s=87>beal_klein_elimination_certified</d> (a:<a s=11>beal_klein_iinvdata</a>) &lt;=&gt;
+        <m c=3>~</m>(<m c=17>SND</m>(<a s=10>beal_klein_elimination_select</a> a) = <m c=4>&amp;</m>0) <m c=10>/\</m>
+        ((<m c=18>?</m><v>p</v> <v>z</v>. <a s=53>beal_klein_elimination_good</a> (<a s=10>beal_klein_elimination_select</a> a)
+          <v>p</v> <v>z</v>) <m c=19>\/</m>
+         (<m c=18>?</m><v>tr</v> <v>p</v> <v>n</v> <v>d</v>. <a s=81>beal_klein_elimination_obstruction</a>
+           (<a s=10>beal_klein_elimination_select</a> a) <v>tr</v> <v>p</v> <v>n</v> <v>d</v>) <m c=19>\/</m>
+         (<m c=18>?</m><v>tr</v> <v>b</v>. <m c=20>MEM</m> <v>b</v> <a s=96>beal_klein_boxes</a> <m c=10>/\</m> <a s=83>beal_klein_elimination_box</a>
+           (<a s=10>beal_klein_elimination_select</a> a) <v>tr</v> <v>b</v>))`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2888,"../../hol-light/int.ml.html"],[572,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[574,"beal_klein_definitions.ml.html"],[2862,"../../hol-light/bool.ml.html"],[575,"beal_klein_frame.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2892,"../../hol-light/lists.ml.html"],[596,"beal_klein_params.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,38132,3598],[3,68,8],[2,44679,4316],[4,53,0],[2,5776,631],[2,27952,2870],[5,150,27],[6,575,19],[4,54,8],[7,73,145],[2,5102,6047],[8,429,74],[7,575,131],[3,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[9,426,138],[9,460,139],[7,579,132],[4,66,1],[4,67,9],[7,71,144],[3,31,592],[2,44642,6279],[7,68,142],[3,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[10,79,379],[11,1149,233],[3,130,572],[12,146,271],[2,29792,6077],[2,44741,6169],[10,68,376],[13,447,126],[3,1184,580],[3,2121,585],[2,45795,6177],[2,46732,6182],[3,95,569],[2,44706,6166],[14,2656,1252],[7,446,120],[2,4771,6041],[8,98,68],[7,541,128],[7,564,130],[4,76,2],[4,77,10],[2,29258,6269],[15,62,38],[3,2621,590],[2,47232,6187],[3,75,564],[12,274,273],[2,29920,6079],[2,44686,6161],[16,44818,2800],[4,87,3],[4,88,11],[7,69,143],[7,408,115],[4,100,4],[4,101,12],[2,4917,6043],[8,244,70],[3,78,565],[12,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[2,4832,6042],[8,159,69],[7,420,117],[4,111,5],[4,112,13],[4,121,6],[4,122,14],[7,436,119],[7,517,126],[4,133,7],[4,134,15],[2,27873,6066],[5,71,71],[2,4999,6044],[8,326,71],[2,5046,6045],[8,373,72],[2,37139,6121],[17,78,162],[18,93,17]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7,8,9],[12,13],[15,16,17,18],[25,26],[28,29,30,31,32,33],[34,35,36,37,38,39],[40,41,42,43],[44,45,46],[48,49],[54,55],[56,57],[58,59,60,61,62],[69,70],[71,72,73,74,75,76],[77,78],[88,89],[90,91],[92,93],[94,95]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

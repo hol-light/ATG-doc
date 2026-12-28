@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elliptic/nfauto.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Elliptic/nfauto.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Elliptic/nfauto.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (6)</summary><ul class="outline"><li class="k-value"><a href="#L40" title="ellport_nfauto_iface">ellport_nfauto_iface</a></li>
+<li class="k-value"><a href="#L41" title="ellport_nfauto_tie">ellport_nfauto_tie</a></li>
+<li class="k-theorem"><a href="#L50" title="NF_PRIME_OVER">NF_PRIME_OVER</a></li>
+<li class="k-theorem"><a href="#L62" title="NF_VALUATION_RATIONAL">NF_VALUATION_RATIONAL</a></li>
+<li class="k-theorem"><a href="#L106" title="NF_AUTOMORPHISM_PRIME">NF_AUTOMORPHISM_PRIME</a></li>
+<li class="k-theorem"><a href="#L146" title="NF_AUTOMORPHISM_PMULT">NF_AUTOMORPHISM_PMULT</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="elliptic_base.ml.html">Elliptic/elliptic_base.ml</a></li><li><a href="nagell.ml.html">Elliptic/nagell.ml</a></li><li><a href="nfreduce.ml.html">Elliptic/nfreduce.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="../H10/localcomp.ml.html">H10/localcomp.ml</a></li><li><a href="../H10/lprimes.ml.html">H10/lprimes.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="169"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Number fields: the prime under a prime ideal, valuations of rational      *)</c>
+<c>(* numbers, and the action of field automorphisms on primes and valuations.  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* For a number field k, a nonzero prime ideal P of its ring of integers     *)</c>
+<c>(* and the valuation v_P = dedekind_valuation (ring_of_integers k,k) I P:    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - P contains the prime number p if and only if P is not zero and p is     *)</c>
+<c>(*   the characteristic of the residue field (NF_PRIME_OVER);                *)</c>
+<c>(* - for a ring homomorphism h from the rationals to k, the valuation at P   *)</c>
+<c>(*   of h(x) is e times the p-adic valuation of x, where e is the            *)</c>
+<c>(*   ramification index of P over p (NF_VALUATION_RATIONAL);                 *)</c>
+<c>(* - an automorphism f of k maps P to a nonzero prime ideal f(P) containing  *)</c>
+<c>(*   the same rational integers, and v_f(P)(f x) = v_P(x)                    *)</c>
+<c>(*   (NF_AUTOMORPHISM_PRIME); hence a condition "x is zero or has valuation  *)</c>
+<c>(*   at least n at every prime containing p" is inherited by f(x)            *)</c>
+<c>(*   (NF_AUTOMORPHISM_PMULT), with no assumption that k is normal or that    *)</c>
+<c>(*   the automorphisms act transitively.                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The second statement is NUMBER_FIELD_VALUATION_RAMIFICATION_INDEX         *)</c>
+<c>(* (ANT/relative_split.ml) for the base field Q in the form rational_field   *)</c>
+<c>(* with the prime rat_prime p; the third is the conjugation theorem          *)</c>
+<c>(* NUMBER_FIELD_DEDEKIND_VALUATION_CONJUGATE (ANT/nf_decomposition.ml),      *)</c>
+<c>(* freed from the convention that an element of a Galois group is the        *)</c>
+<c>(* identity outside the carrier of the field.                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<c>(* The common needs lines of the files on elliptic curves, and the priority  *)</c>
+<c>(* wrapper below; see Elliptic/elliptic_base.ml.                             *)</c>
+<a s=0>needs</a> <a href="elliptic_base.ml.html"><g>"Elliptic/elliptic_base.ml"</g></a>;;
+
+<a s=0>needs</a> <a href="nagell.ml.html"><g>"Elliptic/nagell.ml"</g></a>;;
+<a s=0>needs</a> <a href="nfreduce.ml.html"><g>"Elliptic/nfreduce.ml"</g></a>;;
+
+<c>(* This file's body runs under prioritize_real() and type_invention_error := *)</c>
+<c>(* true, with the caller's interface and flag saved here and restored at the *)</c>
+<c>(* end of the file. prioritize_num() comes first, so that num has priority   *)</c>
+<c>(* under real: a symbol without a real instance (divides, coprime, gcd)      *)</c>
+<c>(* takes num whatever the caller's priority.                                 *)</c>
+<k>let</k> <d s=1>ellport_nfauto_iface</d> = !<m c=0>the_interface</m>;;
+<k>let</k> <d s=4>ellport_nfauto_tie</d> = !<m c=1>type_invention_error</m>;;
+<m c=2>prioritize_num</m>();;
+<m c=3>prioritize_real</m>();;
+<m c=1>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* A prime ideal contains p exactly when p is its residue characteristic.    *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=11>NF_PRIME_OVER</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>k</v>:A <a s=16>ring</a>) <v>P</v> <v>p</v>.
+        <a s=17>number_field</a> <v>k</v> <m c=6>/\</m> <m c=7>prime</m> <v>p</v> <m c=6>/\</m> <a s=22>prime_ideal</a> (<a s=23>ring_of_integers</a> <v>k</v>) <v>P</v>
+        <m c=8>==&gt;</m> (<a s=26>ring_of_num</a> <v>k</v> <v>p</v> <m c=9>IN</m> <v>P</v> &lt;=&gt;
+             <m c=10>~</m>(<v>P</v> = {<a s=31>ring_0</a> <v>k</v>}) <m c=6>/\</m> ring_char(<a s=32>nf_residue_field</a> <v>k</v> <v>P</v>) = <v>p</v>)`</t>,
+  <m c=11>ASM_SMT_TAC</m>[<a s=35>RING_OF_NUM_IN_PRIME_IDEAL</a>; <a s=36>RING_OF_INTEGERS</a>; <a s=37>nf_residue_field</a>;
+    <a s=38>NUMBER_FIELD_RING_OF_NUM_EQ_0</a>; <a s=39>PRIME_0</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The valuation of a rational number at a prime of a number field.          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=40>NF_VALUATION_RATIONAL</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>l</v>:B <a s=16>ring</a>) <v>h</v> <v>P</v> <v>p</v> <v>x</v>.
+        <a s=17>number_field</a> <v>l</v> <m c=6>/\</m> <a s=41>ring_homomorphism</a>(<a s=42>rational_field</a>,<v>l</v>) <v>h</v> <m c=6>/\</m>
+        <a s=22>prime_ideal</a> (<a s=23>ring_of_integers</a> <v>l</v>) <v>P</v> <m c=6>/\</m> <m c=10>~</m>(<v>P</v> = {<a s=31>ring_0</a> <v>l</v>}) <m c=6>/\</m>
+        ring_char(<a s=32>nf_residue_field</a> <v>l</v> <v>P</v>) = <v>p</v> <m c=6>/\</m>
+        <a s=43>rational</a> <v>x</v> <m c=6>/\</m> <m c=10>~</m>(<v>x</v> = <m c=12>&amp;</m>0)
+        <m c=8>==&gt;</m> <a s=48>dedekind_valuation</a> (<a s=23>ring_of_integers</a> <v>l</v>,<v>l</v>) <m c=13>I</m> <v>P</v> (<v>h</v> <v>x</v>) =
+            <m c=12>&amp;</m>(<a s=51>ramification_index</a> (<a s=52>integer_ring</a>,<a s=23>ring_of_integers</a> <v>l</v>)
+                (<a s=53>ring_of_int</a> <v>l</v>) <v>P</v>) <m c=14>*</m>
+            <a s=48>dedekind_valuation</a>
+              (<a s=23>ring_of_integers</a> <a s=42>rational_field</a>,<a s=42>rational_field</a>) <m c=13>I</m>
+              (<a s=60>rat_prime</a> <v>p</v>) <v>x</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=7>prime</m> p`</t> <m c=19>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=21>MP_TAC</m>(<m c=22>ISPECL</m> [<t>`l:B <a s=16>ring</a>`</t>; <t>`P:B-&gt;<m c=23>bool</m>`</t>] <a s=79>NF_RESIDUE_CHAR</a>) <m c=17>THEN</m>
+    <m c=24>ASM_SIMP_TAC</m>[];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=5>!</m><v>m</v>. (h:<m c=26>real</m>-&gt;B)(real_of_int <v>m</v>) = <a s=53>ring_of_int</a> l <v>m</v>`</t>
+  <m c=19>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=27>FIRST_ASSUM</m>(<m c=21>MP_TAC</m> <m c=28>o</m> <m c=29>MATCH_MP</m> <a s=92>RING_HOMOMORPHISM_RING_OF_INT</a>) <m c=17>THEN</m>
+    <m c=30>REWRITE_TAC</m>[<a s=95>RATIONAL_FIELD_OF_INT</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=5>!</m><v>m</v>. <a s=53>ring_of_int</a> l <v>m</v> <m c=9>IN</m> (P:B-&gt;<m c=23>bool</m>) &lt;=&gt; <m c=12>&amp;</m>p <m c=31>divides</m> <v>m</v>`</t>
+  <m c=19>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=11>ASM_SMT_TAC</m>[<a s=100>RING_OF_INT_IN_PRIME_IDEAL</a>; <a s=36>RING_OF_INTEGERS</a>; <a s=11>NF_PRIME_OVER</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=22>ISPECL</m> [<t>`<a s=42>rational_field</a>`</t>; <t>`l:B <a s=16>ring</a>`</t>; <t>`h:<m c=26>real</m>-&gt;B`</t>; <t>`P:B-&gt;<m c=23>bool</m>`</t>;
+                 <t>`x:<m c=26>real</m>`</t>] <a s=101>NUMBER_FIELD_VALUATION_RAMIFICATION_INDEX</a>) <m c=17>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=102>FIELD_RATIONAL_FIELD</a>; <a s=103>IN_RATIONAL_FIELD</a>;
+                  <a s=104>RATIONAL_FIELD_CLAUSES</a>] <m c=17>THEN</m>
+  <m c=32>DISCH_THEN</m> <m c=33>SUBST1_TAC</m> <m c=17>THEN</m> <m c=34>BINOP_TAC</m> <m c=20>THENL</m>
+   [<m c=35>AP_TERM_TAC</m> <m c=17>THEN</m> <m c=30>REWRITE_TAC</m>[<a s=113>ramification_index</a>] <m c=17>THEN</m>
+    <m c=35>AP_TERM_TAC</m> <m c=17>THEN</m> <m c=35>AP_TERM_TAC</m> <m c=17>THEN</m>
+    <m c=30>REWRITE_TAC</m>[<m c=36>EXTENSION</m>; <m c=37>IN_IMAGE</m>; <m c=38>IN_ELIM_THM</m>; <a s=120>INTEGER_RING</a>; <m c=39>IN_UNIV</m>;
+                <a s=123>RING_OF_INTEGERS_RATIONAL_FIELD</a>] <m c=17>THEN</m>
+    <m c=40>ASM_MESON_TAC</m>[<a s=126>INTEGER_AS_REAL_OF_INT</a>];
+    <m c=41>AP_THM_TAC</m> <m c=17>THEN</m> <m c=35>AP_TERM_TAC</m> <m c=17>THEN</m>
+    <m c=11>ASM_SMT_TAC</m>[<a s=126>INTEGER_AS_REAL_OF_INT</a>; <a s=123>RING_OF_INTEGERS_RATIONAL_FIELD</a>;
+      <a s=129>PRIME_IDEAL_IMP_SUBSET</a>; <a s=130>RAT_PRIME_FACTS</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Automorphisms act on the primes and preserve valuations.                  *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=131>NF_AUTOMORPHISM_PRIME</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>l</v>:B <a s=16>ring</a>) <v>f</v> <v>P</v>.
+        <a s=17>number_field</a> <v>l</v> <m c=6>/\</m> <a s=132>ring_automorphism</a> <v>l</v> <v>f</v> <m c=6>/\</m>
+        <a s=22>prime_ideal</a> (<a s=23>ring_of_integers</a> <v>l</v>) <v>P</v> <m c=6>/\</m> <m c=10>~</m>(<v>P</v> = {<a s=31>ring_0</a> <v>l</v>})
+        <m c=8>==&gt;</m> <a s=22>prime_ideal</a> (<a s=23>ring_of_integers</a> <v>l</v>) (<m c=42>IMAGE</m> <v>f</v> <v>P</v>) <m c=6>/\</m>
+            <m c=10>~</m>(<m c=42>IMAGE</m> <v>f</v> <v>P</v> = {<a s=31>ring_0</a> <v>l</v>}) <m c=6>/\</m>
+            (<m c=5>!</m><v>p</v>. <a s=26>ring_of_num</a> <v>l</v> <v>p</v> <m c=9>IN</m> <v>P</v> <m c=8>==&gt;</m> <a s=26>ring_of_num</a> <v>l</v> <v>p</v> <m c=9>IN</m> <m c=42>IMAGE</m> <v>f</v> <v>P</v>) <m c=6>/\</m>
+            (<m c=5>!</m><v>x</v>. <v>x</v> <m c=9>IN</m> <a s=135>ring_carrier</a> <v>l</v> <m c=6>/\</m> <m c=10>~</m>(<v>x</v> = <a s=31>ring_0</a> <v>l</v>)
+                 <m c=8>==&gt;</m> <a s=48>dedekind_valuation</a> (<a s=23>ring_of_integers</a> <v>l</v>,<v>l</v>) <m c=13>I</m>
+                       (<m c=42>IMAGE</m> <v>f</v> <v>P</v>) (<v>f</v> <v>x</v>) =
+                     <a s=48>dedekind_valuation</a> (<a s=23>ring_of_integers</a> <v>l</v>,<v>l</v>) <m c=13>I</m> <v>P</v> <v>x</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=43>GEN_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=27>FIRST_ASSUM</m>(<m c=44>STRIP_ASSUME_TAC</m> <m c=28>o</m> <m c=45>GEN_REWRITE_RULE</m> <m c=46>I</m> [<a s=144>RING_ISOMORPHISM</a>] <m c=28>o</m>
+    <m c=45>GEN_REWRITE_RULE</m> <m c=46>I</m> [<a s=145>ring_automorphism</a>]) <m c=17>THEN</m>
+  <m c=47>ABBREV_TAC</m> <t>`g = \<v>x</v>:B. if <v>x</v> <m c=9>IN</m> <a s=135>ring_carrier</a> l then (f:B-&gt;B) <v>x</v> else <v>x</v>`</t> <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=5>!</m><v>x</v>:B. <m c=10>~</m>(<v>x</v> <m c=9>IN</m> <a s=135>ring_carrier</a> l) <m c=8>==&gt;</m> (g:B-&gt;B) <v>x</v> = <v>x</v>`</t>
+  <m c=19>ASSUME_TAC</m> <m c=20>THENL</m> [<m c=48>EXPAND_TAC</m> <g>"g"</g> <m c=17>THEN</m> <m c=49>SIMP_TAC</m>[]; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<a s=132>ring_automorphism</a> l (g:B-&gt;B)`</t> <m c=19>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=11>ASM_SMT_TAC</m>[<a s=152>RING_AUTOMORPHISM_EQ</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`(g:B-&gt;B) <m c=9>IN</m> <a s=153>group_carrier</a>(<a s=154>galois_group</a>(l,l) (\<v>x</v>:B. <a s=31>ring_0</a> l))`</t>
+  <m c=19>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=50>ASM_REWRITE_TAC</m>[<a s=157>IN_GALOIS_GROUP</a>; <a s=158>PERMUTES</a>] <m c=17>THEN</m>
+    <m c=15>REPEAT</m> <m c=51>CONJ_TAC</m> <m c=20>THENL</m>
+     [<m c=52>ASM</m> <m c=53>SET_TAC</m>[];
+      <m c=40>ASM_MESON_TAC</m>[];
+      <m c=52>ASM</m> <m c=53>SET_TAC</m>[];
+      <m c=40>ASM_MESON_TAC</m>[<a s=165>RING_0</a>; <a s=166>RING_HOMOMORPHISM_0</a>]];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`(P:B-&gt;<m c=23>bool</m>) <m c=54>SUBSET</m> <a s=135>ring_carrier</a> l`</t> <m c=19>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=40>ASM_MESON_TAC</m>[<a s=129>PRIME_IDEAL_IMP_SUBSET</a>; <a s=169>RING_OF_INTEGERS_SUBSET</a>;
+                  <m c=55>SUBSET_TRANS</m>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=42>IMAGE</m> (g:B-&gt;B) P = <m c=42>IMAGE</m> f P`</t> <m c=19>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=56>MATCH_MP_TAC</m> <m c=57>IMAGE_EQ</m> <m c=17>THEN</m> <m c=52>ASM</m> <m c=53>SET_TAC</m>[]; <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=11>ASM_SMT_TAC</m>[<a s=176>GALOIS_GROUP_RING_OF_INTEGERS_IDEAL</a>; <a s=177>PRIME_IMP_RING_IDEAL</a>;
+    <m c=37>IN_IMAGE</m>; <a s=178>RING_HOMOMORPHISM_RING_OF_NUM</a>;
+    <a s=179>NUMBER_FIELD_DEDEKIND_VALUATION_CONJUGATE</a>]);;
+
+<k>let</k> <d s=180>NF_AUTOMORPHISM_PMULT</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>l</v>:B <a s=16>ring</a>) <v>f</v> <v>p</v> <v>n</v> <v>x</v>.
+        <a s=17>number_field</a> <v>l</v> <m c=6>/\</m> <a s=132>ring_automorphism</a> <v>l</v> <v>f</v> <m c=6>/\</m> <m c=7>prime</m> <v>p</v> <m c=6>/\</m>
+        (<m c=5>!</m><v>P</v>. <a s=22>prime_ideal</a> (<a s=23>ring_of_integers</a> <v>l</v>) <v>P</v> <m c=6>/\</m> <a s=26>ring_of_num</a> <v>l</v> <v>p</v> <m c=9>IN</m> <v>P</v>
+             <m c=8>==&gt;</m> <a s=181>nf_pmult</a> <v>l</v> <v>P</v> <v>n</v> <v>x</v>)
+        <m c=8>==&gt;</m> <m c=5>!</m><v>P</v>. <a s=22>prime_ideal</a> (<a s=23>ring_of_integers</a> <v>l</v>) <v>P</v> <m c=6>/\</m> <a s=26>ring_of_num</a> <v>l</v> <v>p</v> <m c=9>IN</m> <v>P</v>
+                <m c=8>==&gt;</m> <a s=181>nf_pmult</a> <v>l</v> <v>P</v> <v>n</v> (<v>f</v> <v>x</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=43>GEN_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m> <m c=58>X_GEN_TAC</m> <t>`P:B-&gt;<m c=23>bool</m>`</t> <m c=17>THEN</m>
+  <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=27>FIRST_ASSUM</m>(<m c=21>MP_TAC</m> <m c=28>o</m> <m c=45>GEN_REWRITE_RULE</m> <m c=46>I</m> [<a s=145>ring_automorphism</a>]) <m c=17>THEN</m>
+  <m c=30>REWRITE_TAC</m>[<a s=184>ring_isomorphism</a>; <m c=59>LEFT_IMP_EXISTS_THM</m>] <m c=17>THEN</m>
+  <m c=58>X_GEN_TAC</m> <t>`f':B-&gt;B`</t> <m c=17>THEN</m> <m c=60>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<a s=132>ring_automorphism</a> l (f':B-&gt;B)`</t> <m c=19>ASSUME_TAC</m> <m c=20>THENL</m>
+   [<m c=11>ASM_SMT_TAC</m>[<a s=145>ring_automorphism</a>; <a s=184>ring_isomorphism</a>; <a s=189>RING_ISOMORPHISMS_SYM</a>];
+    <m c=25>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=61>FIRST_X_ASSUM</m>(<m c=44>STRIP_ASSUME_TAC</m> <m c=28>o</m> <m c=45>GEN_REWRITE_RULE</m> <m c=46>I</m> [<a s=192>ring_isomorphisms</a>]) <m c=17>THEN</m>
+  <m c=21>MP_TAC</m>(<m c=22>ISPECL</m> [<t>`l:B <a s=16>ring</a>`</t>; <t>`f':B-&gt;B`</t>; <t>`P:B-&gt;<m c=23>bool</m>`</t>]
+    <a s=131>NF_AUTOMORPHISM_PRIME</a>) <m c=17>THEN</m>
+  <m c=11>ASM_SMT_TAC</m>[<a s=193>nf_pmult</a>; <a s=194>RING_HOMOMORPHISM_IN_CARRIER</a>;
+    <a s=166>RING_HOMOMORPHISM_0</a>; <a s=11>NF_PRIME_OVER</a>]);;
+
+<c>(* The caller's interface and type_invention_error again.                    *)</c>
+<m c=0>the_interface</m> := <a s=1>ellport_nfauto_iface</a>;;
+<m c=1>type_invention_error</m> := <a s=4>ellport_nfauto_tie</a>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[1187,""],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2904,"../../hol-light/printer.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[2888,"../../hol-light/int.ml.html"],[2911,"../../hol-light/sets.ml.html"],[1196,"nfreduce.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2655,"../../hol-light/ANT/prime_split.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2762,"../../hol-light/Library/floor.ml.html"],[2615,"../../hol-light/ANT/dedekind_valuation.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2666,"../../hol-light/ANT/relative_split.ml.html"],[2896,"../../hol-light/meson.ml.html"],[1186,"nagell.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2764,"../../hol-light/Library/galois.ml.html"],[2773,"../../hol-light/Library/permutations.ml.html"],[2646,"../../hol-light/ANT/nf_decomposition.ml.html"],[2917,"../../hol-light/theorems.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,40,0],[2,2491,400],[3,99,23],[1,41,1],[2,3200,453],[4,27,2],[5,48,0],[2,38132,3598],[5,1757,225],[2,39841,3823],[1,50,2],[2,6709,747],[6,907,115],[2,4917,6043],[7,244,70],[8,37,2976],[9,96,67],[2,4771,6041],[7,98,68],[10,2621,590],[2,47232,6187],[8,14882,2912],[9,100,68],[2,4832,6042],[7,159,69],[8,504,2860],[2,47507,6189],[11,39,680],[2,5102,6047],[7,429,74],[8,49,2852],[12,68,154],[2,27784,2842],[13,1875,62],[14,159,4],[9,800,29],[12,67,4],[9,367,8],[15,597,108],[1,62,3],[8,6357,2883],[16,1637,709],[17,167,108],[10,87,568],[5,397,242],[2,38481,6135],[2,44698,6165],[18,82,42],[2,9442,6052],[19,22,18],[14,75,27],[8,22868,2931],[8,508,2861],[10,130,572],[20,146,271],[2,29792,6077],[2,44741,6169],[21,68,376],[22,447,126],[12,105,159],[2,5985,648],[6,183,16],[2,6490,721],[6,688,89],[2,5936,640],[6,134,8],[2,6507,724],[6,705,92],[2,6051,664],[6,249,32],[2,5936,641],[6,134,9],[2,6248,690],[6,446,58],[2,4967,581],[7,294,36],[2,1065,6264],[23,114,75],[12,739,52],[2,7686,841],[24,738,76],[2,5979,646],[6,177,14],[5,1694,266],[2,39778,6278],[2,6075,670],[6,273,38],[2,98,109],[25,28,7],[2,5702,629],[26,501,17],[8,6595,673],[2,7614,820],[24,666,55],[16,1691,131],[10,1184,580],[10,2121,585],[2,45795,6177],[2,46732,6182],[14,174,5],[27,1219,26],[16,1659,128],[9,572,21],[16,1650,127],[2,6441,711],[6,639,79],[2,6206,685],[6,404,53],[2,6202,684],[6,400,52],[2,6194,682],[6,392,50],[14,74,0],[2,47513,4872],[11,45,1],[2,47693,4910],[11,225,39],[2,47531,4875],[11,63,4],[8,22870,1644],[2,47646,4901],[11,178,30],[27,2620,45],[2,11267,1107],[28,979,70],[29,303,22],[2,6198,683],[6,396,51],[8,14946,1223],[12,3210,150],[1,106,4],[8,6393,2889],[2,47613,6207],[11,145,698],[8,45,2851],[2,6320,697],[6,518,65],[2,6473,717],[6,671,85],[2,7588,809],[24,640,44],[2,90,105],[25,20,3],[8,7110,728],[8,6392,647],[2,7696,844],[24,748,79],[2,7714,845],[24,766,80],[2,7680,838],[24,732,73],[8,6446,654],[30,30,1525],[31,26,292],[2,7623,824],[24,675,59],[31,57,2],[32,236,39],[2,6340,699],[6,538,67],[2,6121,675],[6,319,43],[2,47802,4925],[11,334,54],[8,92,10],[8,6506,661],[2,47585,6201],[11,117,692],[9,787,27],[2,47866,4934],[11,398,63],[2,6384,705],[6,582,73],[2,48535,5070],[11,1067,199],[33,130,3],[8,14942,1222],[8,6585,672],[33,1027,14],[1,146,5],[12,58,153],[2,6274,694],[6,472,62],[8,6389,646],[34,333,54],[2,8061,900],[2,6234,689],[6,432,57],[8,6453,655],[2,6500,723],[6,698,91],[8,6382,645],[12,57,3],[8,6500,660]];window.HOLDOC_SETS=[[2,3],[5,6],[7,8],[9,10],[12,13],[14,15],[18,19],[20,21],[24,25],[27,28],[29,30],[33,34],[44,45,46,47],[49,50],[54,55,56,57,58,59],[61,62],[63,64],[65,66],[67,68],[69,70],[71,72],[73,74],[75,76],[77,78],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[93,94],[96,97,98,99],[105,106],[107,108],[109,110],[111,112],[114,115],[116,117],[118,119],[121,122],[124,125],[127,128],[133,134],[136,137],[138,139],[140,141],[142,143],[146,147],[148,149],[150,151],[155,156],[159,160],[161,162],[163,164],[167,168],[170,171],[172,173],[174,175],[182,183],[185,186],[187,188],[190,191]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

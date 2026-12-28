@@ -1,0 +1,1 @@
+HOLDOC.defs(812,[["value","BEAL_PROFILES_FIELD_TAC","","Beal/beal_profile_existence.ml:79"],["theorem","BEAL_PROFILES_LAWS","|- !(k:K ring) v kappa (Z:beal_sm).\n        beal_sm_scaled_model k v kappa Z ==> beal_sm_window_laws k v kappa Z","Beal/beal_profile_existence.ml:87"]]);

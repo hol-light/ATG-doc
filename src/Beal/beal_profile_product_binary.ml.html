@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_profile_product_binary.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_profile_product_binary.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_profile_product_binary.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (18)</summary><ul class="outline"><li class="k-definition"><a href="#L100" title="beal_lm_h_scale">beal_lm_h_scale</a></li>
+<li class="k-constant"><a href="#L101" title="beal_lm_h_scale">beal_lm_h_scale</a></li>
+<li class="k-definition"><a href="#L106" title="beal_lm_h_product">beal_lm_h_product</a></li>
+<li class="k-constant"><a href="#L107" title="beal_lm_h_product">beal_lm_h_product</a></li>
+<li class="k-theorem"><a href="#L115" title="BEAL_LM_H_PRODUCT">BEAL_LM_H_PRODUCT</a></li>
+<li class="k-theorem"><a href="#L122" title="BEAL_LM_H_SCALE_VAL">BEAL_LM_H_SCALE_VAL</a></li>
+<li class="k-theorem"><a href="#L132" title="BEAL_LM_H_PRODUCT_VAL">BEAL_LM_H_PRODUCT_VAL</a></li>
+<li class="k-theorem"><a href="#L145" title="BEAL_LM_H_INPUT">BEAL_LM_H_INPUT</a></li>
+<li class="k-theorem"><a href="#L165" title="BEAL_LM_H_OUTPUT">BEAL_LM_H_OUTPUT</a></li>
+<li class="k-theorem"><a href="#L224" title="BEAL_LM_H_BINARY_SCALE_BILIN">BEAL_LM_H_BINARY_SCALE_BILIN</a></li>
+<li class="k-theorem"><a href="#L260" title="BEAL_LM_H_TERM">BEAL_LM_H_TERM</a></li>
+<li class="k-theorem"><a href="#L344" title="BEAL_LM_H_BINARY_PRODUCT_ADD">BEAL_LM_H_BINARY_PRODUCT_ADD</a></li>
+<li class="k-theorem"><a href="#L370" title="BEAL_LM_H_LOCAL_TERM">BEAL_LM_H_LOCAL_TERM</a></li>
+<li class="k-theorem"><a href="#L473" title="BEAL_LM_H_TAP_LE">BEAL_LM_H_TAP_LE</a></li>
+<li class="k-theorem"><a href="#L489" title="BEAL_LM_H_RASTER_AT">BEAL_LM_H_RASTER_AT</a></li>
+<li class="k-theorem"><a href="#L509" title="BEAL_LM_H_PRODUCT_LSC">BEAL_LM_H_PRODUCT_LSC</a></li>
+<li class="k-theorem"><a href="#L631" title="BEAL_LM_H_BINARY_SEES_VAL">BEAL_LM_H_BINARY_SEES_VAL</a></li>
+<li class="k-theorem"><a href="#L638" title="BEAL_LM_H_READ_PRODUCT_LE">BEAL_LM_H_READ_PRODUCT_LE</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_prelude.ml.html">Beal/beal_prelude.ml</a></li><li><a href="beal_profile_product_separation.ml.html">Beal/beal_profile_product_separation.ml</a></li><li><a href="beal_bose_existence.ml.html">Beal/beal_bose_existence.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="beal_profile_zoom_apply.ml.html">Beal/beal_profile_zoom_apply.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="783"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The profile rule for a bilinear map of shapes: the product of a value of  *)</c>
+<c>(* a raster on the sector si with a value of a raster on sj is a value of    *)</c>
+<c>(* the layer of a cut on the profile bounded by the energy inequality; first *)</c>
+<c>(* one term of the localized product, then lower semicontinuous inputs, then *)</c>
+<c>(* the reading inequality for measurable inputs.                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   beal_lm_h_scale Lm S c x      the value x scaled by the reduction of c  *)</c>
+<c>(*   beal_lm_h_product Lm S S' S'' be x y                                    *)</c>
+<c>(*                                 the pointwise product of two values under *)</c>
+<c>(*                                 the bilinear map be                       *)</c>
+<c>(* Theorems: BEAL_LM_H_INPUT, BEAL_LM_H_OUTPUT, BEAL_LM_H_TERM (one term of  *)</c>
+<c>(* the localized product), BEAL_LM_H_LOCAL_TERM, BEAL_LM_H_TAP_LE,           *)</c>
+<c>(* BEAL_LM_H_PRODUCT_LSC (lower semicontinuous inputs),                      *)</c>
+<c>(* BEAL_LM_H_READ_PRODUCT_LE (the bilinear profile rule for measurable       *)</c>
+<c>(* inputs).                                                                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (as Beal/beal_profile_raster_laws.ml and the three product files *)</c>
+<c>(* below).                                                                   *)</c>
+<c>(* - The three shapes of a bilinear map are S, S', S''; that be is bilinear  *)</c>
+<c>(*   between them is beal_prof_shape_bilin S S' S'' be, with the map         *)</c>
+<c>(*   beal_prof_shape_bilin_xf S S' S'' be (beal_lm_r Lm i) on the carriers   *)</c>
+<c>(*   (the letters of BEAL_SM_HAS_VIEW_BILIN in Beal/beal_profile_laws.ml).   *)</c>
+<c>(* - beal_lm_h_scale and beal_lm_h_product are constants on world values     *)</c>
+<c>(*   with the unfoldings beal_lm_h_scale (definition), BEAL_LM_H_PRODUCT:    *)</c>
+<c>(*     beal_lm_h_scale Lm S c x = (\i w. beal_lm_g_sc Lm S c i (x i w))      *)</c>
+<c>(*     beal_lm_h_product Lm S S' S'' be x y =                                *)</c>
+<c>(*       (\i w. beal_prof_shape_bilin_xf S S' S'' be (beal_lm_r Lm i)        *)</c>
+<c>(*                (x i w) (y i w))                                           *)</c>
+<c>(*   and they keep typed values typed (BEAL_LM_H_SCALE_VAL, _PRODUCT_VAL).   *)</c>
+<c>(* - The cut D:beal_cut has the sectors beal_cut_i D, beal_cut_j D; the      *)</c>
+<c>(*   layer of the cut is beal_lm_layer Lm D S'' a h, a screen on             *)</c>
+<c>(*   beal_cut_i D; the order of sectors is beal_cone_sector_le si sj; a      *)</c>
+<c>(*   slope r of a sector is r IN beal_cone_sector_set si; a site is          *)</c>
+<c>(*   j:real^2.                                                               *)</c>
+<c>(* - A pair z has beal_lm_h_pair si sj (beal_cut_j D) z; a finite set M of   *)</c>
+<c>(*   pairs has FINITE M and the validity of its members.                     *)</c>
+<c>(* - beal_prof_rise b v s is a function real-&gt;real; a band s has             *)</c>
+<c>(*   beal_prof_is_band s; the energy inequality is beal_prof_energy_le.      *)</c>
+<c>(* - BEAL_LM_H_READ_PRODUCT_LE: the environments are a family A with         *)</c>
+<c>(*   beal_pc_envs A; an input is x:(B)beal_lm_iota-&gt;idx-&gt;idx with            *)</c>
+<c>(*   !i w. w IN beal_cone_env_carrier (A i) ==&gt; x i w IN                     *)</c>
+<c>(*   beal_prof_shape_x S (beal_lm_r Lm i) (the form of                       *)</c>
+<c>(*   BEAL_SM_WINDOW_LAWS_INTERP_VIEW); that it is eventually typed is        *)</c>
+<c>(*   eventually (\i. beal_cone_env_typed (A i) si (x i)) beal_lm_u; its      *)</c>
+<c>(*   reading is beal_pc_probe_read (series) si (family) A P x; the order and *)</c>
+<c>(*   the sup of readings are beal_pc_read_le, beal_pc_read_sup.              *)</c>
+<c>(* - The world W carries no hypothesis: every statement has a hypothesis     *)</c>
+<c>(*   beal_pc_world_has W .. x, which makes W a world and x typed (screens    *)</c>
+<c>(*   are normalized), and the conclusions are normalized.                    *)</c>
+<c>(* The Bose laws: the statements have the typing only                        *)</c>
+<c>(* (beal_lm_local_model p Lm); the proofs of BEAL_LM_H_INPUT,                *)</c>
+<c>(* BEAL_LM_H_OUTPUT and BEAL_LM_H_TERM cite BEAL_BOSE_LAWS of                *)</c>
+<c>(* Beal/beal_bose_existence.ml.                                              *)</c>
+<c>(* Proofs. BEAL_LM_H_TAP_LE: BEAL_PC_PROBE_TAP_MONO, BEAL_LM_TAP_LE_RASTER.  *)</c>
+<c>(* BEAL_LM_H_INPUT: the query laws BEAL_LM_QUERY_LAWS_RES_QUERY,             *)</c>
+<c>(* _QUERY_MONO (from BEAL_BOSE_LAWS) and BEAL_PC_WORLD_HAS_RES.              *)</c>
+<c>(* BEAL_LM_H_OUTPUT: BEAL_LM_LAYER_PULL, BEAL_PC_WORLD_HAS_PULL,             *)</c>
+<c>(* BEAL_PC_PROBE_FOCUS_LE_IFF, the query laws                                *)</c>
+<c>(* BEAL_LM_QUERY_LAWS_TAP_LE_QUERY, _RES_QUERY, _QUERY_MONO,                 *)</c>
+<c>(* BEAL_LM_RASTER_LINE, BEAL_LM_RASTER_MONO; the profile inequality is real  *)</c>
+<c>(* arithmetic. BEAL_LM_H_TERM: BEAL_LM_QUERY_LAWS_HAS_QUERY_BILIN,           *)</c>
+<c>(* BEAL_LM_H_INPUT, BEAL_LM_H_OUTPUT, BEAL_LM_G_SCORE_MUL,                   *)</c>
+<c>(* BEAL_PC_WORLD_HAS_CONGR with BEAL_LM_EVENTUALLY_MEM_S, BEAL_LM_RED_MUL    *)</c>
+<c>(* and the scale laws of the bilinear map (BEAL_LM_H_BINARY_SCALE_BILIN).    *)</c>
+<c>(* BEAL_LM_H_LOCAL_TERM: BEAL_LM_H_LOCALIZE twice, BEAL_PC_WORLD_HAS_ADD     *)</c>
+<c>(* with the additivity of the bilinear map (BEAL_LM_H_BINARY_PRODUCT_ADD).   *)</c>
+<c>(* BEAL_LM_H_PRODUCT_LSC: BEAL_PC_WORLD_HAS_OF_APPROX,                       *)</c>
+<c>(* BEAL_LM_G_APPROX_OF_LOCAL, BEAL_LM_H_FINITE_MENU, BEAL_LM_H_LOCAL_TERM,   *)</c>
+<c>(* BEAL_LM_LAYER_CONST, _LAYER_SUP, _LAYER_RAISE, _LAYER_DEFECT.             *)</c>
+<c>(* BEAL_LM_H_READ_PRODUCT_LE: BEAL_PC_READ_LE_IFF_UB_ZERO,                   *)</c>
+<c>(* BEAL_PC_READ_UB_OF_APPROX, BEAL_LM_G_EXISTS_LSC, BEAL_PC_PROBE_READ_UB,   *)</c>
+<c>(* BEAL_PC_WORLD_SEES_READ, BEAL_LM_H_PRODUCT_LSC, BEAL_LM_RASTER_DEFECT.    *)</c>
+<c>(* Inputs: Beal/beal_profile_product_separation.ml (through it the           *)</c>
+<c>(* localization and the energy inequality); Beal/beal_bose_existence.ml      *)</c>
+<c>(* (the Bose laws).                                                          *)</c>
+<c>(* Lemmas (prefix BEAL_LM_H_BINARY_): _SCALE_BILIN (on the codes: the        *)</c>
+<c>(* scaling by                                                                *)</c>
+<c>(* c * d of a bilinear value is the bilinear value of the scalings by c and  *)</c>
+<c>(* by d), _PRODUCT_ADD (the product of typed values is additive in each      *)</c>
+<c>(* argument, as an equation of functions), _SEES_VAL (a value that a world   *)</c>
+<c>(* sees through a read is typed).                                            *)</c>
+<c>(* Arithmetic priority: real. No natural number variable occurs.             *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_prelude.ml.html"><g>"Beal/beal_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_profile_product_separation.ml.html"><g>"Beal/beal_profile_product_separation.ml"</g></a>;;
+<a s=2>needs</a> <a href="beal_bose_existence.ml.html"><g>"Beal/beal_bose_existence.ml"</g></a>;;       <c>(* the Bose laws *)</c>
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Scaled values and products of values.                                     *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<c>(* The value scaled by the reduction of c                                    *)</c>
+<k>let</k> <d s=7>beal_lm_h_scale</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>beal_lm_h_scale</d> (Lm:<a s=13>beal_lm</a>) (S:<a s=14>beal_shape</a>) (c:B)
+                 (x:<a s=15>beal_lm_value</a>) =
+    \<v>i</v> <v>w</v>. <a s=16>beal_lm_g_sc</a> Lm S c <v>i</v> (x <v>i</v> <v>w</v>)`</t>;;
+
+<c>(* The pointwise product of two values under a bilinear map                  *)</c>
+<k>let</k> <d s=17>beal_lm_h_product</d> = <m c=3>new_definition</m>
+ <t>`<d s=18>beal_lm_h_product</d> (Lm:<a s=13>beal_lm</a>) (S:<a s=14>beal_shape</a>) (S':<a s=14>beal_shape</a>)
+                   (S'':<a s=14>beal_shape</a>) (be:<a s=19>beal_shape_bilin</a>)
+                   (x:<a s=15>beal_lm_value</a>)
+                   (y:<a s=15>beal_lm_value</a>) =
+    \<v>i</v> <v>w</v>. <a s=20>beal_prof_shape_bilin_xf</a> S S' S'' be (<a s=21>beal_lm_r</a> Lm <v>i</v>)
+            (x <v>i</v> <v>w</v>) (y <v>i</v> <v>w</v>)`</t>;;
+
+<c>(* the unfolding of beal_lm_h_product                                        *)</c>
+<k>let</k> <d s=22>BEAL_LM_H_PRODUCT</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>Lm</v>:<a s=13>beal_lm</a>) <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v> <v>y</v>.
+           <a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v> <v>y</v> =
+           (\<v>i</v> <v>w</v>. <a s=20>beal_prof_shape_bilin_xf</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>) (<v>x</v> <v>i</v> <v>w</v>) (<v>y</v> <v>i</v> <v>w</v>))`</t>,
+  <m c=6>REWRITE_TAC</m>[<a s=17>beal_lm_h_product</a>]);;
+
+<c>(* a scaled typed value is typed                                             *)</c>
+<k>let</k> <d s=29>BEAL_LM_H_SCALE_VAL</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) <v>S</v> <v>c</v> <v>x</v>.
+           <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+           <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>x</v>
+           <m c=8>==&gt;</m> <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) (<a s=12>beal_lm_h_scale</a> <v>Lm</v> <v>S</v> <v>c</v> <v>x</v>)`</t>,
+  <m c=6>REWRITE_TAC</m>[<a s=7>beal_lm_h_scale</a>; <a s=37>beal_pc_val</a>] <m c=9>THEN</m> <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=13>SPEC_ALL</m> <a s=48>BEAL_LM_G_SC</a>) <m c=9>THEN</m>
+  <m c=14>ASM_SIMP_TAC</m>[<a s=51>group_homomorphism</a>; <m c=15>SUBSET</m>; <m c=16>FORALL_IN_IMAGE</m>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>]);;
+
+<c>(* the product of typed values is typed                                      *)</c>
+<k>let</k> <d s=57>BEAL_LM_H_PRODUCT_VAL</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>Lm</v>:<a s=13>beal_lm</a>) <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v> <v>y</v>.
+           <a s=58>beal_prof_shape_bilin</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <m c=7>/\</m>
+           <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>x</v> <m c=7>/\</m>
+           <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S'</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>y</v>
+           <m c=8>==&gt;</m> <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S''</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>))
+                 (<a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v> <v>y</v>)`</t>,
+  <m c=17>SIMP_TAC</m>[<a s=17>beal_lm_h_product</a>; <a s=37>beal_pc_val</a>; <a s=61>BEAL_PROF_SHAPE_BILIN_XF_IN</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* One term of the localized product.                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=62>BEAL_LM_H_INPUT</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) <v>si</v> <v>sj</v> <v>S</v> <v>W</v> <v>b</v> <v>u</v> <v>t</v> (<v>j</v>:<m c=18>real</m>^2) <v>x</v>.
+           <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>si</v> <v>sj</v> <m c=7>/\</m>
+           <m c=19>&amp;</m>0 <m c=20>&lt;=</m> <v>t</v> <m c=7>/\</m>
+           (<m c=5>!</m><v>r</v>. <v>r</v> <m c=21>IN</m> <a s=77>beal_cone_sector_set</a> <v>si</v> <m c=8>==&gt;</m> <a s=78>beal_cone_temp</a> <v>r</v> <v>j</v> <m c=20>&lt;=</m> <v>u</v>) <m c=7>/\</m>
+           <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=80>beal_lm_g_q</a> <v>Lm</v> <v>si</v> <v>S</v> <v>b</v> <v>u</v> <v>t</v>) <v>x</v>
+           <m c=8>==&gt;</m> <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=81>beal_lm_query</a> <v>Lm</v> <v>sj</v> <v>S</v> (<a s=82>beal_cone_up</a> <v>b</v>) <v>j</v> <v>t</v>) <v>x</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=91>BEAL_LM_BOSE_LAWS_TO_QUERY_LAWS</a> <m c=24>o</m>
+  <m c=25>MATCH_MP</m> <a s=92>BEAL_BOSE_LAWS</a>) <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m>
+ [<t>`<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)`</t>; <t>`W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>`</t>;
+  <t>`sj:<a s=99>beal_sector</a>`</t>; <t>`si:<a s=99>beal_sector</a>`</t>;
+  <t>`(\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>))`</t>;
+  <t>`<a s=81>beal_lm_query</a> (Lm:<a s=13>beal_lm</a>) sj S (<a s=82>beal_cone_up</a> b) j t`</t>; <t>`x:<a s=15>beal_lm_value</a>`</t>]
+ <a s=101>BEAL_PC_WORLD_HAS_RES</a>) <m c=9>THEN</m>
+  <m c=28>ASM_SMT_TAC</m>[<a s=104>BEAL_LM_SERIES</a>; <a s=105>BEAL_LM_QUERY</a>; <a s=106>BEAL_LM_QUERY_LAWS_RES_QUERY</a>; <a s=107>BEAL_PC_WORLD_HAS_MONO</a>;
+    <a s=108>beal_lm_g_q</a>; <a s=109>BEAL_LM_QUERY_LAWS_QUERY_MONO</a>; <a s=110>BEAL_CONE_TEMP_UP</a>]);;
+
+<k>let</k> <d s=111>BEAL_LM_H_OUTPUT</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) (<v>D</v>:<a s=112>beal_cut</a>) <v>S</v> <v>W</v> <v>s</v> <v>b</v> <v>u</v> <v>v</v> <v>t</v> (<v>j</v>:<m c=18>real</m>^2) <v>c</v> <v>k</v> <v>x</v>.
+           <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+           <a s=113>beal_prof_is_band</a> <v>s</v> <m c=7>/\</m>
+           (<m c=5>!</m><v>r</v>. <v>r</v> <m c=21>IN</m> <a s=77>beal_cone_sector_set</a> (<a s=114>beal_cut_j</a> <v>D</v>) <m c=8>==&gt;</m> <v>u</v> <m c=20>&lt;=</m> <a s=78>beal_cone_temp</a> <v>r</v> <v>j</v>) <m c=7>/\</m>
+           <m c=19>&amp;</m>0 <m c=29>&lt;</m> <v>t</v> <m c=7>/\</m>
+           <a s=121>beal_lm_g_score</a> <v>Lm</v> <v>c</v> <v>k</v> <m c=7>/\</m>
+           (<m c=5>!</m><v>r</v>. <v>r</v> <m c=21>IN</m> <v>s</v> <m c=8>==&gt;</m> <v>t</v> <m c=30>-</m> <v>k</v> <m c=20>&lt;=</m> <v>r</v> <m c=31>*</m> (<v>u</v> <m c=30>-</m> <v>v</v>)) <m c=7>/\</m>
+           <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=81>beal_lm_query</a> <v>Lm</v> (<a s=135>beal_cut_i</a> <v>D</v>) <v>S</v> (<a s=82>beal_cone_up</a> <v>b</v>) <v>j</v> <v>t</v>) <v>x</v>
+           <m c=8>==&gt;</m> <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=136>beal_lm_layer</a> <v>Lm</v> <v>D</v> <v>S</v> <v>b</v> (<a s=137>beal_prof_rise</a> <v>b</v> <v>v</v> <v>s</v>))
+                 (<a s=12>beal_lm_h_scale</a> <v>Lm</v> <v>S</v> <v>c</v> <v>x</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=91>BEAL_LM_BOSE_LAWS_TO_QUERY_LAWS</a> <m c=24>o</m>
+  <m c=25>MATCH_MP</m> <a s=92>BEAL_BOSE_LAWS</a>) <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=104>BEAL_LM_SERIES</a>) <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<m c=19>&amp;</m>0 <m c=20>&lt;=</m> k`</t> <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+ [<m c=34>ASM_MESON_TAC</m>[<a s=144>BEAL_LM_G_SCORE_NONNEG</a>]; <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m> <t>`<a s=147>beal_prof_radial</a> b (<a s=137>beal_prof_rise</a> b v s)`</t> <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+ [<m c=28>ASM_SMT_TAC</m>[<a s=148>BEAL_PROF_WINDOW_TO_RADIAL</a>; <a s=149>BEAL_PROF_IS_BAND_WINDOW_RISE</a>];
+  <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=6>REWRITE_TAC</m>[<a s=7>beal_lm_h_scale</a>] <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m>
+ [<t>`<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)`</t>; <t>`W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>`</t>;
+  <t>`<a s=135>beal_cut_i</a> D`</t>;
+  <t>`(\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>))`</t>;
+  <t>`(\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>))`</t>;
+  <t>`<a s=136>beal_lm_layer</a> (Lm:<a s=13>beal_lm</a>) D S b (<a s=137>beal_prof_rise</a> b v s)`</t>;
+  <t>`<a s=82>beal_cone_up</a> b`</t>; <t>`<a s=16>beal_lm_g_sc</a> (Lm:<a s=13>beal_lm</a>) S c`</t>; <t>`x:<a s=15>beal_lm_value</a>`</t>]
+ <a s=150>BEAL_PC_WORLD_HAS_PULL</a>) <m c=9>THEN</m>
+  <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+ [<m c=28>ASM_SMT_TAC</m>[<a s=153>BEAL_LM_QUERY_GROUPS</a>; <a s=154>BEAL_LM_LAYER</a>; <a s=155>beal_lm_screen</a>; <a s=48>BEAL_LM_G_SC</a>];
+  <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=12>MP_TAC</m> <m c=24>o</m> fst <m c=24>o</m> <m c=38>EQ_IMP_RULE</m>) <m c=9>THEN</m>
+  <m c=36>ANTS_TAC</m> <m c=33>THENL</m> [<m c=35>ALL_TAC</m>; <m c=17>SIMP_TAC</m>[]] <m c=9>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=107>BEAL_PC_WORLD_HAS_MONO</a> <m c=9>THEN</m>
+  <m c=40>EXISTS_TAC</m> <t>`<a s=81>beal_lm_query</a> (Lm:<a s=13>beal_lm</a>) (<a s=135>beal_cut_i</a> D) S (<a s=82>beal_cone_up</a> b) j t`</t> <m c=9>THEN</m>
+  <m c=14>ASM_SIMP_TAC</m>[<a s=164>BEAL_LM_LAYER_PULL</a>; <m c=41>REAL_LE_REFL</m>; <a s=167>beal_lm_layer</a>] <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m>
+ [<t>`<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)`</t>; <t>`<a s=135>beal_cut_i</a> D`</t>; <t>`<a s=114>beal_cut_j</a> D`</t>;
+  <t>`(\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>))`</t>;
+  <t>`<a s=168>beal_lm_raster</a> (Lm:<a s=13>beal_lm</a>) (<a s=114>beal_cut_j</a> D) S b
+     (<a s=169>beal_lm_g_bend</a> b k (<a s=137>beal_prof_rise</a> b v s))`</t>;
+  <t>`<a s=81>beal_lm_query</a> (Lm:<a s=13>beal_lm</a>) (<a s=135>beal_cut_i</a> D) S (<a s=82>beal_cone_up</a> b) j t`</t>;
+  <t>`<a s=82>beal_cone_up</a> b`</t>] <a s=170>BEAL_PC_PROBE_FOCUS_LE_IFF</a>) <m c=9>THEN</m>
+  <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+ [<m c=28>ASM_SMT_TAC</m>[<a s=171>BEAL_CUT_LE</a>; <a s=172>BEAL_LM_RASTER_SCREEN</a>; <a s=105>BEAL_LM_QUERY</a>; <a s=173>BEAL_LM_QUERY_LAWS_TAP_LE_QUERY</a>];
+  <m c=37>DISCH_THEN</m> <m c=42>SUBST1_TAC</m>] <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=12>MP_TAC</m> <m c=24>o</m> <m c=43>SPECL</m>
+ [<t>`<a s=135>beal_cut_i</a> D`</t>; <t>`<a s=114>beal_cut_j</a> D`</t>; <t>`S:<a s=14>beal_shape</a>`</t>; <t>`<a s=82>beal_cone_up</a> b`</t>;
+  <t>`j:<m c=18>real</m>^2`</t>; <t>`t:<m c=18>real</m>`</t>] <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=106>BEAL_LM_QUERY_LAWS_RES_QUERY</a>) <m c=9>THEN</m>
+  <m c=14>ASM_SIMP_TAC</m>[<m c=44>REAL_LT_IMP_LE</m>; <a s=171>BEAL_CUT_LE</a>] <m c=9>THEN</m> <m c=37>DISCH_THEN</m> <m c=42>SUBST1_TAC</m> <m c=9>THEN</m>
+  <m c=45>TRANS_TAC</m> <a s=182>BEAL_PC_PROBE_LE_TRANS</a> <t>`<a s=81>beal_lm_query</a> (Lm:<a s=13>beal_lm</a>) (<a s=114>beal_cut_j</a> D) S (<a s=82>beal_cone_up</a> b)
+    (<a s=82>beal_cone_up</a> u) t`</t> <m c=9>THEN</m>
+  <m c=46>CONJ_TAC</m> <m c=33>THENL</m>
+ [<m c=28>ASM_SMT_TAC</m>[<a s=185>BEAL_LM_RASTER_LINE</a>; <a s=108>beal_lm_g_q</a>; <a s=186>BEAL_LM_RASTER_MONO</a>; <a s=187>BEAL_LM_G_RADIAL_BEND</a>;
+    <a s=188>BEAL_LM_G_RADIAL_LINE</a>; <a s=189>beal_lm_g_bend</a>; <a s=190>BEAL_LM_G_LINE</a>; <a s=191>BEAL_PROF_RISE</a>;
+    <m c=47>REAL_LE_DIV</m>; <m c=48>REAL_LE_LDIV_EQ</m>];
+  <m c=14>ASM_SIMP_TAC</m>[<a s=109>BEAL_LM_QUERY_LAWS_QUERY_MONO</a>; <m c=41>REAL_LE_REFL</m>; <m c=44>REAL_LT_IMP_LE</m>; <a s=110>BEAL_CONE_TEMP_UP</a>]]);;
+
+<k>let</k> <d s=196>BEAL_LM_H_BINARY_SCALE_BILIN</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>S</v> <v>S'</v> <v>S''</v> <v>be</v> (<v>r</v>:(<a s=197>idx</a>)<a s=198>ring</a>) <v>c</v> <v>d</v> <v>x</v> <v>y</v>.
+      <a s=58>beal_prof_shape_bilin</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <m c=7>/\</m>
+      <v>c</v> <m c=21>IN</m> <a s=199>ring_carrier</a> <v>r</v> <m c=7>/\</m> <v>d</v> <m c=21>IN</m> <a s=199>ring_carrier</a> <v>r</v> <m c=7>/\</m>
+      <v>x</v> <m c=21>IN</m> <a s=34>beal_prof_shape_x</a> <v>S</v> <v>r</v> <m c=7>/\</m> <v>y</v> <m c=21>IN</m> <a s=34>beal_prof_shape_x</a> <v>S'</v> <v>r</v>
+      <m c=8>==&gt;</m> <a s=200>beal_prof_shape_xscale</a> <v>S''</v> <v>r</v> (<a s=201>ring_mul</a> <v>r</v> <v>c</v> <v>d</v>)
+            (<a s=20>beal_prof_shape_bilin_xf</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>r</v> <v>x</v> <v>y</v>) =
+          <a s=20>beal_prof_shape_bilin_xf</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>r</v>
+            (<a s=200>beal_prof_shape_xscale</a> <v>S</v> <v>r</v> <v>c</v> <v>x</v>) (<a s=200>beal_prof_shape_xscale</a> <v>S'</v> <v>r</v> <v>d</v> <v>y</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=12>MP_TAC</m> <m c=24>o</m> <m c=26>ISPECL</m> [<t>`r:(<a s=197>idx</a>)<a s=198>ring</a>`</t>] <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=202>BEAL_PROF_SHAPE_BILIN_XF</a>) <m c=9>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=50>CONJUNCTS_THEN2</m> (<m c=51>LABEL_TAC</m> <g>"xf1"</g>) (<m c=50>CONJUNCTS_THEN2</m> (<m c=52>K</m> <m c=35>ALL_TAC</m>)
+    (<m c=51>LABEL_TAC</m> <g>"xfv"</g>))) <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=12>MP_TAC</m> <m c=24>o</m> <m c=26>ISPECL</m> [<t>`r:(<a s=197>idx</a>)<a s=198>ring</a>`</t>] <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=211>BEAL_PROF_SHAPE_BILIN_F</a>) <m c=9>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=51>LABEL_TAC</m> <g>"f1"</g> <m c=24>o</m> <m c=53>CONJUNCT1</m>) <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<m c=5>!</m><v>T'</v> <v>e</v> <v>z</v>. <v>e</v> <m c=21>IN</m> <a s=199>ring_carrier</a> (r:(<a s=197>idx</a>)<a s=198>ring</a>) <m c=7>/\</m> <v>z</v> <m c=21>IN</m> <a s=34>beal_prof_shape_x</a> <v>T'</v> r
+             <m c=8>==&gt;</m> <a s=200>beal_prof_shape_xscale</a> <v>T'</v> r <v>e</v> <v>z</v> <m c=21>IN</m> <a s=34>beal_prof_shape_x</a> <v>T'</v> r <m c=7>/\</m>
+                 <a s=214>beal_prof_shape_vec</a> <v>T'</v> r (<a s=200>beal_prof_shape_xscale</a> <v>T'</v> r <v>e</v> <v>z</v>) =
+                 <a s=215>beal_prof_shape_scale</a> <v>T'</v> r <v>e</v> (<a s=214>beal_prof_shape_vec</a> <v>T'</v> r <v>z</v>)`</t>
+  (<m c=51>LABEL_TAC</m> <g>"xs"</g>) <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=216>BEAL_PROF_SHAPE_XSCALE</a>; <a s=217>GROUP_HOMOMORPHISM_IN_CARRIER</a>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<m c=5>!</m><v>T'</v> <v>z</v>. <v>z</v> <m c=21>IN</m> <a s=34>beal_prof_shape_x</a> <v>T'</v> (r:(<a s=197>idx</a>)<a s=198>ring</a>)
+           <m c=8>==&gt;</m> <a s=214>beal_prof_shape_vec</a> <v>T'</v> r <v>z</v> <m c=21>IN</m>
+               <a s=218>group_carrier</a> (<a s=219>beal_prof_shape_group</a> <v>T'</v> r)`</t>
+  (<m c=51>LABEL_TAC</m> <g>"vc"</g>) <m c=33>THENL</m>
+   [<m c=17>SIMP_TAC</m>[<a s=220>BEAL_PROF_SHAPE_CODE_VEC</a>]; <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=28>ASM_SMT_TAC</m>[<a s=61>BEAL_PROF_SHAPE_BILIN_XF_IN</a>; <a s=220>BEAL_PROF_SHAPE_CODE_VEC</a>; <a s=221>RING_MUL</a>;
+    <a s=222>BEAL_PROF_SHAPE_SCALE_MUL_APPLY</a>;
+    <a s=223>BEAL_PROF_SHAPE_BILIN_SCALE_L</a>; <a s=224>BEAL_PROF_SHAPE_BILIN_SCALE_R</a>]);;
+
+<c>(* One term of the localized product                                         *)</c>
+<k>let</k> <d s=225>BEAL_LM_H_TERM</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) (<v>D</v>:<a s=112>beal_cut</a>) <v>si</v> <v>sj</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>W</v> <v>s</v> <v>t</v> <v>b</v> <v>u</v> <v>v</v> <v>z</v> <v>c</v> <v>d</v> <v>x</v> <v>y</v>.
+           <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+           <a s=58>beal_prof_shape_bilin</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>si</v> (<a s=135>beal_cut_i</a> <v>D</v>) <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>sj</v> (<a s=135>beal_cut_i</a> <v>D</v>) <m c=7>/\</m>
+           <a s=113>beal_prof_is_band</a> <v>s</v> <m c=7>/\</m>
+           <a s=226>beal_lm_h_pair</a> <v>si</v> <v>sj</v> (<a s=114>beal_cut_j</a> <v>D</v>) <v>z</v> <m c=7>/\</m>
+           (<m c=5>!</m><v>r</v>. <v>r</v> <m c=21>IN</m> <v>s</v> <m c=8>==&gt;</m> <a s=227>beal_lm_h_pair_reaches</a> <v>z</v> <v>r</v> <v>t</v>) <m c=7>/\</m>
+           <a s=121>beal_lm_g_score</a> <v>Lm</v> <v>c</v> <v>u</v> <m c=7>/\</m>
+           <a s=121>beal_lm_g_score</a> <v>Lm</v> <v>d</v> <v>v</v> <m c=7>/\</m>
+           <m c=19>&amp;</m>0 <m c=29>&lt;</m> <a s=228>beal_lm_h_demand_score</a> (<a s=229>beal_lm_h_pair_left</a> <v>z</v>) <m c=54>+</m> <v>u</v> <m c=7>/\</m>
+           <a s=79>beal_pc_world_has</a> <v>W</v>
+           (<a s=80>beal_lm_g_q</a> <v>Lm</v> <v>si</v> <v>S</v> <v>b</v> (<a s=236>beal_lm_h_demand_height</a> (<a s=229>beal_lm_h_pair_left</a> <v>z</v>))
+            (<a s=228>beal_lm_h_demand_score</a> (<a s=229>beal_lm_h_pair_left</a> <v>z</v>) <m c=54>+</m> <v>u</v>))
+           <v>x</v> <m c=7>/\</m>
+           <m c=19>&amp;</m>0 <m c=29>&lt;</m> <a s=228>beal_lm_h_demand_score</a> (<a s=237>beal_lm_h_pair_right</a> <v>z</v>) <m c=54>+</m> <v>v</v> <m c=7>/\</m>
+           <a s=79>beal_pc_world_has</a> <v>W</v>
+           (<a s=80>beal_lm_g_q</a> <v>Lm</v> <v>sj</v> <v>S'</v> <v>b</v> (<a s=236>beal_lm_h_demand_height</a> (<a s=237>beal_lm_h_pair_right</a> <v>z</v>))
+            (<a s=228>beal_lm_h_demand_score</a> (<a s=237>beal_lm_h_pair_right</a> <v>z</v>) <m c=54>+</m> <v>v</v>))
+           <v>y</v>
+           <m c=8>==&gt;</m> <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=136>beal_lm_layer</a> <v>Lm</v> <v>D</v> <v>S''</v> <v>b</v> (<a s=137>beal_prof_rise</a> <v>b</v> <v>t</v> <v>s</v>))
+                 (<a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> (<a s=12>beal_lm_h_scale</a> <v>Lm</v> <v>S</v> <v>c</v> <v>x</v>)
+                  (<a s=12>beal_lm_h_scale</a> <v>Lm</v> <v>S'</v> <v>d</v> <v>y</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=91>BEAL_LM_BOSE_LAWS_TO_QUERY_LAWS</a> <m c=24>o</m>
+    <m c=25>MATCH_MP</m> <a s=92>BEAL_BOSE_LAWS</a>) <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=104>BEAL_LM_SERIES</a>) <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<k>fun</k> lm -&gt;
+    <k>let</k> q = <m c=25>MATCH_MP</m> <a s=238>BEAL_LM_G_Q</a> <a href="#L288">lm</a> <k>in</k>
+    <m c=55>EVERY_ASSUM</m>(<k>fun</k> th -&gt; <k>try</k> <m c=56>STRIP_ASSUME_TAC</m>(<m c=25>MATCH_MP</m> <a s=243>BEAL_LM_SCREEN_NORMAL</a>
+      (<m c=57>CONJ</m> (<m c=58>PART_MATCH</m> <m c=59>rand</m> <a href="#L289">q</a> (<m c=59>rand</m>(<m c=60>rator</m>(<m c=61>concl</m> <a href="#L290">th</a>)))) <a href="#L290">th</a>))
+      <k>with</k> Failure _ -&gt; <m c=35>ALL_TAC</m>)) <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=12>MP_TAC</m> <m c=24>o</m> <m c=43>SPECL</m>
+   [<t>`W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>`</t>; <t>`<a s=135>beal_cut_i</a> D`</t>; <t>`S:<a s=14>beal_shape</a>`</t>;
+    <t>`S':<a s=14>beal_shape</a>`</t>; <t>`S'':<a s=14>beal_shape</a>`</t>; <t>`<a s=82>beal_cone_up</a> b`</t>;
+    <t>`<a s=254>beal_lm_h_pair_site</a> z`</t>;
+    <t>`<a s=228>beal_lm_h_demand_score</a> (<a s=229>beal_lm_h_pair_left</a> z) <m c=54>+</m> u`</t>;
+    <t>`<a s=228>beal_lm_h_demand_score</a> (<a s=237>beal_lm_h_pair_right</a> z) <m c=54>+</m> v`</t>; <t>`x:<a s=15>beal_lm_value</a>`</t>;
+    <t>`y:<a s=15>beal_lm_value</a>`</t>;
+    <t>`be:<a s=19>beal_shape_bilin</a>`</t>] <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=255>BEAL_LM_QUERY_LAWS_HAS_QUERY_BILIN</a>) <m c=9>THEN</m>
+  <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=62>BEAL_LM_H_INPUT</a>; <a s=256>BEAL_LM_H_PAIR_TEMP_LEFT</a>;
+      <a s=257>BEAL_LM_H_PAIR_TEMP_RIGHT</a>];
+    <m c=62>DISCH_TAC</m>] <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m>
+   [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`D:<a s=112>beal_cut</a>`</t>; <t>`S'':<a s=14>beal_shape</a>`</t>;
+    <t>`W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>`</t>; <t>`s:<m c=18>real</m>-&gt;<m c=64>bool</m>`</t>; <t>`b:<m c=18>real</m>`</t>;
+    <t>`<a s=264>beal_lm_h_pair_height</a> z`</t>; <t>`t:<m c=18>real</m>`</t>;
+    <t>`(<a s=228>beal_lm_h_demand_score</a> (<a s=229>beal_lm_h_pair_left</a> z) <m c=54>+</m> u) <m c=54>+</m>
+     (<a s=228>beal_lm_h_demand_score</a> (<a s=237>beal_lm_h_pair_right</a> z) <m c=54>+</m> v)`</t>;
+    <t>`<a s=254>beal_lm_h_pair_site</a> z`</t>;
+    <t>`<a s=201>ring_mul</a> (<a s=265>beal_cone_pm_ring</a> (<a s=266>beal_lm_pm</a> (Lm:<a s=13>beal_lm</a>))) c d`</t>; <t>`u <m c=54>+</m> v`</t>;
+    <t>`\<v>i</v> (<v>w</v>:(B,(B)<a s=96>beal_lm_iota</a>)<m c=65>beal_pc_samples</m>).
+        <a s=20>beal_prof_shape_bilin_xf</a> S S' S'' be (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>)
+          (x <v>i</v> <v>w</v>) (y <v>i</v> <v>w</v>)`</t>]
+   <a s=111>BEAL_LM_H_OUTPUT</a>) <m c=9>THEN</m>
+  <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=269>BEAL_LM_H_PAIR_TEMP_LOWER</a>; <a s=270>BEAL_LM_G_SCORE_MUL</a>; <a s=271>beal_lm_h_pair_reaches</a>];
+    <m c=62>DISCH_TAC</m>] <m c=9>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=272>BEAL_PC_WORLD_HAS_CONGR</a> <m c=9>THEN</m>
+  <m c=66>MAP_EVERY</m> <m c=40>EXISTS_TAC</m>
+   [<t>`<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)`</t>; <t>`<a s=135>beal_cut_i</a> D`</t>;
+    <t>`\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S'' (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>)`</t>;
+    <t>`<a s=12>beal_lm_h_scale</a> (Lm:<a s=13>beal_lm</a>) S''
+       (<a s=201>ring_mul</a> (<a s=265>beal_cone_pm_ring</a> (<a s=266>beal_lm_pm</a> Lm)) c d)
+       (\<v>i</v> (<v>w</v>:(B,(B)<a s=96>beal_lm_iota</a>)<m c=65>beal_pc_samples</m>).
+          <a s=20>beal_prof_shape_bilin_xf</a> S S' S'' be (<a s=21>beal_lm_r</a> Lm <v>i</v>)
+            (x <v>i</v> <v>w</v>) (y <v>i</v> <v>w</v>))`</t>] <m c=9>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[<a s=275>BEAL_LM_SERIES_CLAUSES</a>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>] <m c=9>THEN</m>
+  <m c=10>REPEAT</m> <m c=46>CONJ_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=154>BEAL_LM_LAYER</a>; <a s=155>beal_lm_screen</a>];
+    <m c=28>ASM_SMT_TAC</m>[<a s=57>BEAL_LM_H_PRODUCT_VAL</a>; <a s=29>BEAL_LM_H_SCALE_VAL</a>];
+    <m c=12>MP_TAC</m>(<m c=26>ISPECL</m> [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`c:B`</t>] <a s=276>BEAL_LM_EVENTUALLY_MEM_S</a>) <m c=9>THEN</m>
+    <m c=12>MP_TAC</m>(<m c=26>ISPECL</m> [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`d:B`</t>] <a s=276>BEAL_LM_EVENTUALLY_MEM_S</a>) <m c=9>THEN</m>
+    <m c=67>RULE_ASSUM_TAC</m>(<m c=68>REWRITE_RULE</m>[<a s=281>beal_lm_g_score</a>]) <m c=9>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[<m c=69>IMP_IMP</m>;
+      <m c=70>GSYM</m> <a s=286>EVENTUALLY_AND</a>] <m c=9>THEN</m>
+    <m c=39>MATCH_MP_TAC</m>(<m c=68>REWRITE_RULE</m>[<m c=71>IMP_CONJ</m>] <a s=289>EVENTUALLY_MONO</a>) <m c=9>THEN</m>
+    <m c=72>X_GEN_TAC</m> <t>`i:(B)<a s=96>beal_lm_iota</a>`</t> <m c=9>THEN</m> <m c=6>REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<a s=7>beal_lm_h_scale</a>; <a s=17>beal_lm_h_product</a>; <m c=73>FUN_EQ_THM</m>] <m c=9>THEN</m>
+    <m c=72>X_GEN_TAC</m> <t>`w:(B,(B)<a s=96>beal_lm_iota</a>)<m c=65>beal_pc_samples</m>`</t> <m c=9>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<a s=294>beal_lm_g_sc</a>] <m c=9>THEN</m>
+    <m c=28>ASM_SMT_TAC</m>[<a s=295>BEAL_LM_RED_MUL</a>; <a s=196>BEAL_LM_H_BINARY_SCALE_BILIN</a>; <a s=37>beal_pc_val</a>; <a s=296>BEAL_LM_RED</a>]]);;
+
+<k>let</k> <d s=297>BEAL_LM_H_BINARY_PRODUCT_ADD</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>Lm</v>:<a s=13>beal_lm</a>) <v>S</v> <v>S'</v> <v>S''</v> <v>be</v>.
+     <a s=58>beal_prof_shape_bilin</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v>
+     <m c=8>==&gt;</m> (<m c=5>!</m><v>x1</v> <v>x2</v> <v>y</v>.
+            <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>x1</v> <m c=7>/\</m>
+            <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>x2</v> <m c=7>/\</m>
+            <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S'</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>y</v>
+            <m c=8>==&gt;</m> <a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v>
+                  (<a s=298>beal_pc_val_add</a> (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>x1</v> <v>x2</v>) <v>y</v> =
+                <a s=298>beal_pc_val_add</a> (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>S''</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>))
+                  (<a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x1</v> <v>y</v>)
+                  (<a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x2</v> <v>y</v>)) <m c=7>/\</m>
+         (<m c=5>!</m><v>x</v> <v>y1</v> <v>y2</v>.
+            <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>x</v> <m c=7>/\</m>
+            <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S'</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>y1</v> <m c=7>/\</m>
+            <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> <v>S'</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>y2</v>
+            <m c=8>==&gt;</m> <a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v>
+                  (<a s=298>beal_pc_val_add</a> (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>S'</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>y1</v> <v>y2</v>) =
+                <a s=298>beal_pc_val_add</a> (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>S''</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>))
+                  (<a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v> <v>y1</v>)
+                  (<a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v> <v>y2</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=74>GEN_TAC</m> <m c=9>THEN</m> <m c=62>DISCH_TAC</m> <m c=9>THEN</m> <m c=46>CONJ_TAC</m> <m c=9>THEN</m> <m c=10>REPEAT</m> <m c=74>GEN_TAC</m> <m c=9>THEN</m>
+  <m c=6>REWRITE_TAC</m>[<a s=37>beal_pc_val</a>] <m c=9>THEN</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=6>REWRITE_TAC</m>[<a s=17>beal_lm_h_product</a>; <a s=301>beal_pc_val_add</a>; <m c=73>FUN_EQ_THM</m>] <m c=9>THEN</m>
+  <m c=28>ASM_SMT_TAC</m>[<a s=202>BEAL_PROF_SHAPE_BILIN_XF</a>; <a s=51>group_homomorphism</a>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>]);;
+
+<k>let</k> <d s=302>BEAL_LM_H_LOCAL_TERM</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) (<v>D</v>:<a s=112>beal_cut</a>) <v>si</v> <v>sj</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>W</v> <v>s</v> <v>t</v> <v>u</v> <v>v</v> <v>f</v> <v>g</v> <v>M</v> <v>x</v> <v>y</v>.
+           <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+           <a s=58>beal_prof_shape_bilin</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>si</v> (<a s=135>beal_cut_i</a> <v>D</v>) <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>sj</v> (<a s=135>beal_cut_i</a> <v>D</v>) <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>u</v> <v>f</v> <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>v</v> <v>g</v> <m c=7>/\</m>
+           <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=168>beal_lm_raster</a> <v>Lm</v> <v>si</v> <v>S</v> <v>u</v> <v>f</v>) <v>x</v> <m c=7>/\</m>
+           <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=168>beal_lm_raster</a> <v>Lm</v> <v>sj</v> <v>S'</v> <v>v</v> <v>g</v>) <v>y</v> <m c=7>/\</m>
+           <a s=113>beal_prof_is_band</a> <v>s</v> <m c=7>/\</m>
+           <m c=75>FINITE</m> <v>M</v> <m c=7>/\</m>
+           (<m c=5>!</m><v>z</v>. <v>z</v> <m c=21>IN</m> <v>M</v> <m c=8>==&gt;</m> <a s=226>beal_lm_h_pair</a> <v>si</v> <v>sj</v> (<a s=114>beal_cut_j</a> <v>D</v>) <v>z</v>) <m c=7>/\</m>
+           (<m c=5>!</m><v>z</v> <v>r</v>. <v>z</v> <m c=21>IN</m> <v>M</v> <m c=7>/\</m> <v>r</v> <m c=21>IN</m> <v>s</v> <m c=8>==&gt;</m> <a s=227>beal_lm_h_pair_reaches</a> <v>z</v> <v>r</v> <v>t</v>) <m c=7>/\</m>
+           (<m c=5>!</m><v>r1</v> <v>r2</v>. <m c=19>&amp;</m>0 <m c=20>&lt;=</m> <v>r1</v> <m c=7>/\</m> <m c=19>&amp;</m>0 <m c=20>&lt;=</m> <v>r2</v> <m c=8>==&gt;</m> <m c=76>?</m><v>z</v>. <v>z</v> <m c=21>IN</m> <v>M</v> <m c=7>/\</m> <a s=307>beal_lm_h_demand_eligible</a>
+            (<a s=229>beal_lm_h_pair_left</a> <v>z</v>) <v>f</v> <v>r1</v> <m c=7>/\</m> <a s=307>beal_lm_h_demand_eligible</a> (<a s=237>beal_lm_h_pair_right</a> <v>z</v>) <v>g</v> <v>r2</v>)
+           <m c=8>==&gt;</m> <a s=308>eventually</a>
+                 (\<v>b</v>. <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=136>beal_lm_layer</a> <v>Lm</v> <v>D</v> <v>S''</v> <v>b</v> (<a s=137>beal_prof_rise</a> <v>b</v> <v>t</v> <v>s</v>))
+                  (<a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v> <v>y</v>))
+                 <a s=309>at_neginfinity</a>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=104>BEAL_LM_SERIES</a>) <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<k>fun</k> lm -&gt;
+    <k>let</k> l = <m c=25>MATCH_MP</m> (<m c=68>REWRITE_RULE</m>[<m c=71>IMP_CONJ</m>] <a s=310>BEAL_LM_RASTER_NORMAL</a>) <a href="#L392">lm</a> <k>in</k>
+    <m c=55>EVERY_ASSUM</m>(<k>fun</k> th -&gt;
+      <k>try</k> <m c=56>STRIP_ASSUME_TAC</m>(<m c=25>MATCH_MP</m> <a href="#L393">l</a> <a href="#L394">th</a>) <k>with</k> Failure _ -&gt; <m c=35>ALL_TAC</m>)) <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=56>STRIP_ASSUME_TAC</m> <m c=24>o</m> <m c=77>SPEC</m> <t>`Lm:<a s=13>beal_lm</a>`</t> <m c=24>o</m>
+    <m c=25>MATCH_MP</m> (<m c=78>ONCE_REWRITE_RULE</m>[<m c=79>SWAP_FORALL_THM</m>]
+      (<m c=80>GEN_ALL</m>(<m c=13>SPEC_ALL</m> <a s=297>BEAL_LM_H_BINARY_PRODUCT_ADD</a>)))) <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m>
+   [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`M:<a s=319>beal_lm_h_pair</a>-&gt;<m c=64>bool</m>`</t>; <t>`u:<m c=18>real</m>`</t>; <t>`f:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>;
+    <t>`<a s=229>beal_lm_h_pair_left</a>`</t>; <t>`W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>`</t>;
+    <t>`si:<a s=99>beal_sector</a>`</t>; <t>`S:<a s=14>beal_shape</a>`</t>] <a s=320>BEAL_LM_H_LOCALIZE</a>) <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m>
+   [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`M:<a s=319>beal_lm_h_pair</a>-&gt;<m c=64>bool</m>`</t>; <t>`v:<m c=18>real</m>`</t>; <t>`g:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>;
+    <t>`<a s=237>beal_lm_h_pair_right</a>`</t>; <t>`W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>`</t>;
+    <t>`sj:<a s=99>beal_sector</a>`</t>; <t>`S':<a s=14>beal_shape</a>`</t>] <a s=320>BEAL_LM_H_LOCALIZE</a>) <m c=9>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[<m c=69>IMP_IMP</m>; <m c=70>GSYM</m> <a s=286>EVENTUALLY_AND</a>] <m c=9>THEN</m>
+  <m c=39>MATCH_MP_TAC</m>(<m c=68>REWRITE_RULE</m>[<m c=71>IMP_CONJ</m>] <a s=289>EVENTUALLY_MONO</a>) <m c=9>THEN</m>
+  <m c=72>X_GEN_TAC</m> <t>`b:<m c=18>real</m>`</t> <m c=9>THEN</m> <m c=6>REWRITE_TAC</m>[] <m c=9>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=50>CONJUNCTS_THEN2</m> (<m c=51>LABEL_TAC</m> <g>"h2"</g>) (<m c=51>LABEL_TAC</m> <g>"h1"</g>)) <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=321>beal_pc_probe</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) (<a s=135>beal_cut_i</a> D)
+      (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S'' (<a s=21>beal_lm_r</a> Lm <v>i</v>))
+      (<a s=136>beal_lm_layer</a> Lm D S'' b (<a s=137>beal_prof_rise</a> b t s))`</t>
+  <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=154>BEAL_LM_LAYER</a>; <a s=155>beal_lm_screen</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=81>REMOVE_THEN</m> <g>"h1"</g> (<m c=12>MP_TAC</m> <m c=24>o</m> <m c=77>SPEC</m>
+   <t>`\<v>x'</v>:<a s=15>beal_lm_value</a>.
+       <a s=79>beal_pc_world_has</a> (W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>)
+         (<a s=136>beal_lm_layer</a> (Lm:<a s=13>beal_lm</a>) D S'' b (<a s=137>beal_prof_rise</a> b t s))
+         (<a s=18>beal_lm_h_product</a> Lm S S' S'' be <v>x'</v> y)`</t>) <m c=9>THEN</m>
+  <m c=6>REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=46>CONJ_TAC</m> <m c=33>THENL</m>
+     [<m c=28>ASM_SMT_TAC</m>[<a s=324>BEAL_PC_WORLD_HAS_ADD</a>];
+      <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=66>MAP_EVERY</m> <m c=72>X_GEN_TAC</m>
+     [<t>`r1:<m c=18>real</m>`</t>; <t>`c:B`</t>; <t>`k:<m c=18>real</m>`</t>; <t>`x1:<a s=15>beal_lm_value</a>`</t>] <m c=9>THEN</m>
+    <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+    <m c=32>SUBGOAL_THEN</m>
+     <t>`<a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> S (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>))
+        (\<v>i</v> (<v>w</v>:(B,(B)<a s=96>beal_lm_iota</a>)<m c=65>beal_pc_samples</m>).
+            <a s=16>beal_lm_g_sc</a> Lm S c <v>i</v> (x1 <v>i</v> <v>w</v>))`</t>
+    <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+     [<m c=28>ASM_SMT_TAC</m>[<a s=29>BEAL_LM_H_SCALE_VAL</a>; <a s=7>beal_lm_h_scale</a>];
+      <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=81>REMOVE_THEN</m> <g>"h2"</g> (<m c=12>MP_TAC</m> <m c=24>o</m> <m c=77>SPEC</m>
+     <t>`\<v>y'</v>:<a s=15>beal_lm_value</a>.
+         <a s=79>beal_pc_world_has</a> (W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>)
+           (<a s=136>beal_lm_layer</a> (Lm:<a s=13>beal_lm</a>) D S'' b (<a s=137>beal_prof_rise</a> b t s))
+           (<a s=18>beal_lm_h_product</a> Lm S S' S'' be
+              (\<v>i</v> <v>w</v>. <a s=16>beal_lm_g_sc</a> Lm S c <v>i</v> (x1 <v>i</v> <v>w</v>)) <v>y'</v>)`</t>) <m c=9>THEN</m>
+    <m c=6>REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+     [<m c=46>CONJ_TAC</m> <m c=33>THENL</m>
+       [<m c=28>ASM_SMT_TAC</m>[<a s=324>BEAL_PC_WORLD_HAS_ADD</a>];
+        <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+      <m c=66>MAP_EVERY</m> <m c=72>X_GEN_TAC</m>
+       [<t>`r2:<m c=18>real</m>`</t>; <t>`d:B`</t>; <t>`l:<m c=18>real</m>`</t>; <t>`y1:<a s=15>beal_lm_value</a>`</t>] <m c=9>THEN</m>
+      <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+      <m c=82>FIRST_X_ASSUM</m>(<m c=12>MP_TAC</m> <m c=24>o</m> <m c=43>SPECL</m> [<t>`r1:<m c=18>real</m>`</t>; <t>`r2:<m c=18>real</m>`</t>]) <m c=9>THEN</m>
+      <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+      <m c=37>DISCH_THEN</m>(<m c=83>X_CHOOSE_THEN</m> <t>`z:<a s=319>beal_lm_h_pair</a>`</t> <m c=56>STRIP_ASSUME_TAC</m>) <m c=9>THEN</m>
+      <m c=84>UNDISCH_TAC</m>
+       <t>`<a s=331>beal_lm_h_ready</a> (Lm:<a s=13>beal_lm</a>) (M:<a s=319>beal_lm_h_pair</a>-&gt;<m c=64>bool</m>) W si S f
+          <a s=229>beal_lm_h_pair_left</a> b r1 k x1`</t> <m c=9>THEN</m>
+      <m c=84>UNDISCH_TAC</m>
+       <t>`<a s=331>beal_lm_h_ready</a> (Lm:<a s=13>beal_lm</a>) (M:<a s=319>beal_lm_h_pair</a>-&gt;<m c=64>bool</m>) W sj S' g
+          <a s=237>beal_lm_h_pair_right</a> b r2 l y1`</t> <m c=9>THEN</m>
+      <m c=6>REWRITE_TAC</m>[<a s=332>beal_lm_h_ready</a>] <m c=9>THEN</m>
+      <m c=37>DISCH_THEN</m>(<m c=12>MP_TAC</m> <m c=24>o</m> <m c=77>SPEC</m> <t>`z:<a s=319>beal_lm_h_pair</a>`</t>) <m c=9>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+      <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+      <m c=37>DISCH_THEN</m>(<m c=12>MP_TAC</m> <m c=24>o</m> <m c=77>SPEC</m> <t>`z:<a s=319>beal_lm_h_pair</a>`</t>) <m c=9>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+      <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+      <m c=39>MATCH_MP_TAC</m>(<m c=68>REWRITE_RULE</m>[<a s=7>beal_lm_h_scale</a>] <a s=225>BEAL_LM_H_TERM</a>) <m c=9>THEN</m>
+      <m c=28>ASM_SMT_TAC</m>[];
+      <m c=37>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=9>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[]];
+    <m c=37>DISCH_THEN</m> <m c=39>MATCH_MP_TAC</m> <m c=9>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The bilinear profile rule.                                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=333>BEAL_LM_H_TAP_LE</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) <v>si</v> <v>S</v> <v>a</v> <v>u</v> <v>f</v>.
+           <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>u</v> <v>f</v> <m c=7>/\</m>
+           <v>a</v> <m c=20>&lt;=</m> <v>u</v>
+           <m c=8>==&gt;</m> <a s=334>beal_pc_probe_le</a>
+                 (<a s=335>beal_pc_probe_tap</a> (<a s=95>beal_lm_series</a> <v>Lm</v>) <v>si</v>
+                  (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) (<a s=82>beal_cone_up</a> <v>a</v>))
+                 (<a s=168>beal_lm_raster</a> <v>Lm</v> <v>si</v> <v>S</v> <v>u</v> <v>f</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m> <m c=45>TRANS_TAC</m> <a s=182>BEAL_PC_PROBE_LE_TRANS</a> <t>`<a s=335>beal_pc_probe_tap</a> (<a s=95>beal_lm_series</a>
+    (Lm:<a s=13>beal_lm</a>)) si (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> Lm <v>i</v>)) (<a s=82>beal_cone_up</a> u)`</t> <m c=9>THEN</m>
+  <m c=28>ASM_SMT_TAC</m>[<a s=336>BEAL_PC_PROBE_TAP_MONO</a>; <a s=337>BEAL_LM_G_UP_LE</a>; <a s=104>BEAL_LM_SERIES</a>; <a s=153>BEAL_LM_QUERY_GROUPS</a>;
+    <a s=338>BEAL_LM_TAP_LE_RASTER</a>]);;
+
+<c>(* a value of a member of the raster is at every floor below the floor of    *)</c>
+<c>(* the member                                                                *)</c>
+<k>let</k> <d s=339>BEAL_LM_H_RASTER_AT</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) <v>W</v> <v>si</v> <v>S</v> <v>a</v> <v>u</v> <v>f</v> <v>x</v>.
+        <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+        <a s=147>beal_prof_radial</a> <v>u</v> <v>f</v> <m c=7>/\</m>
+        <v>a</v> <m c=20>&lt;=</m> <v>u</v> <m c=7>/\</m>
+        <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=168>beal_lm_raster</a> <v>Lm</v> <v>si</v> <v>S</v> <v>u</v> <v>f</v>) <v>x</v>
+        <m c=8>==&gt;</m> <a s=340>beal_pc_world_at</a> (<a s=95>beal_lm_series</a> <v>Lm</v>) <v>W</v> (<a s=82>beal_cone_up</a> <v>a</v>) <v>x</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=104>BEAL_LM_SERIES</a>) <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<k>fun</k> lm -&gt; <m c=22>FIRST_ASSUM</m>(<m c=56>STRIP_ASSUME_TAC</m> <m c=24>o</m>
+    <m c=25>MATCH_MP</m> (<m c=25>MATCH_MP</m> (<m c=68>REWRITE_RULE</m>[<m c=71>IMP_CONJ</m>] <a s=310>BEAL_LM_RASTER_NORMAL</a>) <a href="#L498">lm</a>))) <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=79>beal_pc_world_has</a> (W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>)
+      (<a s=335>beal_pc_probe_tap</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) si
+         (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> Lm <v>i</v>)) (<a s=82>beal_cone_up</a> a)) x`</t>
+  <m c=12>MP_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=107>BEAL_PC_WORLD_HAS_MONO</a>; <a s=333>BEAL_LM_H_TAP_LE</a>];
+    <m c=14>ASM_SIMP_TAC</m>[<a s=341>BEAL_PC_WORLD_HAS_TAP</a>; <a s=153>BEAL_LM_QUERY_GROUPS</a>;
+      <a s=56>BEAL_PROF_SHAPE_XGROUP</a>]]);;
+
+<k>let</k> <d s=342>BEAL_LM_H_PRODUCT_LSC</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) (<v>D</v>:<a s=112>beal_cut</a>) <v>si</v> <v>sj</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>W</v> <v>a</v> <v>u</v> <v>v</v> <v>f</v> <v>g</v> <v>h</v> <v>x</v> <v>y</v>.
+           <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+           <a s=58>beal_prof_shape_bilin</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>u</v> <v>f</v> <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>v</v> <v>g</v> <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>a</v> <v>h</v> <m c=7>/\</m>
+           <v>a</v> <m c=20>&lt;=</m> <v>u</v> <m c=7>/\</m>
+           <v>a</v> <m c=20>&lt;=</m> <v>v</v> <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>si</v> (<a s=135>beal_cut_i</a> <v>D</v>) <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>sj</v> (<a s=135>beal_cut_i</a> <v>D</v>) <m c=7>/\</m>
+           <a s=343>beal_prof_energy_le</a> <v>si</v> <v>sj</v> (<a s=114>beal_cut_j</a> <v>D</v>) <v>f</v> <v>g</v> <v>h</v> <m c=7>/\</m>
+           (<m c=5>!</m><v>x</v> <v>y</v>. <v>y</v> <m c=29>&lt;</m> <v>f</v> <v>x</v> <m c=8>==&gt;</m> <m c=76>?</m><v>de</v>. <m c=19>&amp;</m>0 <m c=29>&lt;</m> <v>de</v> <m c=7>/\</m> <m c=5>!</m><v>x'</v>. <m c=85>abs</m> (<v>x'</v> <m c=30>-</m> <v>x</v>) <m c=29>&lt;</m> <v>de</v> <m c=8>==&gt;</m> <v>y</v> <m c=29>&lt;</m> <v>f</v> <v>x'</v>) <m c=7>/\</m>
+           (<m c=5>!</m><v>x</v> <v>y</v>. <v>y</v> <m c=29>&lt;</m> <v>g</v> <v>x</v> <m c=8>==&gt;</m> <m c=76>?</m><v>de</v>. <m c=19>&amp;</m>0 <m c=29>&lt;</m> <v>de</v> <m c=7>/\</m> <m c=5>!</m><v>x'</v>. <m c=85>abs</m> (<v>x'</v> <m c=30>-</m> <v>x</v>) <m c=29>&lt;</m> <v>de</v> <m c=8>==&gt;</m> <v>y</v> <m c=29>&lt;</m> <v>g</v> <v>x'</v>) <m c=7>/\</m>
+           <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=168>beal_lm_raster</a> <v>Lm</v> <v>si</v> <v>S</v> <v>u</v> <v>f</v>) <v>x</v> <m c=7>/\</m>
+           <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=168>beal_lm_raster</a> <v>Lm</v> <v>sj</v> <v>S'</v> <v>v</v> <v>g</v>) <v>y</v>
+           <m c=8>==&gt;</m> <a s=79>beal_pc_world_has</a> <v>W</v> (<a s=136>beal_lm_layer</a> <v>Lm</v> <v>D</v> <v>S''</v> <v>a</v> <v>h</v>)
+                 (<a s=18>beal_lm_h_product</a> <v>Lm</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>x</v> <v>y</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=104>BEAL_LM_SERIES</a>) <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<m c=5>!</m><v>T'</v>. <a s=348>beal_pc_groups</a> (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>T'</v> (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>))`</t>
+  <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=74>GEN_TAC</m> <m c=9>THEN</m> <m c=14>ASM_SIMP_TAC</m>[<a s=153>BEAL_LM_QUERY_GROUPS</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<m c=5>!</m><v>j</v>. <a s=321>beal_pc_probe</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) (<a s=135>beal_cut_i</a> D)
+          (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S'' (<a s=21>beal_lm_r</a> Lm <v>i</v>))
+          (<a s=136>beal_lm_layer</a> Lm D S'' a <v>j</v>)`</t>
+  <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=154>BEAL_LM_LAYER</a>; <a s=155>beal_lm_screen</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <c>(* the typing of x and y, and the taps *)</c>
+  <m c=22>FIRST_ASSUM</m>(<k>fun</k> lm -&gt;
+    <k>let</k> l = <m c=25>MATCH_MP</m> (<m c=68>REWRITE_RULE</m>[<m c=71>IMP_CONJ</m>] <a s=310>BEAL_LM_RASTER_NORMAL</a>) <a href="#L542">lm</a> <k>in</k>
+    <m c=55>EVERY_ASSUM</m>(<k>fun</k> th -&gt;
+      <k>try</k> <m c=56>STRIP_ASSUME_TAC</m>(<m c=25>MATCH_MP</m> <a href="#L543">l</a> <a href="#L544">th</a>) <k>with</k> Failure _ -&gt; <m c=35>ALL_TAC</m>)) <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=340>beal_pc_world_at</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>))
+      (W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>) (<a s=82>beal_cone_up</a> a)
+      (x:<a s=15>beal_lm_value</a>) <m c=7>/\</m>
+    <a s=340>beal_pc_world_at</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) W (<a s=82>beal_cone_up</a> a)
+      (y:<a s=15>beal_lm_value</a>)`</t> <m c=56>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=34>ASM_MESON_TAC</m>[<a s=339>BEAL_LM_H_RASTER_AT</a>]; <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=33>beal_pc_val</a> (\<v>i</v>. <a s=34>beal_prof_shape_x</a> S'' (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>))
+      (<a s=18>beal_lm_h_product</a> Lm S S' S'' be x y)`</t>
+  <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=39>MATCH_MP_TAC</m> <a s=57>BEAL_LM_H_PRODUCT_VAL</a> <m c=9>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[]; <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=349>beal_pc_world_typed</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>))
+      (W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>) (<a s=135>beal_cut_i</a> D)
+      (<a s=18>beal_lm_h_product</a> Lm S S' S'' be x y) <m c=7>/\</m>
+    <a s=340>beal_pc_world_at</a> (<a s=95>beal_lm_series</a> Lm) W (<a s=82>beal_cone_up</a> a)
+      (<a s=18>beal_lm_h_product</a> Lm S S' S'' be x y)`</t>
+  <m c=56>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=14>ASM_SIMP_TAC</m>[<a s=17>beal_lm_h_product</a>; <a s=350>BEAL_PC_WORLD_TYPED_MAP2</a>; <a s=351>BEAL_PC_WORLD_TYPED_MONO</a>;
+      <a s=352>BEAL_PC_WORLD_AT_MAP2</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=79>beal_pc_world_has</a> (W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>)
+      (<a s=335>beal_pc_probe_tap</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) (<a s=135>beal_cut_i</a> D)
+         (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S'' (<a s=21>beal_lm_r</a> Lm <v>i</v>)) (<a s=82>beal_cone_up</a> a))
+      (<a s=18>beal_lm_h_product</a> Lm S S' S'' be x y)`</t>
+  <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=14>ASM_SIMP_TAC</m>[<a s=341>BEAL_PC_WORLD_HAS_TAP</a>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=353>BEAL_PC_WORLD_HAS_OF_APPROX</a> <m c=9>THEN</m>
+  <m c=66>MAP_EVERY</m> <m c=40>EXISTS_TAC</m>
+   [<t>`<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)`</t>; <t>`<a s=135>beal_cut_i</a> D`</t>;
+    <t>`\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S'' (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>)`</t>] <m c=9>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=72>X_GEN_TAC</m> <t>`e:<m c=18>real</m>`</t> <m c=9>THEN</m> <m c=62>DISCH_TAC</m> <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m>
+   [<t>`<a s=354>beal_lm_mu_shape</a> (Lm:<a s=13>beal_lm</a>) (<a s=114>beal_cut_j</a> D) S'' (<m c=19>&amp;</m>1)`</t>; <t>`a:<m c=18>real</m>`</t>;
+    <t>`h:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>;
+    <t>`\<v>j</v>:<m c=18>real</m>-&gt;<m c=18>real</m>.
+        <a s=79>beal_pc_world_has</a> (W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>)
+          (<a s=136>beal_lm_layer</a> (Lm:<a s=13>beal_lm</a>) D S'' a <v>j</v>)
+          (<a s=18>beal_lm_h_product</a> Lm S S' S'' be x y)`</t>;
+    <t>`e:<m c=18>real</m>`</t>] <a s=355>BEAL_LM_G_APPROX_OF_LOCAL</a>) <m c=9>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=10>REPEAT</m> <m c=46>CONJ_TAC</m> <m c=33>THENL</m>
+     [<m c=14>ASM_SIMP_TAC</m>[<a s=356>BEAL_LM_G_SPECTRUM_MU_SHAPE</a>];
+      <m c=28>ASM_SMT_TAC</m>[<a s=357>BEAL_LM_LAYER_CONST</a>];
+      <m c=66>MAP_EVERY</m> <m c=72>X_GEN_TAC</m> [<t>`g1:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`g2:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>] <m c=9>THEN</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+      <m c=14>ASM_SIMP_TAC</m>[<m c=70>GSYM</m> <a s=358>BEAL_LM_LAYER_SUP</a>; <a s=359>BEAL_PC_WORLD_HAS_SUP</a>];
+      <m c=10>REPEAT</m> <m c=74>GEN_TAC</m> <m c=9>THEN</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+      <m c=12>MP_TAC</m>(<m c=26>ISPECL</m>
+       [<t>`si:<a s=99>beal_sector</a>`</t>; <t>`sj:<a s=99>beal_sector</a>`</t>; <t>`<a s=114>beal_cut_j</a> D`</t>; <t>`f:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>;
+        <t>`g:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`h:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`u:<m c=18>real</m>`</t>; <t>`v:<m c=18>real</m>`</t>; <t>`r:<m c=18>real</m>`</t>; <t>`t:<m c=18>real</m>`</t>]
+       <a s=360>BEAL_LM_H_FINITE_MENU</a>) <m c=9>THEN</m>
+      <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+      <m c=37>DISCH_THEN</m>(<m c=83>X_CHOOSE_THEN</m> <t>`s:<m c=18>real</m>-&gt;<m c=64>bool</m>`</t>
+       (<m c=83>X_CHOOSE_THEN</m> <t>`M:<a s=319>beal_lm_h_pair</a>-&gt;<m c=64>bool</m>`</t> <m c=56>STRIP_ASSUME_TAC</m>)) <m c=9>THEN</m>
+      <m c=12>MP_TAC</m>(<m c=13>SPEC_ALL</m> <a s=302>BEAL_LM_H_LOCAL_TERM</a>) <m c=9>THEN</m>
+      <m c=49>ASM_REWRITE_TAC</m>[<a s=361>EVENTUALLY_AT_NEGINFINITY</a>] <m c=9>THEN</m>
+      <m c=37>DISCH_THEN</m>(<m c=83>X_CHOOSE_THEN</m> <t>`b0:<m c=18>real</m>`</t> (<m c=12>MP_TAC</m> <m c=24>o</m> <m c=77>SPEC</m> <t>`min b0 a`</t>)) <m c=9>THEN</m>
+      <m c=6>REWRITE_TAC</m>[<m c=86>REAL_ARITH</m> <t>`min b0 a <m c=20>&lt;=</m> b0`</t>] <m c=9>THEN</m>
+      <m c=87>ABBREV_TAC</m> <t>`b = min b0 a`</t> <m c=9>THEN</m> <m c=62>DISCH_TAC</m> <m c=9>THEN</m>
+      <m c=32>SUBGOAL_THEN</m> <t>`b <m c=20>&lt;=</m> a`</t> <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+       [<m c=88>EXPAND_TAC</m> <g>"b"</g> <m c=9>THEN</m> <m c=89>REAL_ARITH_TAC</m>; <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+      <m c=32>SUBGOAL_THEN</m> <t>`<a s=147>beal_prof_radial</a> b (<a s=137>beal_prof_rise</a> b t s)`</t> <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+       [<m c=28>ASM_SMT_TAC</m>[<a s=148>BEAL_PROF_WINDOW_TO_RADIAL</a>; <a s=149>BEAL_PROF_IS_BAND_WINDOW_RISE</a>];
+        <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+      <m c=40>EXISTS_TAC</m> <t>`\<v>r</v>:<m c=18>real</m>. max a (<a s=137>beal_prof_rise</a> b t s <v>r</v>)`</t> <m c=9>THEN</m>
+      <m c=10>REPEAT</m> <m c=46>CONJ_TAC</m> <m c=33>THENL</m>
+       [<m c=14>ASM_SIMP_TAC</m>[<a s=376>BEAL_PROF_RADIAL_RAISE</a>; <m c=90>ETA_AX</m>];
+        <m c=12>MP_TAC</m>(<m c=26>ISPECL</m> [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`D:<a s=112>beal_cut</a>`</t>; <t>`S'':<a s=14>beal_shape</a>`</t>;
+                       <t>`b:<m c=18>real</m>`</t>; <t>`a:<m c=18>real</m>`</t>; <t>`<a s=137>beal_prof_rise</a> b t s`</t>]
+              <a s=379>BEAL_LM_LAYER_RAISE</a>) <m c=9>THEN</m>
+        <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m> <m c=37>DISCH_THEN</m>(<m c=42>SUBST1_TAC</m> <m c=24>o</m> <m c=91>SYM</m>) <m c=9>THEN</m>
+        <m c=49>ASM_REWRITE_TAC</m>[<a s=359>BEAL_PC_WORLD_HAS_SUP</a>];
+        <m c=40>EXISTS_TAC</m> <t>`de:<m c=18>real</m>`</t> <m c=9>THEN</m> <m c=28>ASM_SMT_TAC</m>[<a s=382>BEAL_PROF_RISE_OF_MEM</a>]]];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=83>X_CHOOSE_THEN</m> <t>`j:<m c=18>real</m>-&gt;<m c=18>real</m>`</t> <m c=56>STRIP_ASSUME_TAC</m>) <m c=9>THEN</m>
+  <m c=40>EXISTS_TAC</m> <t>`<a s=136>beal_lm_layer</a> (Lm:<a s=13>beal_lm</a>) D S'' a j`</t> <m c=9>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[] <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m> [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`D:<a s=112>beal_cut</a>`</t>; <t>`S'':<a s=14>beal_shape</a>`</t>;
+                 <t>`a:<m c=18>real</m>`</t>; <t>`h:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`j:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>]
+        <a s=383>BEAL_LM_LAYER_DEFECT</a>) <m c=9>THEN</m>
+  <m c=49>ASM_REWRITE_TAC</m>[<a s=275>BEAL_LM_SERIES_CLAUSES</a>] <m c=9>THEN</m> <m c=62>DISCH_TAC</m> <m c=9>THEN</m>
+  <a s=384>BEAL_LM_G_COMPLETE_ASYM_TAC</a>);;
+
+<k>let</k> <d s=385>BEAL_LM_H_BINARY_SEES_VAL</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m>(<v>L</v>:<a s=386>beal_series</a>) (<v>A</v>:I-&gt;<a s=387>beal_env</a>) <v>R</v> <v>W</v> <v>x</v>.
+        <a s=388>beal_pc_read</a> <v>L</v> <v>A</v> <v>R</v> <m c=7>/\</m> <a s=389>beal_pc_world_sees</a> <v>W</v> <v>R</v> <v>x</v>
+        <m c=8>==&gt;</m> <a s=33>beal_pc_val</a> (\<v>i</v>. <a s=390>beal_cone_env_carrier</a> (<v>A</v> <v>i</v>)) <v>x</v>`</t>,
+  <m c=6>REWRITE_TAC</m>[<a s=391>beal_pc_world_sees</a>] <m c=9>THEN</m> <m c=92>MESON_TAC</m>[<a s=394>BEAL_PC_READ_NORMAL</a>]);;
+
+<c>(* The bilinear profile rule for measurable inputs                           *)</c>
+<k>let</k> <d s=395>BEAL_LM_H_READ_PRODUCT_LE</d> = <m c=4>prove</m>
+ (<t>`<m c=5>!</m><v>p</v> (<v>Lm</v>:<a s=13>beal_lm</a>) (<v>D</v>:<a s=112>beal_cut</a>) <v>si</v> <v>sj</v> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <v>a</v> <v>u</v> <v>v</v> <v>f</v> <v>g</v> <v>h</v> <v>A</v> <v>x</v> <v>y</v>.
+           <a s=30>beal_lm_local_model</a> <v>p</v> <v>Lm</v> <m c=7>/\</m>
+           <a s=58>beal_prof_shape_bilin</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>u</v> <v>f</v> <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>v</v> <v>g</v> <m c=7>/\</m>
+           <a s=147>beal_prof_radial</a> <v>a</v> <v>h</v> <m c=7>/\</m>
+           <v>a</v> <m c=20>&lt;=</m> <v>u</v> <m c=7>/\</m>
+           <v>a</v> <m c=20>&lt;=</m> <v>v</v> <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>si</v> (<a s=135>beal_cut_i</a> <v>D</v>) <m c=7>/\</m>
+           <a s=65>beal_cone_sector_le</a> <v>sj</v> (<a s=135>beal_cut_i</a> <v>D</v>) <m c=7>/\</m>
+           <a s=343>beal_prof_energy_le</a> <v>si</v> <v>sj</v> (<a s=114>beal_cut_j</a> <v>D</v>) <v>f</v> <v>g</v> <v>h</v> <m c=7>/\</m>
+           <a s=396>beal_pc_envs</a> <v>A</v> <m c=7>/\</m>
+           (<m c=5>!</m><v>i</v> <v>w</v>. <v>w</v> <m c=21>IN</m> <a s=390>beal_cone_env_carrier</a> (<v>A</v> <v>i</v>) <m c=8>==&gt;</m> <v>x</v> <v>i</v> <v>w</v> <m c=21>IN</m> <a s=34>beal_prof_shape_x</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <m c=7>/\</m>
+           (<m c=5>!</m><v>i</v> <v>w</v>. <v>w</v> <m c=21>IN</m> <a s=390>beal_cone_env_carrier</a> (<v>A</v> <v>i</v>) <m c=8>==&gt;</m> <v>y</v> <v>i</v> <v>w</v> <m c=21>IN</m> <a s=34>beal_prof_shape_x</a> <v>S'</v>
+            (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <m c=7>/\</m>
+           <a s=308>eventually</a> (\<v>i</v>. <a s=397>beal_cone_env_typed</a> (<v>A</v> <v>i</v>) <v>si</v> (<v>x</v> <v>i</v>)) <a s=398>beal_lm_u</a> <m c=7>/\</m>
+           <a s=308>eventually</a> (\<v>i</v>. <a s=397>beal_cone_env_typed</a> (<v>A</v> <v>i</v>) <v>sj</v> (<v>y</v> <v>i</v>)) <a s=398>beal_lm_u</a> <m c=7>/\</m>
+           <a s=308>eventually</a>
+           (\<v>i</v>. <a s=397>beal_cone_env_typed</a> (<v>A</v> <v>i</v>) (<a s=135>beal_cut_i</a> <v>D</v>)
+            (\<v>w</v>. <a s=20>beal_prof_shape_bilin_xf</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>) (<v>x</v> <v>i</v> <v>w</v>) (<v>y</v> <v>i</v> <v>w</v>)))
+           <a s=398>beal_lm_u</a>
+           <m c=8>==&gt;</m> <a s=399>beal_pc_read_le</a>
+                 (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> <v>Lm</v>) (<a s=135>beal_cut_i</a> <v>D</v>)
+                  (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>S''</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>A</v> (<a s=136>beal_lm_layer</a> <v>Lm</v> <v>D</v> <v>S''</v> <v>a</v> <v>h</v>)
+                  (\<v>i</v> <v>w</v>. <a s=20>beal_prof_shape_bilin_xf</a> <v>S</v> <v>S'</v> <v>S''</v> <v>be</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>) (<v>x</v> <v>i</v> <v>w</v>) (<v>y</v> <v>i</v> <v>w</v>)))
+                 (<a s=401>beal_pc_read_sup</a>
+                  (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> <v>Lm</v>) <v>si</v>
+                   (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>S</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>A</v> (<a s=168>beal_lm_raster</a> <v>Lm</v> <v>si</v> <v>S</v> <v>u</v> <v>f</v>) <v>x</v>)
+                  (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> <v>Lm</v>) <v>sj</v>
+                   (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>S'</v> (<a s=21>beal_lm_r</a> <v>Lm</v> <v>i</v>)) <v>A</v> (<a s=168>beal_lm_raster</a> <v>Lm</v> <v>sj</v> <v>S'</v> <v>v</v> <v>g</v>)
+                   <v>y</v>))`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+  <m c=22>FIRST_ASSUM</m>(<m c=23>ASSUME_TAC</m> <m c=24>o</m> <m c=25>MATCH_MP</m> <a s=104>BEAL_LM_SERIES</a>) <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<m c=5>!</m><v>T'</v> <v>sk</v> <v>a'</v> <v>g'</v>. <a s=321>beal_pc_probe</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) <v>sk</v>
+              (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> <v>T'</v> (<a s=21>beal_lm_r</a> Lm <v>i</v>))
+              (<a s=168>beal_lm_raster</a> Lm <v>sk</v> <v>T'</v> <v>a'</v> <v>g'</v>)`</t>
+  <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=10>REPEAT</m> <m c=74>GEN_TAC</m> <m c=9>THEN</m> <m c=14>ASM_SIMP_TAC</m>[<a s=172>BEAL_LM_RASTER_SCREEN</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<a s=321>beal_pc_probe</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) (<a s=135>beal_cut_i</a> D)
+      (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S'' (<a s=21>beal_lm_r</a> Lm <v>i</v>))
+      (<a s=136>beal_lm_layer</a> Lm D S'' a h)`</t>
+  <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=154>BEAL_LM_LAYER</a>; <a s=155>beal_lm_screen</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`<m c=5>!</m><v>i</v> <v>w</v>. <v>w</v> <m c=21>IN</m> <a s=390>beal_cone_env_carrier</a> ((A:(B)<a s=96>beal_lm_iota</a>-&gt;<a s=387>beal_env</a>) <v>i</v>)
+          <m c=8>==&gt;</m> <a s=20>beal_prof_shape_bilin_xf</a> S S' S'' be (<a s=21>beal_lm_r</a> (Lm:<a s=13>beal_lm</a>) <v>i</v>)
+                (x <v>i</v> <v>w</v>) (y <v>i</v> <v>w</v>) <m c=21>IN</m> <a s=34>beal_prof_shape_x</a> S'' (<a s=21>beal_lm_r</a> Lm <v>i</v>)`</t>
+  <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=202>BEAL_PROF_SHAPE_BILIN_XF</a>; <a s=217>GROUP_HOMOMORPHISM_IN_CARRIER</a>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=32>SUBGOAL_THEN</m>
+   <t>`(<m c=5>!</m><v>f0</v>. <a s=388>beal_pc_read</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) A
+            (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> Lm) si
+               (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> Lm <v>i</v>)) A
+               (<a s=168>beal_lm_raster</a> Lm si S u <v>f0</v>) x)) <m c=7>/\</m>
+    (<m c=5>!</m><v>g0</v>. <a s=388>beal_pc_read</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) A
+            (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> Lm) sj
+               (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S' (<a s=21>beal_lm_r</a> Lm <v>i</v>)) A
+               (<a s=168>beal_lm_raster</a> Lm sj S' v <v>g0</v>) y)) <m c=7>/\</m>
+    <a s=388>beal_pc_read</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) A
+      (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> Lm) (<a s=135>beal_cut_i</a> D)
+         (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S'' (<a s=21>beal_lm_r</a> Lm <v>i</v>)) A
+         (<a s=136>beal_lm_layer</a> Lm D S'' a h)
+         (\<v>i</v> <v>w</v>. <a s=20>beal_prof_shape_bilin_xf</a> S S' S'' be (<a s=21>beal_lm_r</a> Lm <v>i</v>)
+                  (x <v>i</v> <v>w</v>) (y <v>i</v> <v>w</v>)))`</t>
+  <m c=56>STRIP_ASSUME_TAC</m> <m c=33>THENL</m>
+   [<m c=28>ASM_SMT_TAC</m>[<a s=402>BEAL_PC_PROBE_READ</a>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=14>ASM_SIMP_TAC</m>[<a s=403>BEAL_PC_READ_SUP</a>; <m c=26>ISPECL</m>
+   [<t>`<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)`</t>; <t>`A:(B)<a s=96>beal_lm_iota</a>-&gt;<a s=387>beal_env</a>`</t>]
+   <a s=404>BEAL_PC_READ_LE_IFF_UB_ZERO</a>] <m c=9>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=405>BEAL_PC_READ_UB_OF_APPROX</a> <m c=9>THEN</m>
+  <m c=72>X_GEN_TAC</m> <t>`e:<m c=18>real</m>`</t> <m c=9>THEN</m> <m c=62>DISCH_TAC</m> <m c=9>THEN</m> <m c=6>REWRITE_TAC</m>[<m c=93>REAL_ADD_LID</m>] <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m> [<t>`<a s=354>beal_lm_mu_shape</a> (Lm:<a s=13>beal_lm</a>) si S (<m c=19>&amp;</m>1)`</t>; <t>`u:<m c=18>real</m>`</t>;
+                 <t>`f:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`e <m c=94>/</m> <m c=19>&amp;</m>2`</t>] <a s=411>BEAL_LM_G_EXISTS_LSC</a>) <m c=9>THEN</m>
+  <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=14>ASM_SIMP_TAC</m>[<a s=412>REAL_HALF</a>; <a s=356>BEAL_LM_G_SPECTRUM_MU_SHAPE</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=83>X_CHOOSE_THEN</m> <t>`f':<m c=18>real</m>-&gt;<m c=18>real</m>`</t> <m c=56>STRIP_ASSUME_TAC</m>) <m c=9>THEN</m>
+  <m c=12>MP_TAC</m>(<m c=26>ISPECL</m> [<t>`<a s=354>beal_lm_mu_shape</a> (Lm:<a s=13>beal_lm</a>) sj S' (<m c=19>&amp;</m>1)`</t>; <t>`v:<m c=18>real</m>`</t>;
+                 <t>`g:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`e <m c=94>/</m> <m c=19>&amp;</m>2`</t>] <a s=411>BEAL_LM_G_EXISTS_LSC</a>) <m c=9>THEN</m>
+  <m c=36>ANTS_TAC</m> <m c=33>THENL</m>
+   [<m c=14>ASM_SIMP_TAC</m>[<a s=412>REAL_HALF</a>; <a s=356>BEAL_LM_G_SPECTRUM_MU_SHAPE</a>];
+    <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+  <m c=37>DISCH_THEN</m>(<m c=83>X_CHOOSE_THEN</m> <t>`g':<m c=18>real</m>-&gt;<m c=18>real</m>`</t> <m c=56>STRIP_ASSUME_TAC</m>) <m c=9>THEN</m>
+  <m c=39>MATCH_MP_TAC</m> <a s=413>BEAL_PC_READ_UB_WEAKEN</a> <m c=9>THEN</m>
+  <m c=40>EXISTS_TAC</m>
+   <t>`\<v>i</v>. <a s=414>beal_pc_probe_defect</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) si
+          (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> Lm <v>i</v>))
+          (<a s=168>beal_lm_raster</a> Lm si S u f') (<a s=168>beal_lm_raster</a> Lm si S u f) <v>i</v> <m c=54>+</m>
+        <a s=414>beal_pc_probe_defect</a> (<a s=95>beal_lm_series</a> Lm) sj
+          (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S' (<a s=21>beal_lm_r</a> Lm <v>i</v>))
+          (<a s=168>beal_lm_raster</a> Lm sj S' v g') (<a s=168>beal_lm_raster</a> Lm sj S' v g) <v>i</v>`</t> <m c=9>THEN</m>
+  <m c=46>CONJ_TAC</m> <m c=33>THENL</m>
+   [<m c=39>MATCH_MP_TAC</m> <a s=415>BEAL_PC_READ_UB_MONO</a> <m c=9>THEN</m>
+    <m c=66>MAP_EVERY</m> <m c=40>EXISTS_TAC</m>
+     [<t>`<a s=401>beal_pc_read_sup</a>
+         (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) si
+            (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> Lm <v>i</v>)) A
+            (<a s=168>beal_lm_raster</a> Lm si S u f') x)
+         (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> Lm) sj
+            (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S' (<a s=21>beal_lm_r</a> Lm <v>i</v>)) A
+            (<a s=168>beal_lm_raster</a> Lm sj S' v g') y)`</t>;
+      <t>`<a s=401>beal_pc_read_sup</a>
+         (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> (Lm:<a s=13>beal_lm</a>)) si
+            (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S (<a s=21>beal_lm_r</a> Lm <v>i</v>)) A
+            (<a s=168>beal_lm_raster</a> Lm si S u f) x)
+         (<a s=400>beal_pc_probe_read</a> (<a s=95>beal_lm_series</a> Lm) sj
+            (\<v>i</v>. <a s=100>beal_prof_shape_xgroup</a> S' (<a s=21>beal_lm_r</a> Lm <v>i</v>)) A
+            (<a s=168>beal_lm_raster</a> Lm sj S' v g) y)`</t>] <m c=9>THEN</m>
+    <m c=14>ASM_SIMP_TAC</m>[<a s=403>BEAL_PC_READ_SUP</a>; <a s=416>BEAL_PC_READ_LE_REFL</a>] <m c=9>THEN</m> <m c=46>CONJ_TAC</m> <m c=33>THENL</m>
+     [<m c=39>MATCH_MP_TAC</m> <a s=417>BEAL_PC_READ_UB_SUP</a> <m c=9>THEN</m> <m c=49>ASM_REWRITE_TAC</m>[<m c=90>ETA_AX</m>] <m c=9>THEN</m>
+      <m c=28>ASM_SMT_TAC</m>[<a s=418>BEAL_PC_PROBE_READ_UB</a>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>; <a s=275>BEAL_LM_SERIES_CLAUSES</a>];
+      <m c=35>ALL_TAC</m>] <m c=9>THEN</m>
+    <m c=6>REWRITE_TAC</m>[<a s=419>BEAL_PC_READ_LE_IFF</a>; <a s=420>BEAL_PC_WORLD_SEES_SUP</a>] <m c=9>THEN</m>
+    <m c=66>MAP_EVERY</m> <m c=72>X_GEN_TAC</m>
+     [<t>`W:(B,(B)<a s=96>beal_lm_iota</a>)<m c=27>beal_pc_world</m>`</t>; <t>`x0:<a s=15>beal_lm_value</a>`</t>] <m c=9>THEN</m>
+    <m c=37>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=12>MP_TAC</m> <a href="#L760">th</a> <m c=9>THEN</m>
+     <m c=32>SUBGOAL_THEN</m>
+      <t>`<a s=33>beal_pc_val</a> (\<v>i</v>. <a s=390>beal_cone_env_carrier</a> ((A:(B)<a s=96>beal_lm_iota</a>-&gt;<a s=387>beal_env</a>) <v>i</v>))
+         (x0:<a s=15>beal_lm_value</a>)`</t> <m c=23>ASSUME_TAC</m> <m c=33>THENL</m>
+      [<m c=12>MP_TAC</m>(<m c=53>CONJUNCT1</m> <a href="#L760">th</a>) <m c=9>THEN</m> <m c=34>ASM_MESON_TAC</m>[<a s=385>BEAL_LM_H_BINARY_SEES_VAL</a>];
+       <m c=35>ALL_TAC</m>]) <m c=9>THEN</m>
+    <m c=14>ASM_SIMP_TAC</m>[<a s=421>BEAL_PC_WORLD_SEES_READ</a>; <a s=56>BEAL_PROF_SHAPE_XGROUP</a>;
+      <a s=275>BEAL_LM_SERIES_CLAUSES</a>] <m c=9>THEN</m>
+    <m c=11>STRIP_TAC</m> <m c=9>THEN</m>
+    <m c=39>MATCH_MP_TAC</m>(<m c=68>REWRITE_RULE</m>[<a s=22>BEAL_LM_H_PRODUCT</a>] <a s=342>BEAL_LM_H_PRODUCT_LSC</a>) <m c=9>THEN</m>
+    <m c=66>MAP_EVERY</m> <m c=40>EXISTS_TAC</m>
+     [<t>`p:<m c=63>num</m>`</t>; <t>`si:<a s=99>beal_sector</a>`</t>; <t>`sj:<a s=99>beal_sector</a>`</t>; <t>`u:<m c=18>real</m>`</t>; <t>`v:<m c=18>real</m>`</t>;
+      <t>`f':<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`g':<m c=18>real</m>-&gt;<m c=18>real</m>`</t>] <m c=9>THEN</m>
+    <m c=28>ASM_SMT_TAC</m>[<a s=422>BEAL_PROF_ENERGY_LE_MONO</a>];
+    <m c=12>MP_TAC</m>(<m c=26>ISPECL</m> [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`si:<a s=99>beal_sector</a>`</t>; <t>`S:<a s=14>beal_shape</a>`</t>;
+                   <t>`u:<m c=18>real</m>`</t>; <t>`f':<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`f:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>]
+          <a s=423>BEAL_LM_RASTER_DEFECT</a>) <m c=9>THEN</m>
+    <m c=12>MP_TAC</m>(<m c=26>ISPECL</m> [<t>`p:<m c=63>num</m>`</t>; <t>`Lm:<a s=13>beal_lm</a>`</t>; <t>`sj:<a s=99>beal_sector</a>`</t>; <t>`S':<a s=14>beal_shape</a>`</t>;
+                   <t>`v:<m c=18>real</m>`</t>; <t>`g':<m c=18>real</m>-&gt;<m c=18>real</m>`</t>; <t>`g:<m c=18>real</m>-&gt;<m c=18>real</m>`</t>]
+          <a s=423>BEAL_LM_RASTER_DEFECT</a>) <m c=9>THEN</m>
+    <m c=49>ASM_REWRITE_TAC</m>[<a s=275>BEAL_LM_SERIES_CLAUSES</a>] <m c=9>THEN</m> <m c=10>REPEAT</m> <m c=62>DISCH_TAC</m> <m c=9>THEN</m>
+    <a s=384>BEAL_LM_G_COMPLETE_ASYM_TAC</a>]);;
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[816,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[632,"beal_local_model.ml.html"],[833,"beal_profile_shape.ml.html"],[297,"beal_bose_query.ml.html"],[824,"beal_profile_raster_basic.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2912,"../../hol-light/simp.ml.html"],[800,"beal_probe_calculus_series.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2911,"../../hol-light/sets.ml.html"],[388,"beal_cone_sector.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[738,"beal_probe_calculus_definitions.ml.html"],[2891,"../../hol-light/lib.ml.html"],[284,"beal_bose.ml.html"],[290,"beal_bose_existence.ml.html"],[798,"beal_probe_calculus_saturation_world.ml.html"],[785,"beal_probe_calculus_reading_laws_a.ml.html"],[2913,"../../hol-light/smt.ml.html"],[397,"beal_cut.ml.html"],[822,"beal_profile_radial.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[830,"beal_profile_raster_laws.ml.html"],[2896,"../../hol-light/meson.ml.html"],[823,"beal_profile_raster.ml.html"],[786,"beal_probe_calculus_reading_laws_b.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2906,"../../hol-light/real.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[819,"beal_profile_product_separation.ml.html"],[818,"beal_profile_product_localize.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2900,"../../hol-light/nums.ml.html"],[385,"beal_cone_price_model.ml.html"],[794,"beal_probe_calculus_saturation_samples.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2868,"../../hol-light/class.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[811,"beal_profile_energy.ml.html"],[826,"beal_profile_raster_density.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[825,"beal_profile_raster_complete.ml.html"],[375,"beal_cone_environment.ml.html"],[787,"beal_probe_calculus_reading_laws_c.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,100,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,101,16],[7,230,76],[8,132,101],[9,270,26],[10,765,73],[4,106,1],[4,107,17],[8,143,103],[8,302,100],[7,248,69],[4,115,2],[0,6709,747],[11,907,115],[0,4917,6043],[12,244,70],[0,7614,820],[13,666,55],[4,122,3],[7,255,71],[0,4771,6041],[12,98,68],[14,81,16],[8,267,95],[0,4832,6042],[12,159,69],[14,80,4],[0,5936,640],[11,134,8],[0,5985,648],[11,183,16],[0,6490,721],[11,688,89],[0,6248,690],[11,446,58],[0,4950,579],[12,277,34],[10,770,58],[0,7686,841],[13,738,76],[15,3484,341],[0,47584,4886],[16,116,15],[0,47721,4916],[16,253,45],[8,839,67],[4,132,4],[8,231,91],[0,7680,838],[13,732,73],[8,990,75],[4,145,5],[3,1694,266],[0,39778,6278],[17,123,48],[18,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[18,75,564],[19,274,273],[0,29920,6079],[0,44686,6161],[20,44818,2800],[0,47507,6189],[16,39,680],[17,114,47],[17,188,51],[21,124,59],[10,478,71],[9,124,23],[17,185,50],[0,6075,670],[11,273,38],[0,6051,664],[11,249,32],[0,98,109],[22,28,7],[0,5702,629],[6,501,17],[23,665,25],[24,75,0],[0,4967,581],[12,294,36],[9,91,19],[7,101,75],[25,97,46],[25,101,47],[17,74,60],[8,274,96],[26,798,71],[0,27784,2842],[27,1875,62],[9,152,8],[9,244,17],[23,461,12],[26,655,53],[10,477,36],[23,512,16],[17,234,32],[4,165,6],[28,42,15],[29,98,56],[28,49,12],[18,78,565],[19,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[10,715,72],[18,122,571],[19,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[30,2662,1254],[18,130,572],[19,146,271],[0,29792,6077],[0,44741,6169],[31,68,376],[32,447,126],[28,46,11],[33,69,24],[29,105,57],[0,6507,724],[11,705,92],[0,5936,641],[11,134,9],[0,11267,1107],[34,979,70],[10,724,52],[0,5979,646],[11,177,14],[29,85,54],[29,130,8],[29,463,47],[26,775,69],[0,6564,732],[11,762,100],[9,160,9],[33,76,1],[35,135,3],[0,6441,711],[11,639,79],[0,4892,571],[12,219,26],[0,6384,705],[11,582,73],[0,6276,696],[11,474,64],[33,434,23],[3,1723,213],[0,39807,3811],[33,68,0],[35,307,25],[10,117,67],[36,1181,100],[28,54,5],[35,319,17],[23,473,13],[0,6206,685],[11,404,53],[0,4936,577],[12,263,32],[37,24,2],[0,40495,3880],[0,6405,706],[11,603,74],[26,852,75],[0,6340,699],[11,538,67],[33,97,3],[33,207,9],[10,158,6],[10,135,4],[10,116,0],[10,130,3],[29,376,35],[0,42349,4136],[38,1164,224],[0,42102,4097],[38,917,185],[4,224,7],[39,80,129],[40,37,2976],[40,45,2851],[8,283,97],[40,65,2856],[8,954,74],[0,7623,824],[13,675,59],[0,6422,707],[11,620,75],[0,6046,663],[11,244,31],[0,92,106],[22,22,4],[8,617,52],[0,4797,558],[12,124,13],[8,260,94],[8,180,87],[8,919,72],[15,3705,365],[15,30,1525],[8,167,84],[8,800,63],[40,114,15],[8,450,41],[8,682,54],[8,706,55],[4,260,8],[41,113,25],[41,149,26],[42,189,15],[41,94,22],[18,105,570],[19,49,270],[0,29695,6076],[0,44716,6167],[30,2659,1253],[43,52,34],[42,186,14],[41,97,23],[10,483,37],[0,6072,669],[11,270,37],[0,6473,717],[11,671,85],[35,329,18],[0,4776,557],[12,103,12],[0,5648,627],[6,447,15],[0,1361,263],[44,410,41],[0,1356,262],[44,405,40],[0,1443,274],[44,492,52],[41,91,21],[23,584,21],[41,125,6],[41,133,7],[0,6234,689],[11,432,57],[0,29258,6269],[45,62,38],[0,1065,6264],[44,114,75],[41,100,24],[46,46,15],[7,239,66],[47,111,30],[47,115,31],[41,141,8],[10,739,54],[41,148,9],[26,667,55],[0,5994,651],[11,192,19],[9,146,7],[7,476,38],[0,6078,671],[11,276,39],[0,7592,811],[13,644,46],[10,714,50],[48,95,15],[0,7823,861],[0,4637,541],[49,373,43],[20,10879,927],[48,91,14],[0,7819,860],[20,10873,926],[0,6274,694],[11,472,62],[0,8952,937],[50,35,3],[10,764,57],[7,650,53],[7,597,47],[4,344,9],[14,92,19],[0,6320,697],[11,518,65],[14,91,7],[4,370,10],[0,47602,6205],[16,134,696],[0,4999,6044],[12,326,71],[42,206,16],[20,10833,2714],[51,2897,2533],[35,341,19],[0,4922,576],[12,249,31],[0,7596,813],[13,648,48],[48,233,34],[0,7961,880],[0,4989,584],[12,316,39],[41,87,28],[42,292,13],[21,142,63],[0,6093,673],[11,291,41],[26,689,58],[0,6500,723],[11,698,91],[0,6444,712],[11,642,80],[0,6260,692],[11,458,60],[42,219,17],[42,218,8],[4,473,11],[21,147,64],[21,193,72],[36,689,53],[10,489,38],[33,226,11],[4,489,12],[21,114,57],[26,748,66],[4,509,13],[52,25,6],[18,142,573],[3,1776,259],[0,39860,6152],[0,44753,6170],[14,72,14],[21,104,55],[26,293,12],[26,229,4],[26,401,25],[26,819,73],[35,98,21],[53,148,1],[10,420,33],[33,363,17],[33,411,21],[26,718,62],[41,373,20],[51,3054,401],[37,536,31],[37,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[54,557,40],[0,7696,844],[13,748,79],[0,7714,845],[13,766,80],[0,41286,3925],[0,43711,4287],[54,566,41],[38,101,13],[29,295,27],[0,8933,934],[50,16,0],[33,382,19],[0,4330,505],[49,66,7],[29,394,37],[33,421,22],[55,128,5],[4,631,14],[14,50,22],[56,145,95],[21,274,85],[21,127,60],[56,149,81],[21,126,6],[0,11269,1108],[34,981,71],[21,403,51],[4,638,15],[14,76,15],[56,666,91],[7,203,65],[21,278,86],[21,265,84],[21,281,87],[57,536,42],[57,460,33],[57,688,57],[57,885,78],[3,1720,207],[0,39804,3805],[3,1783,261],[0,39867,6154],[31,76,378],[53,204,2],[58,65,9],[57,851,74],[21,182,70],[57,819,72],[57,347,14],[57,873,77],[57,1410,110],[57,560,44],[57,600,49],[57,639,53],[52,41,2],[33,105,4]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[23,24],[25,26],[27,28],[31,32],[35,36],[38,39],[40,41],[42,43],[44,45],[46,47],[49,50],[52,53],[54,55],[59,60],[63,64],[66,67,68,69],[70,71,72,73,74],[75,76],[83,84],[85,86],[87,88],[89,90],[93,94],[97,98],[102,103],[115,116,117,118,119,120],[122,123,124,125,126,127,128],[129,130,131,132,133,134],[138,139],[140,141],[142,143],[145,146],[151,152],[156,157],[158,159],[160,161],[162,163],[165,166],[174,175],[176,177],[178,179],[180,181],[183,184],[192,193],[194,195],[203,204],[205,206],[207,208],[209,210],[212,213],[230,231,232,233,234,235],[239,240],[241,242],[244,245],[246,247],[248,249],[250,251],[252,253],[258,259],[260,261],[262,263],[267,268],[273,274],[277,278],[279,280],[282,283],[284,285],[287,288],[290,291],[292,293],[299,300],[303,304],[305,306],[311,312],[313,314],[315,316],[317,318],[322,323],[325,326],[327,328],[329,330],[344,345,346,347],[362,363,364,365,366,367],[368,369],[370,371],[372,373,374,375],[377,378],[380,381],[392,393],[406,407],[408,409,410]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

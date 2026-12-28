@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_polar_retraction.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_polar_retraction.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_polar_retraction.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (14)</summary><ul class="outline"><li class="k-definition"><a href="#L58" title="abc_polar_retraction">abc_polar_retraction</a></li>
+<li class="k-constant"><a href="#L59" title="abc_polar_retraction">abc_polar_retraction</a></li>
+<li class="k-definition"><a href="#L80" title="abc_polar_lin_form">abc_polar_lin_form</a></li>
+<li class="k-constant"><a href="#L81" title="abc_polar_lin_form">abc_polar_lin_form</a></li>
+<li class="k-definition"><a href="#L85" title="abc_polar_line_retraction">abc_polar_line_retraction</a></li>
+<li class="k-constant"><a href="#L86" title="abc_polar_line_retraction">abc_polar_line_retraction</a></li>
+<li class="k-definition"><a href="#L95" title="abc_polar_gen_weight">abc_polar_gen_weight</a></li>
+<li class="k-constant"><a href="#L96" title="abc_polar_gen_weight">abc_polar_gen_weight</a></li>
+<li class="k-definition"><a href="#L98" title="abc_polar_gen_cap">abc_polar_gen_cap</a></li>
+<li class="k-constant"><a href="#L99" title="abc_polar_gen_cap">abc_polar_gen_cap</a></li>
+<li class="k-definition"><a href="#L102" title="abc_polar_tri_retraction">abc_polar_tri_retraction</a></li>
+<li class="k-constant"><a href="#L103" title="abc_polar_tri_retraction">abc_polar_tri_retraction</a></li>
+<li class="k-definition"><a href="#L115" title="abc_polar_tri_retraction_statement">abc_polar_tri_retraction_statement</a></li>
+<li class="k-constant"><a href="#L116" title="abc_polar_tri_retraction_statement">abc_polar_tri_retraction_statement</a></li></ul></details>
+<details open><summary>Loads (4)</summary><ul><li><a href="../Tensor/lib_prelude.ml.html">Tensor/lib_prelude.ml</a></li><li><a href="../../hol-light/Library/ringtheory.ml.html">Library/ringtheory.ml</a></li><li><a href="abc_homogeneous.ml.html">ABC/abc_homogeneous.ml</a></li><li><a href="abc_polar_dual_pairing.ml.html">ABC/abc_polar_dual_pairing.ml</a></li></ul></details>
+<details><summary>Loaded by (6)</summary><ul><li><a href="abc_polar_linear_fold.ml.html">ABC/abc_polar_linear_fold.ml</a></li><li><a href="abc_polar_linear_square.ml.html">ABC/abc_polar_linear_square.ml</a></li><li><a href="abc_polar_linear_statement.ml.html">ABC/abc_polar_linear_statement.ml</a></li><li><a href="abc_polar_retraction_api.ml.html">ABC/abc_polar_retraction_api.ml</a></li><li><a href="abc_polar_retraction_dilate.ml.html">ABC/abc_polar_retraction_dilate.ml</a></li><li><a href="abc_polar_retraction_triangular.ml.html">ABC/abc_polar_retraction_triangular.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="138"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Module retractions through a degree D respecting variable caps (the       *)</c>
+<c>(* module retraction formulation of paper section 5.2): a linear map L       *)</c>
+<c>(* from the channel polynomials K[I] to the source polynomials K[J] with     *)</c>
+<c>(* L 1 = 1, preserving weighted homogeneity, intertwining multiplication     *)</c>
+<c>(* by E j with multiplication by X j through degree D, and killing           *)</c>
+<c>(* X i ^ cap i. Special cases: linear forms (abc_polar_line_retraction) and  *)</c>
+<c>(* the Witt distribution presentation (abc_polar_tri_retraction), and the    *)</c>
+<c>(* statement of the triangular retraction theorem                            *)</c>
+<c>(* (abc_polar_tri_retraction_statement).                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - Polynomials, linear maps and weighted homogeneity as in                 *)</c>
+<c>(*   ABC/abc_homogeneous.ml and ABC/abc_polar_dual_pairing.ml: variable      *)</c>
+<c>(*   sets vI:A-&gt;bool and vJ:B-&gt;bool, L a HOL function with                   *)</c>
+<c>(*   abc_polar_poly_linear k vI vJ L, weighted homogeneity is                *)</c>
+<c>(*   abc_is_weighted_homogeneous (natural weights).                          *)</c>
+<c>(* - A retraction is a map L with the predicate                              *)</c>
+<c>(*   abc_polar_retraction k vI vJ wI wJ E D cap L; that one exists is        *)</c>
+<c>(*   ?L. abc_polar_retraction ... L. The typing of E (E j a polynomial on    *)</c>
+<c>(*   vI) is a hypothesis of the users, not part of the predicate.            *)</c>
+<c>(*   X i ^ cap i is ring_pow (poly_ring k vI).                               *)</c>
+<c>(* - The linear form of the column j of A is abc_polar_lin_form k vI A j,    *)</c>
+<c>(*   a ring_sum over the finite set vI.                                      *)</c>
+<c>(* - The generator weights and caps on the pairs x = (i,h) with h &lt; s are    *)</c>
+<c>(*   abc_polar_gen_weight p x = p EXP SND x and                              *)</c>
+<c>(*   abc_polar_gen_cap s p q x = q * p EXP ((s - 1) - SND x) (s is an        *)</c>
+<c>(*   explicit argument). The index set is II CROSS {h | h &lt; s} for a         *)</c>
+<c>(*   finite index set II.                                                    *)</c>
+<c>(* - abc_polar_tri_retraction II JJ p s E D q L is a retraction over         *)</c>
+<c>(*   integer_mod_ring p, on the variables II CROSS {h | h &lt; s} and           *)</c>
+<c>(*   JJ CROSS {h | h &lt; s}.                                                   *)</c>
+<c>(* - The statement of the triangular retraction theorem is the predicate     *)</c>
+<c>(*   abc_polar_tri_retraction_statement u v of universe sets u:A-&gt;bool,      *)</c>
+<c>(*   v:B-&gt;bool, in the place of a quantification over the index types: it    *)</c>
+<c>(*   quantifies over finite II SUBSET u, JJ SUBSET v. The typing of A, b     *)</c>
+<c>(*   (values in ring_carrier(integer_mod_ring p)) and E is explicit. The     *)</c>
+<c>(*   coefficient of E (j,h) at the variable (i,h) is                         *)</c>
+<c>(*   E (j,h) (monomial_var (i,h)). ABC_POLAR_TRI_RETRACTION_THEOREM          *)</c>
+<c>(*   (ABC/abc_polar_retraction_triangular.ml) proves it for all u, v.        *)</c>
+<c>(* Priority: num.                                                            *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../Tensor/lib_prelude.ml.html"><g>"Tensor/lib_prelude.ml"</g></a>;;
+<a s=2>needs</a> <a href="../../hol-light/Library/ringtheory.ml.html"><g>"Library/ringtheory.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_homogeneous.ml.html"><g>"ABC/abc_homogeneous.ml"</g></a>;;
+<a s=2>needs</a> <a href="abc_polar_dual_pairing.ml.html"><g>"ABC/abc_polar_dual_pairing.ml"</g></a>;;
+<m c=1>prioritize_real</m>();;
+<a s=5>prioritize_complex</a>();;
+<m c=2>prioritize_num</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Module retractions.                                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=8>abc_polar_retraction</d> = <m c=3>new_definition</m>
+ <t>`<d s=13>abc_polar_retraction</d> (k:K <a s=14>ring</a>) (vI:A-&gt;<m c=4>bool</m>) (vJ:B-&gt;<m c=4>bool</m>)
+     (wI:A-&gt;<m c=5>num</m>) (wJ:B-&gt;<m c=5>num</m>) (E:B-&gt;(A-&gt;<m c=5>num</m>)-&gt;K) (D:<m c=5>num</m>) (cap:A-&gt;<m c=5>num</m>)
+     (L:((A-&gt;<m c=5>num</m>)-&gt;K)-&gt;((B-&gt;<m c=5>num</m>)-&gt;K)) &lt;=&gt;
+        <a s=19>abc_polar_poly_linear</a> k vI vJ L <m c=6>/\</m>
+        L (<a s=22>poly_1</a> k) = <a s=22>poly_1</a> k <m c=6>/\</m>
+        (<m c=7>!</m><v>g</v> <v>d</v>. <v>g</v> <m c=8>IN</m> <a s=27>ring_carrier</a>(<a s=28>poly_ring</a> k vI) <m c=6>/\</m>
+               <a s=29>abc_is_weighted_homogeneous</a> k wI <v>g</v> <v>d</v>
+               <m c=9>==&gt;</m> <a s=29>abc_is_weighted_homogeneous</a> k wJ (L <v>g</v>) <v>d</v>) <m c=6>/\</m>
+        (<m c=7>!</m><v>j</v> <v>g</v> <v>d</v>. <v>j</v> <m c=8>IN</m> vJ <m c=6>/\</m> <v>g</v> <m c=8>IN</m> <a s=27>ring_carrier</a>(<a s=28>poly_ring</a> k vI) <m c=6>/\</m>
+                 <a s=29>abc_is_weighted_homogeneous</a> k wI <v>g</v> <v>d</v> <m c=6>/\</m> wJ <v>j</v> <m c=10>+</m> <v>d</v> <m c=11>&lt;=</m> D
+                 <m c=9>==&gt;</m> L (<a s=43>poly_mul</a> k (E <v>j</v>) <v>g</v>) =
+                     <a s=43>poly_mul</a> k (<a s=44>poly_var</a> k <v>j</v>) (L <v>g</v>)) <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v> <v>g</v>. <v>i</v> <m c=8>IN</m> vI <m c=6>/\</m> <v>g</v> <m c=8>IN</m> <a s=27>ring_carrier</a>(<a s=28>poly_ring</a> k vI)
+               <m c=9>==&gt;</m> L (<a s=43>poly_mul</a> k (<a s=45>ring_pow</a> (<a s=28>poly_ring</a> k vI) (<a s=44>poly_var</a> k <v>i</v>)
+                                           (cap <v>i</v>)) <v>g</v>) =
+                   <a s=46>poly_0</a> k)`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Linear forms and the linear-form retractions.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=47>abc_polar_lin_form</d> = <m c=3>new_definition</m>
+ <t>`<d s=48>abc_polar_lin_form</d> (k:K <a s=14>ring</a>) (vI:A-&gt;<m c=4>bool</m>) (A:A-&gt;B-&gt;K) (j:B) =
+        <a s=49>ring_sum</a> (<a s=28>poly_ring</a> k vI) vI
+                 (\<v>i</v>. <a s=43>poly_mul</a> k (<a s=50>poly_const</a> k (A <v>i</v> j)) (<a s=44>poly_var</a> k <v>i</v>))`</t>;;
+
+<k>let</k> <d s=51>abc_polar_line_retraction</d> = <m c=3>new_definition</m>
+ <t>`<d s=52>abc_polar_line_retraction</d> (k:K <a s=14>ring</a>) (vI:A-&gt;<m c=4>bool</m>) (vJ:B-&gt;<m c=4>bool</m>)
+     (A:A-&gt;B-&gt;K) (d:<m c=5>num</m>) (q:<m c=5>num</m>) (L:((A-&gt;<m c=5>num</m>)-&gt;K)-&gt;((B-&gt;<m c=5>num</m>)-&gt;K)) &lt;=&gt;
+        <a s=13>abc_polar_retraction</a> k vI vJ (\<v>i</v>. 1) (\<v>j</v>. 1)
+          (<a s=48>abc_polar_lin_form</a> k vI A) d (\<v>i</v>. q) L`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Generator weights and caps for the Witt distribution presentation.        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=53>abc_polar_gen_weight</d> = <m c=3>new_definition</m>
+ <t>`<d s=54>abc_polar_gen_weight</d> (p:<m c=5>num</m>) (x:A#<m c=5>num</m>) = p <m c=12>EXP</m> (<m c=13>SND</m> x)`</t>;;
+
+<k>let</k> <d s=59>abc_polar_gen_cap</d> = <m c=3>new_definition</m>
+ <t>`<d s=60>abc_polar_gen_cap</d> (s:<m c=5>num</m>) (p:<m c=5>num</m>) (q:<m c=5>num</m>) (x:A#<m c=5>num</m>) =
+        q <m c=14>*</m> p <m c=12>EXP</m> ((s <m c=15>-</m> 1) <m c=15>-</m> <m c=13>SND</m> x)`</t>;;
+
+<k>let</k> <d s=74>abc_polar_tri_retraction</d> = <m c=3>new_definition</m>
+ <t>`<d s=75>abc_polar_tri_retraction</d> (II:A-&gt;<m c=4>bool</m>) (JJ:B-&gt;<m c=4>bool</m>) (p:<m c=5>num</m>) (s:<m c=5>num</m>)
+     (E:B#<m c=5>num</m>-&gt;((A#<m c=5>num</m>)-&gt;<m c=5>num</m>)-&gt;<m c=16>int</m>) (D:<m c=5>num</m>) (q:<m c=5>num</m>)
+     (L:(((A#<m c=5>num</m>)-&gt;<m c=5>num</m>)-&gt;<m c=16>int</m>)-&gt;(((B#<m c=5>num</m>)-&gt;<m c=5>num</m>)-&gt;<m c=16>int</m>)) &lt;=&gt;
+        <a s=13>abc_polar_retraction</a> (<a s=78>integer_mod_ring</a> p)
+          (II <m c=17>CROSS</m> {h | h <m c=18>&lt;</m> s}) (JJ <m c=17>CROSS</m> {h | h <m c=18>&lt;</m> s})
+          (<a s=54>abc_polar_gen_weight</a> p) (<a s=54>abc_polar_gen_weight</a> p) E D
+          (<a s=60>abc_polar_gen_cap</a> s p q) L`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The triangular retraction statement.                                      *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=87>abc_polar_tri_retraction_statement</d> = <m c=3>new_definition</m>
+ <t>`<d s=88>abc_polar_tri_retraction_statement</d> (u:A-&gt;<m c=4>bool</m>) (v:B-&gt;<m c=4>bool</m>) &lt;=&gt;
+        <m c=7>!</m>II JJ p s d q D (A:A-&gt;B-&gt;<m c=16>int</m>) (b:B-&gt;A-&gt;<m c=16>int</m>)
+         (E:B#<m c=5>num</m>-&gt;((A#<m c=5>num</m>)-&gt;<m c=5>num</m>)-&gt;<m c=16>int</m>) L.
+          <m c=19>FINITE</m> II <m c=6>/\</m> II <m c=20>SUBSET</m> u <m c=6>/\</m> <m c=19>FINITE</m> JJ <m c=6>/\</m> JJ <m c=20>SUBSET</m> v <m c=6>/\</m> <m c=21>prime</m> p <m c=6>/\</m>
+          (<m c=7>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=8>IN</m> II <m c=6>/\</m> <v>j</v> <m c=8>IN</m> JJ
+                 <m c=9>==&gt;</m> A <v>i</v> <v>j</v> <m c=8>IN</m> <a s=27>ring_carrier</a>(<a s=78>integer_mod_ring</a> p) <m c=6>/\</m>
+                     b <v>j</v> <v>i</v> <m c=8>IN</m> <a s=27>ring_carrier</a>(<a s=78>integer_mod_ring</a> p)) <m c=6>/\</m>
+          (<m c=7>!</m><v>j</v> <v>l</v>. <v>j</v> <m c=8>IN</m> JJ <m c=6>/\</m> <v>l</v> <m c=8>IN</m> JJ
+                 <m c=9>==&gt;</m> <a s=49>ring_sum</a> (<a s=78>integer_mod_ring</a> p) II
+                       (\<v>i</v>. <a s=95>ring_mul</a> (<a s=78>integer_mod_ring</a> p) (b <v>j</v> <v>i</v>) (A <v>i</v> <v>l</v>)) =
+                     (if <v>j</v> = <v>l</v> then <a s=96>ring_1</a> (<a s=78>integer_mod_ring</a> p)
+                      else <a s=97>ring_0</a> (<a s=78>integer_mod_ring</a> p))) <m c=6>/\</m>
+          (<m c=7>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> JJ <m c=17>CROSS</m> {h | h <m c=18>&lt;</m> s}
+               <m c=9>==&gt;</m> E <v>x</v> <m c=8>IN</m> <a s=27>ring_carrier</a>(<a s=28>poly_ring</a> (<a s=78>integer_mod_ring</a> p)
+                                                 (II <m c=17>CROSS</m> {h | h <m c=18>&lt;</m> s})) <m c=6>/\</m>
+                   <a s=29>abc_is_weighted_homogeneous</a> (<a s=78>integer_mod_ring</a> p)
+                     (<a s=54>abc_polar_gen_weight</a> p) (E <v>x</v>)
+                     (<a s=54>abc_polar_gen_weight</a> p <v>x</v>)) <m c=6>/\</m>
+          (<m c=7>!</m><v>i</v> <v>j</v> <v>h</v>. <v>i</v> <m c=8>IN</m> II <m c=6>/\</m> <v>j</v> <m c=8>IN</m> JJ <m c=6>/\</m> <v>h</v> <m c=18>&lt;</m> s
+                   <m c=9>==&gt;</m> E (<v>j</v>,<v>h</v>) (<a s=98>monomial_var</a> (<v>i</v>,<v>h</v>)) = A <v>i</v> <v>j</v>) <m c=6>/\</m>
+          <a s=52>abc_polar_line_retraction</a> (<a s=78>integer_mod_ring</a> p) II JJ A d q L <m c=6>/\</m>
+          D DIV (p <m c=12>EXP</m> (s <m c=15>-</m> 1)) <m c=11>&lt;=</m> d
+          <m c=9>==&gt;</m> <m c=22>?</m><v>L'</v>. <a s=75>abc_polar_tri_retraction</a> II JJ p s E D q <v>L'</v>`</t>;;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[130,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2900,"../../hol-light/nums.ml.html"],[113,"abc_polar_dual_pairing.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[109,"abc_homogeneous.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,1757,225],[0,39841,3823],[4,14,0],[3,48,0],[0,38132,3598],[5,58,0],[0,5776,631],[0,27952,2870],[6,150,27],[7,575,19],[5,59,7],[8,37,2976],[0,1065,6264],[9,114,75],[0,29258,6269],[10,62,38],[11,86,65],[0,4771,6041],[12,98,68],[8,24205,2948],[0,4917,6043],[12,244,70],[0,47507,6189],[13,39,680],[8,45,2851],[8,24780,2955],[14,63,31],[0,4832,6042],[12,159,69],[15,105,570],[16,49,270],[0,29695,6076],[0,44716,6167],[17,2659,1253],[18,52,34],[15,75,564],[16,274,273],[0,29920,6079],[0,44686,6161],[19,44818,2800],[8,24217,2952],[8,24222,2953],[8,718,2862],[8,24202,2947],[5,80,1],[5,81,8],[8,859,2863],[8,24198,2946],[5,85,2],[5,86,9],[5,95,3],[5,96,10],[16,219,272],[0,29865,6078],[0,27873,6066],[6,71,71],[5,98,4],[5,99,11],[15,130,572],[16,146,271],[0,29792,6077],[0,44741,6169],[4,68,376],[20,447,126],[15,122,571],[16,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[17,2662,1254],[5,102,5],[5,103,12],[15,31,592],[0,44642,6279],[8,23052,2932],[0,50211,6217],[13,2743,708],[15,78,565],[16,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[5,115,6],[5,116,13],[0,47602,6205],[13,134,696],[0,47585,6201],[13,117,692],[15,2621,590],[0,47232,6187],[8,65,2856],[8,53,2853],[8,49,2852],[8,23711,2939],[0,4999,6044],[12,326,71]];window.HOLDOC_SETS=[[0,1],[3,4],[6,7],[9,10,11,12],[15,16],[17,18],[20,21],[23,24],[25,26],[30,31],[32,33,34,35,36,37],[38,39,40,41,42],[55,56],[57,58],[61,62,63,64,65,66],[67,68,69,70,71,72,73],[76,77],[79,80],[81,82,83,84,85,86],[89,90],[91,92],[93,94],[99,100]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

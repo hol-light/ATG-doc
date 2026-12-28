@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RH/rh_reflection_frob_read_propagation.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">RH/rh_reflection_frob_read_propagation.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/RH/rh_reflection_frob_read_propagation.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (9)</summary><ul class="outline"><li class="k-theorem"><a href="#L58" title="RH_BOSE_PRESS_FROB_ZPOW">RH_BOSE_PRESS_FROB_ZPOW</a></li>
+<li class="k-theorem"><a href="#L65" title="RH_BOSE_PRESS_FROB_SIGNAL_POW">RH_BOSE_PRESS_FROB_SIGNAL_POW</a></li>
+<li class="k-definition"><a href="#L89" title="rh_bose_press_frob_gseq">rh_bose_press_frob_gseq</a></li>
+<li class="k-constant"><a href="#L90" title="rh_bose_press_frob_gseq">rh_bose_press_frob_gseq</a></li>
+<li class="k-theorem"><a href="#L96" title="RH_BOSE_PRESS_FROB_GSEQ">RH_BOSE_PRESS_FROB_GSEQ</a></li>
+<li class="k-theorem"><a href="#L108" title="RH_BOSE_PRESS_FROB_GSEQ_READ">RH_BOSE_PRESS_FROB_GSEQ_READ</a></li>
+<li class="k-theorem"><a href="#L129" title="RH_BOSE_PRESS_FROB_DEFICIT">RH_BOSE_PRESS_FROB_DEFICIT</a></li>
+<li class="k-theorem"><a href="#L217" title="RH_BOSE_PRESS_FROB_OF_DEFICITS">RH_BOSE_PRESS_FROB_OF_DEFICITS</a></li>
+<li class="k-theorem"><a href="#L233" title="RH_BOSE_PRESS_FROB">RH_BOSE_PRESS_FROB</a></li></ul></details>
+<details open><summary>Loads (6)</summary><ul><li><a href="rh_reflection_frob_read_cover.ml.html">RH/rh_reflection_frob_read_cover.ml</a></li><li><a href="rh_pressure_mask_law.ml.html">RH/rh_pressure_mask_law.ml</a></li><li><a href="rh_pressure_bose_tap_pl.ml.html">RH/rh_pressure_bose_tap_pl.ml</a></li><li><a href="rh_pressure_measure_hinge.ml.html">RH/rh_pressure_measure_hinge.ml</a></li><li><a href="rh_reflection_frob_read_extraction.ml.html">RH/rh_reflection_frob_read_extraction.ml</a></li><li><a href="rh_pressure_mask_proof.ml.html">RH/rh_pressure_mask_proof.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="rh_reflection_frob_read_mask_price.ml.html">RH/rh_reflection_frob_read_mask_price.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="283"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Propagating a read to a tap, the propagation step of Frobenius read       *)</c>
+<c>(* extraction (of the ERH paper). For a genuine prime field signal z with a  *)</c>
+<c>(* read f satisfying the Frobenius coverage condition at v with intercept    *)</c>
+<c>(* A, an exact copy of z at v costs in Bose pressure at most A q / t         *)</c>
+<c>(* (RH_BOSE_PRESS_FROB): the copy costs at most the tap at v with intercept  *)</c>
+<c>(* -A (RH_BOSE_PRESS_COPY_LE_TAP), the dilates of f by q^i are reads of the  *)</c>
+<c>(* same signal (Frobenius, RH_BOSE_READ_FROB), and the uncovered deficit of  *)</c>
+<c>(* the tap tends to 0 by dominated convergence (the tap bound of the mask    *)</c>
+<c>(* law, integrable tap).                                                     *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (RH/rh_pressure_mask_law.ml,                                     *)</c>
+<c>(* RH/rh_reflection_frob_read_extraction.ml,                                 *)</c>
+<c>(* RH/rh_reflection_frob_read_cover.ml).                                     *)</c>
+<c>(* - The mask law is not a hypothesis: its tap bound is the third conjunct   *)</c>
+<c>(*   of the theorem RH_MASK_LAW (RH/rh_pressure_mask_proof.ml), cited at     *)</c>
+<c>(*   the coefficient field integer_mod_ring q (type int) and the pricing     *)</c>
+<c>(*   field, a ring kk:B ring with field kk; q is prime (prime q).            *)</c>
+<c>(* - The system is TT:(int)rh_bose with rh_bose and FINITE label and row     *)</c>
+<c>(*   sets; the pricing is pr with rh_pricing; the weight w is an element of  *)</c>
+<c>(*   rh_bose_weights kk TT; z is z:idx-&gt;int with values in the carrier of    *)</c>
+<c>(*   integer_mod_ring q on the labels; f is f:pl, and that f is a read of    *)</c>
+<c>(*   the constant signal of z is rh_bose_read (integer_mod_ring q) TT        *)</c>
+<c>(*   (rh_signal_c (integer_mod_ring q) (labels) z) f; the coverage           *)</c>
+<c>(*   condition is rh_frob_cover q (rh_pl_fun f) v Am (the intercept A is     *)</c>
+<c>(*   Am).                                                                    *)</c>
+<c>(* - The system with the copy and the pressure are                           *)</c>
+<c>(*   rh_bose_set_label TT (rh_view_sup (rh_bose_label TT) (rh_view_copy      *)</c>
+<c>(*   (labels) v z)) and rh_bose_press kk TT pr t w. Pressures are extended   *)</c>
+<c>(*   reals (Tensor/lib_ereal.ml); the sum with the real A q / t is           *)</c>
+<c>(*   lib_ereal_add with lib_ereal of Am times &amp;q over t.                     *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="rh_reflection_frob_read_cover.ml.html"><g>"RH/rh_reflection_frob_read_cover.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_mask_law.ml.html"><g>"RH/rh_pressure_mask_law.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_bose_tap_pl.ml.html"><g>"RH/rh_pressure_bose_tap_pl.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_measure_hinge.ml.html"><g>"RH/rh_pressure_measure_hinge.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_reflection_frob_read_extraction.ml.html"><g>"RH/rh_reflection_frob_read_extraction.ml"</g></a>;;
+<a s=2>needs</a> <a href="rh_pressure_mask_proof.ml.html"><g>"RH/rh_pressure_mask_proof.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Internal lemmas.                                                          *)</c>
+<c>(* - RH_BOSE_PRESS_FROB_ZPOW, _SIGNAL_POW: q^i-th powers fix residues and    *)</c>
+<c>(*   constant signals over integer_mod_ring q (q prime).                     *)</c>
+<c>(* - rh_bose_press_frob_gseq, _GSEQ, _GSEQ_READ: the running sup of 0 and    *)</c>
+<c>(*   the dilates rh_pl_rescale f (inv(q^i)), i &lt;= n, a read of the signal.   *)</c>
+<c>(* - RH_BOSE_PRESS_FROB_DEFICIT: the tap deficits tend to 0 (dominated       *)</c>
+<c>(*   convergence).                                                           *)</c>
+<c>(* - RH_BOSE_PRESS_FROB_OF_DEFICITS: extended-real comparison from deficits  *)</c>
+<c>(*   tending to 0.                                                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>RH_BOSE_PRESS_FROB_ZPOW</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> <v>x</v> <v>i</v>. <m c=5>prime</m> <v>q</v> <m c=6>/\</m> <v>x</v> <m c=7>IN</m> <a s=18>ring_carrier</a> (<a s=19>integer_mod_ring</a> <v>q</v>)
+           <m c=8>==&gt;</m> <a s=22>ring_pow</a> (<a s=19>integer_mod_ring</a> <v>q</v>) <v>x</v> (<v>q</v> <m c=9>EXP</m> <v>i</v>) = <v>x</v>`</t>,
+  <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=12>INDUCT_TAC</m> <m c=11>THEN</m> <m c=13>ASM_SMT_TAC</m>[<m c=14>EXP</m>; <a s=35>PRIME_GE_2</a>;
+    <a s=36>RING_POW_POW</a>; <a s=37>FINITE_INTEGRAL_DOMAIN_POW_CARD</a>; <a s=38>INTEGRAL_DOMAIN_INTEGER_MOD_RING</a>;
+    <a s=39>FINITE_INTEGER_MOD_RING</a>; <a s=40>CARD_INTEGER_MOD_RING</a>]);;
+
+<k>let</k> <d s=41>RH_BOSE_PRESS_FROB_SIGNAL_POW</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>Ls</v>:<a s=42>idx</a>-&gt;<m c=15>bool</m>) (<v>Xs</v>:<a s=42>idx</a>-&gt;<m c=15>bool</m>) (<v>z</v>:<a s=42>idx</a>-&gt;<m c=16>int</m>) <v>i</v>.
+        <m c=5>prime</m> <v>q</v> <m c=6>/\</m> (<m c=4>!</m><v>l</v>. <v>l</v> <m c=7>IN</m> <v>Ls</v> <m c=8>==&gt;</m> <v>z</v> <v>l</v> <m c=7>IN</m> <a s=18>ring_carrier</a> (<a s=19>integer_mod_ring</a> <v>q</v>))
+        <m c=8>==&gt;</m> <a s=22>ring_pow</a> (<a s=47>rh_signal_ring</a> (<a s=19>integer_mod_ring</a> <v>q</v>) <v>Ls</v> <v>Xs</v>)
+              (<a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> <v>q</v>) <v>Ls</v> <v>z</v>) (<v>q</v> <m c=9>EXP</m> <v>i</v>) =
+            <a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> <v>q</v>) <v>Ls</v> <v>z</v>`</t>,
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=19>SUBGOAL_THEN</m> <t>`(<a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> q) (Ls:<a s=42>idx</a>-&gt;<m c=15>bool</m>) (z:<a s=42>idx</a>-&gt;<m c=16>int</m>)
+                 :<a s=42>idx</a>-&gt;(<a s=42>idx</a>-&gt;<m c=20>num</m>)-&gt;<m c=16>int</m>) =
+                <a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> q) Ls (<m c=21>RESTRICTION</m> Ls z)`</t>
+  <m c=22>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_SIMP_TAC</m>[<a s=65>rh_signal_c</a>; <m c=25>RESTRICTION_EXTENSION</m>; <m c=26>RESTRICTION</m>];
+    <m c=27>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=28>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`<a s=19>integer_mod_ring</a> q`</t>; <t>`Ls:<a s=42>idx</a>-&gt;<m c=15>bool</m>`</t>; <t>`Xs:<a s=42>idx</a>-&gt;<m c=15>bool</m>`</t>]
+    <a s=76>RH_SIGNAL_C</a>) <m c=11>THEN</m>
+  <m c=30>DISCH_THEN</m>(<m c=28>MP_TAC</m> <m c=31>o</m> <m c=32>MATCH_MP</m> <a s=83>RING_HOMOMORPHISM_POW</a>) <m c=11>THEN</m>
+  <m c=30>DISCH_THEN</m>(<k>fun</k> th -&gt; <m c=33>W</m>(<m c=28>MP_TAC</m> <m c=31>o</m> <m c=34>PART_MATCH</m> (<m c=35>rand</m> <m c=31>o</m> <m c=35>rand</m>) <a href="#L81">th</a> <m c=31>o</m> <m c=36>lhand</m> <m c=31>o</m> snd)) <m c=11>THEN</m>
+  <m c=37>ANTS_TAC</m> <m c=23>THENL</m>
+   [<m c=24>ASM_SIMP_TAC</m>[<a s=94>PRODUCT_RING</a>; <m c=38>IN_CARTESIAN_PRODUCT</m>; <m c=39>EXTENSIONAL</m>; <m c=40>IN_ELIM_THM</m>;
+      <m c=26>RESTRICTION</m>];
+    <m c=30>DISCH_THEN</m>(<m c=22>SUBST1_TAC</m> <m c=31>o</m> <m c=41>SYM</m>)] <m c=11>THEN</m>
+  <m c=42>AP_TERM_TAC</m> <m c=11>THEN</m> <m c=13>ASM_SMT_TAC</m>[<a s=105>RING_POW_PRODUCT_RING</a>; <m c=25>RESTRICTION_EXTENSION</m>;
+    <m c=26>RESTRICTION</m>; <a s=7>RH_BOSE_PRESS_FROB_ZPOW</a>]);;
+
+<k>let</k> <d s=106>rh_bose_press_frob_gseq</d> = <m c=43>define</m>
+ <t>`(<d s=109>rh_bose_press_frob_gseq</d> (f:<a s=110>pl</a>) (q:<m c=20>num</m>) 0 =
+     <a s=111>rh_pl_sup</a> (<a s=112>rh_pair_pl</a> (<a s=113>vec</a> 0)) (<a s=114>rh_pl_rescale</a> f (<a s=115>inv</a>(<m c=44>&amp;</m>q <m c=45>pow</m> 0)))) <m c=6>/\</m>
+  (<a s=109>rh_bose_press_frob_gseq</a> f q (<m c=46>SUC</m> n) =
+     <a s=111>rh_pl_sup</a> (<a s=109>rh_bose_press_frob_gseq</a> f q n)
+               (<a s=114>rh_pl_rescale</a> f (<a s=115>inv</a>(<m c=44>&amp;</m>q <m c=45>pow</m> (<m c=46>SUC</m> n)))))`</t>;;
+
+<k>let</k> <d s=128>RH_BOSE_PRESS_FROB_GSEQ</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>f</v>:<a s=110>pl</a>) <v>q</v>.
+        (<m c=4>!</m><v>n</v> <v>P</v>. <m c=44>&amp;</m>0 <m c=47>&lt;=</m> rh_pl_fun (<a s=109>rh_bose_press_frob_gseq</a> <v>f</v> <v>q</v> <v>n</v>) <v>P</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>n</v> <v>i</v> <v>P</v>. <v>i</v> <m c=47>&lt;=</m> <v>n</v>
+                 <m c=8>==&gt;</m> rh_pl_fun (<a s=114>rh_pl_rescale</a> <v>f</v> (<a s=115>inv</a>(<m c=44>&amp;</m><v>q</v> <m c=45>pow</m> <v>i</v>))) <v>P</v> <m c=47>&lt;=</m>
+                     rh_pl_fun (<a s=109>rh_bose_press_frob_gseq</a> <v>f</v> <v>q</v> <v>n</v>) <v>P</v>)`</t>,
+  <m c=17>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=48>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=12>INDUCT_TAC</m> <m c=11>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[<a s=106>rh_bose_press_frob_gseq</a>; <a s=136>RH_PL_SUP_APPLY</a>; <a s=137>RH_PAIR_PL_APPLY</a>;
+      <a s=138>RH_PAIR_ZERO_APPLY</a>];
+    <m c=12>INDUCT_TAC</m> <m c=11>THEN</m> <m c=13>ASM_SMT_TAC</m>[<a s=106>rh_bose_press_frob_gseq</a>; <a s=136>RH_PL_SUP_APPLY</a>]]);;
+
+<k>let</k> <d s=139>RH_BOSE_PRESS_FROB_GSEQ_READ</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>q</v> (<v>TT</v>:(<m c=16>int</m>)<a s=140>rh_bose</a>) (<v>z</v>:<a s=42>idx</a>-&gt;<m c=16>int</m>) (<v>f</v>:<a s=110>pl</a>).
+        <m c=5>prime</m> <v>q</v> <m c=6>/\</m> <a s=141>rh_bose</a> (<a s=19>integer_mod_ring</a> <v>q</v>) <v>TT</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>l</v>. <v>l</v> <m c=7>IN</m> <a s=142>rh_bose_l</a> <v>TT</v> <m c=8>==&gt;</m> <v>z</v> <v>l</v> <m c=7>IN</m> <a s=18>ring_carrier</a> (<a s=19>integer_mod_ring</a> <v>q</v>)) <m c=6>/\</m>
+        <a s=143>rh_bose_read</a> (<a s=19>integer_mod_ring</a> <v>q</v>) <v>TT</v>
+          (<a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> <v>q</v>) (<a s=142>rh_bose_l</a> <v>TT</v>) <v>z</v>) <v>f</v>
+        <m c=8>==&gt;</m> <m c=4>!</m><v>n</v>. <a s=143>rh_bose_read</a> (<a s=19>integer_mod_ring</a> <v>q</v>) <v>TT</v>
+                  (<a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> <v>q</v>) (<a s=142>rh_bose_l</a> <v>TT</v>) <v>z</v>)
+                  (<a s=109>rh_bose_press_frob_gseq</a> <v>f</v> <v>q</v> <v>n</v>)`</t>,
+  <m c=17>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=18>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>j</v>. <a s=143>rh_bose_read</a> (<a s=19>integer_mod_ring</a> q) (TT:(<m c=16>int</m>)<a s=140>rh_bose</a>)
+          (<a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> q) (<a s=142>rh_bose_l</a> TT) (z:<a s=42>idx</a>-&gt;<m c=16>int</m>))
+          (<a s=114>rh_pl_rescale</a> (f:<a s=110>pl</a>) (<a s=115>inv</a>(<m c=44>&amp;</m>q <m c=45>pow</m> <v>j</v>)))`</t>
+  <m c=49>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=146>RH_BOSE_READ_FROB</a>; <a s=147>INTEGER_MOD_RING_CHAR</a>; <a s=148>rh_bose_signals</a>;
+     <a s=41>RH_BOSE_PRESS_FROB_SIGNAL_POW</a>];
+    <m c=27>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=12>INDUCT_TAC</m> <m c=11>THEN</m> <m c=13>ASM_SMT_TAC</m>[<a s=106>rh_bose_press_frob_gseq</a>; <a s=149>RH_BOSE_READ_RULES</a>;
+    <a s=150>RH_BOSE_TAPS_CENTER</a>]);;
+
+<k>let</k> <d s=151>RH_BOSE_PRESS_FROB_DEFICIT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>t</v> <v>q</v> (<v>f</v>:<m c=50>real</m>^2-&gt;<m c=50>real</m>) (<v>v</v>:<m c=50>real</m>^2) <v>Am</v> (<v>gs</v>:<m c=20>num</m>-&gt;<a s=110>pl</a>).
+        <m c=44>&amp;</m>0 <m c=51>&lt;</m> <v>t</v> <m c=6>/\</m> 1 <m c=47>&lt;=</m> <v>q</v> <m c=6>/\</m> <m c=44>&amp;</m>0 <m c=51>&lt;</m> <v>Am</v> <m c=6>/\</m> <a s=160>rh_frob_cover</a> <v>q</v> <v>f</v> <v>v</v> <v>Am</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>n</v> <v>P</v>. <m c=44>&amp;</m>0 <m c=47>&lt;=</m> rh_pl_fun (<v>gs</v> <v>n</v>) <v>P</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>n</v> <v>i</v> <v>P</v>. <v>i</v> <m c=47>&lt;=</m> <v>n</v>
+                 <m c=8>==&gt;</m> <m c=44>&amp;</m><v>q</v> <m c=45>pow</m> <v>i</v> <m c=52>*</m> <v>f</v> (<a s=115>inv</a>(<m c=44>&amp;</m><v>q</v> <m c=45>pow</m> <v>i</v>) <a s=167>%</a> <v>P</v>) <m c=47>&lt;=</m> rh_pl_fun (<v>gs</v> <v>n</v>) <v>P</v>)
+        <m c=8>==&gt;</m> ((\<v>n</v>. <a s=168>rh_bose_integral</a> <v>t</v>
+                    (\<v>P</v>. max (<a s=169>rh_pair_eval</a> (<a s=170>rh_pair_mk</a> <v>v</v> (<m c=53>--</m><v>Am</v>)) <v>P</v> <m c=54>-</m>
+                              rh_pl_fun (<v>gs</v> <v>n</v>) <v>P</v>) (<m c=44>&amp;</m>0)))
+             <a s=181>---&gt;</a> <m c=44>&amp;</m>0) <a s=182>sequentially</a>`</t>,
+  <m c=17>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=18>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=55>REWRITE_TAC</m>[<a s=185>RH_PAIR_MK_APPLY</a>] <m c=11>THEN</m>
+  <m c=19>SUBGOAL_THEN</m>
+   <t>`<m c=4>!</m><v>n</v>. <a s=186>rh_bose_integrable</a> t
+          (\<v>P</v>. max (((v:<m c=50>real</m>^2) <a s=187>dot</a> <v>P</v> <m c=56>+</m> <m c=53>--</m>Am) <m c=54>-</m> rh_pl_fun ((gs:<m c=20>num</m>-&gt;<a s=110>pl</a>) <v>n</v>) <v>P</v>) (<m c=44>&amp;</m>0))`</t>
+  <m c=49>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=10>GEN_TAC</m> <m c=11>THEN</m>
+    <m c=19>SUBGOAL_THEN</m>
+     <t>`(\<v>P</v>. max (((v:<m c=50>real</m>^2) <a s=187>dot</a> <v>P</v> <m c=56>+</m> <m c=53>--</m>Am) <m c=54>-</m> rh_pl_fun ((gs:<m c=20>num</m>-&gt;<a s=110>pl</a>) n) <v>P</v>) (<m c=44>&amp;</m>0)) =
+      rh_pl_fun (<a s=111>rh_pl_sup</a> (<a s=194>rh_pl_sub</a> (<a s=112>rh_pair_pl</a> (<a s=170>rh_pair_mk</a> v (<m c=53>--</m>Am)))
+                                      (gs n)) <a s=195>rh_pl_zero</a>)`</t>
+    <m c=22>SUBST1_TAC</m> <m c=23>THENL</m>
+     [<m c=13>ASM_SMT_TAC</m>[<a s=136>RH_PL_SUP_APPLY</a>; <a s=196>RH_PL_SUB_APPLY</a>; <a s=137>RH_PAIR_PL_APPLY</a>;
+       <a s=197>RH_PL_ZERO_APPLY</a>; <a s=185>RH_PAIR_MK_APPLY</a>];
+      <m c=27>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=57>MATCH_MP_TAC</m> <a s=200>RH_PL_INTEGRABLE_BOSE</a> <m c=11>THEN</m>
+    <m c=55>REWRITE_TAC</m>[<a s=136>RH_PL_SUP_APPLY</a>; <a s=196>RH_PL_SUB_APPLY</a>; <a s=137>RH_PAIR_PL_APPLY</a>;
+                <a s=197>RH_PL_ZERO_APPLY</a>; <a s=185>RH_PAIR_MK_APPLY</a>] <m c=11>THEN</m>
+    <m c=58>EXISTS_TAC</m> <t>`Am <m c=59>/</m> (<a s=206>norm</a>(v:<m c=50>real</m>^2) <m c=56>+</m> <m c=44>&amp;</m>1)`</t> <m c=11>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[<a s=207>NORM_POS_LE</a>; <a s=208>NORM_CAUCHY_SCHWARZ_ABS</a>; <m c=60>REAL_LT_RDIV_EQ</m>];
+    <m c=27>ALL_TAC</m>] <m c=11>THEN</m>
+  <m c=28>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`t:<m c=50>real</m>`</t>; <t>`<a s=170>rh_pair_mk</a> (v:<m c=50>real</m>^2) (<m c=53>--</m>Am)`</t>]
+    <a s=211>RH_INTEGRABLE_PAIR_BOSE</a>) <m c=11>THEN</m>
+  <m c=55>REWRITE_TAC</m>[<a s=212>RH_PAIR_MK_PROJ</a>; <a s=185>RH_PAIR_MK_APPLY</a>] <m c=11>THEN</m>
+  <m c=37>ANTS_TAC</m> <m c=23>THENL</m> [<m c=61>UNDISCH_TAC</m> <t>`<m c=44>&amp;</m>0 <m c=51>&lt;</m> Am`</t> <m c=11>THEN</m> <m c=62>REAL_ARITH_TAC</m>; <m c=63>DISCH_TAC</m>] <m c=11>THEN</m>
+  <m c=64>RULE_ASSUM_TAC</m>(<m c=65>REWRITE_RULE</m>[<a s=225>rh_bose_integrable</a>]) <m c=11>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=226>rh_bose_integral</a>; <a s=225>rh_bose_integrable</a>; <a s=227>TENDSTO_REAL</a>; <m c=66>o_DEF</m>; <a s=230>LIFT_DROP</a>;
+    <a s=231>LIFT_NUM</a>] <m c=11>THEN</m>
+  <m c=28>MP_TAC</m>(<m c=29>ISPECL</m>
+   [<t>`\<v>n</v> (<v>p</v>:<m c=50>real</m>^2). <a s=232>lift</a>(<a s=233>rh_bose_measure_density</a> t <v>p</v> <m c=52>*</m>
+                        max (((v:<m c=50>real</m>^2) <a s=187>dot</a> <v>p</v> <m c=56>+</m> <m c=53>--</m>Am) <m c=54>-</m> rh_pl_fun ((gs:<m c=20>num</m>-&gt;<a s=110>pl</a>) <v>n</v>) <v>p</v>)
+                            (<m c=44>&amp;</m>0))`</t>;
+    <t>`\<v>p</v>:<m c=50>real</m>^2. <a s=113>vec</a> 0:<m c=50>real</m>^<m c=67>1</m>`</t>;
+    <t>`\<v>p</v>:<m c=50>real</m>^2. <a s=232>lift</a>(<a s=233>rh_bose_measure_density</a> t <v>p</v> <m c=52>*</m> max ((v:<m c=50>real</m>^2) <a s=187>dot</a> <v>p</v> <m c=56>+</m> <m c=53>--</m>Am) (<m c=44>&amp;</m>0))`</t>;
+    <t>`(:<m c=50>real</m>^2)`</t>] <a s=236>DOMINATED_CONVERGENCE</a>) <m c=11>THEN</m>
+  <m c=55>REWRITE_TAC</m>[<a s=237>INTEGRAL_0</a>] <m c=11>THEN</m>
+  <m c=57>MATCH_MP_TAC</m>(<m c=68>TAUT</m> <t>`a <m c=6>/\</m> (b <m c=6>/\</m> c <m c=8>==&gt;</m> d) <m c=8>==&gt;</m> (a <m c=8>==&gt;</m> b <m c=6>/\</m> c) <m c=8>==&gt;</m> d`</t>) <m c=11>THEN</m>
+  <m c=48>CONJ_TAC</m> <m c=23>THENL</m> [<m c=27>ALL_TAC</m>; <m c=69>SMT_TAC</m>[]] <m c=11>THEN</m>
+  <m c=55>REWRITE_TAC</m>[<m c=70>IN_UNIV</m>] <m c=11>THEN</m> <m c=17>REPEAT</m> <m c=48>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=13>ASM_SMT_TAC</m>[<a s=246>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a>];
+    <m c=57>MATCH_MP_TAC</m> <a s=246>ABSOLUTELY_INTEGRABLE_IMP_INTEGRABLE</a> <m c=11>THEN</m> <m c=24>ASM_SIMP_TAC</m>[];
+    <m c=71>MAP_EVERY</m> <m c=72>X_GEN_TAC</m> [<t>`n:<m c=20>num</m>`</t>; <t>`x:<m c=50>real</m>^2`</t>] <m c=11>THEN</m>
+    <m c=55>REWRITE_TAC</m>[<a s=251>NORM_LIFT</a>; <a s=230>LIFT_DROP</a>] <m c=11>THEN</m>
+    <m c=28>MP_TAC</m>(<m c=73>SPECL</m> [<t>`t:<m c=50>real</m>`</t>; <t>`x:<m c=50>real</m>^2`</t>] <a s=254>RH_BOSE_PROJ_DENSITY_NONNEG</a>) <m c=11>THEN</m>
+    <m c=74>FIRST_X_ASSUM</m>(<m c=28>MP_TAC</m> <m c=31>o</m> <m c=73>SPECL</m> [<t>`n:<m c=20>num</m>`</t>; <t>`x:<m c=50>real</m>^2`</t>]) <m c=11>THEN</m>
+    <m c=75>SPEC_TAC</m>(<t>`<a s=233>rh_bose_measure_density</a> t x`</t>,<t>`d:<m c=50>real</m>`</t>) <m c=11>THEN</m>
+    <m c=75>SPEC_TAC</m>(<t>`rh_pl_fun ((gs:<m c=20>num</m>-&gt;<a s=110>pl</a>) n) x`</t>,<t>`g:<m c=50>real</m>`</t>) <m c=11>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[<m c=76>REAL_ABS_MUL</m>; <m c=77>REAL_LE_LMUL</m>];
+    <m c=72>X_GEN_TAC</m> <t>`x:<m c=50>real</m>^2`</t> <m c=11>THEN</m> <m c=57>MATCH_MP_TAC</m> <a s=263>LIM_EVENTUALLY</a> <m c=11>THEN</m>
+    <m c=55>REWRITE_TAC</m>[<a s=264>EVENTUALLY_SEQUENTIALLY</a>] <m c=11>THEN</m>
+    <m c=78>ASM_CASES_TAC</m> <t>`(v:<m c=50>real</m>^2) <a s=187>dot</a> x <m c=47>&lt;=</m> Am`</t> <m c=23>THENL</m>
+     [<m c=58>EXISTS_TAC</m> <t>`0`</t> <m c=11>THEN</m> <m c=72>X_GEN_TAC</m> <t>`n:<m c=20>num</m>`</t> <m c=11>THEN</m> <m c=63>DISCH_TAC</m> <m c=11>THEN</m>
+      <m c=55>REWRITE_TAC</m>[<m c=79>GSYM</m> <a s=231>LIFT_NUM</a>; <a s=269>LIFT_EQ</a>] <m c=11>THEN</m>
+      <m c=57>MATCH_MP_TAC</m>(<m c=80>MESON</m>[<m c=81>REAL_MUL_RZERO</m>] <t>`<m c=4>!</m><v>d</v> <v>y</v>:<m c=50>real</m>. <v>y</v> = <m c=44>&amp;</m>0 <m c=8>==&gt;</m> <v>d</v> <m c=52>*</m> <v>y</v> = <m c=44>&amp;</m>0`</t>) <m c=11>THEN</m>
+      <m c=13>ASM_SMT_TAC</m>[];
+      <m c=27>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=61>UNDISCH_TAC</m> <t>`<a s=160>rh_frob_cover</a> q f (v:<m c=50>real</m>^2) Am`</t> <m c=11>THEN</m>
+    <m c=55>REWRITE_TAC</m>[<a s=274>rh_frob_cover</a>] <m c=11>THEN</m>
+    <m c=30>DISCH_THEN</m>(<m c=28>MP_TAC</m> <m c=31>o</m> <m c=82>SPEC</m> <t>`x:<m c=50>real</m>^2`</t>) <m c=11>THEN</m>
+    <m c=37>ANTS_TAC</m> <m c=23>THENL</m> [<m c=61>UNDISCH_TAC</m> <t>`<m c=83>~</m>((v:<m c=50>real</m>^2) <a s=187>dot</a> x <m c=47>&lt;=</m> Am)`</t> <m c=11>THEN</m> <m c=62>REAL_ARITH_TAC</m>;
+                    <m c=27>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=30>DISCH_THEN</m>(<m c=84>X_CHOOSE_TAC</m> <t>`i:<m c=20>num</m>`</t>) <m c=11>THEN</m> <m c=58>EXISTS_TAC</m> <t>`i:<m c=20>num</m>`</t> <m c=11>THEN</m>
+    <m c=72>X_GEN_TAC</m> <t>`n:<m c=20>num</m>`</t> <m c=11>THEN</m> <m c=63>DISCH_TAC</m> <m c=11>THEN</m>
+    <m c=55>REWRITE_TAC</m>[<m c=79>GSYM</m> <a s=231>LIFT_NUM</a>; <a s=269>LIFT_EQ</a>] <m c=11>THEN</m>
+    <m c=57>MATCH_MP_TAC</m>(<m c=80>MESON</m>[<m c=81>REAL_MUL_RZERO</m>] <t>`<m c=4>!</m><v>d</v> <v>y</v>:<m c=50>real</m>. <v>y</v> = <m c=44>&amp;</m>0 <m c=8>==&gt;</m> <v>d</v> <m c=52>*</m> <v>y</v> = <m c=44>&amp;</m>0`</t>) <m c=11>THEN</m>
+    <m c=74>FIRST_X_ASSUM</m>(<m c=28>MP_TAC</m> <m c=31>o</m> <m c=73>SPECL</m> [<t>`n:<m c=20>num</m>`</t>; <t>`i:<m c=20>num</m>`</t>; <t>`x:<m c=50>real</m>^2`</t>]) <m c=11>THEN</m>
+    <m c=85>ASM_REWRITE_TAC</m>[] <m c=11>THEN</m>
+    <m c=64>RULE_ASSUM_TAC</m>(<m c=65>REWRITE_RULE</m>[<a s=283>DOT_RMUL</a>]) <m c=11>THEN</m>
+    <m c=19>SUBGOAL_THEN</m> <t>`<m c=44>&amp;</m>0 <m c=51>&lt;</m> <m c=44>&amp;</m>q <m c=45>pow</m> i`</t> <m c=49>ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=13>ASM_SMT_TAC</m>[<m c=86>REAL_POW_LT</m>]; <m c=27>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=19>SUBGOAL_THEN</m> <t>`(v:<m c=50>real</m>^2) <a s=187>dot</a> x <m c=47>&lt;=</m> <m c=44>&amp;</m>q <m c=45>pow</m> i <m c=52>*</m> f (<a s=115>inv</a> (<m c=44>&amp;</m>q <m c=45>pow</m> i) <a s=167>%</a> x:<m c=50>real</m>^2)`</t>
+    <m c=28>MP_TAC</m> <m c=23>THENL</m>
+     [<m c=28>MP_TAC</m>(<m c=73>SPECL</m> [<t>`<m c=44>&amp;</m>q <m c=45>pow</m> i`</t>; <t>`<a s=115>inv</a>(<m c=44>&amp;</m>q <m c=45>pow</m> i) <m c=52>*</m> ((v:<m c=50>real</m>^2) <a s=187>dot</a> x)`</t>;
+                    <t>`f (<a s=115>inv</a> (<m c=44>&amp;</m>q <m c=45>pow</m> i) <a s=167>%</a> x:<m c=50>real</m>^2):<m c=50>real</m>`</t>] <m c=77>REAL_LE_LMUL</m>) <m c=11>THEN</m>
+      <m c=24>ASM_SIMP_TAC</m>[<m c=87>REAL_LT_IMP_LE</m>; <m c=88>REAL_MUL_ASSOC</m>; <m c=89>REAL_MUL_RINV</m>;
+                   <m c=90>REAL_LT_IMP_NZ</m>; <m c=91>REAL_MUL_LID</m>]; <m c=27>ALL_TAC</m>] <m c=11>THEN</m>
+    <m c=61>UNDISCH_TAC</m> <t>`<m c=44>&amp;</m>0 <m c=51>&lt;</m> Am`</t> <m c=11>THEN</m> <m c=62>REAL_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=296>RH_BOSE_PRESS_FROB_OF_DEFICITS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m><v>X</v> <v>Y</v> (<v>d</v>:<m c=20>num</m>-&gt;<m c=50>real</m>).
+        (<m c=4>!</m><v>n</v>. <a s=297>lib_ereal_le</a> <v>X</v> (<a s=298>lib_ereal_add</a> <v>Y</v> (lib_ereal (<v>d</v> <v>n</v>)))) <m c=6>/\</m>
+        (<v>d</v> <a s=181>---&gt;</a> <m c=44>&amp;</m>0) <a s=182>sequentially</a>
+        <m c=8>==&gt;</m> <a s=297>lib_ereal_le</a> <v>X</v> <v>Y</v>`</t>,
+  <m c=55>REWRITE_TAC</m>[<a s=299>LIB_EREAL_FORALL_THM</a>; <a s=300>lib_ereal_le</a>; <a s=301>lib_ereal_add</a>;
+              <a s=302>LIB_EREAL_DISTINCT_ALL</a>] <m c=11>THEN</m>
+  <m c=17>REPEAT</m> <m c=18>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=92>ONCE_REWRITE_TAC</m>[<m c=79>GSYM</m> <m c=93>REAL_SUB_LE</m>] <m c=11>THEN</m>
+  <m c=92>ONCE_REWRITE_TAC</m>[<m c=94>REAL_ARITH</m> <t>`<m c=44>&amp;</m>0 <m c=47>&lt;=</m> y <m c=54>-</m> x &lt;=&gt; x <m c=54>-</m> y <m c=47>&lt;=</m> <m c=44>&amp;</m>0`</t>] <m c=11>THEN</m>
+  <m c=13>ASM_SMT_TAC</m>[<m c=95>REALLIM_LBOUND</m>; <a s=315>TRIVIAL_LIMIT_SEQUENTIALLY</a>; <a s=316>ALWAYS_EVENTUALLY</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The theorem.                                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=317>RH_BOSE_PRESS_FROB</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>q (kk:B <a s=318>ring</a>) (TT:(<m c=16>int</m>)<a s=140>rh_bose</a>)
+    (pr:(B-&gt;<m c=50>real</m>)#(<a s=319>plane_price_b</a>#(<m c=16>int</m>-&gt;B)))
+    (t:<m c=50>real</m>) (w:<a s=42>idx</a>-&gt;(<a s=42>idx</a>-&gt;<m c=20>num</m>)-&gt;B) (z:<a s=42>idx</a>-&gt;<m c=16>int</m>) (f:<a s=110>pl</a>) (Am:<m c=50>real</m>)
+    (v:<m c=50>real</m>^2).
+        <m c=5>prime</m> q <m c=6>/\</m> <a s=320>field</a> kk <m c=6>/\</m>
+        <a s=141>rh_bose</a> (<a s=19>integer_mod_ring</a> q) TT <m c=6>/\</m>
+        <m c=96>FINITE</m> (<a s=142>rh_bose_l</a> TT) <m c=6>/\</m> <m c=96>FINITE</m> (<a s=323>rh_bose_x</a> TT) <m c=6>/\</m>
+        <a s=324>rh_pricing</a> (<a s=19>integer_mod_ring</a> q) kk pr <m c=6>/\</m> <m c=44>&amp;</m>0 <m c=51>&lt;</m> t <m c=6>/\</m>
+        w <m c=7>IN</m> <a s=18>ring_carrier</a> (<a s=325>rh_bose_weights</a> kk TT) <m c=6>/\</m>
+        (<m c=4>!</m><v>l</v>. <v>l</v> <m c=7>IN</m> <a s=142>rh_bose_l</a> TT <m c=8>==&gt;</m> z <v>l</v> <m c=7>IN</m> <a s=18>ring_carrier</a> (<a s=19>integer_mod_ring</a> q)) <m c=6>/\</m>
+        <a s=143>rh_bose_read</a> (<a s=19>integer_mod_ring</a> q) TT
+          (<a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> q) (<a s=142>rh_bose_l</a> TT) z) f <m c=6>/\</m>
+        <m c=44>&amp;</m>0 <m c=51>&lt;</m> Am <m c=6>/\</m> <a s=160>rh_frob_cover</a> q (rh_pl_fun f) v Am
+        <m c=8>==&gt;</m> <a s=297>lib_ereal_le</a>
+              (<a s=326>rh_bose_press</a> kk
+                 (<a s=327>rh_bose_set_label</a> TT
+                    (<a s=328>rh_view_sup</a> (<a s=329>rh_bose_label</a> TT)
+                       (<a s=330>rh_view_copy</a> (<a s=142>rh_bose_l</a> TT) v z)))
+                 pr t w)
+              (<a s=298>lib_ereal_add</a> (<a s=326>rh_bose_press</a> kk TT pr t w)
+                 (lib_ereal ((Am <m c=52>*</m> <m c=44>&amp;</m>q) <m c=59>/</m> t)))`</t>,
+  <m c=17>REPEAT</m> <m c=10>GEN_TAC</m> <m c=11>THEN</m> <m c=18>STRIP_TAC</m> <m c=11>THEN</m>
+  <m c=97>FIRST_ASSUM</m>(<m c=49>ASSUME_TAC</m> <m c=31>o</m> <m c=32>MATCH_MP</m> <a s=35>PRIME_GE_2</a>) <m c=11>THEN</m>
+  <m c=28>MP_TAC</m>(<m c=98>SPEC_ALL</m>(<m c=99>ISPEC</m> <t>`<a s=19>integer_mod_ring</a> q`</t> <a s=337>RH_BOSE_PRESS_COPY_LE_TAP</a>)) <m c=11>THEN</m>
+  <m c=24>ASM_SIMP_TAC</m>[<a s=338>FIELD_INTEGER_MOD_RING</a>; <a s=39>FINITE_INTEGER_MOD_RING</a>; <m c=87>REAL_LT_IMP_LE</m>;
+               <m c=100>ARITH_RULE</m> <t>`2 <m c=47>&lt;=</m> q <m c=8>==&gt;</m> <m c=83>~</m>(q = 0)`</t>; <a s=40>CARD_INTEGER_MOD_RING</a>] <m c=11>THEN</m>
+  <m c=57>MATCH_MP_TAC</m>(<m c=80>MESON</m>[<a s=341>LIB_EREAL_LE_ADD2</a>; <a s=342>LIB_EREAL_LE_REFL</a>; <a s=343>LIB_EREAL_LE_TRANS</a>]
+   <t>`<m c=4>!</m><v>X</v> <v>Z</v> <v>Y</v> <v>c</v>. <a s=297>lib_ereal_le</a> <v>Z</v> <v>Y</v>
+              <m c=8>==&gt;</m> <a s=297>lib_ereal_le</a> <v>X</v> (<a s=298>lib_ereal_add</a> <v>Z</v> <v>c</v>)
+                  <m c=8>==&gt;</m> <a s=297>lib_ereal_le</a> <v>X</v> (<a s=298>lib_ereal_add</a> <v>Y</v> <v>c</v>)`</t>) <m c=11>THEN</m>
+  <m c=57>MATCH_MP_TAC</m> <a s=296>RH_BOSE_PRESS_FROB_OF_DEFICITS</a> <m c=11>THEN</m>
+  <m c=58>EXISTS_TAC</m>
+   <t>`\<v>n</v>. <a s=168>rh_bose_integral</a> t
+          (\<v>P</v>. max (<a s=169>rh_pair_eval</a> (<a s=170>rh_pair_mk</a> (v:<m c=50>real</m>^2) (<m c=53>--</m>Am)) <v>P</v> <m c=54>-</m>
+                    rh_pl_fun (<a s=109>rh_bose_press_frob_gseq</a> f q <v>n</v>) <v>P</v>) (<m c=44>&amp;</m>0))`</t> <m c=11>THEN</m>
+  <m c=28>MP_TAC</m>(<m c=98>SPEC_ALL</m> <a s=128>RH_BOSE_PRESS_FROB_GSEQ</a>) <m c=11>THEN</m>
+  <m c=18>STRIP_TAC</m> <m c=11>THEN</m> <m c=48>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=72>X_GEN_TAC</m> <t>`n:<m c=20>num</m>`</t> <m c=11>THEN</m>
+    <m c=28>MP_TAC</m>(<m c=29>ISPECL</m>
+     [<t>`<a s=19>integer_mod_ring</a> q`</t>; <t>`kk:B <a s=318>ring</a>`</t>; <t>`pr:(B-&gt;<m c=50>real</m>)#(<a s=319>plane_price_b</a>#(<m c=16>int</m>-&gt;B))`</t>;
+      <t>`t:<m c=50>real</m>`</t>; <t>`TT:(<m c=16>int</m>)<a s=140>rh_bose</a>`</t>; <t>`w:<a s=42>idx</a>-&gt;(<a s=42>idx</a>-&gt;<m c=20>num</m>)-&gt;B`</t>;
+      <t>`<a s=170>rh_pair_mk</a> (v:<m c=50>real</m>^2) (<m c=53>--</m>Am)`</t>;
+      <t>`(<a s=48>rh_signal_c</a> (<a s=19>integer_mod_ring</a> q) (<a s=142>rh_bose_l</a> (TT:(<m c=16>int</m>)<a s=140>rh_bose</a>))
+          (z:<a s=42>idx</a>-&gt;<m c=16>int</m>):<a s=42>idx</a>-&gt;(<a s=42>idx</a>-&gt;<m c=20>num</m>)-&gt;<m c=16>int</m>)`</t>;
+      <t>`<a s=109>rh_bose_press_frob_gseq</a> f q n`</t>]
+     (<m c=101>CONJUNCT2</m>(<m c=101>CONJUNCT2</m> <a s=346>RH_MASK_LAW</a>))) <m c=11>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[<a s=212>RH_PAIR_MK_PROJ</a>; <a s=347>RH_BOSE_READ_SIGNAL</a>; <a s=139>RH_BOSE_PRESS_FROB_GSEQ_READ</a>];
+    <m c=28>MP_TAC</m>(<m c=29>ISPECL</m> [<t>`t:<m c=50>real</m>`</t>; <t>`q:<m c=20>num</m>`</t>; <t>`rh_pl_fun f`</t>; <t>`v:<m c=50>real</m>^2`</t>; <t>`Am:<m c=50>real</m>`</t>;
+                   <t>`<a s=109>rh_bose_press_frob_gseq</a> f q`</t>] <a s=151>RH_BOSE_PRESS_FROB_DEFICIT</a>) <m c=11>THEN</m>
+    <m c=13>ASM_SMT_TAC</m>[<a s=348>RH_PL_RESCALE_APPLY</a>; <m c=102>real_div</m>; <m c=103>REAL_INV_INV</m>]]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2139,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2760,"../../hol-light/Library/fieldtheory.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[1966,"rh_pressure_bose_signal.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2870,"../../hol-light/define.ml.html"],[2017,"rh_pressure_pl_basic.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2022,"rh_pressure_pl_pair.ml.html"],[1952,"rh_pressure_bose_defs.ml.html"],[1970,"rh_pressure_bose_tap_pl.ml.html"],[1949,"rh_pressure_bose_basic.ml.html"],[2136,"rh_reflection_frob_read_cover.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2010,"rh_pressure_measure_defs.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2011,"rh_pressure_measure_hinge.ml.html"],[2906,"../../hol-light/real.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2816,"../../hol-light/Multivariate/realanalysis.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2802,"../../hol-light/Multivariate/integration.ml.html"],[2868,"../../hol-light/class.ml.html"],[2013,"rh_pressure_measure_projection.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2863,"../../hol-light/calc_int.ml.html"],[2907,"../../hol-light/realarith.ml.html"],[2288,"../Tensor/lib_ereal.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[1960,"rh_pressure_bose_pricing.ml.html"],[1959,"rh_pressure_bose_press.ml.html"],[2341,"../Tensor/rh_price_view_defs.ml.html"],[2137,"rh_reflection_frob_read_extraction.ml.html"],[1998,"rh_pressure_mask_proof.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,58,0],[0,6709,747],[5,907,115],[0,4917,6043],[6,244,70],[7,2621,590],[0,47232,6187],[0,4771,6041],[6,98,68],[0,47507,6189],[8,39,680],[9,45,2851],[9,23052,2932],[0,4832,6042],[6,159,69],[9,718,2862],[10,219,272],[0,29865,6078],[0,6320,697],[5,518,65],[0,5936,640],[5,134,8],[0,29361,3010],[11,165,21],[0,27784,2842],[12,1875,62],[10,218,34],[0,29864,3057],[13,647,119],[9,768,115],[14,6912,384],[9,23265,1689],[9,23221,1686],[9,23228,1687],[4,65,1],[15,80,129],[0,1065,6264],[16,114,75],[7,31,592],[0,44642,6279],[17,758,82],[17,793,83],[0,5985,648],[5,183,16],[0,6490,721],[5,688,89],[0,6507,724],[5,705,92],[0,29258,6269],[11,62,38],[0,50444,6220],[8,2976,711],[0,6206,685],[5,404,53],[0,5936,641],[5,134,9],[0,7686,841],[18,738,76],[17,792,43],[0,50466,5287],[8,2998,416],[0,50443,5281],[8,2975,410],[0,5979,646],[5,177,14],[0,6248,690],[5,446,58],[0,4967,581],[6,294,36],[17,796,44],[0,6441,711],[5,639,79],[0,98,109],[19,28,7],[0,5702,629],[20,501,17],[9,6543,667],[0,96,108],[19,26,6],[0,5648,627],[20,447,15],[0,1361,263],[16,410,41],[0,4286,498],[21,22,0],[0,6564,732],[5,762,100],[9,8884,894],[0,50534,5299],[8,3066,428],[0,50413,5275],[8,2945,404],[0,47531,4875],[8,63,4],[0,4330,505],[21,66,7],[0,6194,682],[5,392,50],[9,9235,917],[4,89,2],[0,57722,6038],[22,960,40],[4,90,8],[23,176,93],[23,218,80],[23,192,74],[24,87,1241],[23,394,88],[25,72,377],[7,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[7,173,577],[3,1779,260],[0,39863,6153],[0,44784,6174],[25,79,379],[26,1149,233],[0,29265,6074],[11,69,36],[4,96,3],[7,75,564],[10,274,273],[0,29920,6079],[0,44686,6161],[27,44818,2800],[0,6340,699],[5,538,67],[23,248,36],[23,194,22],[28,118,18],[4,108,4],[29,83,81],[29,117,66],[29,106,63],[29,164,68],[0,6051,664],[5,249,32],[30,171,14],[9,23159,1681],[29,108,9],[29,161,15],[31,300,24],[4,129,5],[3,1694,266],[0,39778,6278],[7,78,565],[10,278,274],[3,1767,256],[0,29924,6080],[0,39851,6149],[0,44689,6162],[32,20,2],[7,130,572],[10,146,271],[0,29792,6077],[0,44741,6169],[25,68,376],[33,447,126],[24,80,1240],[34,65,9],[28,102,31],[28,35,28],[7,95,569],[0,44706,6166],[24,2656,1252],[7,122,571],[10,842,281],[3,1764,255],[0,30488,6087],[0,39848,6148],[0,44733,6168],[24,2662,1254],[27,22175,2758],[27,10968,2716],[0,7614,820],[18,666,55],[28,110,16],[34,59,8],[24,96,1242],[7,105,570],[10,49,270],[0,29695,6076],[0,44716,6167],[24,2659,1253],[35,52,34],[23,212,78],[23,203,75],[23,240,34],[23,228,31],[0,6384,705],[5,582,73],[36,427,32],[0,6276,696],[5,474,64],[3,1783,261],[0,39867,6154],[25,76,378],[24,411,1243],[24,431,94],[24,506,110],[0,42110,4098],[37,925,186],[36,53,1],[28,43,3],[0,6260,692],[5,458,60],[0,41286,3925],[0,43711,4287],[38,566,41],[37,101,13],[0,6234,689],[5,432,57],[0,6078,671],[5,276,39],[0,7592,811],[18,644,46],[34,58,2],[34,64,3],[39,97,13],[0,9438,1000],[40,18,0],[24,3816,550],[24,3934,575],[24,3807,1269],[34,50,7],[0,9475,6266],[40,55,20],[41,11228,530],[41,2301,137],[0,9088,953],[0,9288,986],[42,171,19],[42,371,52],[0,27782,2841],[12,1873,61],[0,47646,4901],[8,178,30],[41,9576,460],[0,5994,651],[5,192,19],[0,6274,694],[5,472,62],[24,4011,594],[0,4936,577],[6,263,32],[43,179,4],[0,6500,723],[5,698,91],[0,6268,693],[5,466,61],[0,41790,4044],[37,605,132],[0,41824,4048],[37,639,136],[44,3388,445],[27,10982,942],[0,9082,952],[42,165,18],[0,4637,541],[21,373,43],[24,3890,565],[0,11275,1109],[45,987,72],[0,40137,3847],[46,86,10],[32,19,0],[0,4922,576],[6,249,31],[0,5102,6047],[6,429,74],[0,6275,695],[5,473,63],[0,7623,824],[18,675,59],[24,309,70],[0,41813,4046],[37,628,134],[47,24,2],[0,40495,3880],[3,1721,210],[0,39805,3808],[0,41914,4064],[37,729,152],[0,41556,3992],[37,371,80],[3,1721,211],[0,39805,3809],[4,217,6],[48,54,76],[48,70,80],[48,138,18],[48,53,2],[48,69,6],[48,142,19],[0,7618,822],[18,670,57],[47,48,8],[0,40519,3886],[47,536,31],[47,690,33],[0,41007,3909],[0,41161,3911],[0,43702,4286],[38,557,40],[27,22212,1737],[39,380,62],[27,10990,943],[27,10869,925],[4,233,7],[9,37,2976],[49,386,92],[9,5587,2882],[0,47602,6205],[8,134,696],[29,91,58],[50,49,13],[29,113,65],[51,86,10],[29,238,77],[52,206,63],[29,88,57],[52,270,65],[0,6075,670],[5,273,38],[0,4950,579],[6,277,34],[0,4959,580],[6,286,35],[53,172,4],[9,23240,1688],[7,2159,492],[0,46770,4800],[48,259,40],[48,176,23],[48,180,24],[0,4809,559],[6,136,14],[54,1147,52],[31,36,0],[23,396,58],[3,1782,232],[0,39866,3830],[0,41866,4056],[37,681,144]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9],[10,11],[12,13],[14,15],[16,17],[20,21],[23,24],[25,26],[27,28],[29,30],[31,32],[33,34],[43,44],[45,46],[49,50],[51,52],[53,54],[55,56],[57,58],[59,60],[61,62],[63,64],[66,67],[68,69],[70,71],[72,73],[74,75],[77,78],[79,80],[81,82],[84,85],[86,87],[88,89],[90,91],[92,93],[95,96],[97,98],[99,100],[101,102],[103,104],[107,108],[116,117,118,119],[120,121,122,123,124,125],[126,127],[129,130,131,132,133],[134,135],[144,145],[152,153],[154,155,156,157,158,159],[161,162,163,164,165,166],[171,172,173],[174,175,176,177,178,179,180],[183,184],[188,189,190,191,192,193],[198,199],[201,202],[203,204,205],[209,210],[213,214],[215,216,217,218],[219,220],[221,222],[223,224],[228,229],[234,235],[238,239,240,241],[242,243],[244,245],[247,248],[249,250],[252,253],[255,256],[257,258],[259,260],[261,262],[265,266],[267,268],[270,271],[272,273],[275,276],[277,278],[279,280],[281,282],[284,285],[286,287],[288,289],[290,291],[292,293],[294,295],[303,304],[305,306],[307,308,309,310,311,312],[313,314],[321,322],[331,332],[333,334],[335,336],[339,340],[344,345],[349,350],[351,352]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+HOLDOC.shard("xo",[["xorb","Metis_prover.Word.xorb","value","hol-light/hol_lib_inlined.ml.html#L11622","HOL Light: hol_lib_inlined.ml"],["xorb","Metis_prover.Word.xorb","value","hol-light/metis.ml.html#L42","HOL Light: metis.ml"]]);

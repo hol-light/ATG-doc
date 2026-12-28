@@ -1,0 +1,1 @@
+HOLDOC.defs(1688,[["theorem","ERH_PRIMES_FROB_ANALYTIC","|- !k:A ring.\n        number_field k /\\ galois_extension(subfield_generated k {},k) I\n        ==> erh_primes_frob_analytic k","RH/erh_primes_frob_hecke.ml:32"]]);

@@ -1,0 +1,1 @@
+HOLDOC.defs(852,[["theorem","BEAL_SM_RATE","|- !(k:K ring) v kappa (Z:beal_sm).\n        beal_sm_scaled_model k v kappa Z\n        ==> beal_deg_rate (tr_arith_fin_place_res_prime k v)\n                          (beal_sm_u Z) (beal_sm_lab Z) (beal_sm_b Z)","Beal/beal_scaled_model_rate.ml:35"]]);

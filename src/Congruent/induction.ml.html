@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Congruent/induction.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Congruent/induction.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Congruent/induction.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (18)</summary><ul class="outline"><li class="k-theorem"><a href="#L60" title="TAI_TORSION_QUOTIENT">TAI_TORSION_QUOTIENT</a></li>
+<li class="k-theorem"><a href="#L96" title="TAI_TORSION_POW_DIV">TAI_TORSION_POW_DIV</a></li>
+<li class="k-theorem"><a href="#L112" title="TAI_TORSION_HALF">TAI_TORSION_HALF</a></li>
+<li class="k-theorem"><a href="#L149" title="TAI_GROUP_SUM_TRANSLATION">TAI_GROUP_SUM_TRANSLATION</a></li>
+<li class="k-theorem"><a href="#L156" title="TAI_GROUP_SUM_ZPOW_INDICATOR">TAI_GROUP_SUM_ZPOW_INDICATOR</a></li>
+<li class="k-theorem"><a href="#L190" title="GENUS_POINT_CHARACTER_SUMS">GENUS_POINT_CHARACTER_SUMS</a></li>
+<li class="k-theorem"><a href="#L297" title="TAI_POW_PARITY">TAI_POW_PARITY</a></li>
+<li class="k-theorem"><a href="#L307" title="TAI_ZPOW_PARITY">TAI_ZPOW_PARITY</a></li>
+<li class="k-theorem"><a href="#L323" title="TAI_ZPOW_COMBINE">TAI_ZPOW_COMBINE</a></li>
+<li class="k-theorem"><a href="#L333" title="TAI_POW_COMBINE">TAI_POW_COMBINE</a></li>
+<li class="k-theorem"><a href="#L345" title="TAI_DIV_COMBINE">TAI_DIV_COMBINE</a></li>
+<li class="k-theorem"><a href="#L376" title="TAI_COMBINE">TAI_COMBINE</a></li>
+<li class="k-theorem"><a href="#L441" title="TAI_PRIME_DIVISORS_MUL">TAI_PRIME_DIVISORS_MUL</a></li>
+<li class="k-theorem"><a href="#L458" title="TAI_PRIME_DIVISORS_POS">TAI_PRIME_DIVISORS_POS</a></li>
+<li class="k-theorem"><a href="#L466" title="TAI_PRIME_DIVISORS_SPLIT">TAI_PRIME_DIVISORS_SPLIT</a></li>
+<li class="k-theorem"><a href="#L478" title="TAI_COFACTOR">TAI_COFACTOR</a></li>
+<li class="k-theorem"><a href="#L515" title="TAI_GENUS_POINT_RECURSION">TAI_GENUS_POINT_RECURSION</a></li>
+<li class="k-theorem"><a href="#L689" title="TYZ7_ABSTRACT_INDUCTION">TYZ7_ABSTRACT_INDUCTION</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="genussums.ml.html">Congruent/genussums.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="criterion.ml.html">Congruent/criterion.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="794"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* The induction of the genus criterion for congruent numbers D = 7 (mod 8), *)</c>
+<c>(* for an abelian group with an endomorphism: the algebraic part of a proof  *)</c>
+<c>(* of the criterion of Y. Tian, X. Yuan and S. Zhang, "Genus periods, genus  *)</c>
+<c>(* points and congruent number problem", Asian J. Math. 21 (2017), by the    *)</c>
+<c>(* method of genus points and induction on the divisors of that paper.       *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The two theorems are about abelian groups, written multiplicatively in    *)</c>
+<c>(* the statements and additively in the comments. An element x is a torsion  *)</c>
+<c>(* element if group_element_order G x is not 0, and omega(n) is the number   *)</c>
+<c>(* of primes dividing n. In the application G is the group of complex        *)</c>
+<c>(* points of y^2 = x^3 - x, c is complex conjugation and t is a point of     *)</c>
+<c>(* order 2; for squarefree N = 7 (mod 8) the class group C of Q(sqrt(-N))    *)</c>
+<c>(* indexes a family of points y(a), Z(N) is the sum of the y(a) over the     *)</c>
+<c>(* squares of C (the genus point), P(N) is the sum over C (the trace), and   *)</c>
+<c>(* X(N,d) is the sum of the chi_d(a) y(a) for the genus character chi_d of   *)</c>
+<c>(* a divisor d = 1 (mod 8) of N.                                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* GENUS_POINT_CHARACTER_SUMS. Let C be a finite abelian group, y a map from *)</c>
+<c>(* C to G, and chi_d, for d in a finite set D, homomorphisms from C to       *)</c>
+<c>(* {1,-1} such that the sum of the chi_d(a) over D is r if a is a square of  *)</c>
+<c>(* C and 0 if not. Let Z be the sum of the y(u) over the squares u of C,     *)</c>
+<c>(* and let p in C be such that Z minus the sum of the y(p u) is a torsion    *)</c>
+<c>(* element. Then r Z minus the sum, over the d with chi_d(p) = 1, of the     *)</c>
+<c>(* sums over C of the chi_d(a) y(a) is a torsion element.                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* TYZ7_ABSTRACT_INDUCTION. Let c be an endomorphism of G that fixes every   *)</c>
+<c>(* u with 2 u = 0, let t have order 2, and for squarefree N = 7 (mod 8) and  *)</c>
+<c>(* divisors d = 1 (mod 8) of N let Z(N), P(N), X(N,d) be elements with       *)</c>
+<c>(*   X(N,1) = P(N),   c(Z(N)) + Z(N) = g(N) t,                               *)</c>
+<c>(*   2^(omega(N)-1) Z(N) minus the sum of the X(N,d) a torsion element,      *)</c>
+<c>(*   M X(N,d) - 2^omega(d) l P(N/d) a torsion element for d &gt; 1, with some   *)</c>
+<c>(*   odd M and some integer l of the parity of tyz1_genus_sum g d,           *)</c>
+<c>(* such that the Z(d), d | N, d = 7 (mod 8), lie in a subgroup in which an   *)</c>
+<c>(* element of 2-power order is killed by 2. Then P(N) has infinite order     *)</c>
+<c>(* whenever tyz7_genus_sum g N is odd.                                       *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The proof is a recursion (TAI_GENUS_POINT_RECURSION): for every N there   *)</c>
+<c>(* are an element R of the subgroup generated by the Z(d), d | N, d = 7      *)</c>
+<c>(* (mod 8), and an odd m such that 2^(omega(N)-1) R - m P(N) is a torsion    *)</c>
+<c>(* element and c(R) + R = S(N) t, S(N) = tyz7_genus_sum g N. The second      *)</c>
+<c>(* relation is the recursion of the genus sums, TYZ7_GENUS_SUM_RECURSION.    *)</c>
+<c>(* If S(N) is odd and P(N) were a torsion element, R would be one, an odd    *)</c>
+<c>(* multiple u of R would have 2-power order, so 2 u = 0, c(u) = u and        *)</c>
+<c>(* t = c(u) + u = 0. The torsion elements are handled in the quotient by     *)</c>
+<c>(* the torsion subgroup (TAI_TORSION_QUOTIENT).                              *)</c>
+<c>(* ========================================================================= *)</c>
+
+<a s=0>needs</a> <a href="genussums.ml.html"><g>"Congruent/genussums.ml"</g></a>;;
+
+<m c=0>prioritize_num</m>();;
+<m c=1>prioritize_real</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The quotient of an abelian group by its torsion subgroup is torsion-free. *)</c>
+<c>(* It is used through the quotient map q: x is a torsion element iff q(x) is *)</c>
+<c>(* the identity, and x - y is one iff q(x) = q(y).                           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=5>TAI_TORSION_QUOTIENT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>G</v>:A <a s=10>group</a>.
+        <a s=11>abelian_group</a> <v>G</v>
+        <m c=4>==&gt;</m> <m c=5>?</m>(<v>Q</v>:(A-&gt;<m c=6>bool</m>)<a s=10>group</a>) (<v>q</v>:A-&gt;A-&gt;<m c=6>bool</m>).
+                <a s=11>abelian_group</a> <v>Q</v> <m c=7>/\</m> <a s=20>group_homomorphism</a>(<v>G</v>,<v>Q</v>) <v>q</v> <m c=7>/\</m>
+                (<m c=3>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v>
+                     <m c=4>==&gt;</m> (<v>q</v> <v>x</v> = <a s=24>group_id</a> <v>Q</v> &lt;=&gt;
+                          <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v> <v>x</v> = 0))) <m c=7>/\</m>
+                (<m c=3>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>y</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v>
+                       <m c=4>==&gt;</m> (<m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v> (<a s=28>group_div</a> <v>G</v> <v>x</v> <v>y</v>) = 0) &lt;=&gt;
+                            <v>q</v> <v>x</v> = <v>q</v> <v>y</v>)) <m c=7>/\</m>
+                (<m c=3>!</m><v>u</v> <v>n</v>. <v>u</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>Q</v> <m c=7>/\</m> <m c=9>~</m>(<v>n</v> = 0) <m c=7>/\</m>
+                       <a s=29>group_pow</a> <v>Q</v> <v>u</v> <v>n</v> = <a s=24>group_id</a> <v>Q</v>
+                       <m c=4>==&gt;</m> <v>u</v> = <a s=24>group_id</a> <v>Q</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=13>ABBREV_TAC</m>
+   <t>`ts = {x:A | x <m c=8>IN</m> <a s=23>group_carrier</a> G <m c=7>/\</m> <m c=9>~</m>(<a s=27>group_element_order</a> G x = 0)}`</t> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`(ts:A-&gt;<m c=6>bool</m>) <a s=40>subgroup_of</a> G`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=47>SUBGROUP_OF_TORSION</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m>
+   [<t>`<a s=54>quotient_group</a> G (ts:A-&gt;<m c=6>bool</m>)`</t>; <t>`<a s=55>right_coset</a> G (ts:A-&gt;<m c=6>bool</m>)`</t>] <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=58>ABELIAN_QUOTIENT_GROUP</a>; <a s=59>GROUP_HOMOMORPHISM_RIGHT_COSET</a>;
+               <a s=60>QUOTIENT_GROUP_ID</a>; <a s=61>RIGHT_COSET_EQ_SUBGROUP</a>; <a s=62>RIGHT_COSET_EQ</a>;
+                 <a s=63>ABELIAN_GROUP_NORMAL_SUBGROUP</a>] <m c=12>THEN</m>
+  <m c=10>REPEAT</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=23>EXPAND_TAC</m> <g>"ts"</g> <m c=12>THEN</m> <m c=24>SIMP_TAC</m>[<m c=25>IN_ELIM_THM</m>];
+    <m c=23>EXPAND_TAC</m> <g>"ts"</g> <m c=12>THEN</m> <m c=24>SIMP_TAC</m>[<m c=25>IN_ELIM_THM</m>; <a s=72>GROUP_DIV</a>];
+    <m c=17>ASM_SMT_TAC</m>[<a s=73>TORSION_FREE_QUOTIENT_GROUP</a>; <a s=74>TORSION_FREE_GROUP_ALT</a>;
+      <a s=60>QUOTIENT_GROUP_ID</a>; <a s=63>ABELIAN_GROUP_NORMAL_SUBGROUP</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* If y and k x - m y are torsion elements and k is not 0, then x is a       *)</c>
+<c>(* torsion element.                                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=75>TAI_TORSION_POW_DIV</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>G</v> (<v>x</v>:A) <v>y</v> <v>k</v> <v>m</v>.
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m> <v>x</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>y</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <m c=9>~</m>(<v>k</v> = 0) <m c=7>/\</m> <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v> <v>y</v> = 0) <m c=7>/\</m>
+        <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v>
+           (<a s=28>group_div</a> <v>G</v> (<a s=29>group_pow</a> <v>G</v> <v>x</v> <v>k</v>) (<a s=29>group_pow</a> <v>G</v> <v>y</v> <v>m</v>)) = 0)
+        <m c=4>==&gt;</m> <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v> <v>x</v> = 0)`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=5>TAI_TORSION_QUOTIENT</a>; <a s=76>GROUP_HOMOMORPHISM_POW</a>;
+    <a s=77>GROUP_HOMOMORPHISM_IN_CARRIER</a>; <a s=78>GROUP_POW</a>; <a s=79>GROUP_POW_ID</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* If u + v = r z and u - v = r z', and z - z' is a torsion element, then    *)</c>
+<c>(* r z - u is a torsion element: in the torsion-free quotient the image of   *)</c>
+<c>(* v is its own negative, so it is 0.                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=80>TAI_TORSION_HALF</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>G</v> (<v>u</v>:A) <v>v</v> <v>z</v> <v>z'</v> <v>r</v>.
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m>
+        <v>u</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>v</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <v>z</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>z'</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <a s=81>group_mul</a> <v>G</v> <v>u</v> <v>v</v> = <a s=29>group_pow</a> <v>G</v> <v>z</v> <v>r</v> <m c=7>/\</m>
+        <a s=81>group_mul</a> <v>G</v> <v>u</v> (<a s=82>group_inv</a> <v>G</v> <v>v</v>) = <a s=29>group_pow</a> <v>G</v> <v>z'</v> <v>r</v> <m c=7>/\</m>
+        <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v> (<a s=28>group_div</a> <v>G</v> <v>z</v> <v>z'</v>) = 0)
+        <m c=4>==&gt;</m> <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v> (<a s=28>group_div</a> <v>G</v> (<a s=29>group_pow</a> <v>G</v> <v>z</v> <v>r</v>) <v>u</v>) = 0)`</t>,
+  <m c=10>REPEAT</m> <m c=26>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=27>FIRST_ASSUM</m>(<m c=28>MP_TAC</m> <m c=29>o</m> <m c=30>MATCH_MP</m> <a s=5>TAI_TORSION_QUOTIENT</a>) <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`Q:(A-&gt;<m c=6>bool</m>)<a s=10>group</a>`</t>
+   (<m c=32>X_CHOOSE_THEN</m> <t>`q:A-&gt;A-&gt;<m c=6>bool</m>`</t> (<k>fun</k> th -&gt;
+      <k>let</k> ths = <m c=33>CONJUNCTS</m> <a href="#L124">th</a> <k>in</k>
+      <k>let</k> qh = <m c=34>el</m> 1 <a href="#L125">ths</a> <k>and</k> t2 = <m c=34>el</m> 3 <a href="#L125">ths</a> <k>and</k> tf = <m c=34>el</m> 4 <a href="#L125">ths</a> <k>in</k>
+      <k>let</k> qmul = <m c=30>MATCH_MP</m> <a s=101>GROUP_HOMOMORPHISM_MUL</a> <a href="#L126">qh</a>
+      <k>and</k> qinv = <m c=30>MATCH_MP</m> <a s=102>GROUP_HOMOMORPHISM_INV</a> <a href="#L126">qh</a>
+      <k>and</k> qpow = <m c=30>MATCH_MP</m> <a s=76>GROUP_HOMOMORPHISM_POW</a> <a href="#L126">qh</a> <k>in</k>
+      <m c=14>SUBGOAL_THEN</m> <t>`(q:A-&gt;A-&gt;<m c=6>bool</m>) z = q z'`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+       [<m c=17>ASM_SMT_TAC</m>[<a href="#L126">t2</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+      <m c=14>SUBGOAL_THEN</m>
+       <t>`(q:A-&gt;A-&gt;<m c=6>bool</m>) u <m c=8>IN</m> <a s=23>group_carrier</a> Q <m c=7>/\</m> q v <m c=8>IN</m> <a s=23>group_carrier</a> Q`</t>
+      <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+       [<m c=36>ASM_MESON_TAC</m>[<a s=77>GROUP_HOMOMORPHISM_IN_CARRIER</a>; <a href="#L126">qh</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+      <m c=14>SUBGOAL_THEN</m> <t>`(q:A-&gt;A-&gt;<m c=6>bool</m>) v = <a s=24>group_id</a> Q`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+       [<m c=37>MATCH_MP_TAC</m> <a href="#L126">tf</a> <m c=12>THEN</m> <m c=20>EXISTS_TAC</m> <t>`2`</t> <m c=12>THEN</m>
+        <m c=17>ASM_SMT_TAC</m>[<a href="#L127">qmul</a>; <a href="#L128">qinv</a>; <a href="#L129">qpow</a>; <a s=109>GROUP_POW_2</a>; <a s=110>GROUP_MUL_LCANCEL_IMP</a>;
+          <a s=111>GROUP_INV</a>; <a s=112>GROUP_MUL_LINV</a>];
+        <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+      <m c=17>ASM_SMT_TAC</m>[<a href="#L126">t2</a>; <a href="#L127">qmul</a>; <a s=78>GROUP_POW</a>; <a s=113>GROUP_MUL_RID</a>]))));;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Sums over a finite group with values in an abelian group: translation of  *)</c>
+<c>(* the index, and a double sum of multiples k(d,a) y(a) in which the sum of  *)</c>
+<c>(* the k(d,a) over d is r for a in a subset v and 0 outside it.              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=114>TAI_GROUP_SUM_TRANSLATION</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>G</v>:A <a s=10>group</a>) (<v>C</v>:B <a s=10>group</a>) (<v>f</v>:B-&gt;A) <v>p</v>.
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m> <v>p</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v>
+        <m c=4>==&gt;</m> <a s=115>group_sum</a> <v>G</v> (<a s=23>group_carrier</a> <v>C</v>) (\<v>a</v>. <v>f</v>(<a s=81>group_mul</a> <v>C</v> <v>p</v> <v>a</v>)) =
+            <a s=115>group_sum</a> <v>G</v> (<a s=23>group_carrier</a> <v>C</v>) <v>f</v>`</t>,
+  <m c=38>MATCH_ACCEPT_TAC</m> <a s=118>GROUP_SUM_LEFT_TRANSLATE</a>);;
+
+<k>let</k> <d s=119>TAI_GROUP_SUM_ZPOW_INDICATOR</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>G</v>:A <a s=10>group</a>) (<v>s</v>:B-&gt;<m c=6>bool</m>) (<v>v</v>:B-&gt;<m c=6>bool</m>) (<v>y</v>:B-&gt;A) (<v>D</v>:K-&gt;<m c=6>bool</m>)
+   (<v>k</v>:K-&gt;B-&gt;<m c=39>int</m>) (<v>r</v>:<m c=40>num</m>).
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m> <m c=41>FINITE</m> <v>s</v> <m c=7>/\</m> <m c=41>FINITE</m> <v>D</v> <m c=7>/\</m> <v>v</v> <m c=42>SUBSET</m> <v>s</v> <m c=7>/\</m>
+        (<m c=3>!</m><v>a</v>. <v>a</v> <m c=8>IN</m> <v>s</v> <m c=4>==&gt;</m> <v>y</v> <v>a</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v>) <m c=7>/\</m>
+        (<m c=3>!</m><v>a</v>. <v>a</v> <m c=8>IN</m> <v>s</v> <m c=4>==&gt;</m> <m c=43>isum</m> <v>D</v> (\<v>d</v>. <v>k</v> <v>d</v> <v>a</v>) = if <v>a</v> <m c=8>IN</m> <v>v</v> then <m c=44>&amp;</m><v>r</v> else <m c=44>&amp;</m>0)
+        <m c=4>==&gt;</m> <a s=115>group_sum</a> <v>G</v> <v>D</v>
+              (\<v>d</v>. <a s=115>group_sum</a> <v>G</v> <v>s</v> (\<v>a</v>. <a s=134>group_zpow</a> <v>G</v> (<v>y</v> <v>a</v>) (<v>k</v> <v>d</v> <v>a</v>))) =
+            <a s=29>group_pow</a> <v>G</v> (<a s=115>group_sum</a> <v>G</v> <v>v</v> <v>y</v>) <v>r</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=45>W</m>(<m c=28>MP_TAC</m> <m c=29>o</m> <m c=46>PART_MATCH</m> (<m c=47>lhand</m> <m c=29>o</m> <m c=48>rand</m>) <a s=143>ABELIAN_GROUP_SUM_SWAP</a> <m c=29>o</m>
+    <m c=47>lhand</m> <m c=29>o</m> snd) <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=144>GROUP_ZPOW</a>] <m c=12>THEN</m> <m c=31>DISCH_THEN</m> <m c=49>SUBST1_TAC</m> <m c=12>THEN</m>
+  <m c=50>TRANS_TAC</m> <m c=51>EQ_TRANS</m>
+   <t>`<a s=115>group_sum</a> G (s:B-&gt;<m c=6>bool</m>)
+     (\<v>a</v>. if <v>a</v> <m c=8>IN</m> v then <a s=29>group_pow</a> G ((y:B-&gt;A) <v>a</v>) r else <a s=24>group_id</a> G)`</t> <m c=12>THEN</m>
+  <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=151>GROUP_SUM_EQ</a>; <a s=152>GROUP_SUM_ZPOW_EXPONENTS</a>; <a s=153>GROUP_NPOW</a>;
+     <a s=154>GROUP_POW_0</a>];
+    <m c=52>REWRITE_TAC</m>[<m c=53>GSYM</m> <a s=159>GROUP_SUM_RESTRICT_SET</a>] <m c=12>THEN</m>
+    <m c=14>SUBGOAL_THEN</m> <t>`{a:B | a <m c=8>IN</m> s <m c=7>/\</m> a <m c=8>IN</m> v} = v`</t> <m c=49>SUBST1_TAC</m> <m c=16>THENL</m>
+     [<m c=54>ASM</m> <m c=55>SET_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=37>MATCH_MP_TAC</m> <a s=164>ABELIAN_GROUP_SUM_POW</a> <m c=12>THEN</m> <m c=17>ASM_SMT_TAC</m>[<m c=56>FINITE_SUBSET</m>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The character sums. Write Z for the sum of y over the squares of C, Z'    *)</c>
+<c>(* for the sum of the y(p u) over the squares u, and W(d) for the sum over   *)</c>
+<c>(* C of the chi_d(a) y(a). By the hypothesis on the sums of the chi_d(a)     *)</c>
+<c>(* the sum of the W(d) over D is r Z, and the sum of the chi_d(p) W(d) is    *)</c>
+<c>(* r Z' (translate the index by p). As chi_d(p) = 1 exactly on D1, the sum   *)</c>
+<c>(* and the difference of the sum over D1 and the sum over D - D1 are r Z     *)</c>
+<c>(* and r Z'.                                                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=167>GENUS_POINT_CHARACTER_SUMS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>G</v>:A <a s=10>group</a>) (<v>C</v>:B <a s=10>group</a>) (<v>y</v>:B-&gt;A) (<v>D</v>:K-&gt;<m c=6>bool</m>) (<v>D1</v>:K-&gt;<m c=6>bool</m>)
+   (<v>chi</v>:K-&gt;B-&gt;<m c=39>int</m>) (<v>p</v>:B) (<v>r</v>:<m c=40>num</m>).
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m> <a s=11>abelian_group</a> <v>C</v> <m c=7>/\</m> <m c=41>FINITE</m>(<a s=23>group_carrier</a> <v>C</v>) <m c=7>/\</m>
+        <m c=41>FINITE</m> <v>D</v> <m c=7>/\</m> <v>D1</v> <m c=42>SUBSET</m> <v>D</v> <m c=7>/\</m> <v>p</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v> <m c=7>/\</m>
+        (<m c=3>!</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v> <m c=4>==&gt;</m> <v>y</v> <v>a</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v>) <m c=7>/\</m>
+        (<m c=3>!</m><v>d</v> <v>a</v>. <v>d</v> <m c=8>IN</m> <v>D</v> <m c=7>/\</m> <v>a</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v>
+               <m c=4>==&gt;</m> <v>chi</v> <v>d</v> <v>a</v> = <m c=44>&amp;</m>1 <m c=57>\/</m> <v>chi</v> <v>d</v> <v>a</v> = <m c=58>--</m> <m c=44>&amp;</m>1) <m c=7>/\</m>
+        (<m c=3>!</m><v>d</v> <v>a</v> <v>b</v>. <v>d</v> <m c=8>IN</m> <v>D</v> <m c=7>/\</m> <v>a</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v> <m c=7>/\</m> <v>b</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v>
+                 <m c=4>==&gt;</m> <v>chi</v> <v>d</v> (<a s=81>group_mul</a> <v>C</v> <v>a</v> <v>b</v>) = <v>chi</v> <v>d</v> <v>a</v> <m c=59>*</m> <v>chi</v> <v>d</v> <v>b</v>) <m c=7>/\</m>
+        (<m c=3>!</m><v>d</v>. <v>d</v> <m c=8>IN</m> <v>D</v> <m c=4>==&gt;</m> (<v>d</v> <m c=8>IN</m> <v>D1</v> &lt;=&gt; <v>chi</v> <v>d</v> <v>p</v> = <m c=44>&amp;</m>1)) <m c=7>/\</m>
+        (<m c=3>!</m><v>a</v>. <v>a</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v>
+             <m c=4>==&gt;</m> <m c=43>isum</m> <v>D</v> (\<v>d</v>. <v>chi</v> <v>d</v> <v>a</v>) =
+                 if <m c=5>?</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v> <m c=7>/\</m> <v>a</v> = <a s=29>group_pow</a> <v>C</v> <v>b</v> 2
+                 then <m c=44>&amp;</m><v>r</v> else <m c=44>&amp;</m>0) <m c=7>/\</m>
+        <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v>
+           (<a s=28>group_div</a> <v>G</v>
+             (<a s=115>group_sum</a> <v>G</v> {<a s=29>group_pow</a> <v>C</v> b 2 | b | b <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v>} <v>y</v>)
+             (<a s=115>group_sum</a> <v>G</v> {<a s=29>group_pow</a> <v>C</v> b 2 | b | b <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v>}
+                        (\<v>u</v>. <v>y</v>(<a s=81>group_mul</a> <v>C</v> <v>p</v> <v>u</v>)))) = 0)
+        <m c=4>==&gt;</m> <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v>
+               (<a s=28>group_div</a> <v>G</v>
+                 (<a s=29>group_pow</a> <v>G</v>
+                   (<a s=115>group_sum</a> <v>G</v> {<a s=29>group_pow</a> <v>C</v> b 2 | b | b <m c=8>IN</m> <a s=23>group_carrier</a> <v>C</v>}
+                              <v>y</v>) <v>r</v>)
+                 (<a s=115>group_sum</a> <v>G</v> <v>D1</v>
+                   (\<v>d</v>. <a s=115>group_sum</a> <v>G</v> (<a s=23>group_carrier</a> <v>C</v>)
+                          (\<v>a</v>. <a s=134>group_zpow</a> <v>G</v> (<v>y</v> <v>a</v>) (<v>chi</v> <v>d</v> <v>a</v>))))) = 0)`</t>,
+  <m c=10>REPEAT</m> <m c=26>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=13>ABBREV_TAC</m> <t>`s = {<a s=29>group_pow</a> C (b:B) 2 | b | b <m c=8>IN</m> <a s=23>group_carrier</a> C}`</t> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=3>!</m><v>a</v>:B. (<m c=5>?</m><v>b</v>. <v>b</v> <m c=8>IN</m> <a s=23>group_carrier</a> C <m c=7>/\</m> <v>a</v> = <a s=29>group_pow</a> C <v>b</v> 2) &lt;=&gt; <v>a</v> <m c=8>IN</m> s`</t>
+   (<k>fun</k> th -&gt; <m c=52>REWRITE_TAC</m>[<a href="#L222">th</a>])
+  <m c=16>THENL</m> [<m c=23>EXPAND_TAC</m> <g>"s"</g> <m c=12>THEN</m> <m c=52>REWRITE_TAC</m>[<m c=25>IN_ELIM_THM</m>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`(s:B-&gt;<m c=6>bool</m>) <m c=42>SUBSET</m> <a s=23>group_carrier</a> C`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=23>EXPAND_TAC</m> <g>"s"</g> <m c=12>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<m c=60>SUBSET</m>; <m c=61>FORALL_IN_GSPEC</m>; <a s=78>GROUP_POW</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>ABBREV_TAC</m>
+   <t>`w = \<v>d</v>:K. <a s=115>group_sum</a> G (<a s=23>group_carrier</a> C)
+                (\<v>a</v>:B. <a s=134>group_zpow</a> G ((y:B-&gt;A) <v>a</v>) (chi <v>d</v> <v>a</v>))`</t> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<m c=3>!</m><v>d</v>:K. (w:K-&gt;A) <v>d</v> <m c=8>IN</m> <a s=23>group_carrier</a> G`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=23>EXPAND_TAC</m> <g>"w"</g> <m c=12>THEN</m> <m c=52>REWRITE_TAC</m>[<a s=183>GROUP_SUM</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<a s=115>group_sum</a> G D (w:K-&gt;A) = <a s=29>group_pow</a> G (<a s=115>group_sum</a> G s (y:B-&gt;A)) r`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=23>EXPAND_TAC</m> <g>"w"</g> <m c=12>THEN</m> <m c=37>MATCH_MP_TAC</m> <a s=119>TAI_GROUP_SUM_ZPOW_INDICATOR</a> <m c=12>THEN</m>
+    <m c=62>ASM_REWRITE_TAC</m>[];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<a s=115>group_sum</a> G D (\<v>d</v>:K. <a s=134>group_zpow</a> G ((w:K-&gt;A) <v>d</v>) (chi <v>d</v> (p:B))) =
+    <a s=29>group_pow</a> G (<a s=115>group_sum</a> G s (\<v>u</v>. (y:B-&gt;A)(<a s=81>group_mul</a> C p <v>u</v>))) r`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=50>TRANS_TAC</m> <m c=51>EQ_TRANS</m>
+     <t>`<a s=115>group_sum</a> G D
+       (\<v>d</v>:K. <a s=115>group_sum</a> G (<a s=23>group_carrier</a> C)
+               (\<v>a</v>:B. <a s=134>group_zpow</a> G ((y:B-&gt;A) (<a s=81>group_mul</a> C p <v>a</v>))
+                                   (chi <v>d</v> <v>a</v>)))`</t> <m c=12>THEN</m>
+    <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=37>MATCH_MP_TAC</m> <a s=151>GROUP_SUM_EQ</a> <m c=12>THEN</m> <m c=63>X_GEN_TAC</m> <t>`d:K`</t> <m c=12>THEN</m> <m c=64>DISCH_TAC</m> <m c=12>THEN</m>
+      <m c=52>REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=23>EXPAND_TAC</m> <g>"w"</g> <m c=12>THEN</m>
+      <m c=45>W</m>(<m c=28>MP_TAC</m> <m c=29>o</m> <m c=46>PART_MATCH</m> (<m c=48>rand</m> <m c=29>o</m> <m c=48>rand</m>) <a s=190>ABELIAN_GROUP_SUM_ZPOW</a> <m c=29>o</m>
+        <m c=47>lhand</m> <m c=29>o</m> snd) <m c=12>THEN</m>
+      <m c=65>ANTS_TAC</m> <m c=16>THENL</m>
+       [<m c=21>ASM_SIMP_TAC</m>[<m c=66>FINITE_RESTRICT</m>; <a s=144>GROUP_ZPOW</a>];
+        <m c=31>DISCH_THEN</m>(<m c=49>SUBST1_TAC</m> <m c=29>o</m> <m c=67>SYM</m>)] <m c=12>THEN</m>
+      <m c=28>MP_TAC</m>(<m c=68>ISPECL</m>
+       [<t>`G:A <a s=10>group</a>`</t>; <t>`C:B <a s=10>group</a>`</t>;
+        <t>`\<v>a</v>:B. <a s=134>group_zpow</a> G (<a s=134>group_zpow</a> G ((y:B-&gt;A) <v>a</v>) (chi (d:K) <v>a</v>))
+                            (chi d (p:B))`</t>;
+        <t>`p:B`</t>] <a s=114>TAI_GROUP_SUM_TRANSLATION</a>) <m c=12>THEN</m>
+      <m c=17>ASM_SMT_TAC</m>[<a s=151>GROUP_SUM_EQ</a>; <a s=199>GROUP_ZPOW_MUL</a>; <a s=200>GROUP_MUL</a>];
+      <m c=37>MATCH_MP_TAC</m> <a s=119>TAI_GROUP_SUM_ZPOW_INDICATOR</a> <m c=12>THEN</m>
+      <m c=21>ASM_SIMP_TAC</m>[<a s=200>GROUP_MUL</a>]];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=41>FINITE</m>(D1:K-&gt;<m c=6>bool</m>) <m c=7>/\</m> <m c=41>FINITE</m>(D <m c=69>DIFF</m> D1:K-&gt;<m c=6>bool</m>) <m c=7>/\</m>
+    D1 <m c=70>UNION</m> (D <m c=69>DIFF</m> D1) = D <m c=7>/\</m> <m c=71>DISJOINT</m> D1 (D <m c=69>DIFF</m> D1)`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=21>ASM_SIMP_TAC</m>[<m c=72>FINITE_DIFF</m>] <m c=12>THEN</m>
+    <m c=22>CONJ_TAC</m> <m c=16>THENL</m> [<m c=36>ASM_MESON_TAC</m>[<m c=56>FINITE_SUBSET</m>]; <m c=54>ASM</m> <m c=55>SET_TAC</m>[]];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=37>MATCH_MP_TAC</m> <a s=80>TAI_TORSION_HALF</a> <m c=12>THEN</m>
+  <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m>
+   [<t>`<a s=115>group_sum</a> G (D <m c=69>DIFF</m> D1) (w:K-&gt;A)`</t>;
+    <t>`<a s=115>group_sum</a> G s (\<v>u</v>. (y:B-&gt;A)(<a s=81>group_mul</a> C p <v>u</v>))`</t>] <m c=12>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[<a s=183>GROUP_SUM</a>] <m c=12>THEN</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=209>ABELIAN_GROUP_SUM_UNION</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=50>TRANS_TAC</m> <m c=51>EQ_TRANS</m>
+   <t>`<a s=115>group_sum</a> G (D1 <m c=70>UNION</m> (D <m c=69>DIFF</m> D1))
+     (\<v>d</v>:K. <a s=134>group_zpow</a> G ((w:K-&gt;A) <v>d</v>) (chi <v>d</v> (p:B)))`</t> <m c=12>THEN</m>
+  <m c=22>CONJ_TAC</m> <m c=16>THENL</m> [<m c=18>ALL_TAC</m>; <m c=62>ASM_REWRITE_TAC</m>[]] <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=209>ABELIAN_GROUP_SUM_UNION</a>; <a s=144>GROUP_ZPOW</a>] <m c=12>THEN</m>
+  <m c=73>BINOP_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=151>GROUP_SUM_EQ</a>; <a s=212>GROUP_ZPOW_1</a>];
+    <m c=50>TRANS_TAC</m> <m c=51>EQ_TRANS</m>
+     <t>`<a s=115>group_sum</a> G (D <m c=69>DIFF</m> D1) (\<v>d</v>:K. <a s=82>group_inv</a> G ((w:K-&gt;A) <v>d</v>))`</t> <m c=12>THEN</m>
+    <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=21>ASM_SIMP_TAC</m>[<a s=213>ABELIAN_GROUP_SUM_INV</a>; <m c=66>FINITE_RESTRICT</m>];
+      <m c=17>ASM_SMT_TAC</m>[<a s=151>GROUP_SUM_EQ</a>; <a s=214>GROUP_ZPOW_MINUS1</a>]]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Multiples of an element t with 2 t = 0 depend only on the parity of the   *)</c>
+<c>(* multiplier.                                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=215>TAI_POW_PARITY</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>G</v> (<v>t</v>:A) <v>a</v> <v>b</v>.
+        <v>t</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <a s=29>group_pow</a> <v>G</v> <v>t</v> 2 = <a s=24>group_id</a> <v>G</v> <m c=7>/\</m>
+        (<m c=74>ODD</m> <v>a</v> &lt;=&gt; <m c=74>ODD</m> <v>b</v>)
+        <m c=4>==&gt;</m> <a s=29>group_pow</a> <v>G</v> <v>t</v> <v>a</v> = <a s=29>group_pow</a> <v>G</v> <v>t</v> <v>b</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<a s=218>GROUP_POW_EQ</a>] <m c=12>THEN</m>
+  <m c=37>MATCH_MP_TAC</m>(<m c=75>NUMBER_RULE</m>
+   <t>`<m c=3>!</m><v>n</v>:<m c=40>num</m>. (a <m c=76>==</m> b) (<m c=77>mod</m> <v>n</v>) <m c=7>/\</m> d <m c=78>divides</m> <v>n</v> <m c=4>==&gt;</m> (a <m c=76>==</m> b) (<m c=77>mod</m> d)`</t>) <m c=12>THEN</m>
+  <m c=20>EXISTS_TAC</m> <t>`2`</t> <m c=12>THEN</m> <m c=17>ASM_SMT_TAC</m>[<a s=231>GROUP_POW_EQ_ID</a>; <m c=79>CONG</m>]);;
+
+<k>let</k> <d s=234>TAI_ZPOW_PARITY</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>G</v> (<v>t</v>:A) (<v>l</v>:<m c=39>int</m>) <v>n</v> <v>a</v>.
+        <v>t</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <a s=29>group_pow</a> <v>G</v> <v>t</v> 2 = <a s=24>group_id</a> <v>G</v> <m c=7>/\</m>
+        (<v>l</v> <m c=76>==</m> <m c=44>&amp;</m><v>n</v>) (<m c=77>mod</m> <m c=44>&amp;</m>2)
+        <m c=4>==&gt;</m> <a s=134>group_zpow</a> <v>G</v> (<a s=29>group_pow</a> <v>G</v> <v>t</v> <v>a</v>) <v>l</v> = <a s=29>group_pow</a> <v>G</v> <v>t</v> (<v>n</v> <m c=59>*</m> <v>a</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=21>ASM_SIMP_TAC</m>[<m c=53>GSYM</m> <a s=153>GROUP_NPOW</a>; <m c=53>GSYM</m> <a s=199>GROUP_ZPOW_MUL</a>;
+    <a s=235>GROUP_ZPOW_EQ</a>; <m c=53>GSYM</m> <m c=80>INT_OF_NUM_MUL</m>] <m c=12>THEN</m>
+  <m c=81>FIRST_X_ASSUM</m>(<m c=37>MATCH_MP_TAC</m> <m c=29>o</m> <m c=30>MATCH_MP</m> (<m c=82>INTEGER_RULE</m>
+   <t>`(l:<m c=39>int</m> <m c=76>==</m> n) (<m c=77>mod</m> t)
+    <m c=4>==&gt;</m> d <m c=78>divides</m> t <m c=4>==&gt;</m> (a <m c=59>*</m> l <m c=76>==</m> n <m c=59>*</m> a) (<m c=77>mod</m> d)`</t>)) <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=53>GSYM</m> <m c=83>num_divides</m>; <m c=53>GSYM</m> <a s=231>GROUP_POW_EQ_ID</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Three identities between multiples.                                       *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=246>TAI_ZPOW_COMBINE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>G</v> (<v>x</v>:A) <v>p</v> <v>r</v> (<v>l</v>:<m c=39>int</m>) <v>m</v> <v>n</v> <v>a</v> <v>b</v>.
+        <v>x</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>p</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <v>r</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <a s=29>group_pow</a> <v>G</v> <v>x</v> <v>m</v> = <a s=134>group_zpow</a> <v>G</v> <v>p</v> (<m c=44>&amp;</m><v>a</v> <m c=59>*</m> <v>l</v>) <m c=7>/\</m>
+        <a s=29>group_pow</a> <v>G</v> <v>r</v> <v>b</v> = <a s=29>group_pow</a> <v>G</v> <v>p</v> <v>n</v>
+        <m c=4>==&gt;</m> <a s=29>group_pow</a> <v>G</v> <v>x</v> (<v>m</v> <m c=59>*</m> <v>n</v>) =
+            <a s=29>group_pow</a> <v>G</v> (<a s=134>group_zpow</a> <v>G</v> <v>r</v> <v>l</v>) (<v>a</v> <m c=59>*</m> <v>b</v>)`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=199>GROUP_ZPOW_MUL</a>; <a s=153>GROUP_NPOW</a>; <m c=80>INT_OF_NUM_MUL</m>]);;
+
+<k>let</k> <d s=247>TAI_POW_COMBINE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>G</v> (<v>x</v>:A) <v>y</v> <v>u</v> <v>v</v> <v>m</v> <v>n</v> <v>e</v>.
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m>
+        <v>x</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>y</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <v>u</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>v</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <a s=29>group_pow</a> <v>G</v> <v>x</v> <v>m</v> = <a s=29>group_pow</a> <v>G</v> <v>u</v> <v>e</v> <m c=7>/\</m>
+        <a s=29>group_pow</a> <v>G</v> <v>y</v> <v>n</v> = <a s=29>group_pow</a> <v>G</v> <v>v</v> <v>e</v>
+        <m c=4>==&gt;</m> <a s=29>group_pow</a> <v>G</v> (<a s=81>group_mul</a> <v>G</v> <v>x</v> <v>y</v>) (<v>m</v> <m c=59>*</m> <v>n</v>) =
+            <a s=29>group_pow</a> <v>G</v> (<a s=81>group_mul</a> <v>G</v> (<a s=29>group_pow</a> <v>G</v> <v>v</v> <v>m</v>) (<a s=29>group_pow</a> <v>G</v> <v>u</v> <v>n</v>)) <v>e</v>`</t>,
+  <m c=17>ASM_SMT_TAC</m>[<a s=248>ABELIAN_GROUP_MUL_POW</a>; <a s=249>GROUP_POW_POW</a>; <a s=78>GROUP_POW</a>;
+    <a s=250>abelian_group</a>]);;
+
+<k>let</k> <d s=251>TAI_DIV_COMBINE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>G</v> (<v>z</v>:A) <v>v</v> <v>p</v> <v>s</v> <v>m</v> <v>k</v>.
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m>
+        <v>z</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>v</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <v>p</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>s</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+        <a s=29>group_pow</a> <v>G</v> <v>z</v> <v>k</v> = <a s=81>group_mul</a> <v>G</v> <v>p</v> <v>s</v> <m c=7>/\</m>
+        <a s=29>group_pow</a> <v>G</v> <v>s</v> <v>m</v> = <a s=29>group_pow</a> <v>G</v> <v>v</v> <v>k</v>
+        <m c=4>==&gt;</m> <a s=29>group_pow</a> <v>G</v> (<a s=28>group_div</a> <v>G</v> (<a s=29>group_pow</a> <v>G</v> <v>z</v> <v>m</v>) <v>v</v>) <v>k</v> =
+            <a s=29>group_pow</a> <v>G</v> <v>p</v> <v>m</v>`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=50>TRANS_TAC</m> <m c=51>EQ_TRANS</m>
+   <t>`<a s=28>group_div</a> G (<a s=29>group_pow</a> G (<a s=29>group_pow</a> G (z:A) k) m) (<a s=29>group_pow</a> G v k)`</t> <m c=12>THEN</m>
+  <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=153>GROUP_NPOW</a>; <a s=252>ABELIAN_GROUP_DIV_ZPOW</a>; <a s=144>GROUP_ZPOW</a>;
+     <a s=199>GROUP_ZPOW_MUL</a>];
+    <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+    <m c=81>FIRST_X_ASSUM</m>(<m c=49>SUBST1_TAC</m> <m c=29>o</m> <m c=67>SYM</m>) <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=248>ABELIAN_GROUP_MUL_POW</a>] <m c=12>THEN</m>
+    <m c=37>MATCH_MP_TAC</m>(<a s=253>GROUP_RULE</a>
+     <t>`<m c=3>!</m><v>G</v> <v>a</v> <v>b</v>:A. <v>a</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>b</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v>
+                <m c=4>==&gt;</m> <a s=28>group_div</a> <v>G</v> (<a s=81>group_mul</a> <v>G</v> <v>a</v> <v>b</v>) <v>b</v> = <v>a</v>`</t>) <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=78>GROUP_POW</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Combination of finitely many relations with odd multipliers. Let q be a   *)</c>
+<c>(* homomorphism of abelian groups, f an endomorphism and 2 t = 0. If for     *)</c>
+<c>(* each i in a finite set there are y in a subgroup h and an odd m with      *)</c>
+<c>(* q(m x_i) = q(e y) and f(y) = a_i t, then there are v in h and an odd m    *)</c>
+<c>(* with q(m (sum of the x_i)) = q(e v) and f(v) = (sum of the a_i) t.        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=254>TAI_COMBINE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>G</v>:A <a s=10>group</a>) (<v>Q</v>:B <a s=10>group</a>) (<v>q</v>:A-&gt;B) (<v>f</v>:A-&gt;A) (<v>t</v>:A) (<v>h</v>:A-&gt;<m c=6>bool</m>) (<v>e</v>:<m c=40>num</m>)
+   (<v>s</v>:K-&gt;<m c=6>bool</m>) (<v>x</v>:K-&gt;A) (<v>a</v>:K-&gt;<m c=40>num</m>).
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m> <a s=11>abelian_group</a> <v>Q</v> <m c=7>/\</m>
+        <a s=20>group_homomorphism</a>(<v>G</v>,<v>Q</v>) <v>q</v> <m c=7>/\</m> <a s=20>group_homomorphism</a>(<v>G</v>,<v>G</v>) <v>f</v> <m c=7>/\</m>
+        <v>t</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <a s=29>group_pow</a> <v>G</v> <v>t</v> 2 = <a s=24>group_id</a> <v>G</v> <m c=7>/\</m>
+        <v>h</v> <a s=40>subgroup_of</a> <v>G</v> <m c=7>/\</m> <m c=41>FINITE</m> <v>s</v> <m c=7>/\</m>
+        (<m c=3>!</m><v>i</v>. <v>i</v> <m c=8>IN</m> <v>s</v>
+             <m c=4>==&gt;</m> <v>x</v> <v>i</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+                 <m c=5>?</m><v>y</v> <v>m</v>. <v>y</v> <m c=8>IN</m> <v>h</v> <m c=7>/\</m> <m c=74>ODD</m> <v>m</v> <m c=7>/\</m>
+                       <v>f</v> <v>y</v> = <a s=29>group_pow</a> <v>G</v> <v>t</v> (<v>a</v> <v>i</v>) <m c=7>/\</m>
+                       <v>q</v>(<a s=29>group_pow</a> <v>G</v> (<v>x</v> <v>i</v>) <v>m</v>) = <v>q</v>(<a s=29>group_pow</a> <v>G</v> <v>y</v> <v>e</v>))
+        <m c=4>==&gt;</m> <m c=5>?</m><v>v</v> <v>m</v>. <v>v</v> <m c=8>IN</m> <v>h</v> <m c=7>/\</m> <m c=74>ODD</m> <v>m</v> <m c=7>/\</m>
+                  <v>f</v> <v>v</v> = <a s=29>group_pow</a> <v>G</v> <v>t</v> (<m c=84>nsum</m> <v>s</v> <v>a</v>) <m c=7>/\</m>
+                  <v>q</v>(<a s=29>group_pow</a> <v>G</v> (<a s=115>group_sum</a> <v>G</v> <v>s</v> <v>x</v>) <v>m</v>) = <v>q</v>(<a s=29>group_pow</a> <v>G</v> <v>v</v> <v>e</v>)`</t>,
+  <k>let</k> fh = <m c=85>ASSUME</m> <t>`<a s=20>group_homomorphism</a>(G,G) (f:A-&gt;A)`</t>
+  <k>and</k> qh = <m c=85>ASSUME</m> <t>`<a s=20>group_homomorphism</a>(G,Q) (q:A-&gt;B)`</t> <k>in</k>
+  <k>let</k> fmul = <m c=30>MATCH_MP</m> <a s=101>GROUP_HOMOMORPHISM_MUL</a> <a href="#L391">fh</a>
+  <k>and</k> fpow = <m c=30>MATCH_MP</m> <a s=76>GROUP_HOMOMORPHISM_POW</a> <a href="#L391">fh</a>
+  <k>and</k> qmul = <m c=30>MATCH_MP</m> <a s=101>GROUP_HOMOMORPHISM_MUL</a> <a href="#L392">qh</a>
+  <k>and</k> qpow = <m c=30>MATCH_MP</m> <a s=76>GROUP_HOMOMORPHISM_POW</a> <a href="#L392">qh</a> <k>in</k>
+  <m c=10>REPEAT</m> <m c=26>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=86>REPLICATE_TAC</m> 7 (<m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> <m c=28>MP_TAC</m>)) <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<m c=3>!</m><v>z</v>:A. <v>z</v> <m c=8>IN</m> h <m c=4>==&gt;</m> <v>z</v> <m c=8>IN</m> <a s=23>group_carrier</a> G`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<a s=263>subgroup_of</a>; <m c=60>SUBSET</m>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=3>!</m><v>z</v>:A. <v>z</v> <m c=8>IN</m> <a s=23>group_carrier</a> G <m c=4>==&gt;</m> (q:A-&gt;B) <v>z</v> <m c=8>IN</m> <a s=23>group_carrier</a> Q`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<a s=77>GROUP_HOMOMORPHISM_IN_CARRIER</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=88>GEN_REWRITE_TAC</m> <m c=89>I</m> [<m c=90>IMP_CONJ</m>] <m c=12>THEN</m>
+  <m c=91>SPEC_TAC</m>(<t>`s:K-&gt;<m c=6>bool</m>`</t>,<t>`s:K-&gt;<m c=6>bool</m>`</t>) <m c=12>THEN</m>
+  <m c=37>MATCH_MP_TAC</m> <m c=92>FINITE_INDUCT_STRONG</m> <m c=12>THEN</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=31>DISCH_THEN</m>(<m c=93>K</m> <m c=18>ALL_TAC</m>) <m c=12>THEN</m>
+    <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m> [<t>`<a s=24>group_id</a> G:A`</t>; <t>`1`</t>] <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=276>IN_SUBGROUP_ID</a>; <m c=94>NSUM_CLAUSES</m>; <a s=154>GROUP_POW_0</a>; <a s=79>GROUP_POW_ID</a>;
+      <a s=279>GROUP_SUM_CLAUSES_EXISTS</a>; <a s=280>GROUP_HOMOMORPHISM_OF_ID</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=19>MAP_EVERY</m> <m c=63>X_GEN_TAC</m> [<t>`i:K`</t>; <t>`s:K-&gt;<m c=6>bool</m>`</t>] <m c=12>THEN</m>
+  <m c=52>REWRITE_TAC</m>[<m c=95>FORALL_IN_INSERT</m>] <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> <m c=35>STRIP_ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> <m c=35>STRIP_ASSUME_TAC</m> <m c=15>ASSUME_TAC</m>) <m c=12>THEN</m>
+  <m c=81>FIRST_X_ASSUM</m>(<m c=28>MP_TAC</m> <m c=29>o</m> <m c=96>check</m> (<m c=97>is_imp</m> <m c=29>o</m> <m c=98>concl</m>)) <m c=12>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`v:A`</t>
+   (<m c=32>X_CHOOSE_THEN</m> <t>`n:<m c=40>num</m>`</t> <m c=35>STRIP_ASSUME_TAC</m>)) <m c=12>THEN</m>
+  <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m>
+   [<t>`<a s=81>group_mul</a> G (<a s=29>group_pow</a> G v m) (<a s=29>group_pow</a> G y n):A`</t>; <t>`m <m c=59>*</m> n:<m c=40>num</m>`</t>] <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=289>IN_SUBGROUP_MUL</a>; <a s=290>IN_SUBGROUP_POW</a>; <m c=99>ODD_MULT</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`(v:A) <m c=8>IN</m> <a s=23>group_carrier</a> G <m c=7>/\</m> (y:A) <m c=8>IN</m> <a s=23>group_carrier</a> G`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m> [<m c=21>ASM_SIMP_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=21>ASM_SIMP_TAC</m>[<a href="#L393">fmul</a>; <a href="#L394">fpow</a>; <a s=78>GROUP_POW</a>] <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=249>GROUP_POW_POW</a>; <a s=293>GROUP_POW_ADD</a>; <m c=94>NSUM_CLAUSES</m>; <a s=215>TAI_POW_PARITY</a>;
+      <m c=100>ODD_ADD</m>; <m c=99>ODD_MULT</m>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=296>ABELIAN_GROUP_SUM_CLAUSES</a>; <m c=66>FINITE_RESTRICT</m>; <a href="#L395">qmul</a>; <a href="#L396">qpow</a>;
+    <a s=78>GROUP_POW</a>; <a s=200>GROUP_MUL</a>; <a s=183>GROUP_SUM</a>] <m c=12>THEN</m>
+  <m c=37>MATCH_MP_TAC</m> <a s=247>TAI_POW_COMBINE</a> <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<m c=53>GSYM</m> <a href="#L396">qpow</a>; <a s=183>GROUP_SUM</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The number of prime divisors is additive on coprime numbers, and the      *)</c>
+<c>(* complementary divisor of a divisor d = 1 (mod 8) of a squarefree number   *)</c>
+<c>(* n = 7 (mod 8).                                                            *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=297>TAI_PRIME_DIVISORS_MUL</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>m</v> <v>n</v>. <m c=101>coprime</m>(<v>m</v>,<v>n</v>) <m c=7>/\</m> <m c=9>~</m>(<v>m</v> = 0) <m c=7>/\</m> <m c=9>~</m>(<v>n</v> = 0)
+         <m c=4>==&gt;</m> <m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>m</v> <m c=59>*</m> <v>n</v>} =
+             <m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>m</v>} <m c=104>+</m>
+             <m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>n</v>}`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`{p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> m <m c=59>*</m> n} =
+    {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> m} <m c=70>UNION</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> n}`</t>
+  <m c=49>SUBST1_TAC</m> <m c=16>THENL</m>
+   [<m c=52>REWRITE_TAC</m>[<m c=105>EXTENSION</m>; <m c=106>IN_UNION</m>; <m c=25>IN_ELIM_THM</m>] <m c=12>THEN</m>
+    <m c=107>MESON_TAC</m>[<a s=318>PRIME_DIVPROD_EQ</a>];
+    <m c=37>MATCH_MP_TAC</m> <m c=108>CARD_UNION</m> <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=321>FINITE_SPECIAL_DIVISORS</a>; <m c=105>EXTENSION</m>; <m c=109>IN_INTER</m>; <m c=25>IN_ELIM_THM</m>;
+      <m c=110>NOT_IN_EMPTY</m>] <m c=12>THEN</m>
+    <m c=36>ASM_MESON_TAC</m>[<m c=111>coprime</m>; <a s=328>PRIME_1</a>]]);;
+
+<k>let</k> <d s=329>TAI_PRIME_DIVISORS_POS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>n</v>. 1 <m c=112>&lt;</m> <v>n</v> <m c=4>==&gt;</m> 1 <m c=113>&lt;=</m> <m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>n</v>}`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=52>REWRITE_TAC</m>[<m c=114>ARITH_RULE</m> <t>`1 <m c=113>&lt;=</m> c &lt;=&gt; <m c=9>~</m>(c = 0)`</t>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<m c=41>FINITE</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> n}`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=37>MATCH_MP_TAC</m> <a s=321>FINITE_SPECIAL_DIVISORS</a> <m c=12>THEN</m> <m c=115>ASM_ARITH_TAC</m>; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<m c=116>CARD_EQ_0</m>; <m c=117>MEMBER_NOT_EMPTY</m>; <m c=25>IN_ELIM_THM</m>; <a s=349>PRIME_FACTOR</a>]);;
+
+<k>let</k> <d s=350>TAI_PRIME_DIVISORS_SPLIT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>n</v> <v>d</v>. <a s=351>squarefree</a> <v>n</v> <m c=7>/\</m> <v>d</v> <m c=78>divides</m> <v>n</v> <m c=7>/\</m> 1 <m c=112>&lt;</m> <v>n</v> DIV <v>d</v>
+         <m c=4>==&gt;</m> 2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>n</v>} <m c=119>-</m> 1) =
+             2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>d</v>}) <m c=59>*</m>
+             2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> (<v>n</v> DIV <v>d</v>)} <m c=119>-</m> 1)`</t>,
+  <m c=10>REPEAT</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m> <m c=52>REWRITE_TAC</m>[<m c=53>GSYM</m> <m c=120>EXP_ADD</m>] <m c=12>THEN</m> <m c=121>AP_TERM_TAC</m> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`n = d <m c=59>*</m> n DIV d`</t> <m c=28>MP_TAC</m> <m c=16>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<m c=122>DIVIDES_DIV_MULT</m>; <m c=123>MULT_SYM</m>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>ABBREV_TAC</m> <t>`e = n DIV d`</t> <m c=12>THEN</m> <m c=31>DISCH_THEN</m> <m c=124>SUBST_ALL_TAC</m> <m c=12>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<a s=371>SQUAREFREE_MUL</a>; <a s=297>TAI_PRIME_DIVISORS_MUL</a>;
+    <a s=329>TAI_PRIME_DIVISORS_POS</a>]);;
+
+<k>let</k> <d s=372>TAI_COFACTOR</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>n</v> <v>d</v>. <a s=351>squarefree</a> <v>n</v> <m c=7>/\</m> (<v>n</v> <m c=76>==</m> 7) (<m c=77>mod</m> 8) <m c=7>/\</m>
+         <v>d</v> <m c=78>divides</m> <v>n</v> <m c=7>/\</m> (<v>d</v> <m c=76>==</m> 1) (<m c=77>mod</m> 8)
+         <m c=4>==&gt;</m> <a s=351>squarefree</a>(<v>n</v> DIV <v>d</v>) <m c=7>/\</m> (<v>n</v> DIV <v>d</v> <m c=76>==</m> 7) (<m c=77>mod</m> 8) <m c=7>/\</m>
+             (<v>n</v> DIV <v>d</v>) <m c=78>divides</m> <v>n</v> <m c=7>/\</m> 1 <m c=112>&lt;</m> <v>n</v> DIV <v>d</v> <m c=7>/\</m>
+             (1 <m c=112>&lt;</m> <v>d</v> <m c=4>==&gt;</m> <v>n</v> DIV <v>d</v> <m c=112>&lt;</m> <v>n</v>)`</t>,
+  <m c=10>REPEAT</m> <m c=26>GEN_TAC</m> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`n = d <m c=59>*</m> n DIV d`</t> <m c=28>MP_TAC</m> <m c=16>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<m c=122>DIVIDES_DIV_MULT</m>; <m c=123>MULT_SYM</m>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>ABBREV_TAC</m> <t>`e = n DIV d`</t> <m c=12>THEN</m> <m c=31>DISCH_THEN</m> <m c=124>SUBST_ALL_TAC</m> <m c=12>THEN</m>
+  <m c=81>FIRST_X_ASSUM</m>(<m c=35>STRIP_ASSUME_TAC</m> <m c=29>o</m> <m c=125>GEN_REWRITE_RULE</m> <m c=89>I</m> [<a s=371>SQUAREFREE_MUL</a>]) <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`(e <m c=76>==</m> 7) (<m c=77>mod</m> 8)`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=37>MATCH_MP_TAC</m>(<m c=75>NUMBER_RULE</m>
+     <t>`<m c=3>!</m><v>d</v> <v>e</v> <v>a</v> <v>n</v>:<m c=40>num</m>. (<v>d</v> <m c=76>==</m> 1) (<m c=77>mod</m> <v>n</v>) <m c=7>/\</m> (<v>d</v> <m c=59>*</m> <v>e</v> <m c=76>==</m> <v>a</v>) (<m c=77>mod</m> <v>n</v>)
+                    <m c=4>==&gt;</m> (<v>e</v> <m c=76>==</m> <v>a</v>) (<m c=77>mod</m> <v>n</v>)`</t>) <m c=12>THEN</m>
+    <m c=20>EXISTS_TAC</m> <t>`d:<m c=40>num</m>`</t> <m c=12>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`1 <m c=112>&lt;</m> e`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=126>UNDISCH_TAC</m> <t>`(e <m c=76>==</m> 7) (<m c=77>mod</m> 8)`</t> <m c=12>THEN</m> <m c=52>REWRITE_TAC</m>[<m c=79>CONG</m>] <m c=12>THEN</m> <m c=127>ARITH_TAC</m>;
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=128>CONV_TAC</m> <m c=75>NUMBER_RULE</m>; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=64>DISCH_TAC</m> <m c=12>THEN</m>
+  <m c=88>GEN_REWRITE_TAC</m> <m c=129>LAND_CONV</m> [<m c=114>ARITH_RULE</m> <t>`e = 1 <m c=59>*</m> e`</t>] <m c=12>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[<m c=130>LT_MULT_RCANCEL</m>] <m c=12>THEN</m> <m c=115>ASM_ARITH_TAC</m>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The recursion of the genus points, modulo the kernel of a homomorphism q. *)</c>
+<c>(* For squarefree N = 7 (mod 8) there are an element R of the subgroup       *)</c>
+<c>(* generated by the Z(d), d | N, d = 7 (mod 8), and an odd m such that       *)</c>
+<c>(* q(2^(omega(N)-1) R) = q(m P(N)) and c(R) + R = S(N) t, where S(N) is      *)</c>
+<c>(* tyz7_genus_sum g N. With e = N / d for the divisors d = 1 (mod 8), d &gt; 1, *)</c>
+<c>(* of N, R is m Z(N) minus a combination of the R(e); the coefficient of     *)</c>
+<c>(* R(e) has the parity of tyz1_genus_sum g d, and the relation for c is the  *)</c>
+<c>(* recursion of the genus sums.                                              *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=385>TAI_GENUS_POINT_RECURSION</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>G</v>:A <a s=10>group</a>) (<v>Q</v>:B <a s=10>group</a>) (<v>q</v>:A-&gt;B) (<v>c</v>:A-&gt;A) (<v>t</v>:A) (<v>g</v>:<m c=40>num</m>-&gt;<m c=40>num</m>)
+   (<v>Z</v>:<m c=40>num</m>-&gt;A) (<v>P</v>:<m c=40>num</m>-&gt;A) (<v>X</v>:<m c=40>num</m>-&gt;<m c=40>num</m>-&gt;A).
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m> <a s=11>abelian_group</a> <v>Q</v> <m c=7>/\</m>
+        <a s=20>group_homomorphism</a>(<v>G</v>,<v>Q</v>) <v>q</v> <m c=7>/\</m> <a s=20>group_homomorphism</a>(<v>G</v>,<v>G</v>) <v>c</v> <m c=7>/\</m>
+        <v>t</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <a s=29>group_pow</a> <v>G</v> <v>t</v> 2 = <a s=24>group_id</a> <v>G</v> <m c=7>/\</m>
+        (<m c=3>!</m><v>N</v>. <a s=351>squarefree</a> <v>N</v> <m c=7>/\</m> (<v>N</v> <m c=76>==</m> 7) (<m c=77>mod</m> 8)
+             <m c=4>==&gt;</m> <v>Z</v> <v>N</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>P</v> <v>N</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+                 (<m c=3>!</m><v>d</v>. <v>d</v> <m c=78>divides</m> <v>N</v> <m c=7>/\</m> (<v>d</v> <m c=76>==</m> 1) (<m c=77>mod</m> 8)
+                      <m c=4>==&gt;</m> <v>X</v> <v>N</v> <v>d</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v>) <m c=7>/\</m>
+                 <v>X</v> <v>N</v> 1 = <v>P</v> <v>N</v> <m c=7>/\</m>
+                 <a s=81>group_mul</a> <v>G</v> (<v>c</v>(<v>Z</v> <v>N</v>)) (<v>Z</v> <v>N</v>) = <a s=29>group_pow</a> <v>G</v> <v>t</v> (<v>g</v> <v>N</v>) <m c=7>/\</m>
+                 <v>q</v>(<a s=29>group_pow</a> <v>G</v> (<v>Z</v> <v>N</v>)
+                     (2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>N</v>} <m c=119>-</m> 1))) =
+                 <v>q</v>(<a s=115>group_sum</a> <v>G</v> {d | d <m c=78>divides</m> <v>N</v> <m c=7>/\</m> (d <m c=76>==</m> 1) (<m c=77>mod</m> 8)}
+                             (<v>X</v> <v>N</v>)) <m c=7>/\</m>
+                 (<m c=3>!</m><v>d</v>. <v>d</v> <m c=78>divides</m> <v>N</v> <m c=7>/\</m> (<v>d</v> <m c=76>==</m> 1) (<m c=77>mod</m> 8) <m c=7>/\</m> 1 <m c=112>&lt;</m> <v>d</v>
+                      <m c=4>==&gt;</m> <m c=5>?</m><v>M</v> <v>l</v>. <m c=74>ODD</m> <v>M</v> <m c=7>/\</m>
+                                (<v>l</v> <m c=76>==</m> <m c=44>&amp;</m>(<a s=386>tyz1_genus_sum</a> <v>g</v> <v>d</v>)) (<m c=77>mod</m> <m c=44>&amp;</m>2) <m c=7>/\</m>
+                                <v>q</v>(<a s=29>group_pow</a> <v>G</v> (<v>X</v> <v>N</v> <v>d</v>) <v>M</v>) =
+                                <v>q</v>(<a s=134>group_zpow</a> <v>G</v> (<v>P</v>(<v>N</v> DIV <v>d</v>))
+                                    (<m c=44>&amp;</m>(2 <m c=118>EXP</m> <m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m>
+                                                       p <m c=78>divides</m> <v>d</v>}) <m c=59>*</m>
+                                     <v>l</v>))))
+        <m c=4>==&gt;</m> <m c=3>!</m><v>N</v>. <a s=351>squarefree</a> <v>N</v> <m c=7>/\</m> (<v>N</v> <m c=76>==</m> 7) (<m c=77>mod</m> 8)
+                <m c=4>==&gt;</m> <m c=5>?</m><v>R</v> <v>m</v>. <v>R</v> <m c=8>IN</m> <a s=23>group_carrier</a>
+                               (<a s=387>subgroup_generated</a> <v>G</v>
+                                 {<v>Z</v> d | d <m c=78>divides</m> <v>N</v> <m c=7>/\</m> (d <m c=76>==</m> 7) (<m c=77>mod</m> 8)}) <m c=7>/\</m>
+                          <m c=74>ODD</m> <v>m</v> <m c=7>/\</m>
+                          <a s=81>group_mul</a> <v>G</v> (<v>c</v> <v>R</v>) <v>R</v> =
+                          <a s=29>group_pow</a> <v>G</v> <v>t</v> (<a s=388>tyz7_genus_sum</a> <v>g</v> <v>N</v>) <m c=7>/\</m>
+                          <v>q</v>(<a s=29>group_pow</a> <v>G</v> <v>R</v>
+                              (2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>N</v>} <m c=119>-</m>
+                                      1))) =
+                          <v>q</v>(<a s=29>group_pow</a> <v>G</v> (<v>P</v> <v>N</v>) <v>m</v>)`</t>,
+  <k>let</k> fh = <m c=85>ASSUME</m> <t>`<a s=20>group_homomorphism</a>(G,G) (\<v>u</v>:A. <a s=81>group_mul</a> G (c <v>u</v>) <v>u</v>)`</t>
+  <k>and</k> qh = <m c=85>ASSUME</m> <t>`<a s=20>group_homomorphism</a>(G,Q) (q:A-&gt;B)`</t> <k>in</k>
+  <k>let</k> fzpow = <m c=131>REWRITE_RULE</m>[] (<m c=30>MATCH_MP</m> <a s=391>GROUP_HOMOMORPHISM_ZPOW</a> <a href="#L550">fh</a>)
+  <k>and</k> fpow = <m c=131>REWRITE_RULE</m>[] (<m c=30>MATCH_MP</m> <a s=76>GROUP_HOMOMORPHISM_POW</a> <a href="#L550">fh</a>)
+  <k>and</k> fdiv = <m c=131>REWRITE_RULE</m>[] (<m c=30>MATCH_MP</m> <a s=392>GROUP_HOMOMORPHISM_DIV</a> <a href="#L550">fh</a>)
+  <k>and</k> qmul = <m c=30>MATCH_MP</m> <a s=101>GROUP_HOMOMORPHISM_MUL</a> <a href="#L551">qh</a>
+  <k>and</k> qdiv = <m c=30>MATCH_MP</m> <a s=392>GROUP_HOMOMORPHISM_DIV</a> <a href="#L551">qh</a>
+  <k>and</k> qpow = <m c=30>MATCH_MP</m> <a s=76>GROUP_HOMOMORPHISM_POW</a> <a href="#L551">qh</a>
+  <k>and</k> qzpow = <m c=30>MATCH_MP</m> <a s=391>GROUP_HOMOMORPHISM_ZPOW</a> <a href="#L551">qh</a> <k>in</k>
+  <m c=10>REPEAT</m> <m c=26>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=86>REPLICATE_TAC</m> 6 (<m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> <m c=28>MP_TAC</m>)) <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=132>LABEL_TAC</m> <g>"HN"</g>) <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=20>group_homomorphism</a>(G,G) (\<v>u</v>:A. <a s=81>group_mul</a> G (c <v>u</v>) <v>u</v>)`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=21>ASM_SIMP_TAC</m>[<a s=395>ABELIAN_GROUP_HOMOMORPHISM_GROUP_MUL</a>; <a s=396>GROUP_HOMOMORPHISM_ID</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=3>!</m><v>z</v>:A. <v>z</v> <m c=8>IN</m> <a s=23>group_carrier</a> G <m c=4>==&gt;</m> (q:A-&gt;B) <v>z</v> <m c=8>IN</m> <a s=23>group_carrier</a> Q`</t>
+  <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<a s=77>GROUP_HOMOMORPHISM_IN_CARRIER</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=37>MATCH_MP_TAC</m> <m c=133>num_WF</m> <m c=12>THEN</m> <m c=63>X_GEN_TAC</m> <t>`N:<m c=40>num</m>`</t> <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=132>LABEL_TAC</m> <g>"IH"</g>) <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=134>USE_THEN</m> <g>"HN"</g> (<m c=28>MP_TAC</m> <m c=29>o</m> <m c=135>SPEC</m> <t>`N:<m c=40>num</m>`</t>) <m c=12>THEN</m>
+  <m c=65>ANTS_TAC</m> <m c=16>THENL</m> [<m c=62>ASM_REWRITE_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=86>REPLICATE_TAC</m> 2 (<m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> <m c=28>MP_TAC</m>)) <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> (<m c=132>LABEL_TAC</m> <g>"XN"</g>) <m c=28>MP_TAC</m>) <m c=12>THEN</m>
+  <m c=86>REPLICATE_TAC</m> 2 (<m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> <m c=28>MP_TAC</m>)) <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> (<m c=132>LABEL_TAC</m> <g>"CMP"</g>)) <m c=12>THEN</m>
+  <m c=13>ABBREV_TAC</m>
+   <t>`h = <a s=23>group_carrier</a>
+         (<a s=387>subgroup_generated</a> G
+           {(Z:<m c=40>num</m>-&gt;A) d | d <m c=78>divides</m> N <m c=7>/\</m> (d <m c=76>==</m> 7) (<m c=77>mod</m> 8)})`</t> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`(h:A-&gt;<m c=6>bool</m>) <a s=40>subgroup_of</a> G`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=23>EXPAND_TAC</m> <g>"h"</g> <m c=12>THEN</m> <m c=52>REWRITE_TAC</m>[<a s=403>SUBGROUP_SUBGROUP_GENERATED</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<m c=3>!</m><v>z</v>:A. <v>z</v> <m c=8>IN</m> h <m c=4>==&gt;</m> <v>z</v> <m c=8>IN</m> <a s=23>group_carrier</a> G`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<a s=263>subgroup_of</a>; <m c=60>SUBSET</m>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=3>!</m><v>d</v>. <v>d</v> <m c=78>divides</m> N <m c=7>/\</m> (<v>d</v> <m c=76>==</m> 1) (<m c=77>mod</m> 8) <m c=7>/\</m> 1 <m c=112>&lt;</m> <v>d</v>
+        <m c=4>==&gt;</m> <m c=5>?</m><v>y</v> <v>m</v>. <v>y</v> <m c=8>IN</m> h <m c=7>/\</m> <m c=74>ODD</m> <v>m</v> <m c=7>/\</m>
+                  <a s=81>group_mul</a> G (c <v>y</v>) <v>y</v>:A =
+                  <a s=29>group_pow</a> G t
+                   (<a s=386>tyz1_genus_sum</a> g <v>d</v> <m c=59>*</m> <a s=388>tyz7_genus_sum</a> g (N DIV <v>d</v>)) <m c=7>/\</m>
+                  (q:A-&gt;B)(<a s=29>group_pow</a> G (X N <v>d</v>) <v>m</v>) =
+                  q(<a s=29>group_pow</a> G <v>y</v>
+                     (2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> N} <m c=119>-</m> 1)))`</t>
+  (<m c=132>LABEL_TAC</m> <g>"STEP"</g>) <m c=16>THENL</m>
+   [<m c=63>X_GEN_TAC</m> <t>`d:<m c=40>num</m>`</t> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=28>MP_TAC</m>(<m c=136>SPECL</m> [<t>`N:<m c=40>num</m>`</t>; <t>`d:<m c=40>num</m>`</t>] <a s=372>TAI_COFACTOR</a>) <m c=12>THEN</m>
+    <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+    <m c=134>USE_THEN</m> <g>"CMP"</g> (<m c=28>MP_TAC</m> <m c=29>o</m> <m c=135>SPEC</m> <t>`d:<m c=40>num</m>`</t>) <m c=12>THEN</m>
+    <m c=65>ANTS_TAC</m> <m c=16>THENL</m> [<m c=62>ASM_REWRITE_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`M:<m c=40>num</m>`</t>
+     (<m c=32>X_CHOOSE_THEN</m> <t>`l:<m c=39>int</m>`</t> <m c=35>STRIP_ASSUME_TAC</m>)) <m c=12>THEN</m>
+    <m c=134>USE_THEN</m> <g>"XN"</g> (<m c=28>MP_TAC</m> <m c=29>o</m> <m c=135>SPEC</m> <t>`d:<m c=40>num</m>`</t>) <m c=12>THEN</m>
+    <m c=65>ANTS_TAC</m> <m c=16>THENL</m> [<m c=62>ASM_REWRITE_TAC</m>[]; <m c=64>DISCH_TAC</m>] <m c=12>THEN</m>
+    <m c=134>USE_THEN</m> <g>"HN"</g> (<m c=28>MP_TAC</m> <m c=29>o</m> <m c=135>SPEC</m> <t>`N DIV d`</t>) <m c=12>THEN</m>
+    <m c=65>ANTS_TAC</m> <m c=16>THENL</m> [<m c=62>ASM_REWRITE_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=31>DISCH_THEN</m>(<m c=15>ASSUME_TAC</m> <m c=29>o</m> <m c=137>CONJUNCT1</m> <m c=29>o</m> <m c=138>CONJUNCT2</m>) <m c=12>THEN</m>
+    <m c=134>USE_THEN</m> <g>"IH"</g> (<m c=28>MP_TAC</m> <m c=29>o</m> <m c=135>SPEC</m> <t>`N DIV d`</t>) <m c=12>THEN</m>
+    <m c=65>ANTS_TAC</m> <m c=16>THENL</m> [<m c=62>ASM_REWRITE_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=65>ANTS_TAC</m> <m c=16>THENL</m> [<m c=62>ASM_REWRITE_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`r:A`</t>
+     (<m c=32>X_CHOOSE_THEN</m> <t>`m:<m c=40>num</m>`</t> <m c=35>STRIP_ASSUME_TAC</m>)) <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=350>TAI_PRIME_DIVISORS_SPLIT</a>] <m c=12>THEN</m>
+    <m c=14>SUBGOAL_THEN</m> <t>`(r:A) <m c=8>IN</m> h`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+     [<m c=81>FIRST_X_ASSUM</m>(<m c=37>MATCH_MP_TAC</m> <m c=29>o</m> <m c=30>MATCH_MP</m> (<m c=139>SET_RULE</m>
+       <t>`(r:A) <m c=8>IN</m> s <m c=4>==&gt;</m> s <m c=42>SUBSET</m> t <m c=4>==&gt;</m> r <m c=8>IN</m> t`</t>)) <m c=12>THEN</m>
+      <m c=23>EXPAND_TAC</m> <g>"h"</g> <m c=12>THEN</m> <m c=37>MATCH_MP_TAC</m> <a s=412>SUBGROUP_GENERATED_MONO</a> <m c=12>THEN</m>
+      <m c=17>ASM_SMT_TAC</m>[<a s=413>DIVIDES_TRANS</a>];
+      <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m> [<t>`<a s=134>group_zpow</a> G (r:A) l`</t>; <t>`M <m c=59>*</m> m:<m c=40>num</m>`</t>] <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=414>IN_SUBGROUP_ZPOW</a>; <m c=99>ODD_MULT</m>] <m c=12>THEN</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+     [<m c=21>ASM_SIMP_TAC</m>[<a href="#L552">fzpow</a>; <a s=234>TAI_ZPOW_PARITY</a>];
+      <m c=21>ASM_SIMP_TAC</m>[<a href="#L557">qpow</a>; <a href="#L558">qzpow</a>; <a s=144>GROUP_ZPOW</a>] <m c=12>THEN</m>
+      <m c=37>MATCH_MP_TAC</m> <a s=246>TAI_ZPOW_COMBINE</a> <m c=12>THEN</m>
+      <m c=20>EXISTS_TAC</m> <t>`(q:A-&gt;B) (P(N DIV d))`</t> <m c=12>THEN</m>
+      <m c=21>ASM_SIMP_TAC</m>[<m c=53>GSYM</m> <a href="#L557">qpow</a>; <m c=53>GSYM</m> <a href="#L558">qzpow</a>]];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<m c=9>~</m>(N = 0)`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<a s=415>SQUAREFREE_0</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=13>ABBREV_TAC</m> <t>`s = {d | d <m c=78>divides</m> N <m c=7>/\</m> (d <m c=76>==</m> 1) (<m c=77>mod</m> 8) <m c=7>/\</m> 1 <m c=112>&lt;</m> d}`</t> <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<m c=41>FINITE</m>(s:<m c=40>num</m>-&gt;<m c=6>bool</m>)`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=37>MATCH_MP_TAC</m> <m c=56>FINITE_SUBSET</m> <m c=12>THEN</m> <m c=20>EXISTS_TAC</m> <t>`{d:<m c=40>num</m> | d <m c=78>divides</m> N}`</t> <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=416>FINITE_DIVISORS</a>] <m c=12>THEN</m> <m c=23>EXPAND_TAC</m> <g>"s"</g> <m c=12>THEN</m> <m c=55>SET_TAC</m>[];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`{d | d <m c=78>divides</m> N <m c=7>/\</m> (d <m c=76>==</m> 1) (<m c=77>mod</m> 8)} = 1 <m c=140>INSERT</m> s <m c=7>/\</m> <m c=9>~</m>(1 <m c=8>IN</m> s)`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=23>EXPAND_TAC</m> <g>"s"</g> <m c=12>THEN</m>
+    <m c=52>REWRITE_TAC</m>[<m c=105>EXTENSION</m>; <m c=141>IN_INSERT</m>; <m c=25>IN_ELIM_THM</m>; <m c=142>LT_REFL</m>] <m c=12>THEN</m>
+    <m c=63>X_GEN_TAC</m> <t>`d:<m c=40>num</m>`</t> <m c=12>THEN</m> <m c=143>ASM_CASES_TAC</m> <t>`d = 1`</t> <m c=12>THEN</m>
+    <m c=62>ASM_REWRITE_TAC</m>[<a s=425>DIVIDES_1</a>] <m c=16>THENL</m> [<m c=128>CONV_TAC</m> <m c=75>NUMBER_RULE</m>; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=17>ASM_SMT_TAC</m>[<a s=426>DIVIDES_ZERO</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=28>MP_TAC</m>(<m c=68>ISPECL</m>
+   [<t>`G:A <a s=10>group</a>`</t>; <t>`Q:B <a s=10>group</a>`</t>; <t>`q:A-&gt;B`</t>; <t>`\<v>u</v>:A. <a s=81>group_mul</a> G (c <v>u</v>) <v>u</v>`</t>; <t>`t:A`</t>;
+    <t>`h:A-&gt;<m c=6>bool</m>`</t>; <t>`2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> N} <m c=119>-</m> 1)`</t>;
+    <t>`s:<m c=40>num</m>-&gt;<m c=6>bool</m>`</t>; <t>`(X:<m c=40>num</m>-&gt;<m c=40>num</m>-&gt;A) N`</t>;
+    <t>`\<v>d</v>. <a s=386>tyz1_genus_sum</a> g <v>d</v> <m c=59>*</m> <a s=388>tyz7_genus_sum</a> g (N DIV <v>d</v>)`</t>] <a s=254>TAI_COMBINE</a>) <m c=12>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=65>ANTS_TAC</m> <m c=16>THENL</m>
+   [<m c=23>EXPAND_TAC</m> <g>"s"</g> <m c=12>THEN</m> <m c=17>ASM_SMT_TAC</m>[];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`v:A`</t>
+   (<m c=32>X_CHOOSE_THEN</m> <t>`m:<m c=40>num</m>`</t> <m c=35>STRIP_ASSUME_TAC</m>)) <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`(Z:<m c=40>num</m>-&gt;A) N <m c=8>IN</m> h`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=427>SUBGROUP_GENERATED_INC</a>; <a s=428>SQUAREFREE_DIVISOR</a>; <a s=429>DIVIDES_REFL</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m>
+   [<t>`<a s=28>group_div</a> G (<a s=29>group_pow</a> G ((Z:<m c=40>num</m>-&gt;A) N) m) v`</t>; <t>`m:<m c=40>num</m>`</t>] <m c=12>THEN</m>
+  <m c=21>ASM_SIMP_TAC</m>[<a s=430>IN_SUBGROUP_DIV</a>; <a s=290>IN_SUBGROUP_POW</a>] <m c=12>THEN</m> <m c=22>CONJ_TAC</m> <m c=16>THENL</m>
+   [<m c=21>ASM_SIMP_TAC</m>[<a href="#L554">fdiv</a>; <a href="#L553">fpow</a>; <a s=78>GROUP_POW</a>] <m c=12>THEN</m>
+    <m c=14>SUBGOAL_THEN</m> <t>`<m c=3>!</m><v>n</v>. <a s=82>group_inv</a> G (<a s=29>group_pow</a> G (t:A) <v>n</v>) = <a s=29>group_pow</a> G t <v>n</v>`</t>
+    <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+     [<m c=17>ASM_SMT_TAC</m>[<a s=431>GROUP_INV_POW</a>; <a s=432>GROUP_LINV_UNIQUE</a>; <a s=109>GROUP_POW_2</a>];
+      <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=433>group_div</a>; <a s=249>GROUP_POW_POW</a>; <m c=53>GSYM</m> <a s=293>GROUP_POW_ADD</a>] <m c=12>THEN</m>
+    <m c=37>MATCH_MP_TAC</m> <a s=215>TAI_POW_PARITY</a> <m c=12>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+    <m c=28>MP_TAC</m>(<m c=136>SPECL</m> [<t>`g:<m c=40>num</m>-&gt;<m c=40>num</m>`</t>; <t>`<a s=386>tyz1_genus_sum</a> g`</t>; <t>`N:<m c=40>num</m>`</t>]
+      <a s=434>TYZ7_GENUS_SUM_RECURSION</a>) <m c=12>THEN</m>
+    <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m> <m c=31>DISCH_THEN</m> <m c=49>SUBST1_TAC</m> <m c=12>THEN</m>
+    <m c=62>ASM_REWRITE_TAC</m>[<m c=100>ODD_ADD</m>; <m c=99>ODD_MULT</m>];
+    <m c=21>ASM_SIMP_TAC</m>[<a href="#L557">qpow</a>; <a href="#L556">qdiv</a>; <a s=78>GROUP_POW</a>; <a s=72>GROUP_DIV</a>] <m c=12>THEN</m>
+    <m c=37>MATCH_MP_TAC</m> <a s=251>TAI_DIV_COMBINE</a> <m c=12>THEN</m>
+    <m c=20>EXISTS_TAC</m> <t>`(q:A-&gt;B) (<a s=115>group_sum</a> G s ((X:<m c=40>num</m>-&gt;<m c=40>num</m>-&gt;A) N))`</t> <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=183>GROUP_SUM</a>; <m c=53>GSYM</m> <a href="#L557">qpow</a>; <m c=53>GSYM</m> <a href="#L555">qmul</a>; <a s=296>ABELIAN_GROUP_SUM_CLAUSES</a>;
+      <m c=66>FINITE_RESTRICT</m>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The induction. The hypotheses are transferred to the quotient by the      *)</c>
+<c>(* torsion subgroup, where the recursion gives R in the subgroup generated   *)</c>
+<c>(* by the Z(d), d | N, d = 7 (mod 8), and an odd m with 2^(omega(N)-1) R -   *)</c>
+<c>(* m P(N) a torsion element and c(R) + R = S(N) t. If S(N) is odd and P(N)   *)</c>
+<c>(* were a torsion element, so would R be: n R = 0 with n = 2^k j, j odd.     *)</c>
+<c>(* Then u = j R lies in H and has 2-power order, so 2 u = 0 and c(u) = u,    *)</c>
+<c>(* and 0 = c(u) + u = j (c(R) + R) = (S(N) j) t = t, against the order 2 of  *)</c>
+<c>(* t.                                                                        *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=435>TYZ7_ABSTRACT_INDUCTION</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>G</v>:A <a s=10>group</a>) (<v>c</v>:A-&gt;A) (<v>t</v>:A) (<v>g</v>:<m c=40>num</m>-&gt;<m c=40>num</m>) (<v>Z</v>:<m c=40>num</m>-&gt;A) (<v>P</v>:<m c=40>num</m>-&gt;A)
+   (<v>X</v>:<m c=40>num</m>-&gt;<m c=40>num</m>-&gt;A).
+        <a s=11>abelian_group</a> <v>G</v> <m c=7>/\</m> <a s=20>group_homomorphism</a>(<v>G</v>,<v>G</v>) <v>c</v> <m c=7>/\</m>
+        <v>t</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <a s=27>group_element_order</a> <v>G</v> <v>t</v> = 2 <m c=7>/\</m>
+        (<m c=3>!</m><v>u</v>. <v>u</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <a s=29>group_pow</a> <v>G</v> <v>u</v> 2 = <a s=24>group_id</a> <v>G</v>
+             <m c=4>==&gt;</m> <v>c</v> <v>u</v> = <v>u</v>) <m c=7>/\</m>
+        (<m c=3>!</m><v>N</v>. <a s=351>squarefree</a> <v>N</v> <m c=7>/\</m> (<v>N</v> <m c=76>==</m> 7) (<m c=77>mod</m> 8)
+             <m c=4>==&gt;</m> <v>Z</v> <v>N</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m> <v>P</v> <v>N</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v> <m c=7>/\</m>
+                 (<m c=3>!</m><v>d</v>. <v>d</v> <m c=78>divides</m> <v>N</v> <m c=7>/\</m> (<v>d</v> <m c=76>==</m> 1) (<m c=77>mod</m> 8)
+                      <m c=4>==&gt;</m> <v>X</v> <v>N</v> <v>d</v> <m c=8>IN</m> <a s=23>group_carrier</a> <v>G</v>) <m c=7>/\</m>
+                 <v>X</v> <v>N</v> 1 = <v>P</v> <v>N</v> <m c=7>/\</m>
+                 <a s=81>group_mul</a> <v>G</v> (<v>c</v>(<v>Z</v> <v>N</v>)) (<v>Z</v> <v>N</v>) = <a s=29>group_pow</a> <v>G</v> <v>t</v> (<v>g</v> <v>N</v>) <m c=7>/\</m>
+                 <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v>
+                    (<a s=28>group_div</a> <v>G</v>
+                      (<a s=29>group_pow</a> <v>G</v> (<v>Z</v> <v>N</v>)
+                         (2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> <v>N</v>} <m c=119>-</m> 1)))
+                      (<a s=115>group_sum</a> <v>G</v> {d | d <m c=78>divides</m> <v>N</v> <m c=7>/\</m> (d <m c=76>==</m> 1) (<m c=77>mod</m> 8)}
+                                 (<v>X</v> <v>N</v>))) = 0) <m c=7>/\</m>
+                 (<m c=3>!</m><v>d</v>. <v>d</v> <m c=78>divides</m> <v>N</v> <m c=7>/\</m> (<v>d</v> <m c=76>==</m> 1) (<m c=77>mod</m> 8) <m c=7>/\</m> 1 <m c=112>&lt;</m> <v>d</v>
+                      <m c=4>==&gt;</m> <m c=5>?</m><v>M</v> <v>l</v>. <m c=74>ODD</m> <v>M</v> <m c=7>/\</m>
+                                (<v>l</v> <m c=76>==</m> <m c=44>&amp;</m>(<a s=386>tyz1_genus_sum</a> <v>g</v> <v>d</v>)) (<m c=77>mod</m> <m c=44>&amp;</m>2) <m c=7>/\</m>
+                                <m c=9>~</m>(<a s=27>group_element_order</a> <v>G</v>
+                                   (<a s=28>group_div</a> <v>G</v>
+                                     (<a s=29>group_pow</a> <v>G</v> (<v>X</v> <v>N</v> <v>d</v>) <v>M</v>)
+                                     (<a s=134>group_zpow</a> <v>G</v> (<v>P</v>(<v>N</v> DIV <v>d</v>))
+                                        (<m c=44>&amp;</m>(2 <m c=118>EXP</m> <m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m>
+                                                           p <m c=78>divides</m> <v>d</v>}) <m c=59>*</m>
+                                         <v>l</v>))) = 0)) <m c=7>/\</m>
+                 (<m c=5>?</m><v>H</v>. <v>H</v> <a s=40>subgroup_of</a> <v>G</v> <m c=7>/\</m>
+                      (<m c=3>!</m><v>d</v>. <v>d</v> <m c=78>divides</m> <v>N</v> <m c=7>/\</m> (<v>d</v> <m c=76>==</m> 7) (<m c=77>mod</m> 8) <m c=4>==&gt;</m> <v>Z</v> <v>d</v> <m c=8>IN</m> <v>H</v>) <m c=7>/\</m>
+                      (<m c=3>!</m><v>u</v> <v>k</v>. <v>u</v> <m c=8>IN</m> <v>H</v> <m c=7>/\</m>
+                             <a s=29>group_pow</a> <v>G</v> <v>u</v> (2 <m c=118>EXP</m> <v>k</v>) = <a s=24>group_id</a> <v>G</v>
+                             <m c=4>==&gt;</m> <a s=29>group_pow</a> <v>G</v> <v>u</v> 2 = <a s=24>group_id</a> <v>G</v>)))
+        <m c=4>==&gt;</m> <m c=3>!</m><v>N</v>. <a s=351>squarefree</a> <v>N</v> <m c=7>/\</m> (<v>N</v> <m c=76>==</m> 7) (<m c=77>mod</m> 8) <m c=7>/\</m>
+                <m c=74>ODD</m>(<a s=388>tyz7_genus_sum</a> <v>g</v> <v>N</v>)
+                <m c=4>==&gt;</m> <a s=27>group_element_order</a> <v>G</v> (<v>P</v> <v>N</v>) = 0`</t>,
+  <m c=10>REPEAT</m> <m c=26>GEN_TAC</m> <m c=12>THEN</m>
+  <m c=86>REPLICATE_TAC</m> 5 (<m c=31>DISCH_THEN</m>(<m c=87>CONJUNCTS_THEN2</m> <m c=15>ASSUME_TAC</m> <m c=28>MP_TAC</m>)) <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<m c=132>LABEL_TAC</m> <g>"HN"</g>) <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=29>group_pow</a> G (t:A) 2 = <a s=24>group_id</a> G`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=36>ASM_MESON_TAC</m>[<a s=436>GROUP_POW_ELEMENT_ORDER</a>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=63>X_GEN_TAC</m> <t>`N:<m c=40>num</m>`</t> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+  <m c=134>USE_THEN</m> <g>"HN"</g> (<m c=28>MP_TAC</m> <m c=29>o</m> <m c=135>SPEC</m> <t>`N:<m c=40>num</m>`</t>) <m c=12>THEN</m>
+  <m c=65>ANTS_TAC</m> <m c=16>THENL</m> [<m c=62>ASM_REWRITE_TAC</m>[]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=31>DISCH_THEN</m>(<k>fun</k> th -&gt;
+    <m c=15>ASSUME_TAC</m>(<m c=137>CONJUNCT1</m>(<m c=138>CONJUNCT2</m> <a href="#L734">th</a>)) <m c=12>THEN</m>
+    <m c=32>X_CHOOSE_THEN</m> <t>`H:A-&gt;<m c=6>bool</m>`</t> <m c=35>STRIP_ASSUME_TAC</m> (<m c=144>last</m>(<m c=33>CONJUNCTS</m> <a href="#L734">th</a>))) <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m>
+   <t>`<m c=5>?</m><v>R</v> <v>m</v>. <v>R</v> <m c=8>IN</m> <a s=23>group_carrier</a>
+               (<a s=387>subgroup_generated</a> G
+                 {(Z:<m c=40>num</m>-&gt;A) d | d <m c=78>divides</m> N <m c=7>/\</m> (d <m c=76>==</m> 7) (<m c=77>mod</m> 8)}) <m c=7>/\</m>
+          <m c=74>ODD</m> <v>m</v> <m c=7>/\</m>
+          <a s=81>group_mul</a> G (c <v>R</v>) <v>R</v> = <a s=29>group_pow</a> G t (<a s=388>tyz7_genus_sum</a> g N) <m c=7>/\</m>
+          <m c=9>~</m>(<a s=27>group_element_order</a> G
+             (<a s=28>group_div</a> G
+               (<a s=29>group_pow</a> G <v>R</v>
+                 (2 <m c=118>EXP</m> (<m c=102>CARD</m> {p | <m c=103>prime</m> p <m c=7>/\</m> p <m c=78>divides</m> N} <m c=119>-</m> 1)))
+               (<a s=29>group_pow</a> G (P N) <v>m</v>)) = 0)`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=27>FIRST_ASSUM</m>(<m c=28>MP_TAC</m> <m c=29>o</m> <m c=30>MATCH_MP</m> <a s=5>TAI_TORSION_QUOTIENT</a>) <m c=12>THEN</m>
+    <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`Q:(A-&gt;<m c=6>bool</m>)<a s=10>group</a>`</t>
+     (<m c=32>X_CHOOSE_THEN</m> <t>`q:A-&gt;A-&gt;<m c=6>bool</m>`</t> (<k>fun</k> th -&gt;
+        <k>let</k> ths = <m c=33>CONJUNCTS</m> <a href="#L751">th</a> <k>in</k>
+        <k>let</k> qab = <m c=34>el</m> 0 <a href="#L752">ths</a> <k>and</k> qh = <m c=34>el</m> 1 <a href="#L752">ths</a> <k>and</k> t2 = <m c=34>el</m> 3 <a href="#L752">ths</a> <k>in</k>
+        <m c=28>MP_TAC</m>(<m c=68>ISPECL</m>
+         [<t>`G:A <a s=10>group</a>`</t>; <t>`Q:(A-&gt;<m c=6>bool</m>)<a s=10>group</a>`</t>; <t>`q:A-&gt;A-&gt;<m c=6>bool</m>`</t>; <t>`c:A-&gt;A`</t>; <t>`t:A`</t>;
+          <t>`g:<m c=40>num</m>-&gt;<m c=40>num</m>`</t>; <t>`Z:<m c=40>num</m>-&gt;A`</t>; <t>`P:<m c=40>num</m>-&gt;A`</t>; <t>`X:<m c=40>num</m>-&gt;<m c=40>num</m>-&gt;A`</t>]
+         <a s=385>TAI_GENUS_POINT_RECURSION</a>) <m c=12>THEN</m>
+        <m c=62>ASM_REWRITE_TAC</m>[<a href="#L753">qab</a>; <a href="#L753">qh</a>] <m c=12>THEN</m> <m c=65>ANTS_TAC</m> <m c=16>THENL</m>
+         [<m c=63>X_GEN_TAC</m> <t>`n:<m c=40>num</m>`</t> <m c=12>THEN</m> <m c=11>STRIP_TAC</m> <m c=12>THEN</m>
+          <m c=134>USE_THEN</m> <g>"HN"</g> (<m c=28>MP_TAC</m> <m c=29>o</m> <m c=135>SPEC</m> <t>`n:<m c=40>num</m>`</t>) <m c=12>THEN</m>
+          <m c=17>ASM_SMT_TAC</m>[<a href="#L753">t2</a>; <a s=78>GROUP_POW</a>; <a s=144>GROUP_ZPOW</a>; <a s=183>GROUP_SUM</a>; <a s=372>TAI_COFACTOR</a>];
+          <m c=31>DISCH_THEN</m>(<m c=28>MP_TAC</m> <m c=29>o</m> <m c=135>SPEC</m> <t>`N:<m c=40>num</m>`</t>) <m c=12>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+          <m c=31>DISCH_THEN</m>(<m c=32>X_CHOOSE_THEN</m> <t>`R:A`</t>
+           (<m c=32>X_CHOOSE_THEN</m> <t>`m:<m c=40>num</m>`</t> <m c=35>STRIP_ASSUME_TAC</m>)) <m c=12>THEN</m>
+          <m c=19>MAP_EVERY</m> <m c=20>EXISTS_TAC</m> [<t>`R:A`</t>; <t>`m:<m c=40>num</m>`</t>] <m c=12>THEN</m> <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+          <m c=45>W</m>(<m c=28>MP_TAC</m> <m c=29>o</m> <m c=46>PART_MATCH</m> (<m c=47>lhand</m> <m c=29>o</m> <m c=48>rand</m>) <a href="#L753">t2</a> <m c=29>o</m> snd) <m c=12>THEN</m>
+          <m c=17>ASM_SMT_TAC</m>[<a s=78>GROUP_POW</a>; <a s=403>SUBGROUP_SUBGROUP_GENERATED</a>; <a s=263>subgroup_of</a>]])));
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=143>ASM_CASES_TAC</m> <t>`<a s=27>group_element_order</a> G ((P:<m c=40>num</m>-&gt;A) N) = 0`</t> <m c=12>THEN</m>
+  <m c=62>ASM_REWRITE_TAC</m>[] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`(R:A) <m c=8>IN</m> H`</t> <m c=15>ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=81>FIRST_X_ASSUM</m>(<m c=37>MATCH_MP_TAC</m> <m c=29>o</m> <m c=30>MATCH_MP</m> (<m c=139>SET_RULE</m>
+     <t>`(r:A) <m c=8>IN</m> s <m c=4>==&gt;</m> s <m c=42>SUBSET</m> t <m c=4>==&gt;</m> r <m c=8>IN</m> t`</t>)) <m c=12>THEN</m>
+    <m c=21>ASM_SIMP_TAC</m>[<a s=439>SUBGROUP_GENERATED_MINIMAL</a>; <m c=60>SUBSET</m>; <m c=61>FORALL_IN_GSPEC</m>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<m c=5>?</m><v>n</v>. <m c=9>~</m>(<v>n</v> = 0) <m c=7>/\</m> <a s=29>group_pow</a> G (R:A) <v>n</v> = <a s=24>group_id</a> G`</t>
+  <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=75>TAI_TORSION_POW_DIV</a>; <m c=145>EXP_EQ_0</m>; <a s=442>GROUP_ELEMENT_ORDER_EQ_0</a>;
+      <a s=263>subgroup_of</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<m c=5>?</m><v>k</v> <v>j</v>. <m c=74>ODD</m> <v>j</v> <m c=7>/\</m> n = 2 <m c=118>EXP</m> <v>k</v> <m c=59>*</m> <v>j</v>`</t> <m c=35>STRIP_ASSUME_TAC</m> <m c=16>THENL</m>
+   [<m c=21>ASM_SIMP_TAC</m>[<m c=146>EVEN_ODD_DECOMPOSITION</m>]; <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=29>group_pow</a> G (t:A) (<a s=388>tyz7_genus_sum</a> g N <m c=59>*</m> j) = <a s=24>group_id</a> G`</t>
+  <m c=28>MP_TAC</m> <m c=16>THENL</m>
+   [<m c=17>ASM_SMT_TAC</m>[<a s=76>GROUP_HOMOMORPHISM_POW</a>; <a s=248>ABELIAN_GROUP_MUL_POW</a>;
+     <a s=249>GROUP_POW_POW</a>; <a s=109>GROUP_POW_2</a>; <a s=290>IN_SUBGROUP_POW</a>;
+       <a s=77>GROUP_HOMOMORPHISM_IN_CARRIER</a>; <a s=263>subgroup_of</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=14>SUBGOAL_THEN</m> <t>`<a s=29>group_pow</a> G (t:A) (<a s=388>tyz7_genus_sum</a> g N <m c=59>*</m> j) = t`</t>
+  <m c=49>SUBST1_TAC</m> <m c=16>THENL</m>
+   [<m c=50>TRANS_TAC</m> <m c=51>EQ_TRANS</m> <t>`<a s=29>group_pow</a> G (t:A) 1`</t> <m c=12>THEN</m> <m c=17>ASM_SMT_TAC</m>[<a s=215>TAI_POW_PARITY</a>;
+     <m c=99>ODD_MULT</m>; <a s=445>GROUP_POW_1</a>];
+    <m c=18>ALL_TAC</m>] <m c=12>THEN</m>
+  <m c=17>ASM_SMT_TAC</m>[<a s=446>GROUP_ELEMENT_ORDER_ID</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[1079,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2888,"../../hol-light/int.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2860,"../../hol-light/basics.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2775,"../../hol-light/Library/prime.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2774,"../../hol-light/Library/pocklington.ml.html"],[1061,"genussums.ml.html"],[1217,"../Elliptic/tyzgenus7.ml.html"],[2868,"../../hol-light/class.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,38132,3598],[1,1757,225],[2,39841,3823],[3,60,0],[2,6709,747],[4,907,115],[2,4917,6043],[5,244,70],[6,26,1587],[6,646,1535],[2,4832,6042],[5,159,69],[2,4999,6044],[5,326,71],[2,1065,6264],[7,114,75],[2,4771,6041],[5,98,68],[6,3485,1548],[2,47507,6189],[8,39,680],[6,30,1525],[6,33,1526],[2,5102,6047],[5,429,74],[6,10716,1573],[6,196,1532],[6,378,1533],[2,5985,648],[4,183,16],[2,6490,721],[4,688,89],[2,5936,640],[4,134,8],[2,7696,844],[9,748,79],[2,6507,724],[4,705,92],[6,2151,1542],[2,6051,664],[4,249,32],[2,5936,641],[4,134,9],[2,27784,2842],[10,1875,62],[6,11465,1040],[2,5979,646],[4,177,14],[2,5994,651],[4,192,19],[2,6276,696],[4,474,64],[6,8832,1569],[6,6731,1562],[2,7686,841],[9,738,76],[6,8983,865],[6,9108,876],[6,9007,868],[6,6925,680],[6,6912,678],[6,7886,763],[2,6340,699],[4,538,67],[2,7714,845],[9,766,80],[2,7680,838],[9,732,73],[2,47531,4875],[8,63,4],[6,198,36],[6,11550,1050],[6,11534,1048],[3,96,1],[6,3738,370],[6,3705,365],[6,381,64],[6,399,68],[3,112,2],[6,39,1528],[6,36,1527],[2,6320,697],[4,518,65],[2,6075,670],[4,273,38],[2,6248,690],[4,446,58],[2,98,109],[11,28,7],[2,5702,629],[12,501,17],[2,6441,711],[4,639,79],[2,6444,712],[4,642,80],[2,4825,561],[5,152,16],[2,137,117],[11,67,15],[6,3723,368],[6,3716,367],[2,6473,717],[4,671,85],[2,11267,1107],[13,979,70],[2,6384,705],[4,582,73],[6,395,67],[6,210,38],[6,41,6],[6,42,11],[6,42,10],[3,149,3],[6,1190,1540],[2,6376,704],[4,574,72],[6,21886,1457],[3,156,4],[14,31,592],[2,44642,6279],[2,29258,6269],[15,62,38],[2,47602,6205],[8,134,696],[2,47585,6201],[8,117,692],[2,54142,6248],[16,1294,349],[14,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[6,487,1534],[2,96,108],[11,26,6],[2,5648,627],[12,447,15],[2,4286,498],[17,22,0],[2,1361,263],[7,410,41],[6,1755,182],[6,491,78],[2,6206,685],[4,404,53],[2,6405,706],[4,603,74],[18,33,4],[2,7761,850],[6,1199,143],[6,22934,1499],[6,496,79],[6,387,65],[2,7614,820],[9,666,55],[2,4637,541],[17,373,43],[6,1307,156],[2,6121,675],[4,319,43],[2,47802,4925],[8,334,54],[6,1839,187],[2,48886,5120],[8,1418,249],[3,190,5],[2,5046,6045],[5,373,72],[14,95,569],[2,44706,6166],[19,2656,1252],[14,130,572],[20,146,271],[2,29792,6077],[2,44741,6169],[21,68,376],[22,447,126],[2,47584,4886],[8,116,15],[2,47729,4918],[8,261,47],[6,1246,148],[2,7623,824],[9,675,59],[2,6274,694],[4,472,62],[2,6234,689],[4,432,57],[6,1869,189],[2,6564,732],[4,762,100],[2,48905,5121],[8,1437,250],[2,4330,505],[17,66,7],[2,4967,581],[5,294,36],[6,606,93],[6,41,7],[2,47571,6199],[8,103,690],[2,47559,6195],[8,91,686],[2,47591,6203],[8,123,694],[2,49183,5156],[8,1715,285],[6,21327,1438],[2,6202,684],[4,400,52],[6,504,81],[6,1792,184],[6,527,85],[3,297,6],[20,721,280],[2,30367,6086],[6,10795,988],[14,2575,526],[2,47186,4834],[14,1165,578],[2,45776,6175],[14,1201,581],[14,2124,586],[2,45812,6178],[2,46735,6183],[14,1184,580],[14,2121,585],[2,45795,6177],[2,46732,6182],[6,10719,981],[14,2440,504],[2,47051,4812],[3,307,7],[6,10787,987],[14,521,242],[2,45132,4550],[2,6500,723],[4,698,91],[14,1333,382],[14,2071,477],[2,45944,4690],[2,46682,4785],[14,2120,485],[2,46731,4793],[3,323,8],[3,333,9],[6,663,100],[6,455,74],[6,645,96],[3,345,10],[6,677,102],[6,985,138],[3,376,11],[2,54170,6249],[16,1322,350],[2,1492,279],[7,541,57],[2,6006,654],[4,204,22],[2,6422,707],[4,620,75],[6,2150,213],[2,7610,818],[9,662,53],[2,90,105],[11,20,3],[18,91,14],[2,7819,860],[2,6268,693],[4,466,61],[2,48742,5101],[8,1274,230],[2,92,106],[11,22,4],[6,2157,214],[2,54186,5667],[16,1338,116],[6,1352,161],[6,3711,366],[2,47701,4912],[8,233,41],[2,165,122],[11,95,20],[2,1976,337],[23,327,40],[2,1443,274],[7,492,52],[6,2165,216],[6,2173,218],[20,770,122],[2,30416,3145],[6,403,69],[20,765,121],[2,30411,3144],[6,1638,178],[3,441,12],[14,1220,582],[14,2131,587],[2,45831,6179],[2,46742,6184],[2,49485,6215],[8,2017,706],[14,2621,590],[2,47232,6187],[14,105,570],[20,49,270],[2,29695,6076],[2,44716,6167],[19,2659,1253],[24,52,34],[2,47513,4872],[8,45,1],[2,47650,4902],[8,182,31],[2,11269,1108],[13,981,71],[25,636,117],[2,49495,5180],[8,2027,309],[25,167,34],[2,47658,4904],[8,190,33],[2,47642,4900],[8,174,29],[14,2610,531],[2,47221,4839],[25,603,109],[3,458,13],[14,78,565],[20,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[14,75,564],[20,274,273],[2,29920,6079],[2,44686,6161],[26,44818,2800],[14,2159,492],[2,46770,4800],[14,2192,494],[2,46803,4802],[2,49543,5184],[8,2075,313],[2,47842,4930],[8,374,59],[25,651,120],[3,466,14],[27,874,237],[20,219,272],[2,29865,6078],[14,122,571],[20,842,281],[1,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[19,2662,1254],[20,236,38],[2,29882,3061],[2,6194,682],[4,392,50],[14,2509,517],[2,47120,4825],[20,166,24],[2,29812,3047],[2,6209,686],[4,407,54],[27,945,108],[3,478,15],[2,7588,809],[9,640,44],[2,6260,692],[4,458,60],[14,2190,493],[2,46801,4801],[2,6152,678],[4,350,46],[2,4409,521],[17,145,23],[20,611,100],[2,30257,3123],[3,515,16],[28,47,19],[6,2269,1543],[29,68,19],[2,7592,811],[9,644,46],[6,3747,371],[6,3730,369],[2,6046,663],[4,244,31],[6,4908,483],[6,3761,373],[20,657,107],[2,30303,3130],[2,6087,672],[4,285,40],[2,4922,576],[5,249,31],[6,2347,246],[2,4936,577],[5,263,32],[2,4797,558],[5,124,13],[2,4809,559],[5,136,14],[2,47818,4926],[8,350,55],[6,2355,247],[25,27,4],[6,2179,219],[27,876,97],[25,161,33],[2,47549,6193],[8,81,684],[2,47670,4907],[8,202,36],[20,338,58],[2,29984,3081],[2,9082,952],[30,165,18],[25,19,2],[25,15,1],[6,2642,273],[27,930,106],[25,23,3],[6,2169,217],[6,436,72],[6,261,46],[6,195,35],[28,335,18],[3,689,17],[6,10754,983],[2,125,115],[11,55,13],[6,2362,248],[20,222,35],[2,29868,3058],[6,10840,992],[20,814,129],[2,30460,3152],[6,391,66],[6,10871,996]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7],[8,9],[12,13],[14,15],[16,17],[18,19],[21,22],[25,26],[30,31],[32,33],[34,35],[36,37],[38,39],[41,42],[43,44],[45,46],[48,49],[50,51],[52,53],[56,57],[64,65],[66,67],[68,69],[70,71],[83,84],[85,86],[87,88],[89,90],[91,92],[93,94],[95,96],[97,98],[99,100],[103,104],[105,106],[107,108],[116,117],[120,121],[122,123],[124,125],[126,127],[128,129],[130,131,132,133],[135,136],[137,138],[139,140],[141,142],[145,146],[147,148],[149,150],[155,156],[157,158],[160,161],[162,163],[165,166],[168,169],[170,171,172],[173,174,175,176,177,178],[179,180],[181,182],[184,185],[186,187],[188,189],[191,192],[193,194],[195,196],[197,198],[201,202],[203,204],[205,206],[207,208],[210,211],[216,217],[219,220],[221,222],[223,224,225,226],[227,228,229,230],[232,233],[236,237],[238,239],[240,241,242,243],[244,245],[255,256],[257,258],[259,260],[261,262],[264,265],[266,267],[268,269],[270,271],[272,273],[274,275],[277,278],[281,282],[283,284],[285,286],[287,288],[291,292],[294,295],[298,299,300,301],[302,303],[304,305],[306,307,308,309,310,311],[312,313],[314,315],[316,317],[319,320],[322,323],[324,325],[326,327],[330,331,332,333,334,335],[336,337,338,339,340],[341,342],[343,344],[345,346],[347,348],[352,353],[354,355,356,357,358,359,360],[361,362],[363,364],[365,366],[367,368],[369,370],[373,374],[375,376],[377,378],[379,380],[381,382],[383,384],[389,390],[393,394],[397,398],[399,400],[401,402],[404,405],[406,407],[408,409],[410,411],[417,418],[419,420],[421,422],[423,424],[437,438],[440,441],[443,444]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

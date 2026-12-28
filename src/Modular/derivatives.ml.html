@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modular/derivatives.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Modular/derivatives.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Modular/derivatives.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (13)</summary><ul class="outline"><li class="k-theorem"><a href="#L92" title="COMPLEX_DERIVATIVE_EQ_ON_UPPER_HALFPLANE">COMPLEX_DERIVATIVE_EQ_ON_UPPER_HALFPLANE</a></li>
+<li class="k-theorem"><a href="#L98" title="HAS_COMPLEX_DERIVATIVE_MODULAR_SLASH">HAS_COMPLEX_DERIVATIVE_MODULAR_SLASH</a></li>
+<li class="k-theorem"><a href="#L141" title="COMPLEX_DERIVATIVE_MODULAR_SLASH">COMPLEX_DERIVATIVE_MODULAR_SLASH</a></li>
+<li class="k-theorem"><a href="#L153" title="COMPLEX_DERIVATIVE_MODULAR_FORMS_FRACTIONAL_LINEAR">COMPLEX_DERIVATIVE_MODULAR_FORMS_FRACTIONAL_LINEAR</a></li>
+<li class="k-theorem"><a href="#L182" title="LIM_COMPLEX_DERIVATIVE_MODULAR_SLASH">LIM_COMPLEX_DERIVATIVE_MODULAR_SLASH</a></li>
+<li class="k-theorem"><a href="#L202" title="EISENSTEIN_E_2_FRACTIONAL_LINEAR">EISENSTEIN_E_2_FRACTIONAL_LINEAR</a></li>
+<li class="k-theorem"><a href="#L242" title="MODULAR_SLASH_SERRE_DERIVATIVE">MODULAR_SLASH_SERRE_DERIVATIVE</a></li>
+<li class="k-theorem"><a href="#L265" title="SERRE_DERIVATIVE_MODULAR_FORMS">SERRE_DERIVATIVE_MODULAR_FORMS</a></li>
+<li class="k-theorem"><a href="#L314" title="SERRE_DERIVATIVE_QSERIES">SERRE_DERIVATIVE_QSERIES</a></li>
+<li class="k-theorem"><a href="#L356" title="QCOEFFICIENT_SERRE_DERIVATIVE">QCOEFFICIENT_SERRE_DERIVATIVE</a></li>
+<li class="k-theorem"><a href="#L382" title="QCOEFFICIENT_SERRE_DERIVATIVE_0">QCOEFFICIENT_SERRE_DERIVATIVE_0</a></li>
+<li class="k-theorem"><a href="#L406" title="RAMANUJAN_EISENSTEIN_E_4">RAMANUJAN_EISENSTEIN_E_4</a></li>
+<li class="k-theorem"><a href="#L429" title="RAMANUJAN_EISENSTEIN_E_6">RAMANUJAN_EISENSTEIN_E_6</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="level_one.ml.html">Modular/level_one.ml</a></li><li><a href="klein_j.ml.html">Modular/klein_j.ml</a></li><li><a href="../../hol-light/Algebra/matrix_modules.ml.html">Algebra/matrix_modules.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="../FLT/mf_serre.ml.html">FLT/mf_serre.ml</a></li><li><a href="theta.ml.html">Modular/theta.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="452"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Derivatives of modular forms: the Serre derivative and Ramanujan's        *)</c>
+<c>(* differential equations for E_4 and E_6.                                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Write D f = f' / (2 pi i), the derivative q d/dq with respect to the nome *)</c>
+<c>(* q = exp(2 pi i z); in HOL it is written out as                            *)</c>
+<c>(* complex_derivative f z / (Cx(&amp;2) * Cx pi * ii). No constant is defined.   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The derivative and the slash operator |_k = modular_slash k:              *)</c>
+<c>(*   HAS_COMPLEX_DERIVATIVE_MODULAR_SLASH, COMPLEX_DERIVATIVE_MODULAR_SLASH: *)</c>
+<c>(*   for a matrix g with the lower row (c,d) and positive determinant,       *)</c>
+<c>(*   (f |_k g)' = det(g) (f' |_(k+2) g) - (k c / (c z + d)) (f |_k g);       *)</c>
+<c>(*   COMPLEX_DERIVATIVE_MODULAR_FORMS_FRACTIONAL_LINEAR: for a form f of     *)</c>
+<c>(*   weight k, f'(g z) = (c z + d)^(k+2) f'(z) + k c (c z + d)^(k+1) f(z);   *)</c>
+<c>(*   LIM_COMPLEX_DERIVATIVE_MODULAR_SLASH: the derivative of f |_k g tends   *)</c>
+<c>(*   to 0 at +i oo for every g in the modular group;                         *)</c>
+<c>(*   EISENSTEIN_E_2_FRACTIONAL_LINEAR: for g in the modular group,           *)</c>
+<c>(*   E_2(g z) = (c z + d)^2 E_2(z) - 6 i c (c z + d) / pi.                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The Serre derivative D f - (k / 12) E_2 f of weight k, for any set G of   *)</c>
+<c>(* matrices of the modular group:                                            *)</c>
+<c>(*   MODULAR_SLASH_SERRE_DERIVATIVE: the slash of weight k + 2 of the Serre  *)</c>
+<c>(*   derivative of f is the Serre derivative of f |_k g;                     *)</c>
+<c>(*   SERRE_DERIVATIVE_MODULAR_FORMS: it maps modular_forms k G into          *)</c>
+<c>(*   modular_forms (k + &amp;2) G;                                               *)</c>
+<c>(*   SERRE_DERIVATIVE_QSERIES, QCOEFFICIENT_SERRE_DERIVATIVE: its expansion, *)</c>
+<c>(*   with the coefficients                                                   *)</c>
+<c>(*   (n - k / 12) a(n) + 2 k sum_{1 &lt;= i &lt;= n} sigma_1(i) a(n - i).          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Ramanujan's differential equations for E_4 and E_6, on the upper          *)</c>
+<c>(* half-plane:                                                               *)</c>
+<c>(*   RAMANUJAN_EISENSTEIN_E_4:   D E_4 = (E_2 E_4 - E_6) / 3                 *)</c>
+<c>(*   RAMANUJAN_EISENSTEIN_E_6:   D E_6 = (E_2 E_6 - E_4^2) / 2               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The general facts used here are in earlier files.                         *)</c>
+<c>(* Multivariate/periodic_holomorphic.ml has the lemmas on series in the      *)</c>
+<c>(* nome, for any period h &gt; 0: QSERIES_COMPLEX_DERIVATIVE,                   *)</c>
+<c>(* HAS_COMPLEX_DERIVATIVE_QSERIES and QCOEFFICIENT_COMPLEX_DERIVATIVE (if    *)</c>
+<c>(* f(z) is the sum of the a(n) q^n, q = nome h z, for b &lt; Im z, then there   *)</c>
+<c>(* f' h / (2 pi i) is the sum of the n a(n) q^n, and                         *)</c>
+<c>(* qcoefficient h f' n = (2 pi i n / h) a(n)), and                           *)</c>
+<c>(* LIM_COMPLEX_DERIVATIVE_AT_IM_POSINFINITY (the derivative of a function    *)</c>
+<c>(* that is holomorphic on a half-plane b &lt; Im z and bounded at +i oo tends   *)</c>
+<c>(* to 0 at +i oo). Multivariate/canal.ml has                                 *)</c>
+<c>(* HAS_COMPLEX_DERIVATIVE_COMPLEX_ZPOW_AT (the derivative of an integer      *)</c>
+<c>(* power of a function without zeros), Modular/modular_group.ml has          *)</c>
+<c>(* HAS_COMPLEX_DERIVATIVE_AUTOMORPHY_FACTOR, and Modular/eisenstein.ml has   *)</c>
+<c>(* QCOEFFICIENT_EISENSTEIN_E_2 (the coefficients of E_2, which are 1 and     *)</c>
+<c>(* the -24 sigma_1(n)).                                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Method. A series in the nome is a power series composed with the nome, so *)</c>
+<c>(* it is differentiated termwise (POWER_SERIES_AND_DERIVATIVE_0) with the    *)</c>
+<c>(* chain rule. The slash operator is differentiated with the chain rule and  *)</c>
+<c>(* the derivative of an integer power                                        *)</c>
+<c>(* (HAS_COMPLEX_DERIVATIVE_COMPLEX_ZPOW_AT). For the discriminant, whose     *)</c>
+<c>(* derivative is 2 pi i E_2 Delta (Modular/discriminant.ml), the resulting   *)</c>
+<c>(* law for the derivative of a form of weight 12 is the law of E_2 under the *)</c>
+<c>(* whole modular group. In the slash of the Serre derivative the term with   *)</c>
+<c>(* k c / (c z + d) from the derivative of f cancels against the second term  *)</c>
+<c>(* of the law of E_2, which is how the Serre derivative commutes with the    *)</c>
+<c>(* slash operator. The slashes of a form are holomorphic and bounded at      *)</c>
+<c>(* +i oo, so their derivatives tend to 0 there, by Cauchy's inequality on    *)</c>
+<c>(* discs of large radius; this gives the conditions at the cusps, without    *)</c>
+<c>(* expansions. The Serre derivatives of E_4 and E_6 are forms of weight 6    *)</c>
+<c>(* and 8, hence multiples of E_6 and of E_8 = E_4^2                          *)</c>
+<c>(* (MODULAR_FORMS_LEVEL_ONE_CONSTANT_TERM of Modular/level_one.ml), and the  *)</c>
+<c>(* factor is the coefficient of index 0.                                     *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 13 of the 31 theorems of this file are kept.  *)</c>
+
+<a s=0>needs</a> <a href="level_one.ml.html"><g>"Modular/level_one.ml"</g></a>;;
+<a s=0>needs</a> <a href="klein_j.ml.html"><g>"Modular/klein_j.ml"</g></a>;;
+<a s=0>needs</a> <a href="../../hol-light/Algebra/matrix_modules.ml.html"><g>"Algebra/matrix_modules.ml"</g></a>;;
+
+<m c=0>prioritize_num</m>();;
+<m c=1>prioritize_real</m>();;
+<a s=5>prioritize_complex</a>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The derivative and the slash operator. For an integer matrix g with the   *)</c>
+<c>(* lower row (c,d) and positive determinant, and f holomorphic on the upper  *)</c>
+<c>(* half-plane,                                                               *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   (f |_k g)' = det(g) (f' |_(k+2) g) - (k c / (c z + d)) (f |_k g)        *)</c>
+<c>(*                                                                           *)</c>
+<c>(* where |_k is modular_slash k. So the derivative of a form of weight k     *)</c>
+<c>(* satisfies f'(g z) = (c z + d)^(k+2) f'(z) + k c (c z + d)^(k+1) f(z): it  *)</c>
+<c>(* is a form of weight k + 2 up to the second term. The derivative at a      *)</c>
+<c>(* point of the upper half-plane depends only on the values there.           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=6>COMPLEX_DERIVATIVE_EQ_ON_UPPER_HALFPLANE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>g</v> <v>z</v>. (<m c=3>!</m><v>w</v>. <v>w</v> <m c=4>IN</m> <a s=13>upper_halfplane</a> <m c=5>==&gt;</m> <v>f</v> <v>w</v> = <v>g</v> <v>w</v>) <m c=6>/\</m> <v>z</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+           <m c=5>==&gt;</m> <a s=18>complex_derivative</a> <v>f</v> <v>z</v> = <a s=18>complex_derivative</a> <v>g</v> <v>z</v>`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=21>HIGHER_COMPLEX_DERIVATIVE_TRANSFORM_OPEN</a>; <a s=22>OPEN_UPPER_HALFPLANE</a>;
+    <a s=23>HIGHER_COMPLEX_DERIVATIVE_1</a>]);;
+
+<k>let</k> <d s=24>HAS_COMPLEX_DERIVATIVE_MODULAR_SLASH</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>k</v> <v>g</v> <v>f</v> <v>z</v>.
+        <m c=8>&amp;</m>0 <m c=9>&lt;</m> <a s=35>ring_matrix_det</a> <a s=36>integer_ring</a> <v>g</v> <m c=6>/\</m>
+        <v>f</v> <a s=37>holomorphic_on</a> <a s=13>upper_halfplane</a> <m c=6>/\</m> <v>z</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+        <m c=5>==&gt;</m> (<a s=38>modular_slash</a> <v>k</v> <v>g</v> <v>f</v> <a s=39>has_complex_derivative</a>
+             <a s=40>Cx</a>(real_of_int(<a s=35>ring_matrix_det</a> <a s=36>integer_ring</a> <v>g</v>)) <m c=10>*</m>
+             <a s=38>modular_slash</a> (<v>k</v> <m c=11>+</m> <m c=8>&amp;</m>2) <v>g</v> (<a s=18>complex_derivative</a> <v>f</v>) <v>z</v> <m c=12>-</m>
+             <a s=40>Cx</a>(real_of_int <v>k</v>) <m c=10>*</m> <a s=40>Cx</a>(real_of_int(<v>g</v><m c=13>$</m>2<m c=13>$</m>1)) <m c=14>/</m>
+             <a s=65>automorphy_factor</a> <v>g</v> <v>z</v> <m c=10>*</m> <a s=38>modular_slash</a> <v>k</v> <v>g</v> <v>f</v> <v>z</v>) (<a s=66>at</a> <v>z</v>)`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=19>~</m>(<a s=65>automorphy_factor</a> g z = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=7>ASM_SMT_TAC</m>[<a s=81>AUTOMORPHY_FACTOR_NONZERO</a>; <a s=82>IN_UPPER_HALFPLANE</a>];
+    <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=87>modular_slash</a>] <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`(f:<a s=92>complex</a>-&gt;<a s=92>complex</a>) <m c=26>o</m> <a s=95>fractional_linear</a> g`</t>;
+    <t>`<a s=18>complex_derivative</a> f (<a s=95>fractional_linear</a> g z) <m c=10>*</m>
+     <a s=40>Cx</a>(real_of_int(<a s=35>ring_matrix_det</a> <a s=36>integer_ring</a> g)) <m c=14>/</m>
+     <a s=65>automorphy_factor</a> g z <m c=27>pow</m> 2`</t>;
+    <t>`\<v>w</v>. <a s=102>complex_zpow</a> (<a s=65>automorphy_factor</a> g <v>w</v>) k`</t>;
+    <t>`<a s=40>Cx</a>(real_of_int k) <m c=10>*</m> <a s=102>complex_zpow</a> (<a s=65>automorphy_factor</a> g z) (k <m c=12>-</m> <m c=8>&amp;</m>1) <m c=10>*</m>
+     <a s=40>Cx</a>(real_of_int(g<m c=13>$</m>2<m c=13>$</m>1))`</t>;
+    <t>`z:<a s=92>complex</a>`</t>] <a s=103>HAS_COMPLEX_DERIVATIVE_DIV_AT</a>) <m c=17>THEN</m>
+  <m c=28>ANTS_TAC</m> <m c=21>THENL</m>
+   [<m c=7>ASM_SMT_TAC</m>[<a s=106>COMPLEX_DIFF_CHAIN_AT</a>;
+      <a s=107>HAS_COMPLEX_DERIVATIVE_FRACTIONAL_LINEAR</a>;
+      <a s=108>HAS_COMPLEX_DERIVATIVE_DIFFERENTIABLE</a>;
+      <a s=109>HOLOMORPHIC_ON_IMP_DIFFERENTIABLE_AT</a>; <a s=22>OPEN_UPPER_HALFPLANE</a>;
+      <a s=110>FRACTIONAL_LINEAR_IN_UPPER_HALFPLANE</a>;
+      <a s=111>HAS_COMPLEX_DERIVATIVE_COMPLEX_ZPOW_AT</a>;
+        <a s=112>HAS_COMPLEX_DERIVATIVE_AUTOMORPHY_FACTOR</a>; <a s=113>COMPLEX_ZPOW_EQ_0</a>];
+    <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<m c=30>o_THM</m>] <m c=17>THEN</m>
+  <m c=31>MATCH_MP_TAC</m>(<m c=32>MESON</m>[]
+   <t>`d = d' <m c=5>==&gt;</m> (h <a s=39>has_complex_derivative</a> d) net
+               <m c=5>==&gt;</m> (h <a s=39>has_complex_derivative</a> d') net`</t>) <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=122>COMPLEX_ZPOW_ADD</a>; <a s=123>COMPLEX_ZPOW_SUB</a>;
+    <a s=124>COMPLEX_ZPOW_1</a>; <a s=125>COMPLEX_ZPOW_2</a>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=19>~</m>(<a s=102>complex_zpow</a> (<a s=65>automorphy_factor</a> g z) k = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t>
+  <m c=24>MP_TAC</m> <m c=21>THENL</m> [<m c=33>ASM_REWRITE_TAC</m>[<a s=113>COMPLEX_ZPOW_EQ_0</a>]; <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>UNDISCH_TAC</m> <t>`<m c=19>~</m>(<a s=65>automorphy_factor</a> g z = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t> <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <a s=132>COMPLEX_FIELD</a>);;
+
+<k>let</k> <d s=133>COMPLEX_DERIVATIVE_MODULAR_SLASH</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>k</v> <v>g</v> <v>f</v> <v>z</v>.
+        <v>g</v> <m c=4>IN</m> <a s=134>group_carrier</a> <a s=135>modular_group</a> <m c=6>/\</m>
+        <v>f</v> <a s=37>holomorphic_on</a> <a s=13>upper_halfplane</a> <m c=6>/\</m> <v>z</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+        <m c=5>==&gt;</m> <a s=18>complex_derivative</a> (<a s=38>modular_slash</a> <v>k</v> <v>g</v> <v>f</v>) <v>z</v> =
+            <a s=38>modular_slash</a> (<v>k</v> <m c=11>+</m> <m c=8>&amp;</m>2) <v>g</v> (<a s=18>complex_derivative</a> <v>f</v>) <v>z</v> <m c=12>-</m>
+            <a s=40>Cx</a>(real_of_int <v>k</v>) <m c=10>*</m> <a s=40>Cx</a>(real_of_int(<v>g</v><m c=13>$</m>2<m c=13>$</m>1)) <m c=14>/</m>
+            <a s=65>automorphy_factor</a> <v>g</v> <v>z</v> <m c=10>*</m> <a s=38>modular_slash</a> <v>k</v> <v>g</v> <v>f</v> <v>z</v>`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=136>IN_MODULAR_GROUP</a>; <a s=137>HAS_COMPLEX_DERIVATIVE_DERIVATIVE</a>;
+    <a s=24>HAS_COMPLEX_DERIVATIVE_MODULAR_SLASH</a>; <m c=36>INT_LT_01</m>; <m c=37>int_of_num_th</m>;
+    <a s=142>COMPLEX_MUL_LID</a>]);;
+
+<k>let</k> <d s=143>COMPLEX_DERIVATIVE_MODULAR_FORMS_FRACTIONAL_LINEAR</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>k</v> <v>G</v> <v>f</v> <v>g</v> <v>z</v>.
+        <v>G</v> <m c=38>SUBSET</m> <a s=134>group_carrier</a> <a s=135>modular_group</a> <m c=6>/\</m>
+        <v>f</v> <m c=4>IN</m> <a s=146>modular_forms</a> <v>k</v> <v>G</v> <m c=6>/\</m> <v>g</v> <m c=4>IN</m> <v>G</v> <m c=6>/\</m> <v>z</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+        <m c=5>==&gt;</m> <a s=18>complex_derivative</a> <v>f</v> (<a s=95>fractional_linear</a> <v>g</v> <v>z</v>) =
+            <a s=102>complex_zpow</a> (<a s=65>automorphy_factor</a> <v>g</v> <v>z</v>) (<v>k</v> <m c=11>+</m> <m c=8>&amp;</m>2) <m c=10>*</m>
+            <a s=18>complex_derivative</a> <v>f</v> <v>z</v> <m c=11>+</m>
+            <a s=40>Cx</a>(real_of_int <v>k</v>) <m c=10>*</m> <a s=40>Cx</a>(real_of_int(<v>g</v><m c=13>$</m>2<m c=13>$</m>1)) <m c=10>*</m>
+            <a s=102>complex_zpow</a> (<a s=65>automorphy_factor</a> <v>g</v> <v>z</v>) (<v>k</v> <m c=11>+</m> <m c=8>&amp;</m>1) <m c=10>*</m> <v>f</v> <v>z</v>`</t>,
+  <m c=29>REWRITE_TAC</m>[<a s=147>IN_MODULAR_FORMS</a>; <m c=39>SUBSET</m>] <m c=17>THEN</m> <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`g <m c=4>IN</m> <a s=134>group_carrier</a> <a s=135>modular_group</a>`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[]; <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=19>~</m>(<a s=65>automorphy_factor</a> g z = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[<a s=150>AUTOMORPHY_FACTOR_NONZERO_MODULAR</a>]; <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>SPEC_ALL</m> <a s=133>COMPLEX_DERIVATIVE_MODULAR_SLASH</a>) <m c=17>THEN</m>
+  <m c=33>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=18>complex_derivative</a> (<a s=38>modular_slash</a> k g f) z = <a s=18>complex_derivative</a> f z`</t>
+  <m c=41>SUBST1_TAC</m> <m c=21>THENL</m>
+   [<m c=31>MATCH_MP_TAC</m> <a s=6>COMPLEX_DERIVATIVE_EQ_ON_UPPER_HALFPLANE</a> <m c=17>THEN</m>
+    <m c=23>ASM_SIMP_TAC</m>[];
+    <m c=42>DISCH_THEN</m> <m c=41>SUBST1_TAC</m>] <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=87>modular_slash</a>; <a s=122>COMPLEX_ZPOW_ADD</a>; <a s=124>COMPLEX_ZPOW_1</a>;
+    <a s=125>COMPLEX_ZPOW_2</a>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=19>~</m>(<a s=102>complex_zpow</a> (<a s=65>automorphy_factor</a> g z) k = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t>
+  <m c=24>MP_TAC</m> <m c=21>THENL</m> [<m c=33>ASM_REWRITE_TAC</m>[<a s=113>COMPLEX_ZPOW_EQ_0</a>]; <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>UNDISCH_TAC</m> <t>`<m c=19>~</m>(<a s=65>automorphy_factor</a> g z = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t> <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <a s=132>COMPLEX_FIELD</a>);;
+
+<k>let</k> <d s=157>LIM_COMPLEX_DERIVATIVE_MODULAR_SLASH</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>k</v> <v>G</v> <v>f</v> <v>g</v>.
+        <v>f</v> <m c=4>IN</m> <a s=146>modular_forms</a> <v>k</v> <v>G</v> <m c=6>/\</m> <v>g</v> <m c=4>IN</m> <a s=134>group_carrier</a> <a s=135>modular_group</a>
+        <m c=5>==&gt;</m> (<a s=18>complex_derivative</a> (<a s=38>modular_slash</a> <v>k</v> <v>g</v> <v>f</v>) <a s=158>--&gt;</a> <a s=40>Cx</a>(<m c=8>&amp;</m>0))
+            <a s=159>at_im_posinfinity</a>`</t>,
+  <m c=7>ASM_SMT_TAC</m>[<a s=147>IN_MODULAR_FORMS</a>; <a s=136>IN_MODULAR_GROUP</a>;
+    <a s=160>LIM_COMPLEX_DERIVATIVE_AT_IM_POSINFINITY</a>; <a s=161>upper_halfplane</a>;
+    <a s=162>HOLOMORPHIC_ON_MODULAR_SLASH</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The transformation of E_2 under the whole modular group: for a matrix g   *)</c>
+<c>(* with the lower row (c,d),                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   E_2(g z) = (c z + d)^2 E_2(z) - 6 i c (c z + d) / pi.                   *)</c>
+<c>(*                                                                           *)</c>
+<c>(* (EISENSTEIN_E_2_INVERSION is the case of the matrix S.) This is read off  *)</c>
+<c>(* from the derivative of the discriminant, which is 2 pi i E_2 Delta, and   *)</c>
+<c>(* the transformation law of the derivative of a form of weight 12.          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=163>EISENSTEIN_E_2_FRACTIONAL_LINEAR</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>g</v> <v>z</v>. <v>g</v> <m c=4>IN</m> <a s=134>group_carrier</a> <a s=135>modular_group</a> <m c=6>/\</m> <v>z</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+         <m c=5>==&gt;</m> <a s=164>eisenstein_e</a> 2 (<a s=95>fractional_linear</a> <v>g</v> <v>z</v>) =
+             <a s=65>automorphy_factor</a> <v>g</v> <v>z</v> <m c=27>pow</m> 2 <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=12>-</m>
+             <a s=40>Cx</a>(<m c=8>&amp;</m>6) <m c=10>*</m> <a s=165>ii</a> <m c=10>*</m> <a s=40>Cx</a>(real_of_int(<v>g</v><m c=13>$</m>2<m c=13>$</m>1)) <m c=10>*</m> <a s=65>automorphy_factor</a> <v>g</v> <v>z</v> <m c=14>/</m>
+             <a s=40>Cx</a> <a s=166>pi</a>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>12:<m c=43>int</m>`</t>; <t>`<a s=134>group_carrier</a> <a s=135>modular_group</a>`</t>; <t>`<a s=169>modular_discriminant</a>`</t>;
+    <t>`g:<m c=43>int</m>^2^2`</t>; <t>`z:<a s=92>complex</a>`</t>]
+   <a s=143>COMPLEX_DERIVATIVE_MODULAR_FORMS_FRACTIONAL_LINEAR</a>) <m c=17>THEN</m>
+  <m c=33>ASM_REWRITE_TAC</m>[<m c=44>SUBSET_REFL</m>; <a s=172>MODULAR_DISCRIMINANT_MODULAR_FORM</a>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<m c=3>!</m><v>w</v>. <v>w</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+        <m c=5>==&gt;</m> <a s=18>complex_derivative</a> <a s=169>modular_discriminant</a> <v>w</v> =
+            <a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a> <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>w</v> <m c=10>*</m> <a s=169>modular_discriminant</a> <v>w</v>`</t>
+   (<k>fun</k> th -&gt; <m c=23>ASM_SIMP_TAC</m>[<a href="#L218">th</a>; <a s=173>FRACTIONAL_LINEAR_MODULAR_IN_UPPER_HALFPLANE</a>])
+  <m c=21>THENL</m>
+   [<m c=7>ASM_SMT_TAC</m>[<a s=82>IN_UPPER_HALFPLANE</a>; <a s=137>HAS_COMPLEX_DERIVATIVE_DERIVATIVE</a>;
+     <a s=174>HAS_COMPLEX_DERIVATIVE_MODULAR_DISCRIMINANT</a>];
+    <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=175>MODULAR_DISCRIMINANT_FRACTIONAL_LINEAR</a>] <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <m c=45>INT_REDUCE_CONV</m> <m c=17>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=178>COMPLEX_ZPOW_NUM</a>; <m c=37>int_of_num_th</m>] <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>SPEC_ALL</m> <a s=179>MODULAR_DISCRIMINANT_NONZERO</a>) <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=40>SPEC_ALL</m> <a s=150>AUTOMORPHY_FACTOR_NONZERO_MODULAR</a>) <m c=17>THEN</m>
+  <m c=33>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=24>MP_TAC</m> <a s=180>COMPLEX_POW_II_2</a> <m c=17>THEN</m> <m c=24>MP_TAC</m>(<m c=46>REWRITE_RULE</m>[<m c=47>GSYM</m> <a s=185>CX_INJ</a>] <a s=186>PI_NZ</a>) <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <a s=132>COMPLEX_FIELD</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The Serre derivative D f - (k / 12) E_2 f of weight k, where              *)</c>
+<c>(* D f = f' / (2 pi i) (it is written out; there is no constant for it).     *)</c>
+<c>(* It commutes with the slash operator: the slash of weight k + 2 of the     *)</c>
+<c>(* Serre derivative of f is the Serre derivative of the slash of weight k of *)</c>
+<c>(* f, since the term with c in the derivative of the slash cancels against   *)</c>
+<c>(* the one in the law of E_2. Hence it maps forms of weight k to forms of    *)</c>
+<c>(* weight k + 2, for every set G of matrices of the modular group.           *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=187>MODULAR_SLASH_SERRE_DERIVATIVE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>k</v> <v>g</v> <v>f</v> <v>z</v>.
+        <v>g</v> <m c=4>IN</m> <a s=134>group_carrier</a> <a s=135>modular_group</a> <m c=6>/\</m>
+        <v>f</v> <a s=37>holomorphic_on</a> <a s=13>upper_halfplane</a> <m c=6>/\</m> <v>z</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+        <m c=5>==&gt;</m> <a s=38>modular_slash</a> (<v>k</v> <m c=11>+</m> <m c=8>&amp;</m>2) <v>g</v>
+              (\<v>z</v>. <a s=18>complex_derivative</a> <v>f</v> <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+                   <a s=40>Cx</a>(real_of_int <v>k</v> <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <v>f</v> <v>z</v>) <v>z</v> =
+            <a s=18>complex_derivative</a> (<a s=38>modular_slash</a> <v>k</v> <v>g</v> <v>f</v>) <v>z</v> <m c=14>/</m>
+            (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+            <a s=40>Cx</a>(real_of_int <v>k</v> <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m>
+            <a s=38>modular_slash</a> <v>k</v> <v>g</v> <v>f</v> <v>z</v>`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=19>~</m>(<a s=65>automorphy_factor</a> g z = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[<a s=150>AUTOMORPHY_FACTOR_NONZERO_MODULAR</a>]; <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=133>COMPLEX_DERIVATIVE_MODULAR_SLASH</a>; <a s=87>modular_slash</a>;
+    <a s=163>EISENSTEIN_E_2_FRACTIONAL_LINEAR</a>; <a s=122>COMPLEX_ZPOW_ADD</a>; <a s=125>COMPLEX_ZPOW_2</a>;
+    <a s=188>CX_DIV</a>] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m> <t>`<m c=19>~</m>(<a s=102>complex_zpow</a> (<a s=65>automorphy_factor</a> g z) k = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t>
+  <m c=24>MP_TAC</m> <m c=21>THENL</m> [<m c=33>ASM_REWRITE_TAC</m>[<a s=113>COMPLEX_ZPOW_EQ_0</a>]; <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+  <m c=34>UNDISCH_TAC</m> <t>`<m c=19>~</m>(<a s=65>automorphy_factor</a> g z = <a s=40>Cx</a>(<m c=8>&amp;</m>0))`</t> <m c=17>THEN</m>
+  <m c=24>MP_TAC</m> <a s=180>COMPLEX_POW_II_2</a> <m c=17>THEN</m> <m c=24>MP_TAC</m>(<m c=46>REWRITE_RULE</m>[<m c=47>GSYM</m> <a s=185>CX_INJ</a>] <a s=186>PI_NZ</a>) <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <a s=132>COMPLEX_FIELD</a>);;
+
+<k>let</k> <d s=189>SERRE_DERIVATIVE_MODULAR_FORMS</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>k</v> <v>G</v> <v>f</v>.
+        <v>G</v> <m c=38>SUBSET</m> <a s=134>group_carrier</a> <a s=135>modular_group</a> <m c=6>/\</m> <v>f</v> <m c=4>IN</m> <a s=146>modular_forms</a> <v>k</v> <v>G</v>
+        <m c=5>==&gt;</m> (\<v>z</v>. <a s=18>complex_derivative</a> <v>f</v> <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+                 <a s=40>Cx</a>(real_of_int <v>k</v> <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <v>f</v> <v>z</v>)
+            <m c=4>IN</m> <a s=146>modular_forms</a> (<v>k</v> <m c=11>+</m> <m c=8>&amp;</m>2) <v>G</v>`</t>,
+  <m c=15>REPEAT</m> <m c=48>GEN_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=49>FIRST_ASSUM</m>(<m c=50>STRIP_ASSUME_TAC</m> <m c=51>o</m> <m c=52>GEN_REWRITE_RULE</m> <m c=53>I</m> [<a s=147>IN_MODULAR_FORMS</a>]) <m c=17>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=147>IN_MODULAR_FORMS</a>] <m c=17>THEN</m> <m c=15>REPEAT</m> <m c=54>CONJ_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[<a s=204>HOLOMORPHIC_ON_SUB</a>; <a s=205>complex_div</a>; <a s=206>HOLOMORPHIC_ON_MUL</a>;
+      <a s=207>HOLOMORPHIC_ON_CONST</a>; <m c=55>ETA_AX</m>; <a s=210>HOLOMORPHIC_COMPLEX_DERIVATIVE</a>;
+      <a s=22>OPEN_UPPER_HALFPLANE</a>; <a s=211>HOLOMORPHIC_ON_EISENSTEIN_E</a>];
+    <m c=15>REPEAT</m> <m c=48>GEN_TAC</m> <m c=17>THEN</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+    <m c=18>SUBGOAL_THEN</m> <t>`g <m c=4>IN</m> <a s=134>group_carrier</a> <a s=135>modular_group</a>`</t> <m c=20>ASSUME_TAC</m> <m c=21>THENL</m>
+     [<m c=56>ASM</m> <m c=57>SET_TAC</m>[]; <m c=22>ALL_TAC</m>] <m c=17>THEN</m>
+    <m c=23>ASM_SIMP_TAC</m>[<a s=187>MODULAR_SLASH_SERRE_DERIVATIVE</a>] <m c=17>THEN</m>
+    <m c=7>ASM_SMT_TAC</m>[<a s=6>COMPLEX_DERIVATIVE_EQ_ON_UPPER_HALFPLANE</a>];
+    <m c=58>X_GEN_TAC</m> <t>`g:<m c=43>int</m>^2^2`</t> <m c=17>THEN</m> <m c=59>DISCH_TAC</m> <m c=17>THEN</m>
+    <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+     [<t>`<a s=159>at_im_posinfinity</a>`</t>;
+      <t>`<a s=38>modular_slash</a> (k <m c=11>+</m> <m c=8>&amp;</m>2) g
+        (\<v>z</v>. <a s=18>complex_derivative</a> f <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+             <a s=40>Cx</a>(real_of_int k <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> f <v>z</v>)`</t>;
+      <t>`\<v>z</v>. <a s=18>complex_derivative</a> (<a s=38>modular_slash</a> k g f) <v>z</v> <m c=14>/</m>
+           (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+           <a s=40>Cx</a>(real_of_int k <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m>
+           <a s=38>modular_slash</a> k g f <v>z</v>`</t>]
+     <a s=220>EVENTUALLY_BOUNDED_EQ</a>) <m c=17>THEN</m>
+    <m c=28>ANTS_TAC</m> <m c=21>THENL</m>
+     [<m c=7>ASM_SMT_TAC</m>[<a s=221>EVENTUALLY_AT_IM_POSINFINITY_UPPER_HALFPLANE</a>;
+       <a s=222>EVENTUALLY_MONO</a>; <a s=187>MODULAR_SLASH_SERRE_DERIVATIVE</a>];
+      <m c=42>DISCH_THEN</m> <m c=41>SUBST1_TAC</m>] <m c=17>THEN</m>
+    <m c=29>REWRITE_TAC</m>[] <m c=17>THEN</m> <m c=31>MATCH_MP_TAC</m> <a s=223>EVENTUALLY_BOUNDED_SUB</a> <m c=17>THEN</m>
+    <m c=54>CONJ_TAC</m> <m c=21>THENL</m>
+     [<m c=29>REWRITE_TAC</m>[<a s=205>complex_div</a>] <m c=17>THEN</m>
+      <m c=31>MATCH_MP_TAC</m> <a s=224>EVENTUALLY_BOUNDED_COMPLEX_MUL</a> <m c=17>THEN</m>
+      <m c=7>ASM_SMT_TAC</m>[<a s=225>EVENTUALLY_BOUNDED_CONST</a>; <a s=226>LIM_IMP_EVENTUALLY_BOUNDED</a>;
+        <a s=157>LIM_COMPLEX_DERIVATIVE_MODULAR_SLASH</a>];
+      <m c=23>ASM_SIMP_TAC</m>[<a s=224>EVENTUALLY_BOUNDED_COMPLEX_MUL</a>; <a s=225>EVENTUALLY_BOUNDED_CONST</a>;
+        <a s=227>EISENSTEIN_E_BOUNDED</a>]]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The expansion of D f - c E_2 f for any function f with an expansion on    *)</c>
+<c>(* the upper half-plane and any complex number c: the coefficient of q^n is  *)</c>
+<c>(* (n - c) a(n) + 24 c sum_{1 &lt;= i &lt;= n} sigma_1(i) a(n - i). For c = k / 12 *)</c>
+<c>(* these are the coefficients of the Serre derivative of weight k; the       *)</c>
+<c>(* coefficient of index 0 is -(k / 12) a(0).                                 *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=228>SERRE_DERIVATIVE_QSERIES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>c</v> <v>f</v> <v>a</v>.
+        (<m c=3>!</m><v>z</v>. <m c=8>&amp;</m>0 <m c=9>&lt;</m> <a s=229>Im</a> <v>z</v> <m c=5>==&gt;</m> ((\<v>n</v>. <v>a</v> <v>n</v> <m c=10>*</m> <a s=230>nome</a> (<m c=8>&amp;</m>1) <v>z</v> <m c=27>pow</m> <v>n</v>) <a s=231>sums</a> <v>f</v> <v>z</v>) (<a s=232>from</a> 0))
+        <m c=5>==&gt;</m> <m c=3>!</m><v>z</v>. <m c=8>&amp;</m>0 <m c=9>&lt;</m> <a s=229>Im</a> <v>z</v>
+                <m c=5>==&gt;</m> ((\<v>n</v>. ((<a s=40>Cx</a>(<m c=8>&amp;</m><v>n</v>) <m c=12>-</m> <v>c</v>) <m c=10>*</m> <v>a</v> <v>n</v> <m c=11>+</m>
+                           <a s=40>Cx</a>(<m c=8>&amp;</m>24) <m c=10>*</m> <v>c</v> <m c=10>*</m>
+                           <a s=233>vsum</a> (1<m c=60>..</m><v>n</v>)
+                                (\<v>i</v>. <a s=40>Cx</a>(<m c=8>&amp;</m>(<a s=236>divisor_sum</a> 1 <v>i</v>)) <m c=10>*</m> <v>a</v> (<v>n</v> <m c=12>-</m> <v>i</v>))) <m c=10>*</m>
+                          <a s=230>nome</a> (<m c=8>&amp;</m>1) <v>z</v> <m c=27>pow</m> <v>n</v>)
+                     <a s=231>sums</a> <a s=18>complex_derivative</a> <v>f</v> <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+                          <v>c</v> <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <v>f</v> <v>z</v>) (<a s=232>from</a> 0)`</t>,
+  <m c=15>REPEAT</m> <m c=48>GEN_TAC</m> <m c=17>THEN</m> <m c=59>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>1`</t>; <t>`<a s=164>eisenstein_e</a> 2`</t>; <t>`f:<a s=92>complex</a>-&gt;<a s=92>complex</a>`</t>;
+    <t>`<a s=237>qcoefficient</a> (<m c=8>&amp;</m>1) (<a s=164>eisenstein_e</a> 2)`</t>; <t>`a:<m c=61>num</m>-&gt;<a s=92>complex</a>`</t>; <t>`<m c=8>&amp;</m>0`</t>]
+   <a s=240>QSERIES_MUL</a>) <m c=17>THEN</m>
+  <m c=33>ASM_REWRITE_TAC</m>[<m c=62>REAL_LT_01</m>] <m c=17>THEN</m> <m c=28>ANTS_TAC</m> <m c=21>THENL</m>
+   [<m c=31>MATCH_MP_TAC</m> <a s=243>QSERIES_QCOEFFICIENT</a> <m c=17>THEN</m>
+    <m c=63>MESON_TAC</m>[<m c=62>REAL_LT_01</m>; <a s=246>EISENSTEIN_E_QSERIES</a>];
+    <m c=59>DISCH_TAC</m>] <m c=17>THEN</m>
+  <m c=58>X_GEN_TAC</m> <t>`z:<a s=92>complex</a>`</t> <m c=17>THEN</m> <m c=59>DISCH_TAC</m> <m c=17>THEN</m>
+  <m c=64>FIRST_X_ASSUM</m>(<m c=24>MP_TAC</m> <m c=51>o</m> <m c=65>SPEC</m> <t>`z:<a s=92>complex</a>`</t>) <m c=17>THEN</m> <m c=33>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=42>DISCH_THEN</m>(<m c=24>MP_TAC</m> <m c=51>o</m> <m c=65>SPEC</m> <t>`c:<a s=92>complex</a>`</t> <m c=51>o</m> <m c=66>MATCH_MP</m> <a s=253>SERIES_COMPLEX_LMUL</a>) <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m> [<t>`<m c=8>&amp;</m>1`</t>; <t>`f:<a s=92>complex</a>-&gt;<a s=92>complex</a>`</t>; <t>`a:<m c=61>num</m>-&gt;<a s=92>complex</a>`</t>; <t>`<m c=8>&amp;</m>0`</t>]
+    <a s=254>QSERIES_COMPLEX_DERIVATIVE</a>) <m c=17>THEN</m>
+  <m c=33>ASM_REWRITE_TAC</m>[<m c=62>REAL_LT_01</m>] <m c=17>THEN</m>
+  <m c=42>DISCH_THEN</m>(<m c=24>MP_TAC</m> <m c=51>o</m> <m c=65>SPEC</m> <t>`z:<a s=92>complex</a>`</t>) <m c=17>THEN</m> <m c=33>ASM_REWRITE_TAC</m>[<m c=67>IMP_IMP</m>] <m c=17>THEN</m>
+  <m c=42>DISCH_THEN</m>(<m c=24>MP_TAC</m> <m c=51>o</m> <m c=66>MATCH_MP</m> <a s=257>SERIES_SUB</a>) <m c=17>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<a s=205>complex_div</a>; <a s=142>COMPLEX_MUL_LID</a>; <a s=258>COMPLEX_MUL_ASSOC</a>] <m c=17>THEN</m>
+  <m c=31>MATCH_MP_TAC</m>(<m c=46>REWRITE_RULE</m>[<m c=68>IMP_CONJ</m>] <a s=261>SUMS_EQ</a>) <m c=17>THEN</m>
+  <m c=58>X_GEN_TAC</m> <t>`n:<m c=61>num</m>`</t> <m c=17>THEN</m> <m c=59>DISCH_TAC</m> <m c=17>THEN</m> <m c=29>REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=18>SUBGOAL_THEN</m>
+   <t>`<a s=233>vsum</a> (0<m c=60>..</m>n) (\<v>i</v>. <a s=237>qcoefficient</a> (<m c=8>&amp;</m>1) (<a s=164>eisenstein_e</a> 2) <v>i</v> <m c=10>*</m> a (n <m c=12>-</m> <v>i</v>)) =
+    a n <m c=12>-</m> <a s=40>Cx</a>(<m c=8>&amp;</m>24) <m c=10>*</m> <a s=233>vsum</a> (1<m c=60>..</m>n) (\<v>i</v>. <a s=40>Cx</a>(<m c=8>&amp;</m>(<a s=236>divisor_sum</a> 1 <v>i</v>)) <m c=10>*</m> a (n <m c=12>-</m> <v>i</v>))`</t>
+  <m c=41>SUBST1_TAC</m> <m c=21>THENL</m>
+   [<m c=69>SIMP_TAC</m>[<a s=264>VSUM_CLAUSES_LEFT</a>; <m c=70>LE_0</m>; <m c=71>ADD_CLAUSES</m>; <m c=72>SUB_0</m>;
+      <a s=271>QCOEFFICIENT_EISENSTEIN_E_2</a>; <a s=142>COMPLEX_MUL_LID</a>;
+      <a s=272>COMPLEX_RING</a> <t>`a <m c=12>-</m> b <m c=10>*</m> c:<a s=92>complex</a> = a <m c=11>+</m> <m c=73>--</m>b <m c=10>*</m> c`</t>] <m c=17>THEN</m>
+    <m c=74>AP_TERM_TAC</m> <m c=17>THEN</m> <m c=7>ASM_SMT_TAC</m>[<a s=278>VSUM_COMPLEX_LMUL</a>; <m c=75>FINITE_NUMSEG</m>;
+      <a s=281>VSUM_EQ_NUMSEG</a>; <a s=258>COMPLEX_MUL_ASSOC</a>];
+    <m c=35>CONV_TAC</m> <a s=272>COMPLEX_RING</a>]);;
+
+<k>let</k> <d s=282>QCOEFFICIENT_SERRE_DERIVATIVE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>k</v> <v>G</v> <v>f</v> <v>n</v>.
+        <a s=283>sl2_t</a> <m c=4>IN</m> <v>G</v> <m c=6>/\</m> <v>f</v> <m c=4>IN</m> <a s=146>modular_forms</a> <v>k</v> <v>G</v>
+        <m c=5>==&gt;</m> <a s=237>qcoefficient</a> (<m c=8>&amp;</m>1)
+              (\<v>z</v>. <a s=18>complex_derivative</a> <v>f</v> <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+                   <a s=40>Cx</a>(real_of_int <v>k</v> <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <v>f</v> <v>z</v>) <v>n</v> =
+            (<a s=40>Cx</a>(<m c=8>&amp;</m><v>n</v>) <m c=12>-</m> <a s=40>Cx</a>(real_of_int <v>k</v> <m c=14>/</m> <m c=8>&amp;</m>12)) <m c=10>*</m> <a s=237>qcoefficient</a> (<m c=8>&amp;</m>1) <v>f</v> <v>n</v> <m c=11>+</m>
+            <a s=40>Cx</a>(<m c=8>&amp;</m>2 <m c=10>*</m> real_of_int <v>k</v>) <m c=10>*</m>
+            <a s=233>vsum</a> (1<m c=60>..</m><v>n</v>) (\<v>i</v>. <a s=40>Cx</a>(<m c=8>&amp;</m>(<a s=236>divisor_sum</a> 1 <v>i</v>)) <m c=10>*</m>
+                             <a s=237>qcoefficient</a> (<m c=8>&amp;</m>1) <v>f</v> (<v>n</v> <m c=12>-</m> <v>i</v>))`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>1`</t>;
+    <t>`\<v>z</v>. <a s=18>complex_derivative</a> f <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+         <a s=40>Cx</a>(real_of_int k <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> f <v>z</v>`</t>;
+    <t>`\<v>n</v>. (<a s=40>Cx</a>(<m c=8>&amp;</m><v>n</v>) <m c=12>-</m> <a s=40>Cx</a>(real_of_int k <m c=14>/</m> <m c=8>&amp;</m>12)) <m c=10>*</m> <a s=237>qcoefficient</a> (<m c=8>&amp;</m>1) f <v>n</v> <m c=11>+</m>
+         <a s=40>Cx</a>(<m c=8>&amp;</m>24) <m c=10>*</m> <a s=40>Cx</a>(real_of_int k <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m>
+         <a s=233>vsum</a> (1<m c=60>..</m><v>n</v>) (\<v>i</v>. <a s=40>Cx</a>(<m c=8>&amp;</m>(<a s=236>divisor_sum</a> 1 <v>i</v>)) <m c=10>*</m>
+                          <a s=237>qcoefficient</a> (<m c=8>&amp;</m>1) f (<v>n</v> <m c=12>-</m> <v>i</v>))`</t>;
+    <t>`<m c=8>&amp;</m>0`</t>] <a s=284>QCOEFFICIENT_UNIQUE</a>) <m c=17>THEN</m>
+  <m c=29>REWRITE_TAC</m>[<m c=62>REAL_LT_01</m>] <m c=17>THEN</m> <m c=28>ANTS_TAC</m> <m c=21>THENL</m>
+   [<m c=23>ASM_SIMP_TAC</m>[<a s=228>SERRE_DERIVATIVE_QSERIES</a>; <a s=82>IN_UPPER_HALFPLANE</a>;
+      <a s=285>MODULAR_FORMS_QSERIES</a>];
+    <m c=42>DISCH_THEN</m> <m c=41>SUBST1_TAC</m> <m c=17>THEN</m> <m c=29>REWRITE_TAC</m>[<a s=188>CX_DIV</a>; <a s=286>CX_MUL</a>] <m c=17>THEN</m>
+    <m c=35>CONV_TAC</m> <a s=132>COMPLEX_FIELD</a>]);;
+
+<k>let</k> <d s=287>QCOEFFICIENT_SERRE_DERIVATIVE_0</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>k</v> <v>G</v> <v>f</v>.
+        <a s=283>sl2_t</a> <m c=4>IN</m> <v>G</v> <m c=6>/\</m> <v>f</v> <m c=4>IN</m> <a s=146>modular_forms</a> <v>k</v> <v>G</v>
+        <m c=5>==&gt;</m> <a s=237>qcoefficient</a> (<m c=8>&amp;</m>1)
+              (\<v>z</v>. <a s=18>complex_derivative</a> <v>f</v> <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+                   <a s=40>Cx</a>(real_of_int <v>k</v> <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <v>f</v> <v>z</v>) 0 =
+            <m c=73>--</m><a s=40>Cx</a>(real_of_int <v>k</v> <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=237>qcoefficient</a> (<m c=8>&amp;</m>1) <v>f</v> 0`</t>,
+  <m c=15>REPEAT</m> <m c=16>STRIP_TAC</m> <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=282>QCOEFFICIENT_SERRE_DERIVATIVE</a>; <a s=288>VSUM_CLAUSES_NUMSEG</a>; <m c=76>ARITH</m>;
+    <a s=291>COMPLEX_VEC_0</a>] <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <a s=272>COMPLEX_RING</a>);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Ramanujan's differential equations for E_4 and E_6. With                  *)</c>
+<c>(* D f = f' / (2 pi i),                                                      *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   D E_4 = (E_2 E_4 - E_6) / 3                                             *)</c>
+<c>(*   D E_6 = (E_2 E_6 - E_4^2) / 2                                           *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The Serre derivatives of E_4 and E_6 are forms of weight 6 and 8, hence   *)</c>
+<c>(* multiples of E_6 and E_4^2, and the factor is given by the coefficient    *)</c>
+<c>(* of index 0.                                                               *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=292>RAMANUJAN_EISENSTEIN_E_4</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <v>z</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+       <m c=5>==&gt;</m> <a s=18>complex_derivative</a> (<a s=164>eisenstein_e</a> 4) <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) =
+           (<a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <a s=164>eisenstein_e</a> 4 <v>z</v> <m c=12>-</m> <a s=164>eisenstein_e</a> 6 <v>z</v>) <m c=14>/</m> <a s=40>Cx</a>(<m c=8>&amp;</m>3)`</t>,
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>6:<m c=43>int</m>`</t>; <t>`<a s=164>eisenstein_e</a> 6`</t>;
+    <t>`\<v>z</v>. <a s=18>complex_derivative</a> (<a s=164>eisenstein_e</a> 4) <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+         <a s=40>Cx</a>(real_of_int(<m c=8>&amp;</m>4) <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <a s=164>eisenstein_e</a> 4 <v>z</v>`</t>]
+   <a s=293>MODULAR_FORMS_LEVEL_ONE_CONSTANT_TERM</a>) <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>4:<m c=43>int</m>`</t>; <t>`<a s=134>group_carrier</a> <a s=135>modular_group</a>`</t>; <t>`<a s=164>eisenstein_e</a> 4`</t>]
+   <a s=287>QCOEFFICIENT_SERRE_DERIVATIVE_0</a>) <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>4:<m c=43>int</m>`</t>; <t>`<a s=134>group_carrier</a> <a s=135>modular_group</a>`</t>; <t>`<a s=164>eisenstein_e</a> 4`</t>]
+   <a s=189>SERRE_DERIVATIVE_MODULAR_FORMS</a>) <m c=17>THEN</m>
+  <m c=69>SIMP_TAC</m>[<m c=44>SUBSET_REFL</m>; <a s=294>MODULAR_GROUP_GENERATORS</a>; <a s=295>EISENSTEIN_E_MODULAR_FORM</a>;
+           <a s=296>QCOEFFICIENT_EISENSTEIN_E</a>; <m c=76>ARITH</m>] <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <m c=45>INT_REDUCE_CONV</m> <m c=17>THEN</m> <m c=59>DISCH_TAC</m> <m c=17>THEN</m> <m c=42>DISCH_THEN</m> <m c=41>SUBST1_TAC</m> <m c=17>THEN</m>
+  <m c=33>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=31>MATCH_MP_TAC</m> <m c=77>MONO_FORALL</m> <m c=17>THEN</m> <m c=58>X_GEN_TAC</m> <t>`z:<a s=92>complex</a>`</t> <m c=17>THEN</m>
+  <m c=31>MATCH_MP_TAC</m> <m c=78>MONO_IMP</m> <m c=17>THEN</m> <m c=29>REWRITE_TAC</m>[<m c=37>int_of_num_th</m>; <a s=188>CX_DIV</a>] <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <a s=132>COMPLEX_FIELD</a>);;
+
+<k>let</k> <d s=301>RAMANUJAN_EISENSTEIN_E_6</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>z</v>. <v>z</v> <m c=4>IN</m> <a s=13>upper_halfplane</a>
+       <m c=5>==&gt;</m> <a s=18>complex_derivative</a> (<a s=164>eisenstein_e</a> 6) <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) =
+           (<a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <a s=164>eisenstein_e</a> 6 <v>z</v> <m c=12>-</m> <a s=164>eisenstein_e</a> 4 <v>z</v> <m c=27>pow</m> 2) <m c=14>/</m>
+           <a s=40>Cx</a>(<m c=8>&amp;</m>2)`</t>,
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>8:<m c=43>int</m>`</t>; <t>`<a s=164>eisenstein_e</a> 8`</t>;
+    <t>`\<v>z</v>. <a s=18>complex_derivative</a> (<a s=164>eisenstein_e</a> 6) <v>z</v> <m c=14>/</m> (<a s=40>Cx</a>(<m c=8>&amp;</m>2) <m c=10>*</m> <a s=40>Cx</a> <a s=166>pi</a> <m c=10>*</m> <a s=165>ii</a>) <m c=12>-</m>
+         <a s=40>Cx</a>(real_of_int(<m c=8>&amp;</m>6) <m c=14>/</m> <m c=8>&amp;</m>12) <m c=10>*</m> <a s=164>eisenstein_e</a> 2 <v>z</v> <m c=10>*</m> <a s=164>eisenstein_e</a> 6 <v>z</v>`</t>]
+   <a s=293>MODULAR_FORMS_LEVEL_ONE_CONSTANT_TERM</a>) <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>6:<m c=43>int</m>`</t>; <t>`<a s=134>group_carrier</a> <a s=135>modular_group</a>`</t>; <t>`<a s=164>eisenstein_e</a> 6`</t>]
+   <a s=287>QCOEFFICIENT_SERRE_DERIVATIVE_0</a>) <m c=17>THEN</m>
+  <m c=24>MP_TAC</m>(<m c=25>ISPECL</m>
+   [<t>`<m c=8>&amp;</m>6:<m c=43>int</m>`</t>; <t>`<a s=134>group_carrier</a> <a s=135>modular_group</a>`</t>; <t>`<a s=164>eisenstein_e</a> 6`</t>]
+   <a s=189>SERRE_DERIVATIVE_MODULAR_FORMS</a>) <m c=17>THEN</m>
+  <m c=69>SIMP_TAC</m>[<m c=44>SUBSET_REFL</m>; <a s=294>MODULAR_GROUP_GENERATORS</a>; <a s=295>EISENSTEIN_E_MODULAR_FORM</a>;
+           <a s=296>QCOEFFICIENT_EISENSTEIN_E</a>; <m c=76>ARITH</m>] <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <m c=45>INT_REDUCE_CONV</m> <m c=17>THEN</m> <m c=59>DISCH_TAC</m> <m c=17>THEN</m> <m c=42>DISCH_THEN</m> <m c=41>SUBST1_TAC</m> <m c=17>THEN</m>
+  <m c=33>ASM_REWRITE_TAC</m>[] <m c=17>THEN</m>
+  <m c=31>MATCH_MP_TAC</m> <m c=77>MONO_FORALL</m> <m c=17>THEN</m> <m c=58>X_GEN_TAC</m> <t>`z:<a s=92>complex</a>`</t> <m c=17>THEN</m>
+  <m c=79>ASM_CASES_TAC</m> <t>`z <m c=4>IN</m> <a s=13>upper_halfplane</a>`</t> <m c=17>THEN</m>
+  <m c=23>ASM_SIMP_TAC</m>[<a s=304>EISENSTEIN_E_8_EISENSTEIN_E_4</a>; <m c=37>int_of_num_th</m>; <a s=188>CX_DIV</a>] <m c=17>THEN</m>
+  <m c=35>CONV_TAC</m> <a s=132>COMPLEX_FIELD</a>);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[1511,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2911,"../../hol-light/sets.ml.html"],[1553,"modular_group.ml.html"],[2786,"../../hol-light/Multivariate/canal.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2787,"../../hol-light/Multivariate/cauchy.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2696,"../../hol-light/Algebra/matrix_groups.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[1552,"modular_forms.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2867,"../../hol-light/cart.ml.html"],[2817,"../../hol-light/Multivariate/topology.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[1551,"modular_action.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[2811,"../../hol-light/Multivariate/periodic_holomorphic.ml.html"],[1515,"eisenstein.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[1512,"discriminant.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2868,"../../hol-light/class.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2808,"../../hol-light/Multivariate/misc.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2772,"../../hol-light/Library/multiplicative.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2906,"../../hol-light/real.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[1507,"../Library/sl2z.ml.html"],[2864,"../../hol-light/calc_num.ml.html"],[1548,"level_one.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,48,0],[2,38132,3598],[1,1757,225],[2,39841,3823],[3,14,0],[4,92,0],[2,6709,747],[5,907,115],[2,4917,6043],[6,244,70],[2,47507,6189],[7,39,680],[8,182,82],[2,4832,6042],[6,159,69],[2,4771,6041],[6,98,68],[9,963,383],[2,27784,2842],[10,1875,62],[11,15421,417],[8,188,18],[9,1185,150],[4,98,1],[12,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[12,78,565],[13,278,274],[1,1767,256],[2,29924,6080],[2,39851,6149],[2,44689,6162],[14,114,362],[15,22868,2931],[9,971,385],[16,98,89],[9,957,381],[3,58,374],[12,130,572],[13,146,271],[2,29792,6077],[2,44741,6169],[3,68,376],[17,447,126],[12,105,570],[13,49,270],[2,29695,6076],[2,44716,6167],[18,2659,1253],[19,52,34],[12,122,571],[13,842,281],[1,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[18,2662,1254],[20,116,107],[2,56155,6253],[1,1783,261],[2,39867,6154],[3,76,378],[8,214,83],[21,2888,2530],[2,5985,648],[5,183,16],[2,6490,721],[5,688,89],[2,5936,640],[5,134,8],[2,6507,724],[5,705,92],[2,5102,6047],[6,429,74],[2,6051,664],[5,249,32],[2,5936,641],[5,134,9],[8,241,28],[8,184,17],[2,5979,646],[5,177,14],[2,7686,841],[22,738,76],[16,97,0],[2,6248,690],[5,446,58],[2,4967,581],[6,294,36],[3,12,385],[2,9439,6051],[23,19,17],[8,218,84],[12,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[3,79,379],[24,1149,233],[3,2168,384],[9,1405,174],[2,6564,732],[5,762,100],[9,1130,145],[25,82,3],[9,1713,216],[9,996,124],[8,273,32],[9,4302,372],[8,753,75],[3,2244,350],[2,7614,820],[22,666,55],[2,9444,1002],[23,24,2],[2,6384,705],[5,582,73],[2,11275,1109],[26,987,72],[3,2249,351],[3,2271,352],[3,2184,338],[3,2188,339],[2,7623,824],[22,675,59],[2,6260,692],[5,458,60],[2,6152,678],[5,350,46],[3,867,160],[4,141,2],[27,30,1525],[8,108,81],[8,116,7],[9,1707,215],[12,427,148],[2,45038,4456],[12,89,14],[2,44700,4322],[3,184,30],[4,153,3],[2,47585,6201],[7,117,692],[16,239,90],[16,255,19],[2,47584,4886],[7,116,15],[8,250,29],[2,4950,579],[6,277,34],[2,6206,685],[5,404,53],[2,6441,711],[5,639,79],[4,182,4],[21,3216,2535],[28,140,114],[28,2010,102],[8,181,16],[16,196,14],[4,202,5],[29,110,38],[3,61,375],[30,1182,781],[12,31,592],[2,44642,6279],[31,80,26],[2,47870,4935],[7,402,64],[31,362,22],[8,280,33],[31,130,10],[31,367,23],[12,1828,452],[2,46439,4760],[3,2176,336],[31,117,8],[3,462,94],[2,7592,811],[22,644,46],[2,4637,541],[32,373,43],[3,481,97],[30,1201,173],[4,242,6],[3,514,104],[4,265,7],[2,6320,697],[5,518,65],[2,6075,670],[5,273,38],[2,6473,717],[5,671,85],[2,98,109],[33,28,7],[2,7588,809],[22,640,44],[2,90,105],[33,20,3],[2,6340,699],[5,538,67],[9,1641,205],[3,75,8],[9,1647,206],[9,1617,200],[2,8933,934],[34,16,0],[11,8027,278],[29,154,3],[2,6121,675],[5,319,43],[2,47802,4925],[7,334,54],[2,6274,694],[5,472,62],[2,6234,689],[5,432,57],[21,36128,2509],[16,280,21],[35,10873,926],[21,36151,2511],[9,4339,375],[21,36123,2508],[21,36113,2507],[29,175,5],[4,314,8],[3,48,372],[28,186,115],[21,21779,2551],[36,846,200],[18,1229,1245],[2,52867,6240],[37,19,341],[38,555,60],[28,693,116],[2,29258,6269],[39,62,38],[28,1038,70],[2,41376,3947],[40,191,35],[28,714,48],[2,11269,1108],[26,981,71],[29,115,1],[2,6500,723],[5,698,91],[2,4922,576],[6,249,31],[2,5702,629],[41,501,17],[9,591,62],[28,1873,99],[42,95,15],[2,7823,861],[21,21860,1835],[3,180,29],[42,91,14],[2,7819,860],[21,21890,1840],[2,7680,838],[22,732,73],[18,1514,216],[13,322,55],[2,29968,3078],[13,60,4],[2,29706,3027],[13,845,131],[2,30491,3154],[29,858,37],[3,758,146],[12,95,569],[2,44706,6166],[18,2656,1252],[2,6194,682],[5,392,50],[3,1525,256],[2,52869,5552],[37,21,1],[18,1417,203],[4,356,9],[43,43,38],[28,697,47],[16,566,50],[3,504,102],[4,382,10],[18,1399,200],[2,32195,3339],[44,196,17],[3,412,85],[4,406,11],[45,440,13],[8,144,11],[29,490,19],[29,141,2],[42,361,62],[2,8089,908],[42,357,60],[2,8085,906],[4,429,12],[2,9082,952],[34,165,18],[45,482,15]];window.HOLDOC_SETS=[[1,2],[3,4],[7,8],[9,10],[11,12],[14,15],[16,17],[19,20],[25,26,27,28],[29,30,31,32,33,34],[41,42,43,44,45,46],[47,48,49,50,51,52],[53,54,55,56,57,58,59],[60,61],[62,63,64],[67,68],[69,70],[71,72],[73,74],[75,76],[77,78],[79,80],[83,84],[85,86],[88,89],[90,91],[93,94],[96,97,98,99,100,101],[104,105],[114,115],[116,117],[118,119],[120,121],[126,127],[128,129],[130,131],[138,139],[140,141],[144,145],[148,149],[151,152],[153,154],[155,156],[167,168],[170,171],[176,177],[181,182],[183,184],[190,191],[192,193],[194,195],[196,197],[198,199],[200,201],[202,203],[208,209],[212,213],[214,215],[216,217],[218,219],[234,235],[238,239],[241,242],[244,245],[247,248],[249,250],[251,252],[255,256],[259,260],[262,263],[265,266],[267,268],[269,270],[273,274,275],[276,277],[279,280],[289,290],[297,298],[299,300],[302,303]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

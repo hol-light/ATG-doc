@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library/rmatrix_smith.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Library/rmatrix_smith.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Library/rmatrix_smith.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (14)</summary><ul class="outline"><li class="k-theorem"><a href="#L42" title="RMATRIX_GL_SUBRING_INV">RMATRIX_GL_SUBRING_INV</a></li>
+<li class="k-definition"><a href="#L57" title="rmatrix_swap">rmatrix_swap</a></li>
+<li class="k-constant"><a href="#L58" title="rmatrix_swap">rmatrix_swap</a></li>
+<li class="k-theorem"><a href="#L62" title="RMATRIX_SWAP">RMATRIX_SWAP</a></li>
+<li class="k-theorem"><a href="#L67" title="RMATRIX_SWAP_COMPONENT">RMATRIX_SWAP_COMPONENT</a></li>
+<li class="k-theorem"><a href="#L74" title="SWAP_IN_SET">SWAP_IN_SET</a></li>
+<li class="k-theorem"><a href="#L78" title="RMATRIX_SWAP_MUL_COMPONENT">RMATRIX_SWAP_MUL_COMPONENT</a></li>
+<li class="k-theorem"><a href="#L96" title="RMATRIX_MUL_SWAP_COMPONENT">RMATRIX_MUL_SWAP_COMPONENT</a></li>
+<li class="k-theorem"><a href="#L119" title="RMATRIX_SWAP_MUL_SWAP">RMATRIX_SWAP_MUL_SWAP</a></li>
+<li class="k-theorem"><a href="#L133" title="RMATRIX_MUL_DIAGONAL_ENTRY">RMATRIX_MUL_DIAGONAL_ENTRY</a></li>
+<li class="k-theorem"><a href="#L151" title="RMATRIX_DIAGONAL_MUL_ENTRY">RMATRIX_DIAGONAL_MUL_ENTRY</a></li>
+<li class="k-theorem"><a href="#L177" title="NONARCHIMEDEAN_VALUE_BASICS">NONARCHIMEDEAN_VALUE_BASICS</a></li>
+<li class="k-theorem"><a href="#L217" title="SUBRING_OF_NONARCHIMEDEAN_INTEGERS">SUBRING_OF_NONARCHIMEDEAN_INTEGERS</a></li>
+<li class="k-theorem"><a href="#L239" title="IN_RMATRIX_GL_NONARCHIMEDEAN_INTEGERS">IN_RMATRIX_GL_NONARCHIMEDEAN_INTEGERS</a></li></ul></details>
+<details open><summary>Loads (1)</summary><ul><li><a href="rmatrix.ml.html">Library/rmatrix.ml</a></li></ul></details>
+<details><summary>Loaded by (1)</summary><ul><li><a href="../Beal/beal_degree_singular_values.ml.html">Beal/beal_degree_singular_values.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="284"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Matrices over index sets that are invertible over a subring: the inverse, *)</c>
+<c>(* the permutation matrix of a transposition, and the determinant test over  *)</c>
+<c>(* the valuation ring of a nonarchimedean absolute value.                    *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Matrices are those of Library/rmatrix.ml, functions on index sets. The    *)</c>
+<c>(* matrices with entries in a subring h of a commutative ring r are          *)</c>
+<c>(* rmatrix (subring_generated r h) s t, and the group of matrices invertible *)</c>
+<c>(* over h is                                                                 *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   group_carrier (rmatrix_general_linear_group (subring_generated r h) s)  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* written GL_s(h) in these comments. Its members are matrices over r.       *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   RMATRIX_GL_SUBRING_INV: the inverse rmatrix_inv r s a, taken in the big *)</c>
+<c>(*       ring, of a member a of GL_s(h) is a member of GL_s(h).              *)</c>
+<c>(*   rmatrix_swap r s p q         the permutation matrix of swap(p,q);       *)</c>
+<c>(*       multiplying by it on the left or on the right exchanges the rows or *)</c>
+<c>(*       the columns p and q (RMATRIX_SWAP_MUL_COMPONENT,                    *)</c>
+<c>(*       RMATRIX_MUL_SWAP_COMPONENT), and its square is 1                    *)</c>
+<c>(*       (RMATRIX_SWAP_MUL_SWAP).                                            *)</c>
+<c>(*   IN_RMATRIX_GL_NONARCHIMEDEAN_INTEGERS: over a field with a              *)</c>
+<c>(*       nonarchimedean absolute value v, a matrix lies in GL_s of the       *)</c>
+<c>(*       valuation ring iff its entries have v &lt;= 1 and its determinant has  *)</c>
+<c>(*       v = 1.                                                              *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 13 of the 59 theorems of this file are kept.  *)</c>
+
+<a s=0>needs</a> <a href="rmatrix.ml.html"><g>"Library/rmatrix.ml"</g></a>;;
+
+<c>(* The statements are written for these priorities of the overloaded         *)</c>
+<c>(* arithmetic symbols: natural numbers first, then reals, then integers.     *)</c>
+
+<m c=0>prioritize_int</m>();; <m c=1>prioritize_real</m>();; <m c=2>prioritize_num</m>();;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Invertible matrices over a subring: the group                             *)</c>
+<c>(* rmatrix_general_linear_group (subring_generated r h) s inside the         *)</c>
+<c>(* matrices over r.                                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=7>RMATRIX_GL_SUBRING_INV</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) <v>h</v> (<v>s</v>:K-&gt;<m c=5>bool</m>) <v>a</v>.
+        <v>h</v> <a s=15>subring_of</a> <v>r</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>s</v> <m c=6>/\</m>
+        <v>a</v> <m c=8>IN</m> <a s=22>group_carrier</a>
+              (<a s=23>rmatrix_general_linear_group</a> (<a s=24>subring_generated</a> <v>r</v> <v>h</v>) <v>s</v>)
+        <m c=9>==&gt;</m> <a s=27>rmatrix_inv</a> <v>r</v> <v>s</v> <v>a</v> <m c=8>IN</m>
+            <a s=22>group_carrier</a>
+             (<a s=23>rmatrix_general_linear_group</a> (<a s=24>subring_generated</a> <v>r</v> <v>h</v>) <v>s</v>)`</t>,
+  <m c=10>ASM_SMT_TAC</m>[<a s=30>GROUP_INV</a>; <a s=31>RMATRIX_GENERAL_LINEAR_GROUP</a>;
+    <a s=32>RMATRIX_INV_SUBRING_GENERATED</a>; <a s=33>IN_RMATRIX_GENERAL_LINEAR_GROUP</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The permutation matrix of a transposition.                                *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=34>rmatrix_swap</d> = <m c=11>new_definition</m>
+ <t>`<d s=39>rmatrix_swap</d> (r:A <a s=12>ring</a>) (s:K-&gt;<m c=5>bool</m>) p q =
+        <m c=12>RESTRICTION</m> s (\<v>i</v>. <m c=12>RESTRICTION</m> s
+          (\<v>j</v>. if <v>j</v> = <a s=42>swap</a>(p,q) <v>i</v> then <a s=43>ring_1</a> r else <a s=44>ring_0</a> r))`</t>;;
+
+<k>let</k> <d s=45>RMATRIX_SWAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) <v>p</v> <v>q</v>. <a s=39>rmatrix_swap</a> <v>r</v> <v>s</v> <v>p</v> <v>q</v> <m c=8>IN</m> <a s=46>rmatrix</a> <v>r</v> <v>s</v> <v>s</v>`</t>,
+  <m c=13>REWRITE_TAC</m>[<a s=34>rmatrix_swap</a>; <a s=49>RMATRIX_RESTRICTION</a>] <m c=14>THEN</m>
+  <m c=15>MESON_TAC</m>[<a s=54>RING_0</a>; <a s=55>RING_1</a>]);;
+
+<k>let</k> <d s=56>RMATRIX_SWAP_COMPONENT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) <v>p</v> <v>q</v> <v>i</v> <v>j</v>.
+        <v>i</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>j</v> <m c=8>IN</m> <v>s</v>
+        <m c=9>==&gt;</m> <a s=39>rmatrix_swap</a> <v>r</v> <v>s</v> <v>p</v> <v>q</v> <v>i</v> <v>j</v> =
+            if <v>j</v> = <a s=42>swap</a>(<v>p</v>,<v>q</v>) <v>i</v> then <a s=43>ring_1</a> <v>r</v> else <a s=44>ring_0</a> <v>r</v>`</t>,
+  <m c=16>SIMP_TAC</m>[<a s=34>rmatrix_swap</a>; <m c=17>RESTRICTION</m>]);;
+
+<k>let</k> <d s=61>SWAP_IN_SET</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>s</v>:K-&gt;<m c=5>bool</m>) <v>p</v> <v>q</v> <v>i</v>. <v>p</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>q</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>i</v> <m c=8>IN</m> <v>s</v> <m c=9>==&gt;</m> <a s=42>swap</a>(<v>p</v>,<v>q</v>) <v>i</v> <m c=8>IN</m> <v>s</v>`</t>,
+  <m c=13>REWRITE_TAC</m>[<a s=62>swap</a>] <m c=14>THEN</m> <m c=15>MESON_TAC</m>[]);;
+
+<k>let</k> <d s=63>RMATRIX_SWAP_MUL_COMPONENT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>p</v> <v>q</v> <v>y</v> <v>i</v> <v>j</v>.
+        <v>p</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>q</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=46>rmatrix</a> <v>r</v> <v>s</v> <v>t</v> <m c=6>/\</m> <v>i</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>j</v> <m c=8>IN</m> <v>t</v>
+        <m c=9>==&gt;</m> <a s=64>rmatrix_mul</a> <v>r</v> <v>s</v> <v>s</v> <v>t</v> (<a s=39>rmatrix_swap</a> <v>r</v> <v>s</v> <v>p</v> <v>q</v>) <v>y</v> <v>i</v> <v>j</v> =
+            <v>y</v> (<a s=42>swap</a>(<v>p</v>,<v>q</v>) <v>i</v>) <v>j</v>`</t>,
+  <m c=18>REPEAT</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m> <a s=69>RMATRIX_ENTRIES_TAC</a> <m c=14>THEN</m>
+  <m c=20>ASM_SIMP_TAC</m>[<a s=72>RMATRIX_MUL_COMPONENT</a>] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<a s=75>ring_sum</a> r (s:K-&gt;<m c=5>bool</m>)
+      (\<v>k</v>. <a s=76>ring_mul</a> r (<a s=39>rmatrix_swap</a> r s p q i <v>k</v>) ((y:K-&gt;L-&gt;A) <v>k</v> j)) =
+    <a s=75>ring_sum</a> r s (\<v>k</v>. if <v>k</v> = <a s=42>swap</a>(p,q) i then y (<a s=42>swap</a>(p,q) i) j
+                      else <a s=44>ring_0</a> r)`</t>
+  <m c=22>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=10>ASM_SMT_TAC</m>[<a s=81>RING_SUM_EQ</a>; <a s=56>RMATRIX_SWAP_COMPONENT</a>; <a s=82>RING_MUL_LID</a>;
+     <a s=83>RING_MUL_LZERO</a>];
+    <m c=13>REWRITE_TAC</m>[<a s=84>RING_SUM_DELTA</a>] <m c=14>THEN</m>
+    <m c=24>ASM_MESON_TAC</m>[<a s=61>SWAP_IN_SET</a>]]);;
+
+<k>let</k> <d s=87>RMATRIX_MUL_SWAP_COMPONENT</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>p</v> <v>q</v> <v>y</v> <v>i</v> <v>j</v>.
+        <v>p</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>q</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=46>rmatrix</a> <v>r</v> <v>t</v> <v>s</v> <m c=6>/\</m> <v>i</v> <m c=8>IN</m> <v>t</v> <m c=6>/\</m> <v>j</v> <m c=8>IN</m> <v>s</v>
+        <m c=9>==&gt;</m> <a s=64>rmatrix_mul</a> <v>r</v> <v>t</v> <v>s</v> <v>s</v> <v>y</v> (<a s=39>rmatrix_swap</a> <v>r</v> <v>s</v> <v>p</v> <v>q</v>) <v>i</v> <v>j</v> =
+            <v>y</v> <v>i</v> (<a s=42>swap</a>(<v>p</v>,<v>q</v>) <v>j</v>)`</t>,
+  <m c=18>REPEAT</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m> <a s=69>RMATRIX_ENTRIES_TAC</a> <m c=14>THEN</m>
+  <m c=20>ASM_SIMP_TAC</m>[<a s=72>RMATRIX_MUL_COMPONENT</a>] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<a s=75>ring_sum</a> r (s:K-&gt;<m c=5>bool</m>)
+      (\<v>k</v>. <a s=76>ring_mul</a> r ((y:L-&gt;K-&gt;A) i <v>k</v>) (<a s=39>rmatrix_swap</a> r s p q <v>k</v> j)) =
+    <a s=75>ring_sum</a> r s (\<v>k</v>. if <v>k</v> = <a s=42>swap</a>(p,q) j then y i (<a s=42>swap</a>(p,q) j)
+                      else <a s=44>ring_0</a> r)`</t>
+  <m c=22>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=25>MATCH_MP_TAC</m> <a s=81>RING_SUM_EQ</a> <m c=14>THEN</m> <m c=26>X_GEN_TAC</m> <t>`k:K`</t> <m c=14>THEN</m> <m c=27>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=20>ASM_SIMP_TAC</m>[<a s=56>RMATRIX_SWAP_COMPONENT</a>] <m c=14>THEN</m>
+    <m c=21>SUBGOAL_THEN</m> <t>`j = <a s=42>swap</a>(p:K,q) k &lt;=&gt; k = <a s=42>swap</a>(p,q) j`</t> <m c=22>SUBST1_TAC</m> <m c=23>THENL</m>
+     [<m c=13>REWRITE_TAC</m>[<a s=62>swap</a>] <m c=14>THEN</m> <m c=15>MESON_TAC</m>[]; <m c=28>ALL_TAC</m>] <m c=14>THEN</m>
+    <m c=29>COND_CASES_TAC</m> <m c=14>THEN</m> <m c=20>ASM_SIMP_TAC</m>[<a s=98>RING_MUL_RID</a>; <a s=99>RING_MUL_RZERO</a>] <m c=14>THEN</m>
+    <m c=25>MATCH_MP_TAC</m> <a s=98>RING_MUL_RID</a> <m c=14>THEN</m> <m c=30>FIRST_X_ASSUM</m> <m c=25>MATCH_MP_TAC</m> <m c=14>THEN</m>
+    <m c=24>ASM_MESON_TAC</m>[<a s=61>SWAP_IN_SET</a>];
+    <m c=13>REWRITE_TAC</m>[<a s=84>RING_SUM_DELTA</a>] <m c=14>THEN</m>
+    <m c=24>ASM_MESON_TAC</m>[<a s=61>SWAP_IN_SET</a>]]);;
+
+<k>let</k> <d s=102>RMATRIX_SWAP_MUL_SWAP</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) <v>p</v> <v>q</v>.
+        <v>p</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>q</v> <m c=8>IN</m> <v>s</v>
+        <m c=9>==&gt;</m> <a s=64>rmatrix_mul</a> <v>r</v> <v>s</v> <v>s</v> <v>s</v> (<a s=39>rmatrix_swap</a> <v>r</v> <v>s</v> <v>p</v> <v>q</v>)
+                                (<a s=39>rmatrix_swap</a> <v>r</v> <v>s</v> <v>p</v> <v>q</v>) = <a s=103>rmatrix_1</a> <v>r</v> <v>s</v>`</t>,
+  <m c=18>REPEAT</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m> <m c=25>MATCH_MP_TAC</m> <a s=104>RMATRIX_EQ</a> <m c=14>THEN</m>
+  <m c=31>MAP_EVERY</m> <m c=32>EXISTS_TAC</m> [<t>`r:A <a s=12>ring</a>`</t>; <t>`s:K-&gt;<m c=5>bool</m>`</t>; <t>`s:K-&gt;<m c=5>bool</m>`</t>] <m c=14>THEN</m>
+  <m c=10>ASM_SMT_TAC</m>[<a s=109>RMATRIX_MUL</a>; <a s=110>RMATRIX_1</a>; <a s=63>RMATRIX_SWAP_MUL_COMPONENT</a>; <a s=45>RMATRIX_SWAP</a>;
+    <a s=56>RMATRIX_SWAP_COMPONENT</a>; <a s=111>RMATRIX_1_COMPONENT</a>; <a s=62>swap</a>]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* Products with diagonal matrices.                                          *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=112>RMATRIX_MUL_DIAGONAL_ENTRY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>a</v> <v>d</v> <v>i</v> <v>j</v>.
+        <v>a</v> <m c=8>IN</m> <a s=46>rmatrix</a> <v>r</v> <v>s</v> <v>t</v> <m c=6>/\</m> (<m c=4>!</m><v>k</v>. <v>k</v> <m c=8>IN</m> <v>t</v> <m c=9>==&gt;</m> <v>d</v> <v>k</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>r</v>) <m c=6>/\</m>
+        <v>i</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>j</v> <m c=8>IN</m> <v>t</v>
+        <m c=9>==&gt;</m> <a s=64>rmatrix_mul</a> <v>r</v> <v>s</v> <v>t</v> <v>t</v> <v>a</v> (<a s=114>rmatrix_diagonal</a> <v>r</v> <v>t</v> <v>d</v>) <v>i</v> <v>j</v> =
+            <a s=76>ring_mul</a> <v>r</v> (<v>a</v> <v>i</v> <v>j</v>) (<v>d</v> <v>j</v>)`</t>,
+  <m c=18>REPEAT</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m> <a s=69>RMATRIX_ENTRIES_TAC</a> <m c=14>THEN</m>
+  <m c=20>ASM_SIMP_TAC</m>[<a s=72>RMATRIX_MUL_COMPONENT</a>] <m c=14>THEN</m>
+  <m c=33>TRANS_TAC</m> <m c=34>EQ_TRANS</m>
+   <t>`<a s=75>ring_sum</a> r (t:L-&gt;<m c=5>bool</m>)
+      (\<v>k</v>. if <v>k</v> = j then <a s=76>ring_mul</a> r ((a:K-&gt;L-&gt;A) i j) (d j)
+           else <a s=44>ring_0</a> r)`</t> <m c=14>THEN</m>
+  <m c=35>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=25>MATCH_MP_TAC</m> <a s=81>RING_SUM_EQ</a> <m c=14>THEN</m> <m c=26>X_GEN_TAC</m> <t>`k:L`</t> <m c=14>THEN</m> <m c=27>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=20>ASM_SIMP_TAC</m>[<a s=121>RMATRIX_DIAGONAL_COMPONENT</a>] <m c=14>THEN</m>
+    <m c=29>COND_CASES_TAC</m> <m c=14>THEN</m> <m c=20>ASM_SIMP_TAC</m>[<a s=99>RING_MUL_RZERO</a>];
+    <m c=20>ASM_SIMP_TAC</m>[<a s=84>RING_SUM_DELTA</a>; <a s=122>RING_MUL</a>]]);;
+
+<k>let</k> <d s=123>RMATRIX_DIAGONAL_MUL_ENTRY</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>r</v>:A <a s=12>ring</a>) (<v>s</v>:K-&gt;<m c=5>bool</m>) (<v>t</v>:L-&gt;<m c=5>bool</m>) <v>a</v> <v>d</v> <v>i</v> <v>j</v>.
+        <v>a</v> <m c=8>IN</m> <a s=46>rmatrix</a> <v>r</v> <v>s</v> <v>t</v> <m c=6>/\</m> (<m c=4>!</m><v>k</v>. <v>k</v> <m c=8>IN</m> <v>s</v> <m c=9>==&gt;</m> <v>d</v> <v>k</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>r</v>) <m c=6>/\</m>
+        <v>i</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>j</v> <m c=8>IN</m> <v>t</v>
+        <m c=9>==&gt;</m> <a s=64>rmatrix_mul</a> <v>r</v> <v>s</v> <v>s</v> <v>t</v> (<a s=114>rmatrix_diagonal</a> <v>r</v> <v>s</v> <v>d</v>) <v>a</v> <v>i</v> <v>j</v> =
+            <a s=76>ring_mul</a> <v>r</v> (<v>d</v> <v>i</v>) (<v>a</v> <v>i</v> <v>j</v>)`</t>,
+  <m c=18>REPEAT</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m> <a s=69>RMATRIX_ENTRIES_TAC</a> <m c=14>THEN</m>
+  <m c=20>ASM_SIMP_TAC</m>[<a s=72>RMATRIX_MUL_COMPONENT</a>] <m c=14>THEN</m>
+  <m c=33>TRANS_TAC</m> <m c=34>EQ_TRANS</m>
+   <t>`<a s=75>ring_sum</a> r (s:K-&gt;<m c=5>bool</m>)
+      (\<v>k</v>. if <v>k</v> = i then <a s=76>ring_mul</a> r (d i) ((a:K-&gt;L-&gt;A) i j)
+           else <a s=44>ring_0</a> r)`</t> <m c=14>THEN</m>
+  <m c=35>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=25>MATCH_MP_TAC</m> <a s=81>RING_SUM_EQ</a> <m c=14>THEN</m> <m c=26>X_GEN_TAC</m> <t>`k:K`</t> <m c=14>THEN</m> <m c=27>DISCH_TAC</m> <m c=14>THEN</m>
+    <m c=20>ASM_SIMP_TAC</m>[<a s=121>RMATRIX_DIAGONAL_COMPONENT</a>] <m c=14>THEN</m>
+    <m c=29>COND_CASES_TAC</m> <m c=14>THEN</m> <m c=20>ASM_SIMP_TAC</m>[<a s=83>RING_MUL_LZERO</a>] <m c=14>THEN</m>
+    <m c=24>ASM_MESON_TAC</m>[];
+    <m c=20>ASM_SIMP_TAC</m>[<a s=84>RING_SUM_DELTA</a>; <a s=122>RING_MUL</a>]]);;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The valuation ring of a nonarchimedean absolute value v on a field k (a   *)</c>
+<c>(* real-valued function, as nonarchimedean_absolute_value k v of             *)</c>
+<c>(* ANT/dedekind_absolute.ml, whose clauses are spelt out here), and the      *)</c>
+<c>(* determinant test for matrices invertible over it.                         *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=124>NONARCHIMEDEAN_VALUE_BASICS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>v</v>:A-&gt;<m c=36>real</m>).
+        <a s=127>field</a> <v>k</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v>
+             <m c=9>==&gt;</m> <m c=37>&amp;</m>0 <m c=38>&lt;=</m> <v>v</v> <v>x</v> <m c=6>/\</m> (<v>v</v> <v>x</v> = <m c=37>&amp;</m>0 &lt;=&gt; <v>x</v> = <a s=44>ring_0</a> <v>k</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v>
+               <m c=9>==&gt;</m> <v>v</v>(<a s=76>ring_mul</a> <v>k</v> <v>x</v> <v>y</v>) = <v>v</v> <v>x</v> <m c=39>*</m> <v>v</v> <v>y</v>)
+        <m c=9>==&gt;</m> <v>v</v>(<a s=43>ring_1</a> <v>k</v>) = <m c=37>&amp;</m>1 <m c=6>/\</m>
+            (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=9>==&gt;</m> <v>v</v>(<a s=143>ring_neg</a> <v>k</v> <v>x</v>) = <v>v</v> <v>x</v>) <m c=6>/\</m>
+            (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=6>/\</m> <m c=40>~</m>(<v>x</v> = <a s=44>ring_0</a> <v>k</v>)
+                 <m c=9>==&gt;</m> <v>v</v>(<a s=146>ring_inv</a> <v>k</v> <v>x</v>) = <a s=147>inv</a>(<v>v</v> <v>x</v>))`</t>,
+  <m c=18>REPEAT</m> <m c=41>GEN_TAC</m> <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`(v:A-&gt;<m c=36>real</m>)(<a s=43>ring_1</a> k) = <m c=37>&amp;</m>1`</t> <m c=42>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=30>FIRST_X_ASSUM</m>(<m c=43>MP_TAC</m> <m c=44>o</m> <m c=45>SPECL</m> [<t>`<a s=43>ring_1</a> k:A`</t>; <t>`<a s=43>ring_1</a> k:A`</t>]) <m c=14>THEN</m>
+    <m c=30>FIRST_X_ASSUM</m>(<m c=43>MP_TAC</m> <m c=44>o</m> <m c=46>SPEC</m> <t>`<a s=43>ring_1</a> k:A`</t>) <m c=14>THEN</m>
+    <m c=16>SIMP_TAC</m>[<a s=55>RING_1</a>; <a s=82>RING_MUL_LID</a>] <m c=14>THEN</m>
+    <m c=21>SUBGOAL_THEN</m> <t>`<m c=40>~</m>(<a s=43>ring_1</a> k:A = <a s=44>ring_0</a> k)`</t> <m c=42>ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=24>ASM_MESON_TAC</m>[<a s=160>field</a>]; <m c=28>ALL_TAC</m>] <m c=14>THEN</m>
+    <m c=47>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+    <m c=13>REWRITE_TAC</m>[<m c=48>REAL_RING</m> <t>`x = x <m c=39>*</m> x &lt;=&gt; x = <m c=37>&amp;</m>0 <m c=49>\/</m> x = <m c=37>&amp;</m>1`</t>] <m c=14>THEN</m>
+    <m c=15>MESON_TAC</m>[];
+    <m c=28>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=47>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=35>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=21>SUBGOAL_THEN</m> <t>`(v:A-&gt;<m c=36>real</m>)(<a s=143>ring_neg</a> k (<a s=43>ring_1</a> k)) = <m c=37>&amp;</m>1`</t> <m c=42>ASSUME_TAC</m> <m c=23>THENL</m>
+     [<m c=30>FIRST_X_ASSUM</m>(<m c=43>MP_TAC</m> <m c=44>o</m> <m c=45>SPECL</m>
+       [<t>`<a s=143>ring_neg</a> k (<a s=43>ring_1</a> k):A`</t>; <t>`<a s=143>ring_neg</a> k (<a s=43>ring_1</a> k):A`</t>]) <m c=14>THEN</m>
+      <m c=30>FIRST_X_ASSUM</m>(<m c=43>MP_TAC</m> <m c=44>o</m> <m c=46>SPEC</m> <t>`<a s=143>ring_neg</a> k (<a s=43>ring_1</a> k):A`</t>) <m c=14>THEN</m>
+      <m c=16>SIMP_TAC</m>[<a s=55>RING_1</a>; <a s=167>RING_NEG</a>; <a s=168>RING_MUL_LNEG</a>; <a s=169>RING_NEG_NEG</a>;
+        <a s=82>RING_MUL_LID</a>] <m c=14>THEN</m>
+      <m c=47>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+      <m c=50>DISCH_THEN</m>(<m c=43>MP_TAC</m> <m c=44>o</m> <m c=51>MATCH_MP</m> (<m c=48>REAL_RING</m>
+       <t>`<m c=37>&amp;</m>1 = x <m c=39>*</m> x <m c=9>==&gt;</m> x = <m c=37>&amp;</m>1 <m c=49>\/</m> x = <m c=52>--</m> <m c=37>&amp;</m>1`</t>)) <m c=14>THEN</m>
+      <m c=53>ASM_REAL_ARITH_TAC</m>;
+      <m c=10>ASM_SMT_TAC</m>[<a s=55>RING_1</a>; <a s=167>RING_NEG</a>; <a s=168>RING_MUL_LNEG</a>; <a s=82>RING_MUL_LID</a>]];
+    <m c=26>X_GEN_TAC</m> <t>`x:A`</t> <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+    <m c=30>FIRST_X_ASSUM</m>(<m c=43>MP_TAC</m> <m c=44>o</m> <m c=45>SPECL</m> [<t>`x:A`</t>; <t>`<a s=146>ring_inv</a> k x:A`</t>]) <m c=14>THEN</m>
+    <m c=30>FIRST_X_ASSUM</m>(<m c=43>MP_TAC</m> <m c=44>o</m> <m c=46>SPEC</m> <t>`x:A`</t>) <m c=14>THEN</m>
+    <m c=20>ASM_SIMP_TAC</m>[<a s=179>RING_INV</a>; <a s=180>FIELD_MUL_RINV</a>] <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+    <m c=54>UNDISCH_TAC</m> <t>`<m c=40>~</m>((v:A-&gt;<m c=36>real</m>) x = <m c=37>&amp;</m>0)`</t> <m c=14>THEN</m> <m c=55>CONV_TAC</m> <m c=56>REAL_FIELD</m>]);;
+
+<k>let</k> <d s=187>SUBRING_OF_NONARCHIMEDEAN_INTEGERS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>v</v>:A-&gt;<m c=36>real</m>).
+        <a s=127>field</a> <v>k</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v>
+             <m c=9>==&gt;</m> <m c=37>&amp;</m>0 <m c=38>&lt;=</m> <v>v</v> <v>x</v> <m c=6>/\</m> (<v>v</v> <v>x</v> = <m c=37>&amp;</m>0 &lt;=&gt; <v>x</v> = <a s=44>ring_0</a> <v>k</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v>
+               <m c=9>==&gt;</m> <v>v</v>(<a s=76>ring_mul</a> <v>k</v> <v>x</v> <v>y</v>) = <v>v</v> <v>x</v> <m c=39>*</m> <v>v</v> <v>y</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v>
+               <m c=9>==&gt;</m> <v>v</v>(<a s=188>ring_add</a> <v>k</v> <v>x</v> <v>y</v>) <m c=38>&lt;=</m> max (<v>v</v> <v>x</v>) (<v>v</v> <v>y</v>))
+        <m c=9>==&gt;</m> {x | x <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>v</v> x <m c=38>&lt;=</m> <m c=37>&amp;</m>1} <a s=15>subring_of</a> <v>k</v>`</t>,
+  <m c=18>REPEAT</m> <m c=41>GEN_TAC</m> <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=43>MP_TAC</m>(<m c=57>SPEC_ALL</m> <a s=124>NONARCHIMEDEAN_VALUE_BASICS</a>) <m c=14>THEN</m>
+  <m c=47>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=13>REWRITE_TAC</m>[<a s=191>subring_of</a>; <m c=58>SUBSET</m>; <m c=59>IN_ELIM_THM</m>] <m c=14>THEN</m>
+  <m c=20>ASM_SIMP_TAC</m>[<a s=54>RING_0</a>; <a s=55>RING_1</a>; <a s=167>RING_NEG</a>; <a s=196>RING_ADD</a>; <a s=122>RING_MUL</a>; <m c=60>REAL_LE_REFL</m>] <m c=14>THEN</m>
+  <m c=18>REPEAT</m> <m c=35>CONJ_TAC</m> <m c=23>THENL</m>
+   [<m c=10>ASM_SMT_TAC</m>[<a s=54>RING_0</a>];
+    <m c=10>ASM_SMT_TAC</m>[];
+    <m c=31>MAP_EVERY</m> <m c=26>X_GEN_TAC</m> [<t>`x:A`</t>; <t>`y:A`</t>] <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+    <m c=61>GEN_REWRITE_TAC</m> <m c=62>RAND_CONV</m> [<m c=63>GSYM</m> <m c=64>REAL_MUL_LID</m>] <m c=14>THEN</m>
+    <m c=25>MATCH_MP_TAC</m> <m c=65>REAL_LE_MUL2</m> <m c=14>THEN</m> <m c=20>ASM_SIMP_TAC</m>[]]);;
+
+<k>let</k> <d s=209>IN_RMATRIX_GL_NONARCHIMEDEAN_INTEGERS</d> = <m c=3>prove</m>
+ (<t>`<m c=4>!</m>(<v>k</v>:A <a s=12>ring</a>) (<v>v</v>:A-&gt;<m c=36>real</m>) (<v>s</v>:K-&gt;<m c=5>bool</m>) <v>g</v>.
+        <a s=127>field</a> <v>k</v> <m c=6>/\</m> <m c=7>FINITE</m> <v>s</v> <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v>
+             <m c=9>==&gt;</m> <m c=37>&amp;</m>0 <m c=38>&lt;=</m> <v>v</v> <v>x</v> <m c=6>/\</m> (<v>v</v> <v>x</v> = <m c=37>&amp;</m>0 &lt;=&gt; <v>x</v> = <a s=44>ring_0</a> <v>k</v>)) <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v>
+               <m c=9>==&gt;</m> <v>v</v>(<a s=76>ring_mul</a> <v>k</v> <v>x</v> <v>y</v>) = <v>v</v> <v>x</v> <m c=39>*</m> <v>v</v> <v>y</v>) <m c=6>/\</m>
+        (<m c=4>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>y</v> <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v>
+               <m c=9>==&gt;</m> <v>v</v>(<a s=188>ring_add</a> <v>k</v> <v>x</v> <v>y</v>) <m c=38>&lt;=</m> max (<v>v</v> <v>x</v>) (<v>v</v> <v>y</v>))
+        <m c=9>==&gt;</m> (<v>g</v> <m c=8>IN</m> <a s=22>group_carrier</a>
+                   (<a s=23>rmatrix_general_linear_group</a>
+                     (<a s=24>subring_generated</a> <v>k</v>
+                        {x | x <m c=8>IN</m> <a s=113>ring_carrier</a> <v>k</v> <m c=6>/\</m> <v>v</v> x <m c=38>&lt;=</m> <m c=37>&amp;</m>1}) <v>s</v>) &lt;=&gt;
+             <v>g</v> <m c=8>IN</m> <a s=46>rmatrix</a> <v>k</v> <v>s</v> <v>s</v> <m c=6>/\</m>
+             (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=8>IN</m> <v>s</v> <m c=6>/\</m> <v>j</v> <m c=8>IN</m> <v>s</v> <m c=9>==&gt;</m> <v>v</v>(<v>g</v> <v>i</v> <v>j</v>) <m c=38>&lt;=</m> <m c=37>&amp;</m>1) <m c=6>/\</m>
+             <v>v</v>(<a s=210>ring_det</a> <v>k</v> <v>s</v> <v>g</v>) = <m c=37>&amp;</m>1)`</t>,
+  <m c=18>REPEAT</m> <m c=41>GEN_TAC</m> <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=43>MP_TAC</m>(<m c=57>SPEC_ALL</m> <a s=187>SUBRING_OF_NONARCHIMEDEAN_INTEGERS</a>) <m c=14>THEN</m>
+  <m c=43>MP_TAC</m>(<m c=57>SPEC_ALL</m> <a s=124>NONARCHIMEDEAN_VALUE_BASICS</a>) <m c=14>THEN</m>
+  <m c=47>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m> <m c=19>STRIP_TAC</m> <m c=14>THEN</m>
+  <m c=66>ABBREV_TAC</m> <t>`h = {x:A | x <m c=8>IN</m> <a s=113>ring_carrier</a> k <m c=6>/\</m> (v:A-&gt;<m c=36>real</m>) x <m c=38>&lt;=</m> <m c=37>&amp;</m>1}`</t> <m c=14>THEN</m>
+  <m c=27>DISCH_TAC</m> <m c=14>THEN</m>
+  <m c=20>ASM_SIMP_TAC</m>[<a s=33>IN_RMATRIX_GENERAL_LINEAR_GROUP</a>; <a s=213>RMATRIX_SUBRING</a>] <m c=14>THEN</m>
+  <m c=67>ASM_CASES_TAC</m> <t>`(g:K-&gt;K-&gt;A) <m c=8>IN</m> <a s=46>rmatrix</a> k s s`</t> <m c=14>THEN</m> <m c=47>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <a s=69>RMATRIX_ENTRIES_TAC</a> <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`(<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=8>IN</m> s <m c=6>/\</m> <v>j</v> <m c=8>IN</m> s <m c=9>==&gt;</m> (g:K-&gt;K-&gt;A) <v>i</v> <v>j</v> <m c=8>IN</m> h) &lt;=&gt;
+    (<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=8>IN</m> s <m c=6>/\</m> <v>j</v> <m c=8>IN</m> s <m c=9>==&gt;</m> (v:A-&gt;<m c=36>real</m>)(g <v>i</v> <v>j</v>) <m c=38>&lt;=</m> <m c=37>&amp;</m>1)`</t>
+  <m c=22>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=68>EXPAND_TAC</m> <g>"h"</g> <m c=14>THEN</m> <m c=13>REWRITE_TAC</m>[<m c=59>IN_ELIM_THM</m>] <m c=14>THEN</m> <m c=24>ASM_MESON_TAC</m>[];
+    <m c=28>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=67>ASM_CASES_TAC</m>
+   <t>`<m c=4>!</m><v>i</v> <v>j</v>. <v>i</v> <m c=8>IN</m> s <m c=6>/\</m> <v>j</v> <m c=8>IN</m> s <m c=9>==&gt;</m> (v:A-&gt;<m c=36>real</m>)((g:K-&gt;K-&gt;A) <v>i</v> <v>j</v>) <m c=38>&lt;=</m> <m c=37>&amp;</m>1`</t> <m c=14>THEN</m>
+  <m c=47>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m>
+   <t>`<a s=210>ring_det</a> (<a s=24>subring_generated</a> k h) s (g:K-&gt;K-&gt;A) = <a s=210>ring_det</a> k s g`</t>
+  <m c=22>SUBST1_TAC</m> <m c=23>THENL</m>
+   [<m c=25>MATCH_MP_TAC</m> <a s=218>RING_DET_SUBRING_GENERATED</a> <m c=14>THEN</m> <m c=47>ASM_REWRITE_TAC</m>[] <m c=14>THEN</m>
+    <m c=68>EXPAND_TAC</m> <g>"h"</g> <m c=14>THEN</m> <m c=13>REWRITE_TAC</m>[<m c=59>IN_ELIM_THM</m>] <m c=14>THEN</m> <m c=20>ASM_SIMP_TAC</m>[];
+    <m c=28>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=20>ASM_SIMP_TAC</m>[<a s=219>RING_UNIT_SUBRING_GENERATED</a>; <a s=220>FIELD_UNIT</a>] <m c=14>THEN</m>
+  <m c=66>ABBREV_TAC</m> <t>`dt:A = <a s=210>ring_det</a> k s (g:K-&gt;K-&gt;A)`</t> <m c=14>THEN</m>
+  <m c=21>SUBGOAL_THEN</m> <t>`(dt:A) <m c=8>IN</m> <a s=113>ring_carrier</a> k`</t> <m c=42>ASSUME_TAC</m> <m c=23>THENL</m>
+   [<m c=68>EXPAND_TAC</m> <g>"dt"</g> <m c=14>THEN</m> <m c=13>REWRITE_TAC</m>[<a s=221>RING_DET</a>]; <m c=28>ALL_TAC</m>] <m c=14>THEN</m>
+  <m c=68>EXPAND_TAC</m> <g>"h"</g> <m c=14>THEN</m> <m c=10>ASM_SMT_TAC</m>[<a s=179>RING_INV</a>; <m c=69>REAL_INV_1_LE</m>; <m c=70>REAL_INV_INV</m>;
+    <m c=71>REAL_INV_1</m>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2888,"../../hol-light/int.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2908,"../../hol-light/realax.ml.html"],[1506,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2765,"../../hol-light/Library/grouptheory.ml.html"],[1502,"rmatrix.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2773,"../../hol-light/Library/permutations.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2868,"../../hol-light/class.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2865,"../../hol-light/calc_rat.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2906,"../../hol-light/real.ml.html"],[2779,"../../hol-light/Library/ring_det.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,68,8],[2,44679,4316],[3,1757,225],[2,39841,3823],[3,48,0],[2,38132,3598],[4,42,0],[2,6709,747],[5,907,115],[2,4917,6043],[6,244,70],[7,37,2976],[2,1065,6264],[8,114,75],[7,3402,2874],[2,4771,6041],[6,98,68],[2,47602,6205],[9,134,696],[2,47507,6189],[9,39,680],[10,30,1525],[11,898,162],[7,3411,2875],[2,4832,6042],[6,159,69],[11,789,161],[2,27784,2842],[12,1875,62],[10,41,6],[11,902,108],[11,933,110],[11,922,109],[4,57,1],[2,5776,631],[2,27952,2870],[13,150,27],[14,575,19],[4,58,13],[2,50444,6220],[9,2976,711],[15,52,162],[7,53,2853],[7,49,2852],[4,62,2],[11,64,146],[2,7614,820],[16,666,55],[11,139,15],[2,5936,640],[5,134,8],[2,11269,1108],[17,981,71],[7,92,10],[7,96,11],[4,67,3],[2,7680,838],[16,732,73],[2,50443,5281],[9,2975,410],[4,74,4],[15,51,9],[4,78,5],[11,93,153],[2,5985,648],[5,183,16],[2,6490,721],[5,688,89],[11,326,44],[2,7686,841],[16,738,76],[11,220,27],[2,6507,724],[5,705,92],[7,859,2863],[7,65,2856],[2,6206,685],[5,404,53],[2,5936,641],[5,134,9],[7,1148,149],[7,169,24],[7,309,46],[7,1159,150],[2,11267,1107],[17,979,70],[4,96,6],[2,6384,705],[5,582,73],[2,6274,694],[5,472,62],[2,6234,689],[5,432,57],[2,5979,646],[5,177,14],[2,9322,990],[18,405,56],[7,174,25],[7,315,47],[2,6500,723],[5,698,91],[4,119,7],[11,72,148],[11,132,14],[2,5994,651],[5,192,19],[2,6276,696],[5,474,64],[11,284,38],[11,256,33],[11,190,22],[4,133,8],[7,45,2851],[11,111,157],[2,6405,706],[5,603,74],[19,33,4],[2,7761,850],[2,6340,699],[5,538,67],[11,242,31],[7,114,15],[4,151,9],[4,177,10],[3,1694,266],[2,39778,6278],[7,5587,2882],[1,87,568],[3,397,242],[2,38481,6135],[2,44698,6165],[1,75,564],[20,274,273],[2,29920,6079],[2,44686,6161],[21,44818,2800],[1,130,572],[20,146,271],[2,29792,6077],[2,44741,6169],[22,68,376],[23,447,126],[7,57,2854],[2,5102,6047],[6,429,74],[7,2439,2872],[22,72,377],[2,6320,697],[5,518,65],[2,6051,664],[5,249,32],[2,6248,690],[5,446,58],[2,98,109],[24,28,7],[2,4936,577],[6,263,32],[2,4922,576],[6,249,31],[7,5586,583],[2,7623,824],[16,675,59],[2,43648,4282],[25,503,36],[2,5046,6045],[6,373,72],[7,100,12],[7,319,48],[7,283,41],[2,6441,711],[5,639,79],[2,5702,629],[14,501,17],[1,95,569],[2,44706,6166],[26,2656,1252],[2,43762,4289],[25,617,43],[7,2487,241],[7,5837,612],[2,6260,692],[5,458,60],[2,6152,678],[5,350,46],[2,43790,4293],[25,645,47],[4,217,11],[7,61,2855],[2,4950,579],[6,277,34],[7,3401,362],[2,47584,4886],[9,116,15],[2,47531,4875],[9,63,4],[7,104,13],[3,1723,213],[2,39807,3811],[2,7610,818],[16,662,53],[2,4403,520],[27,139,22],[2,4637,541],[27,373,43],[3,1721,211],[2,39805,3809],[2,42147,4106],[28,962,194],[4,239,12],[29,45,312],[2,7696,844],[16,748,79],[11,174,20],[2,9082,952],[18,165,18],[2,7714,845],[16,766,80],[11,772,94],[7,3726,409],[7,5827,610],[29,170,16],[2,42222,4118],[28,1037,206],[2,41866,4056],[28,681,144],[2,41919,4065],[28,734,153]];window.HOLDOC_SETS=[[1,2],[3,4],[5,6],[8,9],[10,11],[13,14],[16,17],[18,19],[20,21],[25,26],[28,29],[35,36,37,38],[40,41],[47,48],[50,51],[52,53],[57,58],[59,60],[65,66],[67,68],[70,71],[73,74],[77,78],[79,80],[85,86],[88,89],[90,91],[92,93],[94,95],[96,97],[100,101],[105,106],[107,108],[115,116],[117,118],[119,120],[125,126],[128,129,130,131],[132,133,134,135,136],[137,138,139,140,141,142],[144,145],[148,149],[150,151],[152,153],[154,155],[156,157],[158,159],[161,162],[163,164],[165,166],[170,171],[172,173],[174,175,176],[177,178],[181,182],[183,184],[185,186],[189,190],[192,193],[194,195],[197,198],[199,200],[201,202],[203,204],[205,206],[207,208],[211,212],[214,215],[216,217],[222,223],[224,225],[226,227]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

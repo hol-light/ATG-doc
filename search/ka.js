@@ -1,0 +1,1 @@
+HOLDOC.shard("ka",[["KAP_W_LOWER","KAP_W_LOWER","theorem","hol-light/Sieve/sw.ml.html#L618","HOL Light: Sieve/sw.ml"],["KAPLANSKY_LEMMA","KAPLANSKY_LEMMA","theorem","hol-light/Library/ringtheory.ml.html#L33068","HOL Light: Library/ringtheory.ml"],["KAPPA_EXPAND","KAPPA_EXPAND","theorem","hol-light/Sieve/lf_selberg.ml.html#L1063","HOL Light: Sieve/lf_selberg.ml"]]);

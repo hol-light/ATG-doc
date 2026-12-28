@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABC/abc_cost_upper_defs.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">ABC/abc_cost_upper_defs.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/ABC/abc_cost_upper_defs.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (18)</summary><ul class="outline"><li class="k-definition"><a href="#L77" title="abc_cost_upper_price">abc_cost_upper_price</a></li>
+<li class="k-constant"><a href="#L78" title="abc_cost_upper_price">abc_cost_upper_price</a></li>
+<li class="k-definition"><a href="#L113" title="abc_cost_upper_price_has_mid">abc_cost_upper_price_has_mid</a></li>
+<li class="k-constant"><a href="#L114" title="abc_cost_upper_price_has_mid">abc_cost_upper_price_has_mid</a></li>
+<li class="k-definition"><a href="#L129" title="abc_cost_upper_price_recovers">abc_cost_upper_price_recovers</a></li>
+<li class="k-constant"><a href="#L130" title="abc_cost_upper_price_recovers">abc_cost_upper_price_recovers</a></li>
+<li class="k-definition"><a href="#L151" title="abc_cost_recovery">abc_cost_recovery</a></li>
+<li class="k-constant"><a href="#L152" title="abc_cost_recovery">abc_cost_recovery</a></li>
+<li class="k-theorem"><a href="#L169" title="ABC_COST_UPPER_PRICE_MONO_PRIME">ABC_COST_UPPER_PRICE_MONO_PRIME</a></li>
+<li class="k-theorem"><a href="#L175" title="ABC_COST_UPPER_PRICE_ZERO">ABC_COST_UPPER_PRICE_ZERO</a></li>
+<li class="k-theorem"><a href="#L180" title="ABC_COST_UPPER_PRICE_TMUL_PRIME">ABC_COST_UPPER_PRICE_TMUL_PRIME</a></li>
+<li class="k-theorem"><a href="#L189" title="ABC_COST_UPPER_PRICE_RES_PRIME">ABC_COST_UPPER_PRICE_RES_PRIME</a></li>
+<li class="k-theorem"><a href="#L197" title="ABC_COST_UPPER_PRICE_SUM">ABC_COST_UPPER_PRICE_SUM</a></li>
+<li class="k-theorem"><a href="#L222" title="ABC_COST_UPPER_PRICE_TPI">ABC_COST_UPPER_PRICE_TPI</a></li>
+<li class="k-theorem"><a href="#L283" title="ABC_COST_UPPER_PRICE_WIRE">ABC_COST_UPPER_PRICE_WIRE</a></li>
+<li class="k-theorem"><a href="#L290" title="ABC_COST_UPPER_PRICE_RECOVERS_MID">ABC_COST_UPPER_PRICE_RECOVERS_MID</a></li>
+<li class="k-theorem"><a href="#L296" title="ABC_COST_UPPER_PRICE_RECOVERS_REDUCE">ABC_COST_UPPER_PRICE_RECOVERS_REDUCE</a></li>
+<li class="k-theorem"><a href="#L305" title="ABC_COST_UPPER_PRICE_RECOVERS_RECOVER">ABC_COST_UPPER_PRICE_RECOVERS_RECOVER</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="../Tensor/lib_real_log.ml.html">Tensor/lib_real_log.ml</a></li><li><a href="../Tensor/rh_price_product_formula.ml.html">Tensor/rh_price_product_formula.ml</a></li><li><a href="../Tensor/rh_price_basic.ml.html">Tensor/rh_price_basic.ml</a></li></ul></details>
+<details><summary>Loaded by (7)</summary><ul><li><a href="abc_cost_final_select.ml.html">ABC/abc_cost_final_select.ml</a></li><li><a href="abc_cost_focus_spec.ml.html">ABC/abc_cost_focus_spec.ml</a></li><li><a href="abc_cost_tail_rectangle.ml.html">ABC/abc_cost_tail_rectangle.ml</a></li><li><a href="abc_cost_tail_spec.ml.html">ABC/abc_cost_tail_spec.ml</a></li><li><a href="abc_cost_upper_basic.ml.html">ABC/abc_cost_upper_basic.ml</a></li><li><a href="abc_cost_upper_lift.ml.html">ABC/abc_cost_upper_lift.ml</a></li><li><a href="abc_cost_upper_recovery.ml.html">ABC/abc_cost_upper_recovery.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="317"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* One-sided pricing and residue recovery (section 9 of the abc paper). An   *)</c>
+<c>(* upper price (abc_cost_upper_price) is a one-sided price: a cheapness      *)</c>
+<c>(* predicate with exact rules (monotone, zero, products, restrictions,       *)</c>
+<c>(* sums, n-ary products, wires); abc_cost_upper_price_has_mid is             *)</c>
+<c>(* approximate joint midpoint convexity for formats of size at most n when   *)</c>
+<c>(* the second endpoint width is at most w; abc_cost_upper_price_recovers     *)</c>
+<c>(* ties an upper price over a residue field to a cold price on the number    *)</c>
+<c>(* field, with one focus tensor; abc_cost_recovery is the input needed from  *)</c>
+<c>(* the residue-price comparison.                                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(*   abc_cost_upper_price k cheap        cheap is an upper price over k      *)</c>
+<c>(*   abc_cost_upper_price_has_mid k cheap w n                                *)</c>
+<c>(*                                       the midpoint convexity of cheap     *)</c>
+<c>(*   abc_cost_upper_price_recovers f cheap w n k H red L TT                  *)</c>
+<c>(*                                       cheap recovers the cold price H at  *)</c>
+<c>(*                                       the focus tensor TT on L            *)</c>
+<c>(*   abc_cost_recovery k H               the input from the residue-price    *)</c>
+<c>(*                                       comparison                          *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding (conventions of Tensor/rh_price_defs.ml,                         *)</c>
+<c>(* RH/rh_price_residue.ml).                                                  *)</c>
+<c>(* - An upper price over k is its predicate                                  *)</c>
+<c>(*   cheap:(real^2)layout-&gt;(idx-&gt;A)-&gt;real-&gt;bool (formats are finite sets of  *)</c>
+<c>(*   idx) with abc_cost_upper_price k cheap, whose conjuncts are field k and *)</c>
+<c>(*   the seven rules, each rule also a theorem:                              *)</c>
+<c>(*   ABC_COST_UPPER_PRICE_MONO_PRIME, _ZERO, _TMUL_PRIME, _RES_PRIME, _SUM,  *)</c>
+<c>(*   _TPI, _WIRE.                                                            *)</c>
+<c>(* - Tensors are TT:idx-&gt;A; the rules that combine tensors (products,        *)</c>
+<c>(*   restrictions, sums, n-ary products) assume the typing, values in        *)</c>
+<c>(*   ring_carrier k on the format. The zero tensor is \x. ring_0 k. cheap    *)</c>
+<c>(*   depends only on the values on the format for tensors in the carrier     *)</c>
+<c>(*   (from the rule for restrictions: ABC_COST_UPPER_PRICE_CHEAP_CONGR in    *)</c>
+<c>(*   ABC/abc_cost_upper_basic.ml).                                           *)</c>
+<c>(* - Sums: the index set of the summands is a FINITE set J of idx in the     *)</c>
+<c>(*   definition; ABC_COST_UPPER_PRICE_SUM states the rule for J of any       *)</c>
+<c>(*   type. The logarithm of the number of summands (J may be empty) is       *)</c>
+<c>(*   lib_rlog(&amp;(CARD J)). n-ary products: the index set is likewise a        *)</c>
+<c>(*   FINITE set J of idx in the definition and of any type in                *)</c>
+<c>(*   ABC_COST_UPPER_PRICE_TPI; the layout and the tensor are                 *)</c>
+<c>(*   tr_tensor_layout_pi J D and tr_tensor_tpi k J TT; the cost is sum J b.  *)</c>
+<c>(*   Wires: the logarithm of the size of the format (X may be empty) is      *)</c>
+<c>(*   lib_rlog(&amp;(CARD X)).                                                    *)</c>
+<c>(* - abc_cost_upper_price_has_mid: the sites of the layout L are in real^2   *)</c>
+<c>(*   and are moved by pa, pb:real^2-&gt;real^2 (tr_tensor_layout_map); the      *)</c>
+<c>(*   midpoint is \x. inv(&amp;2) % pa x + inv(&amp;2) % pb x. The tensor is in the   *)</c>
+<c>(*   carrier. The size of the format is CARD (tr_tensor_layout_fmt L).       *)</c>
+<c>(* - abc_cost_upper_price_recovers: the number field is a ring k:B ring,     *)</c>
+<c>(*   its ring of integers is ring_of_integers k (same type), the residue     *)</c>
+<c>(*   field is f:C ring, the reduction is red:B-&gt;C, the cold price is its     *)</c>
+<c>(*   value function H; the reduction of a tensor TT is \x. red (TT x). The   *)</c>
+<c>(*   predicate has three conjuncts (ABC_COST_UPPER_PRICE_RECOVERS_MID,       *)</c>
+<c>(*   _RECOVERS_REDUCE, _RECOVERS_RECOVER); the typing (number_field k,       *)</c>
+<c>(*   rh_cold_price k H, ring_homomorphism (ring_of_integers k,f) red,        *)</c>
+<c>(*   abc_cost_upper_price f cheap, TT integral on the format) is assumed by  *)</c>
+<c>(*   the users. The second conjunct quantifies over integral tensors U       *)</c>
+<c>(*   (values in ring_carrier (ring_of_integers k) on the format). In the     *)</c>
+<c>(*   third the set Y is not empty (~(Y = {})), the logarithm is log, and     *)</c>
+<c>(*   the size of the format is CARD (tr_tensor_layout_fmt L).                *)</c>
+<c>(* - abc_cost_recovery: the residue fields are integer_mod_ring p; for all   *)</c>
+<c>(*   sufficiently large primes is ?N. !p. N &lt;= p /\ prime p ==&gt; ...; the     *)</c>
+<c>(*   existence of an upper price is                                          *)</c>
+<c>(*   ?cheap. abc_cost_upper_price (integer_mod_ring p) cheap /\ ...; the     *)</c>
+<c>(*   tensor TT is integral on the format.                                    *)</c>
+<c>(* Arithmetic priority: real.                                                *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 14 of the 15 theorems of this file are kept.  *)</c>
+
+<m c=0>type_invention_error</m> := <k>false</k>;;
+<a s=2>needs</a> <a href="../Tensor/lib_real_log.ml.html"><g>"Tensor/lib_real_log.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/rh_price_product_formula.ml.html"><g>"Tensor/rh_price_product_formula.ml"</g></a>;;
+<a s=2>needs</a> <a href="../Tensor/rh_price_basic.ml.html"><g>"Tensor/rh_price_basic.ml"</g></a>;;
+<m c=1>prioritize_num</m>();;
+<m c=2>prioritize_real</m>();;
+<m c=0>type_invention_error</m> := <k>true</k>;;
+
+<k>let</k> <d s=7>abc_cost_upper_price</d> = <m c=3>new_definition</m>
+ <t>`<d s=12>abc_cost_upper_price</d> (k:A <a s=13>ring</a>)
+                       (cheap:(<m c=4>real</m>^2)<a s=16>layout</a>-&gt;(<a s=17>idx</a>-&gt;A)-&gt;<m c=4>real</m>-&gt;<m c=5>bool</m>) &lt;=&gt;
+    <a s=20>field</a> k <m c=6>/\</m>
+    (<m c=7>!</m><v>L</v> <v>TT</v> <v>b</v> <v>b'</v>. cheap <v>L</v> <v>TT</v> <v>b</v> <m c=6>/\</m> <v>b</v> <m c=8>&lt;=</m> <v>b'</v> <m c=9>==&gt;</m> cheap <v>L</v> <v>TT</v> <v>b'</v>) <m c=6>/\</m>
+    (<m c=7>!</m><v>L</v> <v>b</v>. cheap <v>L</v> (\<v>x</v>. <a s=32>ring_0</a> k) <v>b</v>) <m c=6>/\</m>
+    (<m c=7>!</m><v>L</v> <v>M</v> <v>TT</v> <v>U</v> <v>b</v> <v>c</v>.
+        (<m c=7>!</m><v>x</v>. <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>L</v> <m c=9>==&gt;</m> <v>TT</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> k) <m c=6>/\</m>
+        (<m c=7>!</m><v>y</v>. <v>y</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>M</v> <m c=9>==&gt;</m> <v>U</v> <v>y</v> <m c=10>IN</m> <a s=36>ring_carrier</a> k) <m c=6>/\</m>
+        cheap <v>L</v> <v>TT</v> <v>b</v> <m c=6>/\</m> cheap <v>M</v> <v>U</v> <v>c</v>
+        <m c=9>==&gt;</m> cheap (<a s=37>tr_tensor_layout_prod</a> <v>L</v> <v>M</v>) (<a s=38>tr_tensor_tmul</a> k <v>TT</v> <v>U</v>)
+                  (<v>b</v> <m c=11>+</m> <v>c</v>)) <m c=6>/\</m>
+    (<m c=7>!</m><v>L</v> <v>M</v> <v>TT</v> <v>U</v> <v>b</v>.
+        (<m c=7>!</m><v>x</v>. <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>L</v> <m c=9>==&gt;</m> <v>TT</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> k) <m c=6>/\</m>
+        cheap <v>L</v> <v>TT</v> <v>b</v> <m c=6>/\</m> <a s=45>tr_tensor_layout_res</a> k <v>L</v> <v>TT</v> <v>M</v> <v>U</v>
+        <m c=9>==&gt;</m> cheap <v>M</v> <v>U</v> <v>b</v>) <m c=6>/\</m>
+    (<m c=7>!</m>(<v>J</v>:<a s=17>idx</a>-&gt;<m c=5>bool</m>) <v>s</v> <v>L</v> <v>TT</v> <v>b</v>.
+        <m c=12>FINITE</m> <v>J</v> <m c=6>/\</m> <m c=12>FINITE</m> <v>s</v> <m c=6>/\</m> <m c=13>~</m>(<v>s</v> = {}) <m c=6>/\</m>
+        <a s=50>tr_tensor_layout_supp</a> <v>L</v> <m c=14>SUBSET</m> <v>s</v> <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v> <v>x</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=6>/\</m> <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>L</v>
+               <m c=9>==&gt;</m> <v>TT</v> <v>i</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> k) <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=9>==&gt;</m> cheap <v>L</v> (<v>TT</v> <v>i</v>) <v>b</v>)
+        <m c=9>==&gt;</m> cheap <v>L</v> (\<v>x</v>. <a s=53>ring_sum</a> k <v>J</v> (\<v>i</v>. <v>TT</v> <v>i</v> <v>x</v>))
+                  (<v>b</v> <m c=11>+</m> <a s=54>tr_tensor_flat_width</a> <v>s</v> <m c=15>*</m> <a s=61>lib_rlog</a>(<m c=16>&amp;</m>(<m c=17>CARD</m> <v>J</v>)))) <m c=6>/\</m>
+    (<m c=7>!</m>(<v>J</v>:<a s=17>idx</a>-&gt;<m c=5>bool</m>) <v>D</v> <v>TT</v> <v>b</v>.
+        <m c=12>FINITE</m> <v>J</v> <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v> <v>x</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=6>/\</m> <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> (<v>D</v> <v>i</v>)
+               <m c=9>==&gt;</m> <v>TT</v> <v>i</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> k) <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=9>==&gt;</m> cheap (<v>D</v> <v>i</v>) (<v>TT</v> <v>i</v>) (<v>b</v> <v>i</v>))
+        <m c=9>==&gt;</m> cheap (<a s=68>tr_tensor_layout_pi</a> <v>J</v> <v>D</v>) (<a s=69>tr_tensor_tpi</a> k <v>J</v> <v>TT</v>)
+                  (<m c=18>sum</m> <v>J</v> <v>b</v>)) <m c=6>/\</m>
+    (<m c=7>!</m><v>pa</v> <v>pb</v> <v>X</v>.
+        <m c=12>FINITE</m> <v>X</v>
+        <m c=9>==&gt;</m> cheap (<a s=72>tr_tensor_layout_wire</a> <v>pa</v> <v>pb</v> <v>X</v>) (<a s=73>tr_tensor_wire</a> k)
+                  (<m c=19>dist</m>(<v>pa</v>,<v>pb</v>) <m c=15>*</m> <a s=61>lib_rlog</a>(<m c=16>&amp;</m>(<m c=17>CARD</m> <v>X</v>))))`</t>;;
+
+<k>let</k> <d s=77>abc_cost_upper_price_has_mid</d> = <m c=3>new_definition</m>
+ <t>`<d s=78>abc_cost_upper_price_has_mid</d> (k:A <a s=13>ring</a>)
+       (cheap:(<m c=4>real</m>^2)<a s=16>layout</a>-&gt;(<a s=17>idx</a>-&gt;A)-&gt;<m c=4>real</m>-&gt;<m c=5>bool</m>) (w:<m c=4>real</m>) (n:<m c=20>num</m>) &lt;=&gt;
+    <m c=7>!</m>(<v>L</v>:(<m c=4>real</m>^2)<a s=16>layout</a>) (<v>pa</v>:<m c=4>real</m>^2-&gt;<m c=4>real</m>^2) (<v>pb</v>:<m c=4>real</m>^2-&gt;<m c=4>real</m>^2)
+     (<v>TT</v>:<a s=17>idx</a>-&gt;A) (<v>u</v>:<m c=4>real</m>) (<v>v</v>:<m c=4>real</m>) (<v>s</v>:<m c=4>real</m>^2-&gt;<m c=5>bool</m>).
+        (<m c=7>!</m><v>x</v>. <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>L</v> <m c=9>==&gt;</m> <v>TT</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> k) <m c=6>/\</m>
+        cheap (<a s=81>tr_tensor_layout_map</a> <v>L</v> <v>pa</v>) <v>TT</v> <v>u</v> <m c=6>/\</m>
+        cheap (<a s=81>tr_tensor_layout_map</a> <v>L</v> <v>pb</v>) <v>TT</v> <v>v</v> <m c=6>/\</m>
+        <m c=12>FINITE</m> <v>s</v> <m c=6>/\</m> <m c=13>~</m>(<v>s</v> = {}) <m c=6>/\</m>
+        <a s=50>tr_tensor_layout_supp</a> (<a s=81>tr_tensor_layout_map</a> <v>L</v> <v>pb</v>) <m c=14>SUBSET</m> <v>s</v> <m c=6>/\</m>
+        <a s=54>tr_tensor_flat_width</a> <v>s</v> <m c=8>&lt;=</m> w <m c=6>/\</m>
+        <m c=17>CARD</m> (<a s=35>tr_tensor_layout_fmt</a> <v>L</v>) <m c=8>&lt;=</m> n
+        <m c=9>==&gt;</m> cheap (<a s=81>tr_tensor_layout_map</a> <v>L</v>
+                     (\<v>x</v>. <a s=82>inv</a>(<m c=16>&amp;</m>2) <a s=83>%</a> <v>pa</v> <v>x</v> <m c=11>+</m> <a s=82>inv</a>(<m c=16>&amp;</m>2) <a s=83>%</a> <v>pb</v> <v>x</v>))
+                  <v>TT</v> ((<v>u</v> <m c=11>+</m> <v>v</v> <m c=11>+</m> <a s=54>tr_tensor_flat_width</a> <v>s</v> <m c=15>*</m> <a s=84>log</a>(<m c=16>&amp;</m>2)) <m c=21>/</m> <m c=16>&amp;</m>2)`</t>;;
+
+<k>let</k> <d s=88>abc_cost_upper_price_recovers</d> = <m c=3>new_definition</m>
+ <t>`<d s=89>abc_cost_upper_price_recovers</d> (f:C <a s=13>ring</a>)
+       (cheap:(<m c=4>real</m>^2)<a s=16>layout</a>-&gt;(<a s=17>idx</a>-&gt;C)-&gt;<m c=4>real</m>-&gt;<m c=5>bool</m>) (w:<m c=4>real</m>) (n:<m c=20>num</m>)
+       (k:B <a s=13>ring</a>) (H:<a s=90>plane_price_b</a>) (red:B-&gt;C)
+       (L:(<m c=4>real</m>^2)<a s=16>layout</a>) (TT:<a s=17>idx</a>-&gt;B) &lt;=&gt;
+    <a s=78>abc_cost_upper_price_has_mid</a> f cheap w n <m c=6>/\</m>
+    (<m c=7>!</m><v>M</v> <v>U</v> <v>c</v>.
+        (<m c=7>!</m><v>y</v>. <v>y</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>M</v>
+             <m c=9>==&gt;</m> <v>U</v> <v>y</v> <m c=10>IN</m> <a s=36>ring_carrier</a> (<a s=91>ring_of_integers</a> k)) <m c=6>/\</m>
+        <a s=92>rh_bot_le</a> (H <v>M</v> <v>U</v>) (SOME <v>c</v>)
+        <m c=9>==&gt;</m> cheap <v>M</v> (\<v>y</v>. red (<v>U</v> <v>y</v>)) <v>c</v>) <m c=6>/\</m>
+    (<m c=7>!</m>(<v>Y</v>:<a s=17>idx</a>-&gt;<m c=5>bool</m>) <v>pa</v> <v>pb</v> <v>c</v> <v>s</v>.
+        <m c=12>FINITE</m> <v>Y</v> <m c=6>/\</m> <m c=13>~</m>(<v>Y</v> = {}) <m c=6>/\</m>
+        cheap (<a s=37>tr_tensor_layout_prod</a> L (<a s=72>tr_tensor_layout_wire</a> <v>pa</v> <v>pb</v> <v>Y</v>))
+              (<a s=38>tr_tensor_tmul</a> f (\<v>x</v>. red (TT <v>x</v>)) (<a s=73>tr_tensor_wire</a> f)) <v>c</v> <m c=6>/\</m>
+        <m c=12>FINITE</m> <v>s</v> <m c=6>/\</m> <m c=13>~</m>(<v>s</v> = {}) <m c=6>/\</m> <a s=50>tr_tensor_layout_supp</a> L <m c=14>SUBSET</m> <v>s</v> <m c=6>/\</m>
+        <v>pa</v> <m c=10>IN</m> <v>s</v> <m c=6>/\</m> <v>pb</v> <m c=10>IN</m> <v>s</v> <m c=6>/\</m> <a s=54>tr_tensor_flat_width</a> <v>s</v> <m c=8>&lt;=</m> w <m c=6>/\</m>
+        <m c=17>CARD</m> (<a s=35>tr_tensor_layout_fmt</a> L) <m c=15>*</m> <m c=17>CARD</m> <v>Y</v> <m c=22>EXP</m> 2 <m c=8>&lt;=</m> n
+        <m c=9>==&gt;</m> <a s=92>rh_bot_le</a> (<a s=95>rh_bot_add</a> (H L TT)
+                         (SOME(<m c=19>dist</m>(<v>pa</v>,<v>pb</v>) <m c=15>*</m> <a s=84>log</a>(<m c=16>&amp;</m>(<m c=17>CARD</m> <v>Y</v>)))))
+                      (SOME(<v>c</v> <m c=11>+</m> <a s=54>tr_tensor_flat_width</a> <v>s</v> <m c=15>*</m> <a s=84>log</a>(<m c=16>&amp;</m>2) <m c=11>+</m> <m c=16>&amp;</m>1)))`</t>;;
+
+<k>let</k> <d s=96>abc_cost_recovery</d> = <m c=3>new_definition</m>
+ <t>`<d s=97>abc_cost_recovery</d> (k:B <a s=13>ring</a>) (H:<a s=90>plane_price_b</a>) &lt;=&gt;
+    <m c=7>!</m>(<v>L</v>:(<m c=4>real</m>^2)<a s=16>layout</a>) (<v>TT</v>:<a s=17>idx</a>-&gt;B) (<v>w</v>:<m c=4>real</m>) (<v>D</v>:<m c=20>num</m>).
+        (<m c=7>!</m><v>x</v>. <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>L</v>
+             <m c=9>==&gt;</m> <v>TT</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> (<a s=91>ring_of_integers</a> k))
+        <m c=9>==&gt;</m> <m c=23>?</m><v>N</v>. <m c=7>!</m><v>p</v>. <v>N</v> <m c=8>&lt;=</m> <v>p</v> <m c=6>/\</m> <m c=24>prime</m> <v>p</v>
+                    <m c=9>==&gt;</m> <m c=7>!</m><v>red</v>. <a s=102>ring_homomorphism</a>
+                                (<a s=91>ring_of_integers</a> k,<a s=103>integer_mod_ring</a> <v>p</v>) <v>red</v>
+                              <m c=9>==&gt;</m> <m c=23>?</m><v>cheap</v>. <a s=12>abc_cost_upper_price</a>
+                                            (<a s=103>integer_mod_ring</a> <v>p</v>) <v>cheap</v> <m c=6>/\</m>
+                                          <a s=89>abc_cost_upper_price_recovers</a>
+                                            (<a s=103>integer_mod_ring</a> <v>p</v>) <v>cheap</v> <v>w</v>
+                                            (<v>p</v> <m c=22>EXP</m> <v>D</v>) k H <v>red</v> <v>L</v> <v>TT</v>`</t>;;
+
+<c>(* ------------------------------------------------------------------------- *)</c>
+<c>(* The conjuncts of the definitions as theorems.                             *)</c>
+<c>(* ------------------------------------------------------------------------- *)</c>
+
+<k>let</k> <d s=104>ABC_COST_UPPER_PRICE_MONO_PRIME</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:A <a s=13>ring</a>) <v>cheap</v> <v>L</v> <v>TT</v> <v>b</v> <v>b'</v>.
+        <a s=12>abc_cost_upper_price</a> <v>k</v> <v>cheap</v> <m c=6>/\</m> <v>cheap</v> <v>L</v> <v>TT</v> <v>b</v> <m c=6>/\</m> <v>b</v> <m c=8>&lt;=</m> <v>b'</v>
+        <m c=9>==&gt;</m> <v>cheap</v> <v>L</v> <v>TT</v> <v>b'</v>`</t>,
+  <m c=26>ASM_SMT_TAC</m>[<a s=7>abc_cost_upper_price</a>]);;
+
+<k>let</k> <d s=109>ABC_COST_UPPER_PRICE_ZERO</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:A <a s=13>ring</a>) <v>cheap</v> <v>L</v> <v>b</v>.
+        <a s=12>abc_cost_upper_price</a> <v>k</v> <v>cheap</v> <m c=9>==&gt;</m> <v>cheap</v> <v>L</v> (\<v>x</v>. <a s=32>ring_0</a> <v>k</v>) <v>b</v>`</t>,
+  <m c=27>SIMP_TAC</m>[<a s=7>abc_cost_upper_price</a>]);;
+
+<k>let</k> <d s=112>ABC_COST_UPPER_PRICE_TMUL_PRIME</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:A <a s=13>ring</a>) <v>cheap</v> <v>L</v> <v>M</v> <v>TT</v> <v>U</v> <v>b</v> <v>c</v>.
+        <a s=12>abc_cost_upper_price</a> <v>k</v> <v>cheap</v> <m c=6>/\</m>
+        (<m c=7>!</m><v>x</v>. <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>L</v> <m c=9>==&gt;</m> <v>TT</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+        (<m c=7>!</m><v>y</v>. <v>y</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>M</v> <m c=9>==&gt;</m> <v>U</v> <v>y</v> <m c=10>IN</m> <a s=36>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+        <v>cheap</v> <v>L</v> <v>TT</v> <v>b</v> <m c=6>/\</m> <v>cheap</v> <v>M</v> <v>U</v> <v>c</v>
+        <m c=9>==&gt;</m> <v>cheap</v> (<a s=37>tr_tensor_layout_prod</a> <v>L</v> <v>M</v>) (<a s=38>tr_tensor_tmul</a> <v>k</v> <v>TT</v> <v>U</v>) (<v>b</v> <m c=11>+</m> <v>c</v>)`</t>,
+  <m c=26>ASM_SMT_TAC</m>[<a s=7>abc_cost_upper_price</a>]);;
+
+<k>let</k> <d s=113>ABC_COST_UPPER_PRICE_RES_PRIME</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:A <a s=13>ring</a>) <v>cheap</v> <v>L</v> <v>M</v> <v>TT</v> <v>U</v> <v>b</v>.
+        <a s=12>abc_cost_upper_price</a> <v>k</v> <v>cheap</v> <m c=6>/\</m>
+        (<m c=7>!</m><v>x</v>. <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>L</v> <m c=9>==&gt;</m> <v>TT</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+        <v>cheap</v> <v>L</v> <v>TT</v> <v>b</v> <m c=6>/\</m> <a s=45>tr_tensor_layout_res</a> <v>k</v> <v>L</v> <v>TT</v> <v>M</v> <v>U</v>
+        <m c=9>==&gt;</m> <v>cheap</v> <v>M</v> <v>U</v> <v>b</v>`</t>,
+  <m c=26>ASM_SMT_TAC</m>[<a s=7>abc_cost_upper_price</a>]);;
+
+<k>let</k> <d s=114>ABC_COST_UPPER_PRICE_SUM</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:A <a s=13>ring</a>) <v>cheap</v> (<v>J</v>:B-&gt;<m c=5>bool</m>) <v>s</v> <v>L</v> <v>TT</v> <v>b</v>.
+        <a s=12>abc_cost_upper_price</a> <v>k</v> <v>cheap</v> <m c=6>/\</m>
+        <m c=12>FINITE</m> <v>J</v> <m c=6>/\</m> <m c=12>FINITE</m> <v>s</v> <m c=6>/\</m> <m c=13>~</m>(<v>s</v> = {}) <m c=6>/\</m>
+        <a s=50>tr_tensor_layout_supp</a> <v>L</v> <m c=14>SUBSET</m> <v>s</v> <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v> <v>x</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=6>/\</m> <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>L</v>
+               <m c=9>==&gt;</m> <v>TT</v> <v>i</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=9>==&gt;</m> <v>cheap</v> <v>L</v> (<v>TT</v> <v>i</v>) <v>b</v>)
+        <m c=9>==&gt;</m> <v>cheap</v> <v>L</v> (\<v>x</v>. <a s=53>ring_sum</a> <v>k</v> <v>J</v> (\<v>i</v>. <v>TT</v> <v>i</v> <v>x</v>))
+                  (<v>b</v> <m c=11>+</m> <a s=54>tr_tensor_flat_width</a> <v>s</v> <m c=15>*</m> <a s=61>lib_rlog</a>(<m c=16>&amp;</m>(<m c=17>CARD</m> <v>J</v>)))`</t>,
+  <m c=28>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=30>THEN</m>
+  <m c=31>MP_TAC</m>(<m c=32>SPEC_ALL</m> <a s=125>TR_TENSOR_ENUM_LEMMA</a>) <m c=30>THEN</m> <m c=33>ASM_REWRITE_TAC</m>[] <m c=30>THEN</m>
+  <m c=34>DISCH_THEN</m>(<m c=35>X_CHOOSE_TAC</m> <t>`e:<a s=17>idx</a>-&gt;B`</t>) <m c=30>THEN</m>
+  <m c=36>ABBREV_TAC</m> <t>`N = <m c=17>CARD</m>(J:B-&gt;<m c=5>bool</m>)`</t> <m c=30>THEN</m>
+  <m c=37>SUBGOAL_THEN</m> <t>`J = <m c=38>IMAGE</m> (e:<a s=17>idx</a>-&gt;B) (<a s=138>ixnums</a> N) <m c=6>/\</m>
+                (<m c=7>!</m><v>x</v> <v>y</v>. <v>x</v> <m c=10>IN</m> <a s=138>ixnums</a> N <m c=6>/\</m> <v>y</v> <m c=10>IN</m> <a s=138>ixnums</a> N <m c=6>/\</m> e <v>x</v> = e <v>y</v> <m c=9>==&gt;</m> <v>x</v> = <v>y</v>)`</t>
+  <m c=39>STRIP_ASSUME_TAC</m> <m c=40>THENL</m> [<m c=26>ASM_SMT_TAC</m>[<m c=41>BIJ</m>; <m c=42>INJ</m>; <m c=43>SURJ</m>; <m c=44>IN_IMAGE</m>]; <m c=45>ALL_TAC</m>] <m c=30>THEN</m>
+  <m c=46>FIRST_X_ASSUM</m> <m c=47>SUBST_ALL_TAC</m> <m c=30>THEN</m>
+  <m c=48>FIRST_ASSUM</m>(<k>fun</k> th -&gt; <m c=49>REWRITE_TAC</m>[<m c=50>MATCH_MP</m> <a s=163>RING_SUM_IMAGE</a> <a href="#L215">th</a>; <m c=51>o_DEF</m>]) <m c=30>THEN</m>
+  <m c=48>FIRST_ASSUM</m>(<m c=31>MP_TAC</m> <m c=52>o</m> <m c=53>SPECL</m>
+   [<t>`<a s=138>ixnums</a> N`</t>; <t>`s:<m c=4>real</m>^2-&gt;<m c=5>bool</m>`</t>; <t>`L:(<m c=4>real</m>^2)<a s=16>layout</a>`</t>;
+    <t>`\<v>m</v>:<a s=17>idx</a>. (TT:B-&gt;<a s=17>idx</a>-&gt;A) ((e:<a s=17>idx</a>-&gt;B) <v>m</v>)`</t>; <t>`b:<m c=4>real</m>`</t>] <m c=52>o</m>
+   <m c=54>el</m> 5 <m c=52>o</m> <m c=55>CONJUNCTS</m> <m c=52>o</m> <m c=56>REWRITE_RULE</m>[<a s=7>abc_cost_upper_price</a>]) <m c=30>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<a s=176>TR_BASIC_CARD_IXNUMS</a>; <a s=177>TR_BASIC_FINITE_IXNUMS</a>; <m c=44>IN_IMAGE</m>]);;
+
+<k>let</k> <d s=178>ABC_COST_UPPER_PRICE_TPI</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:A <a s=13>ring</a>) <v>cheap</v> (<v>J</v>:B-&gt;<m c=5>bool</m>) <v>D</v> <v>TT</v> <v>b</v>.
+        <a s=12>abc_cost_upper_price</a> <v>k</v> <v>cheap</v> <m c=6>/\</m>
+        <m c=12>FINITE</m> <v>J</v> <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v> <v>x</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=6>/\</m> <v>x</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> (<v>D</v> <v>i</v>)
+               <m c=9>==&gt;</m> <v>TT</v> <v>i</v> <v>x</v> <m c=10>IN</m> <a s=36>ring_carrier</a> <v>k</v>) <m c=6>/\</m>
+        (<m c=7>!</m><v>i</v>. <v>i</v> <m c=10>IN</m> <v>J</v> <m c=9>==&gt;</m> <v>cheap</v> (<v>D</v> <v>i</v>) (<v>TT</v> <v>i</v>) (<v>b</v> <v>i</v>))
+        <m c=9>==&gt;</m> <v>cheap</v> (<a s=68>tr_tensor_layout_pi</a> <v>J</v> <v>D</v>) (<a s=69>tr_tensor_tpi</a> <v>k</v> <v>J</v> <v>TT</v>) (<m c=18>sum</m> <v>J</v> <v>b</v>)`</t>,
+  <m c=57>GEN_TAC</m> <m c=30>THEN</m> <m c=57>GEN_TAC</m> <m c=30>THEN</m>
+  <m c=49>REWRITE_TAC</m>[<m c=58>IMP_CONJ</m>; <m c=59>RIGHT_FORALL_IMP_THM</m>] <m c=30>THEN</m> <m c=60>DISCH_TAC</m> <m c=30>THEN</m>
+  <m c=61>MATCH_MP_TAC</m> <m c=62>FINITE_INDUCT_STRONG</m> <m c=30>THEN</m> <m c=63>CONJ_TAC</m> <m c=40>THENL</m>
+   [<m c=48>FIRST_ASSUM</m>(<m c=31>MP_TAC</m> <m c=52>o</m> <m c=53>SPECL</m>
+     [<t>`{}:<a s=17>idx</a>-&gt;<m c=5>bool</m>`</t>; <t>`\<v>i</v>:<a s=17>idx</a>. (D:B-&gt;(<m c=4>real</m>^2)<a s=16>layout</a>) <m c=64>ARB</m>`</t>;
+      <t>`\<v>i</v>:<a s=17>idx</a>. (TT:B-&gt;<a s=17>idx</a>-&gt;A) <m c=64>ARB</m>`</t>; <t>`\<v>i</v>:<a s=17>idx</a>. <m c=16>&amp;</m>0`</t>] <m c=52>o</m>
+     <m c=54>el</m> 6 <m c=52>o</m> <m c=55>CONJUNCTS</m> <m c=52>o</m> <m c=56>REWRITE_RULE</m>[<a s=7>abc_cost_upper_price</a>]) <m c=30>THEN</m>
+    <m c=49>REWRITE_TAC</m>[<m c=65>NOT_IN_EMPTY</m>; <m c=66>FINITE_EMPTY</m>; <m c=67>SUM_CLAUSES</m>; <a s=201>tr_tensor_layout_pi</a>;
+                <a s=202>tr_tensor_tpi</a>; <a s=203>TR_BASIC_IXPI_EMPTY</a>; <a s=204>RING_PRODUCT_CLAUSES</a>];
+    <m c=45>ALL_TAC</m>] <m c=30>THEN</m>
+  <m c=68>MAP_EVERY</m> <m c=69>X_GEN_TAC</m> [<t>`a:B`</t>; <t>`s:B-&gt;<m c=5>bool</m>`</t>] <m c=30>THEN</m>
+  <m c=34>DISCH_THEN</m>(<m c=70>CONJUNCTS_THEN2</m> (<m c=71>LABEL_TAC</m> <g>"ih"</g>) <m c=39>STRIP_ASSUME_TAC</m>) <m c=30>THEN</m>
+  <m c=28>REPEAT</m> <m c=57>GEN_TAC</m> <m c=30>THEN</m>
+  <m c=60>DISCH_TAC</m> <m c=30>THEN</m> <m c=69>X_GEN_TAC</m> <t>`b:B-&gt;<m c=4>real</m>`</t> <m c=30>THEN</m> <m c=60>DISCH_TAC</m> <m c=30>THEN</m>
+  <m c=72>ASM_SIMP_TAC</m>[<m c=67>SUM_CLAUSES</m>] <m c=30>THEN</m>
+  <m c=73>REMOVE_THEN</m> <g>"ih"</g> (<m c=31>MP_TAC</m> <m c=52>o</m> <m c=53>SPECL</m> [<t>`D:B-&gt;(<m c=4>real</m>^2)<a s=16>layout</a>`</t>; <t>`TT:B-&gt;<a s=17>idx</a>-&gt;A`</t>]) <m c=30>THEN</m>
+  <m c=74>ANTS_TAC</m> <m c=40>THENL</m> [<m c=75>ASM_MESON_TAC</m>[<m c=76>IN_INSERT</m>]; <m c=45>ALL_TAC</m>] <m c=30>THEN</m>
+  <m c=34>DISCH_THEN</m>(<m c=31>MP_TAC</m> <m c=52>o</m> <m c=77>SPEC</m> <t>`b:B-&gt;<m c=4>real</m>`</t>) <m c=30>THEN</m>
+  <m c=74>ANTS_TAC</m> <m c=40>THENL</m> [<m c=75>ASM_MESON_TAC</m>[<m c=76>IN_INSERT</m>]; <m c=60>DISCH_TAC</m>] <m c=30>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`<m c=7>!</m><v>p</v>. <v>p</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a>
+               (<a s=37>tr_tensor_layout_prod</a> ((D:B-&gt;(<m c=4>real</m>^2)<a s=16>layout</a>) a)
+                                      (<a s=68>tr_tensor_layout_pi</a> s D))
+        <m c=9>==&gt;</m> <a s=38>tr_tensor_tmul</a> k ((TT:B-&gt;<a s=17>idx</a>-&gt;A) a) (<a s=69>tr_tensor_tpi</a> k s TT) <v>p</v> <m c=10>IN</m>
+            <a s=36>ring_carrier</a> k`</t>
+  <m c=78>ASSUME_TAC</m> <m c=40>THENL</m>
+   [<m c=49>REWRITE_TAC</m>[<m c=79>CONJUNCT1</m>(<m c=32>SPEC_ALL</m> <a s=229>TR_TENSOR_LAYOUT_REL_PROD</a>);
+                <a s=230>TR_BASIC_IN_IXPROD</a>] <m c=30>THEN</m>
+    <m c=28>REPEAT</m> <m c=29>STRIP_TAC</m> <m c=30>THEN</m>
+    <m c=72>ASM_SIMP_TAC</m>[<a s=231>TR_TENSOR_TMUL_APPLY</a>; <a s=232>TR_BASIC_IXPAIR</a>; <a s=233>RING_MUL</a>; <a s=234>TR_TENSOR_TPI_APPLY</a>;
+      <a s=235>RING_PRODUCT</a>; <m c=76>IN_INSERT</m>];
+    <m c=45>ALL_TAC</m>] <m c=30>THEN</m>
+  <m c=37>SUBGOAL_THEN</m>
+   <t>`(cheap:(<m c=4>real</m>^2)<a s=16>layout</a>-&gt;(<a s=17>idx</a>-&gt;A)-&gt;<m c=4>real</m>-&gt;<m c=5>bool</m>)
+          (<a s=37>tr_tensor_layout_prod</a> ((D:B-&gt;(<m c=4>real</m>^2)<a s=16>layout</a>) a)
+                                 (<a s=68>tr_tensor_layout_pi</a> s D))
+          (<a s=38>tr_tensor_tmul</a> k ((TT:B-&gt;<a s=17>idx</a>-&gt;A) a) (<a s=69>tr_tensor_tpi</a> k s TT))
+          ((b:B-&gt;<m c=4>real</m>) a <m c=11>+</m> <m c=18>sum</m> s b)`</t>
+  <m c=78>ASSUME_TAC</m> <m c=40>THENL</m>
+   [<m c=48>FIRST_ASSUM</m>(<m c=61>MATCH_MP_TAC</m> <m c=52>o</m> <m c=54>el</m> 3 <m c=52>o</m> <m c=55>CONJUNCTS</m> <m c=52>o</m>
+                <m c=56>REWRITE_RULE</m>[<a s=7>abc_cost_upper_price</a>]) <m c=30>THEN</m>
+    <m c=72>ASM_SIMP_TAC</m>[<m c=76>IN_INSERT</m>; <a s=234>TR_TENSOR_TPI_APPLY</a>; <a s=235>RING_PRODUCT</a>];
+    <m c=45>ALL_TAC</m>] <m c=30>THEN</m>
+  <m c=48>FIRST_ASSUM</m>(<m c=61>MATCH_MP_TAC</m> <m c=52>o</m> <m c=54>el</m> 4 <m c=52>o</m> <m c=55>CONJUNCTS</m> <m c=52>o</m>
+              <m c=56>REWRITE_RULE</m>[<a s=7>abc_cost_upper_price</a>]) <m c=30>THEN</m>
+  <m c=68>MAP_EVERY</m> <m c=80>EXISTS_TAC</m>
+   [<t>`<a s=37>tr_tensor_layout_prod</a> ((D:B-&gt;(<m c=4>real</m>^2)<a s=16>layout</a>) a) (<a s=68>tr_tensor_layout_pi</a> s D)`</t>;
+    <t>`<a s=38>tr_tensor_tmul</a> k ((TT:B-&gt;<a s=17>idx</a>-&gt;A) a) (<a s=69>tr_tensor_tpi</a> k s TT)`</t>] <m c=30>THEN</m>
+  <m c=72>ASM_SIMP_TAC</m>[] <m c=30>THEN</m>
+  <m c=61>MATCH_MP_TAC</m> <a s=238>TR_TENSOR_LAYOUT_RES_CONGR</a> <m c=30>THEN</m>
+  <m c=26>ASM_SMT_TAC</m>[<a s=239>TR_TENSOR_LAYOUT_RES_PULL</a>; <a s=240>RH_BASIC_PI_SPLIT_LOCAL</a>;
+    <a s=241>RH_BASIC_TPI_SPLIT</a>]);;
+
+<k>let</k> <d s=242>ABC_COST_UPPER_PRICE_WIRE</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>k</v>:A <a s=13>ring</a>) <v>cheap</v> <v>pa</v> <v>pb</v> <v>X</v>.
+        <a s=12>abc_cost_upper_price</a> <v>k</v> <v>cheap</v> <m c=6>/\</m> <m c=12>FINITE</m> <v>X</v>
+        <m c=9>==&gt;</m> <v>cheap</v> (<a s=72>tr_tensor_layout_wire</a> <v>pa</v> <v>pb</v> <v>X</v>) (<a s=73>tr_tensor_wire</a> <v>k</v>)
+                  (<m c=19>dist</m>(<v>pa</v>,<v>pb</v>) <m c=15>*</m> <a s=61>lib_rlog</a>(<m c=16>&amp;</m>(<m c=17>CARD</m> <v>X</v>)))`</t>,
+  <m c=27>SIMP_TAC</m>[<a s=7>abc_cost_upper_price</a>]);;
+
+<k>let</k> <d s=243>ABC_COST_UPPER_PRICE_RECOVERS_MID</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>f</v>:C <a s=13>ring</a>) <v>cheap</v> <v>w</v> <v>n</v> (<v>k</v>:B <a s=13>ring</a>) <v>H</v> <v>red</v> <v>L</v> <v>TT</v>.
+        <a s=89>abc_cost_upper_price_recovers</a> <v>f</v> <v>cheap</v> <v>w</v> <v>n</v> <v>k</v> <v>H</v> <v>red</v> <v>L</v> <v>TT</v>
+        <m c=9>==&gt;</m> <a s=78>abc_cost_upper_price_has_mid</a> <v>f</v> <v>cheap</v> <v>w</v> <v>n</v>`</t>,
+  <m c=27>SIMP_TAC</m>[<a s=88>abc_cost_upper_price_recovers</a>]);;
+
+<k>let</k> <d s=244>ABC_COST_UPPER_PRICE_RECOVERS_REDUCE</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>f</v>:C <a s=13>ring</a>) <v>cheap</v> <v>w</v> <v>n</v> (<v>k</v>:B <a s=13>ring</a>) <v>H</v> <v>red</v> <v>L</v> <v>TT</v> <v>M</v> <v>U</v> <v>c</v>.
+        <a s=89>abc_cost_upper_price_recovers</a> <v>f</v> <v>cheap</v> <v>w</v> <v>n</v> <v>k</v> <v>H</v> <v>red</v> <v>L</v> <v>TT</v> <m c=6>/\</m>
+        (<m c=7>!</m><v>y</v>. <v>y</v> <m c=10>IN</m> <a s=35>tr_tensor_layout_fmt</a> <v>M</v>
+             <m c=9>==&gt;</m> <v>U</v> <v>y</v> <m c=10>IN</m> <a s=36>ring_carrier</a> (<a s=91>ring_of_integers</a> <v>k</v>)) <m c=6>/\</m>
+        <a s=92>rh_bot_le</a> (<v>H</v> <v>M</v> <v>U</v>) (SOME <v>c</v>)
+        <m c=9>==&gt;</m> <v>cheap</v> <v>M</v> (\<v>y</v>. <v>red</v> (<v>U</v> <v>y</v>)) <v>c</v>`</t>,
+  <m c=49>REWRITE_TAC</m>[<a s=88>abc_cost_upper_price_recovers</a>] <m c=30>THEN</m> <m c=81>MESON_TAC</m>[]);;
+
+<k>let</k> <d s=247>ABC_COST_UPPER_PRICE_RECOVERS_RECOVER</d> = <m c=25>prove</m>
+ (<t>`<m c=7>!</m>(<v>f</v>:C <a s=13>ring</a>) <v>cheap</v> <v>w</v> <v>n</v> (<v>k</v>:B <a s=13>ring</a>) <v>H</v> <v>red</v> <v>L</v> <v>TT</v> (<v>Y</v>:<a s=17>idx</a>-&gt;<m c=5>bool</m>) <v>pa</v> <v>pb</v> <v>c</v> <v>s</v>.
+        <a s=89>abc_cost_upper_price_recovers</a> <v>f</v> <v>cheap</v> <v>w</v> <v>n</v> <v>k</v> <v>H</v> <v>red</v> <v>L</v> <v>TT</v> <m c=6>/\</m>
+        <m c=12>FINITE</m> <v>Y</v> <m c=6>/\</m> <m c=13>~</m>(<v>Y</v> = {}) <m c=6>/\</m>
+        <v>cheap</v> (<a s=37>tr_tensor_layout_prod</a> <v>L</v> (<a s=72>tr_tensor_layout_wire</a> <v>pa</v> <v>pb</v> <v>Y</v>))
+              (<a s=38>tr_tensor_tmul</a> <v>f</v> (\<v>x</v>. <v>red</v> (<v>TT</v> <v>x</v>)) (<a s=73>tr_tensor_wire</a> <v>f</v>)) <v>c</v> <m c=6>/\</m>
+        <m c=12>FINITE</m> <v>s</v> <m c=6>/\</m> <m c=13>~</m>(<v>s</v> = {}) <m c=6>/\</m> <a s=50>tr_tensor_layout_supp</a> <v>L</v> <m c=14>SUBSET</m> <v>s</v> <m c=6>/\</m>
+        <v>pa</v> <m c=10>IN</m> <v>s</v> <m c=6>/\</m> <v>pb</v> <m c=10>IN</m> <v>s</v> <m c=6>/\</m> <a s=54>tr_tensor_flat_width</a> <v>s</v> <m c=8>&lt;=</m> <v>w</v> <m c=6>/\</m>
+        <m c=17>CARD</m> (<a s=35>tr_tensor_layout_fmt</a> <v>L</v>) <m c=15>*</m> <m c=17>CARD</m> <v>Y</v> <m c=22>EXP</m> 2 <m c=8>&lt;=</m> <v>n</v>
+        <m c=9>==&gt;</m> <a s=92>rh_bot_le</a> (<a s=95>rh_bot_add</a> (<v>H</v> <v>L</v> <v>TT</v>)
+                         (SOME(<m c=19>dist</m>(<v>pa</v>,<v>pb</v>) <m c=15>*</m> <a s=84>log</a>(<m c=16>&amp;</m>(<m c=17>CARD</m> <v>Y</v>)))))
+                      (SOME(<v>c</v> <m c=11>+</m> <a s=54>tr_tensor_flat_width</a> <v>s</v> <m c=15>*</m> <a s=84>log</a>(<m c=16>&amp;</m>2) <m c=11>+</m> <m c=16>&amp;</m>1))`</t>,
+  <m c=49>REWRITE_TAC</m>[<a s=88>abc_cost_upper_price_recovers</a>] <m c=30>THEN</m> <m c=81>MESON_TAC</m>[]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2881,"../../hol-light/hol_lib_inlined.ml.html"],[2903,"../../hol-light/preterm.ml.html"],[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[61,""],[2901,"../../hol-light/pair.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2781,"../../hol-light/Library/ringtheory.ml.html"],[2540,"../Tensor/tr_tensor_layout.ml.html"],[2382,"../Tensor/tr_basic.ml.html"],[2874,"../../hol-light/fusion.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2807,"../../hol-light/Multivariate/metric.ml.html"],[2911,"../../hol-light/sets.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[2535,"../Tensor/tr_tensor_flat_defs.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2293,"../Tensor/lib_real_log.ml.html"],[2890,"../../hol-light/iterate.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2818,"../../hol-light/Multivariate/transcendentals.ml.html"],[2301,"../Tensor/rh_price_defs.ml.html"],[2650,"../../hol-light/ANT/numfield.ml.html"],[2915,"../../hol-light/tactics.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2544,"../Tensor/tr_tensor_price_basic.ml.html"],[2918,"../../hol-light/trivia.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2917,"../../hol-light/theorems.ml.html"],[2896,"../../hol-light/meson.ml.html"],[2542,"../Tensor/tr_tensor_layout_restrictions.ml.html"],[2299,"../Tensor/rh_price_basic.ml.html"]];window.HOLDOC_SYMBOLS=[[0,3200,453],[1,27,2],[2,115,12],[3,48,0],[0,38132,3598],[3,1757,225],[0,39841,3823],[4,77,0],[0,5776,631],[0,27952,2870],[5,150,27],[6,575,19],[4,78,14],[7,37,2976],[3,1694,266],[0,39778,6278],[8,87,87],[9,80,129],[0,1065,6264],[10,114,75],[7,5587,2882],[0,4771,6041],[11,98,68],[0,4917,6043],[11,244,70],[12,75,564],[13,274,273],[0,29920,6079],[0,44686,6161],[14,44818,2800],[0,4832,6042],[11,159,69],[7,49,2852],[0,47507,6189],[15,39,680],[8,91,63],[7,45,2851],[8,229,68],[8,465,81],[12,105,570],[13,49,270],[0,29695,6076],[0,44716,6167],[16,2659,1253],[17,52,34],[8,444,80],[0,47602,6205],[15,134,696],[0,5102,6047],[11,429,74],[8,404,76],[0,47585,6201],[15,117,692],[7,859,2863],[18,32,1],[12,130,572],[13,146,271],[0,29792,6077],[0,44741,6169],[19,68,376],[20,447,126],[21,25,14],[12,87,568],[3,397,242],[0,38481,6135],[0,44698,6165],[0,49485,6215],[15,2017,706],[8,271,69],[8,469,82],[0,54918,6250],[22,2070,351],[8,375,73],[8,502,84],[3,55,239],[0,38139,6132],[16,416,1244],[4,113,1],[4,114,15],[0,29258,6269],[23,62,38],[8,344,71],[19,72,377],[16,80,1240],[24,954,780],[3,1783,261],[0,39867,6154],[19,76,378],[4,129,2],[4,130,16],[25,386,92],[26,100,68],[25,92,72],[13,219,272],[0,29865,6078],[25,100,74],[4,151,3],[4,152,17],[0,4999,6044],[11,326,71],[12,2621,590],[0,47232,6187],[7,6357,2883],[7,23052,2932],[4,169,4],[0,6709,747],[27,907,115],[0,27784,2842],[28,1875,62],[4,175,5],[0,7680,838],[29,732,73],[4,180,6],[4,189,7],[4,197,8],[0,5985,648],[27,183,16],[0,6490,721],[27,688,89],[0,5936,640],[27,134,8],[0,6248,690],[27,446,58],[0,4950,579],[11,277,34],[30,475,44],[0,7623,824],[29,675,59],[0,6441,711],[27,639,79],[0,6275,695],[27,473,63],[0,7696,844],[29,748,79],[0,6507,724],[27,705,92],[0,47613,6207],[15,145,698],[9,378,126],[0,6473,717],[27,671,85],[0,5936,641],[27,134,9],[0,47625,4897],[15,157,26],[0,47615,4895],[15,147,24],[0,47620,4896],[15,152,25],[0,47693,4910],[15,225,39],[0,5979,646],[27,177,14],[0,6500,723],[27,698,91],[0,6209,686],[27,407,54],[0,6075,670],[27,273,38],[0,7614,820],[29,666,55],[0,5702,629],[6,501,17],[7,1309,160],[0,9438,1000],[31,18,0],[0,98,109],[32,28,7],[0,4936,577],[11,263,32],[0,137,117],[32,67,15],[0,4825,561],[11,152,16],[0,7592,811],[29,644,46],[9,399,70],[9,395,69],[4,222,9],[0,6320,697],[27,518,65],[33,91,14],[0,7819,860],[33,329,53],[0,8057,899],[0,6234,689],[27,432,57],[0,6384,705],[27,582,73],[0,48742,5101],[15,1274,230],[0,6340,699],[27,538,67],[0,50411,6218],[15,2943,709],[0,47642,4900],[15,174,29],[0,48882,5119],[15,1414,248],[0,54934,5763],[22,2086,212],[8,270,25],[8,468,46],[9,223,33],[7,1918,190],[0,5994,651],[27,192,19],[0,6274,694],[27,472,62],[0,6422,707],[27,620,75],[0,6046,663],[27,244,31],[0,7686,841],[29,738,76],[0,6093,673],[27,291,41],[0,6564,732],[27,762,100],[0,11267,1107],[34,979,70],[0,47670,4907],[15,202,36],[0,4922,576],[11,249,31],[0,6051,664],[27,249,32],[0,4797,558],[11,124,13],[8,235,23],[9,115,11],[8,476,48],[9,108,10],[7,114,15],[8,483,49],[7,1882,186],[0,6276,696],[27,474,64],[35,472,23],[35,570,27],[36,391,23],[36,412,25],[4,283,10],[4,290,11],[4,296,12],[0,11269,1108],[34,981,71],[4,305,13]];window.HOLDOC_SETS=[[0,1],[3,4],[5,6],[8,9,10,11],[14,15],[18,19],[21,22],[23,24],[25,26,27,28,29],[30,31],[33,34],[39,40,41,42,43,44],[46,47],[48,49],[51,52],[55,56,57,58,59,60],[62,63,64,65],[66,67],[70,71],[74,75,76],[79,80],[85,86,87],[93,94],[98,99],[100,101],[105,106],[107,108],[110,111],[115,116],[117,118],[119,120],[121,122],[123,124],[126,127],[128,129],[130,131],[132,133],[134,135],[136,137],[139,140],[141,142],[143,144],[145,146],[147,148],[149,150],[151,152],[153,154],[155,156],[157,158],[159,160],[161,162],[164,165],[166,167],[168,169],[170,171],[172,173],[174,175],[179,180],[181,182],[183,184],[185,186],[187,188],[189,190],[191,192],[193,194],[195,196],[197,198],[199,200],[205,206],[207,208],[209,210],[211,212],[213,214],[215,216],[217,218],[219,220],[221,222],[223,224],[225,226],[227,228],[236,237],[245,246]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

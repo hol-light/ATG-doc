@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beal/beal_mordell_congruence.ml — ATG</title>
+<link rel="stylesheet" href="../../static/style.css">
+</head>
+<body data-root="../..">
+<header>
+<a class="home" href="../../index.html">ATG</a>
+<span class="path">Beal/beal_mordell_congruence.ml</span> <a class="upstream" href="https://github.com/hol-light-family/ATG/blob/2d23aa93afd961ca44e1eeb23c82df4419a9e749/Beal/beal_mordell_congruence.ml#L1">source</a>
+<input id="search" type="search" placeholder="Search names…" autocomplete="off">
+<div id="results"></div>
+</header>
+<div class="layout">
+<nav class="side">
+<details open><summary>Defined here (16)</summary><ul class="outline"><li class="k-theorem"><a href="#L65" title="BEAL_MORDELL_COLLINEAR_DVD">BEAL_MORDELL_COLLINEAR_DVD</a></li>
+<li class="k-theorem"><a href="#L85" title="BEAL_MORDELL_CONGRUENCE_POW_CANCEL">BEAL_MORDELL_CONGRUENCE_POW_CANCEL</a></li>
+<li class="k-theorem"><a href="#L100" title="BEAL_MORDELL_CONGRUENCE_DET_LEMMA">BEAL_MORDELL_CONGRUENCE_DET_LEMMA</a></li>
+<li class="k-theorem"><a href="#L140" title="BEAL_MORDELL_DET_CONGRUENCE">BEAL_MORDELL_DET_CONGRUENCE</a></li>
+<li class="k-theorem"><a href="#L159" title="BEAL_MORDELL_CONTENT">BEAL_MORDELL_CONTENT</a></li>
+<li class="k-definition"><a href="#L181" title="beal_mordell_line">beal_mordell_line</a></li>
+<li class="k-constant"><a href="#L182" title="beal_mordell_line">beal_mordell_line</a></li>
+<li class="k-theorem"><a href="#L188" title="BEAL_MORDELL_CONGRUENCE_MOD3_CASES">BEAL_MORDELL_CONGRUENCE_MOD3_CASES</a></li>
+<li class="k-theorem"><a href="#L201" title="BEAL_MORDELL_CONGRUENCE_NOT_3_DIVIDES_1">BEAL_MORDELL_CONGRUENCE_NOT_3_DIVIDES_1</a></li>
+<li class="k-theorem"><a href="#L205" title="BEAL_MORDELL_LINES">BEAL_MORDELL_LINES</a></li>
+<li class="k-theorem"><a href="#L221" title="BEAL_MORDELL_LINE_REPR">BEAL_MORDELL_LINE_REPR</a></li>
+<li class="k-theorem"><a href="#L235" title="BEAL_MORDELL_LINE_DET_DVD">BEAL_MORDELL_LINE_DET_DVD</a></li>
+<li class="k-theorem"><a href="#L246" title="BEAL_MORDELL_LINE_MOD9">BEAL_MORDELL_LINE_MOD9</a></li>
+<li class="k-theorem"><a href="#L271" title="BEAL_MORDELL_CONGRUENCE_HVAL_COMBO">BEAL_MORDELL_CONGRUENCE_HVAL_COMBO</a></li>
+<li class="k-theorem"><a href="#L279" title="BEAL_MORDELL_CONGRUENCE_NOT3">BEAL_MORDELL_CONGRUENCE_NOT3</a></li>
+<li class="k-theorem"><a href="#L287" title="BEAL_MORDELL_MOD3">BEAL_MORDELL_MOD3</a></li></ul></details>
+<details open><summary>Loads (3)</summary><ul><li><a href="pbeal_prelude.ml.html">Beal/pbeal_prelude.ml</a></li><li><a href="beal_mordell_cubic.ml.html">Beal/beal_mordell_cubic.ml</a></li><li><a href="beal_mordell_equations.ml.html">Beal/beal_mordell_equations.ml</a></li></ul></details>
+<details><summary>Loaded by (2)</summary><ul><li><a href="beal_mordell_axis.ml.html">Beal/beal_mordell_axis.ml</a></li><li><a href="beal_mordell_sound.ml.html">Beal/beal_mordell_sound.ml</a></li></ul></details>
+</nav>
+<main><div class="code"><pre class="gutter" data-lines="294"></pre><pre class="src"><c>(* ========================================================================= *)</c>
+<c>(* Beal's conjecture, signature (3,4,k), k &gt;= 11: the congruence conditions  *)</c>
+<c>(* on a solution t of F(t) = T = |z|^m (z the discriminant, H(t) invertible  *)</c>
+<c>(* modulo z).                                                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* - BEAL_MORDELL_DET_CONGRUENCE: for a witness p and a common divisor n of  *)</c>
+<c>(*   F(t) and F(p), n divides 3 (k H(p))^m det(p,t), where k is 1 when       *)</c>
+<c>(*   3 divides det(p,t) and 3 otherwise (from the bracket identity: modulo   *)</c>
+<c>(*   n the two vectors have the same direction, up to H(p) and 3).           *)</c>
+<c>(* - BEAL_MORDELL_CONTENT: the Hessian coefficients A, B, C of a case have   *)</c>
+<c>(*   no common divisor.                                                      *)</c>
+<c>(* - beal_mordell_line t r: r represents t modulo 3 up to sign;              *)</c>
+<c>(*   BEAL_MORDELL_LINES: one of (1,0), (0,1), (1,1), (1,-1) does;            *)</c>
+<c>(*   BEAL_MORDELL_LINE_MOD9: then F(t) = +-F(r) modulo 9;                    *)</c>
+<c>(*   BEAL_MORDELL_MOD3: and 3 does not divide H(r) when 3 divides z;         *)</c>
+<c>(*   BEAL_MORDELL_LINE_DET_DVD: 3 | det(p,r) gives 3 | det(p,t).             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Encoding.                                                                 *)</c>
+<c>(* - BEAL_MORDELL_CONTENT: the gcd is the gcd of Library/integer.ml on       *)</c>
+<c>(*   integers (non-negative).                                                *)</c>
+<c>(*                                                                           *)</c>
+<c>(* The proof by inference uses BEAL_MORDELL_DET_CONGRUENCE through           *)</c>
+<c>(* BEAL_MORDELL_CERT_DIVIDES of Beal/beal_mordell_sound.ml.                  *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Proofs.                                                                   *)</c>
+<c>(* - BEAL_MORDELL_CONGRUENCE_POW_CANCEL (n | D (a - b) and n | b^m give      *)</c>
+<c>(*   n | D a^m): a - b divides a^m - b^m is taken from INT_CONG_POW          *)</c>
+<c>(*   (a == b modulo a - b).                                                  *)</c>
+<c>(* - BEAL_MORDELL_DET_CONGRUENCE: the algebra (cancel the unit H(t)^m,       *)</c>
+<c>(*   bracket identity, BEAL_MORDELL_CONGRUENCE_POW_CANCEL with               *)</c>
+<c>(*   b = z (-4 D u)) is done once for integer variables in                   *)</c>
+<c>(*   BEAL_MORDELL_CONGRUENCE_DET_LEMMA.                                      *)</c>
+<c>(* - BEAL_MORDELL_CONTENT: gcd(gcd(A,B),C) divides 1 by INTEGER_RULE and     *)</c>
+<c>(*   the gcd is non-negative.                                                *)</c>
+<c>(* - BEAL_MORDELL_LINES: each coordinate is 0, 1 or -1 modulo 3              *)</c>
+<c>(*   (BEAL_MORDELL_CONGRUENCE_MOD3_CASES), both 0 contradicts coprimality,   *)</c>
+<c>(*   and the eight other pairs of residues are the eight disjuncts.          *)</c>
+<c>(* - BEAL_MORDELL_LINE_MOD9: with t = s r + 3 q (BEAL_MORDELL_LINE_REPR),    *)</c>
+<c>(*   the witness b s^2 + 3 c s + 3 d (coefficients of the transformed        *)</c>
+<c>(*   cubic) at s = 1 and s = -1.                                             *)</c>
+<c>(* - 3 does not divide 1 (BEAL_MORDELL_CONGRUENCE_NOT_3_DIVIDES_1) is        *)</c>
+<c>(*   INT_DIVIDES_ONE with numeral arithmetic; (-1)^3 = -1 is linear          *)</c>
+<c>(*   arithmetic.                                                             *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Lemmas: BEAL_MORDELL_COLLINEAR_DVD (det(p,t) = 0 for primitive p gives    *)</c>
+<c>(* F(p) | F(t), as integers), BEAL_MORDELL_CONGRUENCE_POW_CANCEL,            *)</c>
+<c>(* _DET_LEMMA, _MOD3_CASES, _NOT_3_DIVIDES_1, _HVAL_COMBO                    *)</c>
+<c>(* (H(r s + 3 q) = H(r) s^2 + 3 (...)), _NOT3.                               *)</c>
+<c>(*                                                                           *)</c>
+<c>(* Needs: Beal/beal_mordell_cubic.ml, Beal/beal_mordell_equations.ml.        *)</c>
+<c>(* Priority: num; integers annotated.                                        *)</c>
+<c>(* ========================================================================= *)</c>
+<c>(* Pruned for this repository: 15 of the 21 theorems of this file are kept.  *)</c>
+
+<a s=0>needs</a> <a href="pbeal_prelude.ml.html"><g>"Beal/pbeal_prelude.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_mordell_cubic.ml.html"><g>"Beal/beal_mordell_cubic.ml"</g></a>;;
+<a s=0>needs</a> <a href="beal_mordell_equations.ml.html"><g>"Beal/beal_mordell_equations.ml"</g></a>;;
+
+<m c=0>prioritize_real</m>();;
+<m c=1>prioritize_num</m>();;
+
+<c>(* A Bezout relation x p1 + y p2 = 1 and det(p,t) = 0 give t = e p with      *)</c>
+<c>(* e = x t1 + y t2, and F(e p) = e^3 F(p).                                   *)</c>
+
+<k>let</k> <d s=5>BEAL_MORDELL_COLLINEAR_DVD</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>p</v> <v>t</v>.
+        <m c=4>coprime</m>(<m c=5>FST</m> <v>p</v>,<m c=6>SND</m> <v>p</v>) <m c=7>/\</m> <a s=20>beal_mordell_det</a> <v>p</v> <v>t</v> = <m c=8>&amp;</m>0
+        <m c=9>==&gt;</m> <a s=27>beal_mordell_fval</a> <v>f</v> <v>p</v> <m c=10>divides</m> <a s=27>beal_mordell_fval</a> <v>f</v> <v>t</v>`</t>,
+  <m c=11>REWRITE_TAC</m>[<m c=12>FORALL_PAIR_THM</m>] <m c=13>THEN</m>
+  <m c=14>MAP_EVERY</m> <m c=15>X_GEN_TAC</m>
+   [<t>`a:<m c=16>int</m>`</t>; <t>`b:<m c=16>int</m>`</t>; <t>`c:<m c=16>int</m>`</t>; <t>`d:<m c=16>int</m>`</t>; <t>`B:<m c=16>int</m>`</t>; <t>`p1:<m c=16>int</m>`</t>; <t>`p2:<m c=16>int</m>`</t>;
+    <t>`t1:<m c=16>int</m>`</t>; <t>`t2:<m c=16>int</m>`</t>] <m c=13>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=44>beal_mordell_det</a>; <a s=45>beal_mordell_fval</a>; <m c=17>int_coprime</m>] <m c=13>THEN</m>
+  <m c=18>DISCH_THEN</m>(<m c=19>CONJUNCTS_THEN2</m>
+   (<m c=20>X_CHOOSE_THEN</m> <t>`x:<m c=16>int</m>`</t> (<m c=21>X_CHOOSE_TAC</m> <t>`y:<m c=16>int</m>`</t>)) <m c=22>ASSUME_TAC</m>) <m c=13>THEN</m>
+  <m c=23>SUBGOAL_THEN</m>
+   <t>`<m c=24>?</m><v>e</v>:<m c=16>int</m>. t1 = <v>e</v> <m c=25>*</m> p1 <m c=7>/\</m> t2 = <v>e</v> <m c=25>*</m> p2`</t>
+   (<m c=20>X_CHOOSE_THEN</m> <t>`e:<m c=16>int</m>`</t> (<m c=19>CONJUNCTS_THEN2</m> <m c=26>SUBST1_TAC</m> <m c=26>SUBST1_TAC</m>))
+  <m c=27>THENL</m>
+   [<m c=28>EXISTS_TAC</m> <t>`x <m c=25>*</m> t1 <m c=29>+</m> y <m c=25>*</m> t2:<m c=16>int</m>`</t> <m c=13>THEN</m>
+    <m c=30>CONJ_TAC</m> <m c=13>THEN</m> <m c=31>REPEAT</m>(<m c=32>POP_ASSUM</m> <m c=33>MP_TAC</m>) <m c=13>THEN</m> <m c=34>CONV_TAC</m> <m c=35>INT_RING</m>;
+    <m c=11>REWRITE_TAC</m>[<m c=36>int_divides</m>] <m c=13>THEN</m> <m c=28>EXISTS_TAC</m> <t>`(e:<m c=16>int</m>) <m c=37>pow</m> 3`</t> <m c=13>THEN</m>
+    <m c=34>CONV_TAC</m> <m c=35>INT_RING</m>]);;
+
+<k>let</k> <d s=100>BEAL_MORDELL_CONGRUENCE_POW_CANCEL</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>m</v> (<v>D</v>:<m c=16>int</m>) <v>n</v> <v>a</v> <v>b</v>.
+        <v>n</v> <m c=10>divides</m> <v>D</v> <m c=25>*</m> (<v>a</v> <m c=38>-</m> <v>b</v>) <m c=7>/\</m> <v>n</v> <m c=10>divides</m> <v>b</v> <m c=37>pow</m> <v>m</v>
+        <m c=9>==&gt;</m> <v>n</v> <m c=10>divides</m> <v>D</v> <m c=25>*</m> <v>a</v> <m c=37>pow</m> <v>m</v>`</t>,
+  <m c=31>REPEAT</m> <m c=39>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=33>MP_TAC</m>(<m c=40>ISPECL</m> [<t>`a <m c=38>-</m> b:<m c=16>int</m>`</t>; <t>`m:<m c=41>num</m>`</t>; <t>`a:<m c=16>int</m>`</t>; <t>`b:<m c=16>int</m>`</t>] <a s=114>INT_CONG_POW</a>) <m c=13>THEN</m>
+  <m c=42>ANTS_TAC</m> <m c=27>THENL</m> [<m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>; <m c=44>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`(a:<m c=16>int</m>) <m c=37>pow</m> m`</t>,<t>`x:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`(b:<m c=16>int</m>) <m c=37>pow</m> m`</t>,<t>`y:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>);;
+
+<c>(* The algebra of BEAL_MORDELL_DET_CONGRUENCE for integer variables: ft, fp, *)</c>
+<c>(* gt, gp, ht, hp stand for F, G, H at t and p, z for the discriminant, D    *)</c>
+<c>(* for det(p,t), and k D = 3 u.                                              *)</c>
+
+<k>let</k> <d s=125>BEAL_MORDELL_CONGRUENCE_DET_LEMMA</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>m</v> (<v>n</v>:<m c=16>int</m>) <v>k</v> <v>u</v> <v>D</v> <v>ft</v> <v>fp</v> <v>gt</v> <v>gp</v> <v>ht</v> <v>hp</v> <v>z</v>.
+        <v>n</v> <m c=10>divides</m> <v>ft</v> <m c=7>/\</m> <v>n</v> <m c=10>divides</m> <v>fp</v> <m c=7>/\</m> <v>k</v> <m c=25>*</m> <v>D</v> = <m c=8>&amp;</m>3 <m c=25>*</m> <v>u</v> <m c=7>/\</m>
+        <v>n</v> <m c=10>divides</m> <v>z</v> <m c=37>pow</m> <v>m</v> <m c=7>/\</m> <m c=4>coprime</m>(<v>ht</v>,<v>z</v>) <m c=7>/\</m>
+        <v>ft</v> <m c=25>*</m> <v>gp</v> <m c=38>-</m> <v>fp</v> <m c=25>*</m> <v>gt</v> = <v>D</v> <m c=25>*</m> (<m c=8>&amp;</m>3 <m c=25>*</m> <v>hp</v> <m c=25>*</m> <v>ht</v> <m c=29>+</m> <m c=8>&amp;</m>4 <m c=25>*</m> <v>z</v> <m c=25>*</m> <v>D</v> <m c=37>pow</m> 2)
+        <m c=9>==&gt;</m> <v>n</v> <m c=10>divides</m> <m c=8>&amp;</m>3 <m c=25>*</m> (<v>k</v> <m c=25>*</m> <v>hp</v>) <m c=37>pow</m> <v>m</v> <m c=25>*</m> <v>D</v>`</t>,
+  <m c=31>REPEAT</m> <m c=46>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=23>SUBGOAL_THEN</m> <t>`<m c=4>coprime</m>(n:<m c=16>int</m>,ht <m c=37>pow</m> m)`</t> <m c=22>ASSUME_TAC</m> <m c=27>THENL</m>
+   [<m c=33>MP_TAC</m>(<m c=47>SPECL</m> [<t>`m:<m c=41>num</m>`</t>; <t>`ht:<m c=16>int</m>`</t>; <t>`z:<m c=16>int</m>`</t>] <a s=130>INT_COPRIME_POW_IMP</a>) <m c=13>THEN</m>
+    <m c=48>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=49>UNDISCH_TAC</m> <t>`(n:<m c=16>int</m>) <m c=10>divides</m> z <m c=37>pow</m> m`</t> <m c=13>THEN</m>
+    <m c=45>SPEC_TAC</m>(<t>`(z:<m c=16>int</m>) <m c=37>pow</m> m`</t>,<t>`zz:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+    <m c=45>SPEC_TAC</m>(<t>`(ht:<m c=16>int</m>) <m c=37>pow</m> m`</t>,<t>`hh:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+    <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>;
+    <m c=44>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=33>MP_TAC</m>(<m c=47>SPECL</m>
+   [<t>`m:<m c=41>num</m>`</t>; <t>`<m c=8>&amp;</m>3 <m c=25>*</m> D:<m c=16>int</m>`</t>; <t>`n:<m c=16>int</m>`</t>; <t>`k <m c=25>*</m> hp <m c=25>*</m> ht:<m c=16>int</m>`</t>;
+    <t>`z <m c=25>*</m> (<m c=50>--</m> <m c=8>&amp;</m>4 <m c=25>*</m> D <m c=25>*</m> u):<m c=16>int</m>`</t>] <a s=100>BEAL_MORDELL_CONGRUENCE_POW_CANCEL</a>) <m c=13>THEN</m>
+  <m c=42>ANTS_TAC</m> <m c=27>THENL</m>
+   [<m c=30>CONJ_TAC</m> <m c=27>THENL</m>
+     [<m c=23>SUBGOAL_THEN</m>
+       <t>`(<m c=8>&amp;</m>3 <m c=25>*</m> D) <m c=25>*</m> (k <m c=25>*</m> hp <m c=25>*</m> ht <m c=38>-</m> z <m c=25>*</m> (<m c=50>--</m> <m c=8>&amp;</m>4 <m c=25>*</m> D <m c=25>*</m> u)):<m c=16>int</m> =
+        k <m c=25>*</m> (ft <m c=25>*</m> gp <m c=38>-</m> fp <m c=25>*</m> gt)`</t>
+      <m c=26>SUBST1_TAC</m> <m c=27>THENL</m>
+       [<m c=48>ASM_REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=49>UNDISCH_TAC</m> <t>`k <m c=25>*</m> D:<m c=16>int</m> = <m c=8>&amp;</m>3 <m c=25>*</m> u`</t> <m c=13>THEN</m>
+        <m c=34>CONV_TAC</m> <m c=35>INT_RING</m>;
+        <m c=49>UNDISCH_TAC</m> <t>`(n:<m c=16>int</m>) <m c=10>divides</m> ft`</t> <m c=13>THEN</m>
+        <m c=49>UNDISCH_TAC</m> <t>`(n:<m c=16>int</m>) <m c=10>divides</m> fp`</t> <m c=13>THEN</m>
+        <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>];
+      <m c=11>REWRITE_TAC</m>[<m c=51>INT_POW_MUL</m>] <m c=13>THEN</m>
+      <m c=49>UNDISCH_TAC</m> <t>`(n:<m c=16>int</m>) <m c=10>divides</m> z <m c=37>pow</m> m`</t> <m c=13>THEN</m>
+      <m c=45>SPEC_TAC</m>(<t>`(z:<m c=16>int</m>) <m c=37>pow</m> m`</t>,<t>`zz:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+      <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>];
+    <m c=44>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=51>INT_POW_MUL</m>] <m c=13>THEN</m>
+  <m c=49>UNDISCH_TAC</m> <t>`<m c=4>coprime</m>(n:<m c=16>int</m>,ht <m c=37>pow</m> m)`</t> <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`(ht:<m c=16>int</m>) <m c=37>pow</m> m`</t>,<t>`hh:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`(hp:<m c=16>int</m>) <m c=37>pow</m> m`</t>,<t>`hq:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`(k:<m c=16>int</m>) <m c=37>pow</m> m`</t>,<t>`kk:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>);;
+
+<k>let</k> <d s=140>BEAL_MORDELL_DET_CONGRUENCE</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>m</v> <v>t</v> <v>p</v> (<v>n</v>:<m c=16>int</m>) (<v>k</v>:<m c=16>int</m>).
+        <a s=141>beal_mordell_case</a> <v>f</v> <v>m</v> <v>t</v> <m c=7>/\</m>
+        <v>n</v> <m c=10>divides</m> <a s=27>beal_mordell_fval</a> <v>f</v> <v>t</v> <m c=7>/\</m>
+        <v>n</v> <m c=10>divides</m> <a s=27>beal_mordell_fval</a> <v>f</v> <v>p</v> <m c=7>/\</m>
+        <m c=8>&amp;</m>3 <m c=10>divides</m> <v>k</v> <m c=25>*</m> <a s=20>beal_mordell_det</a> <v>p</v> <v>t</v>
+        <m c=9>==&gt;</m> <v>n</v> <m c=10>divides</m>
+            <m c=8>&amp;</m>3 <m c=25>*</m> (<v>k</v> <m c=25>*</m> <a s=142>beal_mordell_hval</a> <v>f</v> <v>p</v>) <m c=37>pow</m> <v>m</v> <m c=25>*</m> <a s=20>beal_mordell_det</a> <v>p</v> <v>t</v>`</t>,
+  <m c=31>REPEAT</m> <m c=39>GEN_TAC</m> <m c=13>THEN</m> <m c=11>REWRITE_TAC</m>[<a s=143>BEAL_MORDELL_CASE_ALT</a>] <m c=13>THEN</m> <m c=46>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=49>UNDISCH_TAC</m> <t>`<m c=8>&amp;</m>3 <m c=10>divides</m> k <m c=25>*</m> <a s=20>beal_mordell_det</a> p t`</t> <m c=13>THEN</m>
+  <m c=52>GEN_REWRITE_TAC</m> <m c=53>LAND_CONV</m> [<m c=36>int_divides</m>] <m c=13>THEN</m>
+  <m c=18>DISCH_THEN</m>(<m c=21>X_CHOOSE_TAC</m> <t>`u:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=54>MATCH_MP_TAC</m> <a s=125>BEAL_MORDELL_CONGRUENCE_DET_LEMMA</a> <m c=13>THEN</m>
+  <m c=14>MAP_EVERY</m> <m c=28>EXISTS_TAC</m>
+   [<t>`u:<m c=16>int</m>`</t>; <t>`<a s=27>beal_mordell_fval</a> f t`</t>; <t>`<a s=27>beal_mordell_fval</a> f p`</t>;
+    <t>`<a s=150>beal_mordell_gval</a> f t`</t>; <t>`<a s=150>beal_mordell_gval</a> f p`</t>;
+    <t>`<a s=142>beal_mordell_hval</a> f t`</t>; <t>`<a s=151>beal_mordell_disc</a> f`</t>] <m c=13>THEN</m>
+  <m c=55>ASM_SMT_TAC</m>[<a s=154>BEAL_MORDELL_BRACKET</a>; <m c=56>INT_ABS_POW</m>; <m c=57>INT_DIVIDES_RABS</m>]);;
+
+<k>let</k> <d s=159>BEAL_MORDELL_CONTENT</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>a</v> <v>b</v> <v>c</v> <v>d</v> <v>B</v> <v>m</v> <v>t</v>.
+        <a s=141>beal_mordell_case</a> (<v>a</v>,<v>b</v>,<v>c</v>,<v>d</v>,<v>B</v>) <v>m</v> <v>t</v>
+        <m c=9>==&gt;</m> <m c=58>gcd</m>(<m c=58>gcd</m>(<a s=162>beal_mordell_hess_a</a> (<v>a</v>,<v>b</v>,<v>c</v>,<v>d</v>,<v>B</v>),<v>B</v>),
+                <a s=163>beal_mordell_hess_c</a> (<v>a</v>,<v>b</v>,<v>c</v>,<v>d</v>,<v>B</v>)) = <m c=8>&amp;</m>1`</t>,
+  <m c=11>REWRITE_TAC</m>[<m c=12>FORALL_PAIR_THM</m>] <m c=13>THEN</m>
+  <m c=14>MAP_EVERY</m> <m c=15>X_GEN_TAC</m>
+   [<t>`a:<m c=16>int</m>`</t>; <t>`b:<m c=16>int</m>`</t>; <t>`c:<m c=16>int</m>`</t>; <t>`d:<m c=16>int</m>`</t>; <t>`B:<m c=16>int</m>`</t>; <t>`m:<m c=41>num</m>`</t>;
+    <t>`t1:<m c=16>int</m>`</t>; <t>`t2:<m c=16>int</m>`</t>] <m c=13>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=164>beal_mordell_case</a>] <m c=13>THEN</m> <m c=46>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=49>UNDISCH_TAC</m>
+   <t>`<m c=4>coprime</m>(<a s=142>beal_mordell_hval</a> (a,b,c,d,B) (t1,t2),
+            <a s=151>beal_mordell_disc</a> (a,b,c,d,B))`</t> <m c=13>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=165>beal_mordell_hval</a>; <a s=166>beal_mordell_hdot</a>; <a s=167>beal_mordell_disc</a>] <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`<a s=162>beal_mordell_hess_a</a> (a,b,c,d,B)`</t>,<t>`A:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`<a s=163>beal_mordell_hess_c</a> (a,b,c,d,B)`</t>,<t>`C:<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=31>REPEAT</m> <m c=39>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=59>SIMP_TAC</m>[<m c=60>GSYM</m> <a s=172>INT_DIVIDES_ONE_POS</a>; <a s=173>INT_GCD_POS</a>] <m c=13>THEN</m>
+  <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>);;
+
+<c>(* r represents t modulo 3 up to sign *)</c>
+
+<k>let</k> <d s=174>beal_mordell_line</d> = <m c=61>new_definition</m>
+ <t>`<d s=179>beal_mordell_line</d> (t1:<m c=16>int</m>,t2:<m c=16>int</m>) (r1:<m c=16>int</m>,r2:<m c=16>int</m>) &lt;=&gt;
+        (<m c=8>&amp;</m>3 <m c=10>divides</m> t1 <m c=38>-</m> r1 <m c=7>/\</m> <m c=8>&amp;</m>3 <m c=10>divides</m> t2 <m c=38>-</m> r2) <m c=62>\/</m>
+        (<m c=8>&amp;</m>3 <m c=10>divides</m> t1 <m c=29>+</m> r1 <m c=7>/\</m> <m c=8>&amp;</m>3 <m c=10>divides</m> t2 <m c=29>+</m> r2)`</t>;;
+
+<c>(* The residues modulo 3, and 3 is not a unit *)</c>
+
+<k>let</k> <d s=182>BEAL_MORDELL_CONGRUENCE_MOD3_CASES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>x</v>:<m c=16>int</m>. <m c=8>&amp;</m>3 <m c=10>divides</m> <v>x</v> <m c=62>\/</m> <m c=8>&amp;</m>3 <m c=10>divides</m> <v>x</v> <m c=38>-</m> <m c=8>&amp;</m>1 <m c=62>\/</m> <m c=8>&amp;</m>3 <m c=10>divides</m> <v>x</v> <m c=29>+</m> <m c=8>&amp;</m>1`</t>,
+  <m c=39>GEN_TAC</m> <m c=13>THEN</m> <m c=11>REWRITE_TAC</m>[<m c=36>int_divides</m>] <m c=13>THEN</m>
+  <m c=33>MP_TAC</m>(<m c=47>SPECL</m> [<t>`x:<m c=16>int</m>`</t>; <t>`<m c=8>&amp;</m>3:<m c=16>int</m>`</t>] <m c=63>INT_DIVISION</m>) <m c=13>THEN</m>
+  <m c=34>CONV_TAC</m> <m c=64>INT_REDUCE_CONV</m> <m c=13>THEN</m> <m c=46>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=23>SUBGOAL_THEN</m> <t>`x rem <m c=8>&amp;</m>3 = <m c=8>&amp;</m>0 <m c=62>\/</m> x rem <m c=8>&amp;</m>3 = <m c=8>&amp;</m>1 <m c=62>\/</m> x rem <m c=8>&amp;</m>3 = <m c=8>&amp;</m>2`</t>
+  <m c=65>STRIP_ASSUME_TAC</m> <m c=27>THENL</m>
+   [<m c=66>ASM_INT_ARITH_TAC</m>;
+    <m c=67>DISJ1_TAC</m> <m c=13>THEN</m> <m c=28>EXISTS_TAC</m> <t>`x div <m c=8>&amp;</m>3`</t> <m c=13>THEN</m> <m c=66>ASM_INT_ARITH_TAC</m>;
+    <m c=55>ASM_SMT_TAC</m>[];
+    <m c=68>DISJ2_TAC</m> <m c=13>THEN</m> <m c=68>DISJ2_TAC</m> <m c=13>THEN</m> <m c=28>EXISTS_TAC</m> <t>`x div <m c=8>&amp;</m>3 <m c=29>+</m> <m c=8>&amp;</m>1`</t> <m c=13>THEN</m>
+    <m c=66>ASM_INT_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=197>BEAL_MORDELL_CONGRUENCE_NOT_3_DIVIDES_1</d> = <m c=2>prove</m>
+ (<t>`<m c=69>~</m>((<m c=8>&amp;</m>3:<m c=16>int</m>) <m c=10>divides</m> <m c=8>&amp;</m>1)`</t>,
+  <m c=11>REWRITE_TAC</m>[<a s=200>INT_DIVIDES_ONE</a>] <m c=13>THEN</m> <m c=34>CONV_TAC</m> <m c=64>INT_REDUCE_CONV</m>);;
+
+<k>let</k> <d s=201>BEAL_MORDELL_LINES</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>m</v> <v>t</v>.
+        <a s=141>beal_mordell_case</a> <v>f</v> <v>m</v> <v>t</v>
+        <m c=9>==&gt;</m> <a s=179>beal_mordell_line</a> <v>t</v> (<m c=8>&amp;</m>1,<m c=8>&amp;</m>0) <m c=62>\/</m> <a s=179>beal_mordell_line</a> <v>t</v> (<m c=8>&amp;</m>0,<m c=8>&amp;</m>1) <m c=62>\/</m>
+            <a s=179>beal_mordell_line</a> <v>t</v> (<m c=8>&amp;</m>1,<m c=8>&amp;</m>1) <m c=62>\/</m> <a s=179>beal_mordell_line</a> <v>t</v> (<m c=8>&amp;</m>1,<m c=50>--</m> <m c=8>&amp;</m>1)`</t>,
+  <m c=39>GEN_TAC</m> <m c=13>THEN</m> <m c=39>GEN_TAC</m> <m c=13>THEN</m> <m c=11>REWRITE_TAC</m>[<m c=12>FORALL_PAIR_THM</m>] <m c=13>THEN</m>
+  <m c=14>MAP_EVERY</m> <m c=15>X_GEN_TAC</m> [<t>`t1:<m c=16>int</m>`</t>; <t>`t2:<m c=16>int</m>`</t>] <m c=13>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<a s=164>beal_mordell_case</a>; <a s=174>beal_mordell_line</a>] <m c=13>THEN</m> <m c=46>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=23>SUBGOAL_THEN</m> <t>`<m c=69>~</m>((<m c=8>&amp;</m>3:<m c=16>int</m>) <m c=10>divides</m> t1 <m c=7>/\</m> <m c=8>&amp;</m>3 <m c=10>divides</m> t2)`</t> <m c=33>MP_TAC</m> <m c=27>THENL</m>
+   [<m c=70>DISCH_TAC</m> <m c=13>THEN</m>
+    <m c=33>MP_TAC</m> <a s=197>BEAL_MORDELL_CONGRUENCE_NOT_3_DIVIDES_1</a> <m c=13>THEN</m> <m c=11>REWRITE_TAC</m>[] <m c=13>THEN</m>
+    <m c=32>POP_ASSUM</m> <m c=33>MP_TAC</m> <m c=13>THEN</m> <m c=49>UNDISCH_TAC</m> <t>`<m c=4>coprime</m>(t1:<m c=16>int</m>,t2)`</t> <m c=13>THEN</m>
+    <m c=45>SPEC_TAC</m>(<t>`<m c=8>&amp;</m>3:<m c=16>int</m>`</t>,<t>`n:<m c=16>int</m>`</t>) <m c=13>THEN</m> <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>;
+    <m c=44>ALL_TAC</m>] <m c=13>THEN</m>
+  <m c=55>ASM_SMT_TAC</m>[<a s=182>BEAL_MORDELL_CONGRUENCE_MOD3_CASES</a>]);;
+
+<k>let</k> <d s=204>BEAL_MORDELL_LINE_REPR</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>t</v> <v>r</v>. <a s=179>beal_mordell_line</a> <v>t</v> <v>r</v>
+         <m c=9>==&gt;</m> <m c=24>?</m><v>s</v> <v>q</v>. (<v>s</v> = <m c=8>&amp;</m>1 <m c=62>\/</m> <v>s</v> = <m c=50>--</m> <m c=8>&amp;</m>1) <m c=7>/\</m>
+                   <v>t</v> = <a s=205>beal_mordell_combo</a> <v>r</v> <v>q</v> (<v>s</v>,<m c=8>&amp;</m>3)`</t>,
+  <m c=11>REWRITE_TAC</m>[<m c=12>FORALL_PAIR_THM</m>; <m c=71>EXISTS_PAIR_THM</m>; <a s=174>beal_mordell_line</a>;
+              <a s=208>beal_mordell_combo</a>; <m c=72>PAIR_EQ</m>; <m c=36>int_divides</m>] <m c=13>THEN</m>
+  <m c=14>MAP_EVERY</m> <m c=15>X_GEN_TAC</m> [<t>`t1:<m c=16>int</m>`</t>; <t>`t2:<m c=16>int</m>`</t>; <t>`r1:<m c=16>int</m>`</t>; <t>`r2:<m c=16>int</m>`</t>] <m c=13>THEN</m>
+  <m c=18>DISCH_THEN</m>(<m c=73>DISJ_CASES_THEN</m> (<m c=19>CONJUNCTS_THEN2</m>
+    (<m c=21>X_CHOOSE_TAC</m> <t>`x:<m c=16>int</m>`</t>) (<m c=21>X_CHOOSE_TAC</m> <t>`y:<m c=16>int</m>`</t>))) <m c=27>THENL</m>
+   [<m c=14>MAP_EVERY</m> <m c=28>EXISTS_TAC</m> [<t>`<m c=8>&amp;</m>1:<m c=16>int</m>`</t>; <t>`x:<m c=16>int</m>`</t>; <t>`y:<m c=16>int</m>`</t>] <m c=13>THEN</m>
+    <m c=11>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=66>ASM_INT_ARITH_TAC</m>;
+    <m c=14>MAP_EVERY</m> <m c=28>EXISTS_TAC</m> [<t>`<m c=50>--</m> <m c=8>&amp;</m>1:<m c=16>int</m>`</t>; <t>`x:<m c=16>int</m>`</t>; <t>`y:<m c=16>int</m>`</t>] <m c=13>THEN</m>
+    <m c=11>REWRITE_TAC</m>[] <m c=13>THEN</m> <m c=66>ASM_INT_ARITH_TAC</m>]);;
+
+<k>let</k> <d s=213>BEAL_MORDELL_LINE_DET_DVD</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>t</v> <v>r</v> <v>p</v>.
+        <a s=179>beal_mordell_line</a> <v>t</v> <v>r</v> <m c=7>/\</m> <m c=8>&amp;</m>3 <m c=10>divides</m> <a s=20>beal_mordell_det</a> <v>p</v> <v>r</v>
+        <m c=9>==&gt;</m> <m c=8>&amp;</m>3 <m c=10>divides</m> <a s=20>beal_mordell_det</a> <v>p</v> <v>t</v>`</t>,
+  <m c=11>REWRITE_TAC</m>[<m c=12>FORALL_PAIR_THM</m>; <a s=174>beal_mordell_line</a>; <a s=44>beal_mordell_det</a>] <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`<m c=8>&amp;</m>3:<m c=16>int</m>`</t>,<t>`n:<m c=16>int</m>`</t>) <m c=13>THEN</m> <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>);;
+
+<c>(* With t = s r + 3 q and g the cubic transformed by the columns r, q,       *)</c>
+<c>(* F(t) = g(s,3) = F(r) s^3 + 9 (b s^2 + 3 c s + 3 d), with b, c, d the      *)</c>
+<c>(* coefficients of g.                                                        *)</c>
+
+<k>let</k> <d s=214>BEAL_MORDELL_LINE_MOD9</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>t</v> <v>r</v>.
+        <a s=179>beal_mordell_line</a> <v>t</v> <v>r</v>
+        <m c=9>==&gt;</m> (<a s=27>beal_mordell_fval</a> <v>f</v> <v>t</v> <m c=74>==</m> <a s=27>beal_mordell_fval</a> <v>f</v> <v>r</v>) (<m c=75>mod</m> <m c=8>&amp;</m>9) <m c=62>\/</m>
+            (<a s=27>beal_mordell_fval</a> <v>f</v> <v>t</v> <m c=74>==</m> <m c=50>--</m>(<a s=27>beal_mordell_fval</a> <v>f</v> <v>r</v>)) (<m c=75>mod</m> <m c=8>&amp;</m>9)`</t>,
+  <m c=31>REPEAT</m> <m c=39>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=18>DISCH_THEN</m>(<m c=33>MP_TAC</m> <m c=76>o</m> <m c=77>MATCH_MP</m> <a s=204>BEAL_MORDELL_LINE_REPR</a>) <m c=13>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=78>LEFT_IMP_EXISTS_THM</m>] <m c=13>THEN</m>
+  <m c=31>REPEAT</m> <m c=39>GEN_TAC</m> <m c=13>THEN</m>
+  <m c=18>DISCH_THEN</m>(<m c=19>CONJUNCTS_THEN2</m> <m c=22>ASSUME_TAC</m> <m c=26>SUBST1_TAC</m>) <m c=13>THEN</m>
+  <m c=11>REWRITE_TAC</m>[<m c=60>GSYM</m> <a s=227>BEAL_MORDELL_TRANS_F</a>; <a s=228>beal_mordell_trans</a>;
+    <a s=45>beal_mordell_fval</a>] <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`<a s=27>beal_mordell_fval</a> f q`</t>,<t>`d':<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`<a s=20>beal_mordell_det</a> (<a s=229>beal_mordell_adj</a> f q) r`</t>,<t>`c':<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`<a s=20>beal_mordell_det</a> (<a s=229>beal_mordell_adj</a> f r) q`</t>,<t>`b':<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`<a s=27>beal_mordell_fval</a> f r`</t>,<t>`a':<m c=16>int</m>`</t>) <m c=13>THEN</m>
+  <m c=31>REPEAT</m> <m c=39>GEN_TAC</m> <m c=13>THEN</m> <m c=11>REWRITE_TAC</m>[<m c=79>int_congruent</m>] <m c=13>THEN</m>
+  <m c=80>FIRST_X_ASSUM</m>(<m c=73>DISJ_CASES_THEN</m> <m c=26>SUBST1_TAC</m>) <m c=27>THENL</m>
+   [<m c=67>DISJ1_TAC</m> <m c=13>THEN</m> <m c=28>EXISTS_TAC</m> <t>`b' <m c=29>+</m> <m c=8>&amp;</m>3 <m c=25>*</m> c' <m c=29>+</m> <m c=8>&amp;</m>3 <m c=25>*</m> d':<m c=16>int</m>`</t> <m c=13>THEN</m>
+    <m c=81>INT_ARITH_TAC</m>;
+    <m c=68>DISJ2_TAC</m> <m c=13>THEN</m> <m c=28>EXISTS_TAC</m> <t>`b' <m c=38>-</m> <m c=8>&amp;</m>3 <m c=25>*</m> c' <m c=29>+</m> <m c=8>&amp;</m>3 <m c=25>*</m> d':<m c=16>int</m>`</t> <m c=13>THEN</m>
+    <m c=81>INT_ARITH_TAC</m>]);;
+
+<c>(* The Hessian on a line: H(r s + 3 q) = H(r) s^2 + 3 (2 h(r,q) s + 3 H(q))  *)</c>
+
+<k>let</k> <d s=238>BEAL_MORDELL_CONGRUENCE_HVAL_COMBO</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>r</v> <v>q</v> <v>s</v>.
+        <a s=142>beal_mordell_hval</a> <v>f</v> (<a s=205>beal_mordell_combo</a> <v>r</v> <v>q</v> (<v>s</v>,<m c=8>&amp;</m>3)) =
+        <a s=142>beal_mordell_hval</a> <v>f</v> <v>r</v> <m c=25>*</m> <v>s</v> <m c=37>pow</m> 2 <m c=29>+</m>
+        <m c=8>&amp;</m>3 <m c=25>*</m> (<m c=8>&amp;</m>2 <m c=25>*</m> <a s=239>beal_mordell_hdot</a> <v>f</v> <v>r</v> <v>q</v> <m c=25>*</m> <v>s</v> <m c=29>+</m> <m c=8>&amp;</m>3 <m c=25>*</m> <a s=142>beal_mordell_hval</a> <v>f</v> <v>q</v>)`</t>,
+  <m c=11>REWRITE_TAC</m>[<m c=12>FORALL_PAIR_THM</m>] <m c=13>THEN</m>
+  <m c=55>ASM_SMT_TAC</m>[<a s=165>beal_mordell_hval</a>; <a s=208>beal_mordell_combo</a>; <a s=166>beal_mordell_hdot</a>]);;
+
+<k>let</k> <d s=240>BEAL_MORDELL_CONGRUENCE_NOT3</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m>(<v>h</v>:<m c=16>int</m>) <v>z</v> <v>x</v> <v>y</v>.
+        <m c=4>coprime</m>(<v>h</v> <m c=25>*</m> <v>x</v> <m c=29>+</m> <m c=8>&amp;</m>3 <m c=25>*</m> <v>y</v>,<v>z</v>) <m c=7>/\</m> <m c=8>&amp;</m>3 <m c=10>divides</m> <v>z</v> <m c=9>==&gt;</m> <m c=69>~</m>(<m c=8>&amp;</m>3 <m c=10>divides</m> <v>h</v>)`</t>,
+  <m c=31>REPEAT</m> <m c=46>STRIP_TAC</m> <m c=13>THEN</m>
+  <m c=33>MP_TAC</m> <a s=197>BEAL_MORDELL_CONGRUENCE_NOT_3_DIVIDES_1</a> <m c=13>THEN</m> <m c=11>REWRITE_TAC</m>[] <m c=13>THEN</m>
+  <m c=31>REPEAT</m>(<m c=32>POP_ASSUM</m> <m c=33>MP_TAC</m>) <m c=13>THEN</m>
+  <m c=45>SPEC_TAC</m>(<t>`<m c=8>&amp;</m>3:<m c=16>int</m>`</t>,<t>`n:<m c=16>int</m>`</t>) <m c=13>THEN</m> <m c=34>CONV_TAC</m> <m c=43>INTEGER_RULE</m>);;
+
+<k>let</k> <d s=241>BEAL_MORDELL_MOD3</d> = <m c=2>prove</m>
+ (<t>`<m c=3>!</m><v>f</v> <v>m</v> <v>t</v> <v>r</v>.
+        <a s=141>beal_mordell_case</a> <v>f</v> <v>m</v> <v>t</v> <m c=7>/\</m> <a s=179>beal_mordell_line</a> <v>t</v> <v>r</v> <m c=7>/\</m>
+        <m c=8>&amp;</m>3 <m c=10>divides</m> <a s=151>beal_mordell_disc</a> <v>f</v>
+        <m c=9>==&gt;</m> <m c=69>~</m>(<m c=8>&amp;</m>3 <m c=10>divides</m> <a s=142>beal_mordell_hval</a> <v>f</v> <v>r</v>)`</t>,
+  <m c=55>ASM_SMT_TAC</m>[<a s=143>BEAL_MORDELL_CASE_ALT</a>; <a s=204>BEAL_MORDELL_LINE_REPR</a>;
+    <a s=240>BEAL_MORDELL_CONGRUENCE_NOT3</a>;
+    <a s=238>BEAL_MORDELL_CONGRUENCE_HVAL_COMBO</a>]);;
+</pre></div></main>
+</div>
+<div id="tip" hidden></div>
+<script>window.HOLDOC_FILES=[[2883,"../../hol-light/hol_loader.ml.html"],[2908,"../../hol-light/realax.ml.html"],[2881,"../../hol-light/hol_lib_inlined.ml.html"],[654,""],[2915,"../../hol-light/tactics.ml.html"],[2862,"../../hol-light/bool.ml.html"],[2888,"../../hol-light/int.ml.html"],[2901,"../../hol-light/pair.ml.html"],[655,"beal_mordell_cubic.ml.html"],[2912,"../../hol-light/simp.ml.html"],[2859,"../../hol-light/arith.ml.html"],[2789,"../../hol-light/Multivariate/complex_algebra.ml.html"],[2788,"../../hol-light/Multivariate/clifford.ml.html"],[2819,"../../hol-light/Multivariate/vectors.ml.html"],[2445,"../Tensor/tr_shared_mv_polynomial_sum.ml.html"],[1471,"../FLT/zsigmondy.ml.html"],[2900,"../../hol-light/nums.ml.html"],[2766,"../../hol-light/Library/integer.ml.html"],[657,"beal_mordell_equations.ml.html"],[2872,"../../hol-light/equal.ml.html"],[2913,"../../hol-light/smt.ml.html"],[2871,"../../hol-light/drule.ml.html"],[2891,"../../hol-light/lib.ml.html"],[2917,"../../hol-light/theorems.ml.html"]];window.HOLDOC_SYMBOLS=[[0,115,12],[1,1757,225],[2,39841,3823],[1,48,0],[2,38132,3598],[3,65,0],[2,6709,747],[4,907,115],[2,4917,6043],[5,244,70],[6,1220,582],[6,2131,587],[2,45831,6179],[2,46742,6184],[2,27870,6065],[7,68,70],[2,27873,6066],[7,71,71],[2,4771,6041],[5,98,68],[8,49,28],[6,87,568],[1,397,242],[2,38481,6135],[2,44698,6165],[2,4832,6042],[5,159,69],[8,60,31],[6,1184,580],[6,2121,585],[2,45795,6177],[2,46732,6182],[2,7614,820],[9,666,55],[2,28152,2876],[7,350,33],[2,5936,640],[4,134,8],[2,5994,651],[4,192,19],[2,6274,694],[4,472,62],[6,31,592],[2,44642,6279],[8,48,0],[8,59,3],[6,1219,380],[2,45830,4688],[2,6441,711],[4,639,79],[2,6422,707],[4,620,75],[2,6444,712],[4,642,80],[2,6275,695],[4,473,63],[2,6051,664],[4,249,32],[2,6507,724],[4,705,92],[2,4999,6044],[5,326,71],[6,130,572],[10,146,271],[2,29792,6077],[2,44741,6169],[11,68,376],[12,447,126],[2,6206,685],[4,404,53],[2,5936,641],[4,134,9],[2,6276,696],[4,474,64],[6,105,570],[10,49,270],[2,29695,6076],[2,44716,6167],[13,2659,1253],[14,52,34],[2,6340,699],[4,538,67],[2,5985,648],[4,183,16],[2,6061,666],[4,259,34],[2,6248,690],[4,446,58],[2,6152,678],[4,350,46],[6,1121,371],[2,45732,4679],[6,1183,375],[2,45794,4683],[6,173,577],[1,1779,260],[2,39863,6153],[2,44784,6174],[11,79,379],[15,1149,233],[3,85,1],[6,122,571],[10,842,281],[1,1764,255],[2,30488,6087],[2,39848,6148],[2,44733,6168],[13,2662,1254],[2,6320,697],[4,518,65],[2,4967,581],[5,294,36],[2,29258,6269],[16,62,38],[17,665,138],[2,6564,732],[4,762,100],[6,1333,382],[6,2071,477],[2,45944,4690],[2,46682,4785],[2,5979,646],[4,177,14],[2,6268,693],[4,466,61],[3,100,2],[2,6490,721],[4,688,89],[2,4936,577],[5,263,32],[17,518,108],[2,7623,824],[9,675,59],[2,6260,692],[4,458,60],[6,95,569],[2,44706,6166],[13,2656,1252],[6,558,279],[2,45169,4587],[3,140,3],[18,52,6],[8,83,36],[18,66,3],[2,7610,818],[9,662,53],[2,4409,521],[19,145,23],[2,6384,705],[4,582,73],[8,92,38],[8,71,34],[2,27784,2842],[20,1875,62],[8,135,16],[6,338,59],[2,44949,4367],[6,1988,468],[2,46599,4776],[3,159,4],[6,2134,588],[2,46745,6185],[8,65,32],[8,68,33],[18,51,2],[8,82,8],[8,75,7],[8,70,6],[2,7680,838],[9,732,73],[2,4637,541],[19,373,43],[17,110,28],[17,150,35],[3,181,5],[2,5776,631],[2,27952,2870],[7,150,27],[21,575,19],[3,182,15],[2,5046,6045],[5,373,72],[3,188,6],[6,820,347],[2,45431,4655],[6,1828,452],[2,46439,4760],[2,6473,717],[4,671,85],[6,703,333],[6,2329,497],[2,45314,4641],[2,46940,4805],[2,6346,700],[4,544,68],[2,6352,701],[4,550,69],[3,201,7],[2,5102,6047],[5,429,74],[17,121,30],[3,205,8],[2,6234,689],[4,432,57],[3,221,9],[8,52,29],[2,28156,2877],[7,354,34],[8,51,1],[2,27875,2859],[7,73,16],[2,6438,710],[4,636,78],[3,235,10],[3,246,11],[6,1165,578],[2,45776,6175],[6,1201,581],[6,2124,586],[2,45812,6178],[2,46735,6183],[2,98,109],[22,28,7],[2,5702,629],[21,501,17],[23,333,54],[2,8061,900],[8,161,20],[8,99,12],[8,87,37],[6,1203,378],[2,45814,4686],[2,6500,723],[4,698,91],[6,701,332],[6,2327,496],[2,45312,4640],[2,46938,4804],[3,271,12],[8,76,35],[3,279,13],[3,287,14]];window.HOLDOC_SETS=[[1,2],[3,4],[6,7],[8,9],[10,11,12,13],[14,15],[16,17],[18,19],[21,22,23,24],[25,26],[28,29,30,31],[32,33],[34,35],[36,37],[38,39],[40,41],[42,43],[46,47],[48,49],[50,51],[52,53],[54,55],[56,57],[58,59],[60,61],[62,63,64,65,66,67],[68,69],[70,71],[72,73],[74,75,76,77,78,79],[80,81],[82,83],[84,85],[86,87],[88,89],[90,91],[92,93],[94,95,96,97,98,99],[101,102,103,104,105,106,107],[108,109],[110,111],[112,113],[115,116],[117,118,119,120],[121,122],[123,124],[126,127],[128,129],[131,132],[133,134],[135,136,137],[138,139],[144,145],[146,147],[148,149],[152,153],[155,156],[157,158],[160,161],[168,169],[170,171],[175,176,177,178],[180,181],[183,184],[185,186],[187,188],[189,190,191,192],[193,194],[195,196],[198,199],[202,203],[206,207],[209,210],[211,212],[215,216],[217,218,219,220],[221,222],[223,224],[225,226],[230,231],[232,233],[234,235,236,237]];</script>
+<script src="../../static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+HOLDOC.defs(1419,[["theorem","MODULAR_JQ_JINV_SUMS","|- !z. z IN upper_halfplane\n       ==> ((\\m. Cx(real_of_int(coeff m modular_jnum)) * nome (&1) z pow m)\n            sums (nome (&1) z * klein_j z)) (from 0)","FLT/modcurve_curve.ml:51"]]);
